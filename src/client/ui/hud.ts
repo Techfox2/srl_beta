@@ -1,5 +1,6 @@
 /** The race display. One per local player. Reads the race; never changes it. */
-import { clamp, clamp01, loopDiff, mod } from "../../sim/math.ts";
+import { clamp, clamp01, loopDiff, mod, smooth } from "../../sim/math.ts";
+import { boxOf, boxU, fixTime, LANE_IN, PIT_LIMIT, pitU, ROAD, SERVICE, TYRES } from "../../sim/pit.ts";
 import type { RaceEvent } from "../../sim/race.ts";
 import type { Track } from "../../sim/track.ts";
 import { labelFor } from "../input.ts";
@@ -11,7 +12,7 @@ export const SPECIAL: Record<string, { name: string; how: string }> = {
   slingshot: { name: "Slingshot", how: "Sit in the tow to charge it. Pull out, then release." }, push: { name: "Push", how: "Six shots of extra power per race. Eight seconds each." }, redline: { name: "Redline", how: "Hold for more boost. Heat builds. Past the line, the engine pays." },
   drs: { name: "DRS", how: "Within a second of the car ahead, on a marked straight, your flaps open." }, override: { name: "Override", how: "Cross the line within a second of the car ahead to earn extra power for the lap." }, surge: { name: "Surge", how: "Drive over the lit zone, off the racing line, to arm 24 seconds of power." }, hybrid: { name: "Hybrid", how: "Braking fills the battery. Hold to spend it through the front wheels." },
 };
-const FAULT: Record<string, string> = { contact: "causing a collision", limits: "track limits", "wrong-way": "driving against the race", ramming: "driving into another car on purpose", jump: "jumping the start" };
+const FAULT: Record<string, string> = { contact: "causing a collision", limits: "track limits", "wrong-way": "driving against the race", ramming: "driving into another car on purpose", jump: "jumping the start", speeding: "speeding in the pit lane", "no-stop": "leaving out a pit stop" };
 const abbr = (n: string): string => { const w = n.trim().split(/\s+/); return (w.length > 1 ? w[w.length - 1]! : w[0] || "???").replace(/[^\p{L}\p{N}]/gu, "").slice(0, 3).toUpperCase(); };
 
 export class Hud {
@@ -22,6 +23,7 @@ export class Hud {
   private map = el("canvas", { class: "h-map", width: 420, height: 420 }); private mapPath: Path2D | null = null; private mt = { k: 1, x: 0, z: 0 }; private tyres: HTMLElement[] = []; private body: HTMLElement[] = [];
   private flash = el("div", { class: "h-flash" }); private steward = el("div", { class: "h-steward", role: "status" }); private radio = el("div", { class: "h-radio", role: "status" }); private lights = el("div", { class: "h-lights" }); private near = [el("div", { class: "h-near l" }), el("div", { class: "h-near r" })]; private tq = 0; private sq = 0; private rq = 0;
   private bestTrace: Float32Array | null = null; private trace: Float32Array; private lapSeen = 0; private bestTime = Infinity; private wrong = el("div", { class: "h-wrong" }, "Wrong way");
+  private pit = el("div", { class: "h-pit" }); private pitH = el("b"); private pitS = el("span"); private pitB = el("i"); private owe = el("div", { class: "h-owe" }); private oweT = el("span"); private oweK = el("kbd"); private fixing = false; private lane: Path2D | null = null;
   extra = el("div", { class: "h-extra" });
 
   constructor(s: Session, car: number, index: number, of: number) {
@@ -30,15 +32,15 @@ export class Hud {
     const rev = el("div", { class: "h-revs" }); for (let i = 0; i < 15; i++) { const q = el("i"); this.revs.push(q); rev.append(q); }
     const car2 = el("div", { class: "h-car" }); for (const c of ["fl", "fr", "rl", "rr"]) { const q = el("i", { class: `ty ${c}` }); this.tyres.push(q); car2.append(q); } for (const c of ["front", "rear", "left", "right"]) { const q = el("i", { class: `bd ${c}` }); this.body.push(q); car2.append(q); }
     this.sp.append(el("div", { class: "h-sp-top" }, this.spN, this.spC, this.spK), el("div", { class: "h-bar" }, this.spBar)); for (let i = 0; i < 5; i++) this.lights.append(el("i"));
-    this.root.append(el("div", { class: "h-tl" }, race ? el("div", { class: "h-pos" }, this.pos, this.of) : null, this.lap, race && of < 2 ? this.tower : null), el("div", { class: "h-tr" }, this.cur, this.delta, this.last, this.best, this.extra), el("div", { class: "h-bl" }, this.map, this.radio), el("div", { class: "h-br" }, el("div", { class: "h-dash" }, car2, el("div", { class: "h-main" }, rev, el("div", { class: "h-num" }, this.gear, this.speed, el("div", { class: "h-ped" }, this.pedB, this.pedT)))), this.sp), this.lights, this.steward, this.flash, this.wrong, ...this.near);
+    this.root.append(el("div", { class: "h-tl" }, race ? el("div", { class: "h-pos" }, this.pos, this.of) : null, this.lap, this.owe, race && of < 2 ? this.tower : null), el("div", { class: "h-tr" }, this.cur, this.delta, this.last, this.best, this.extra), el("div", { class: "h-bl" }, this.map, this.radio), el("div", { class: "h-br" }, el("div", { class: "h-dash" }, car2, el("div", { class: "h-main" }, rev, el("div", { class: "h-num" }, this.gear, this.speed, el("div", { class: "h-ped" }, this.pedB, this.pedT)))), this.sp), this.lights, this.steward, this.flash, this.pit, this.wrong, ...this.near); this.owe.append(this.oweT, this.oweK); this.pit.append(this.pitH, this.pitS, el("div", { class: "h-bar" }, this.pitB));
     document.getElementById("ui")!.append(this.root); text(this.of, `/${s.race.entrants.length}`); const kind = s.race.sp[car]!.kind; text(this.spN, SPECIAL[kind]!.name); this.drawMap(s.race.track); this.buildTower(); this.lights.hidden = true; this.wrong.hidden = true;
   }
   show(on: boolean): void { this.root.style.visibility = on ? "" : "hidden"; }
   dispose(): void { this.root.remove(); }
   private buildTower(): void { const n = this.s.race.entrants.length; for (let i = 0; i < Math.min(n, 21); i++) { const p = el("span"), nn = el("b"), g = el("em"), li = el("li", {}, p, nn, g); this.rows.push({ li, p, n: nn, g, car: -1 }); this.tower.append(li); } }
-  private drawMap(t: Track): void { const b = t.bounds, w = Math.max(b.maxX - b.minX, b.maxZ - b.minZ), k = 360 / w; this.mt = { k, x: 210 - ((b.minX + b.maxX) / 2) * k, z: 210 - ((b.minZ + b.maxZ) / 2) * k }; const p = new Path2D(); for (let i = 0; i <= t.n; i += 2) { const j = i % t.n; p.lineTo(t.px[j]! * k + this.mt.x, t.pz[j]! * k + this.mt.z); } p.closePath(); this.mapPath = p; }
+  private drawMap(t: Track): void { const b = t.bounds, w = Math.max(b.maxX - b.minX, b.maxZ - b.minZ), k = 360 / w; this.mt = { k, x: 210 - ((b.minX + b.maxX) / 2) * k, z: 210 - ((b.minZ + b.maxZ) / 2) * k }; const p = new Path2D(); for (let i = 0; i <= t.n; i += 2) { const j = i % t.n; p.lineTo(t.px[j]! * k + this.mt.x, t.pz[j]! * k + this.mt.z); } p.closePath(); this.mapPath = p; if (t.pit) { const P = t.pit, l = (this.lane = new Path2D()), o = 11 / k; for (let u = P.a - 60; u <= P.c + 60; u += 10) { const i = mod(Math.round((P.s0 + u) / t.ds), t.n), d = P.side * o * smooth(P.a - 60, P.a - 10, u) * (1 - smooth(P.c + 10, P.c + 60, u)); l.lineTo((t.px[i]! - t.tz[i]! * d) * k + this.mt.x, (t.pz[i]! + t.tx[i]! * d) * k + this.mt.z); } } }
   private paintMap(): void {
-    const c = this.map.getContext("2d")!, R = this.s.race; c.clearRect(0, 0, 420, 420); c.lineJoin = "round"; c.strokeStyle = "rgba(8,9,14,.75)"; c.lineWidth = 15; c.stroke(this.mapPath!); c.strokeStyle = "#e9e6df"; c.lineWidth = 5; c.stroke(this.mapPath!); const t = R.track; c.fillStyle = "#fcf551"; c.fillRect(t.px[0]! * this.mt.k + this.mt.x - 3, t.pz[0]! * this.mt.k + this.mt.z - 9, 6, 18);
+    const c = this.map.getContext("2d")!, R = this.s.race; c.clearRect(0, 0, 420, 420); c.lineJoin = "round"; c.strokeStyle = "rgba(8,9,14,.75)"; c.lineWidth = 15; c.stroke(this.mapPath!); c.strokeStyle = "#e9e6df"; c.lineWidth = 5; c.stroke(this.mapPath!); if (this.lane) { c.lineWidth = 2.5; c.strokeStyle = R.st[this.car]!.pit.want ? "#fcf551" : "#9aa0b4"; c.stroke(this.lane); } const t = R.track; c.fillStyle = "#fcf551"; c.fillRect(t.px[0]! * this.mt.k + this.mt.x - 3, t.pz[0]! * this.mt.k + this.mt.z - 9, 6, 18);
     for (let q = R.order.length - 1; q >= 0; q--) { const i = R.order[q]!; if (R.st[i]!.out || i === this.car) continue; const v = R.cars[i]!; c.beginPath(); c.arc(v.p.x * this.mt.k + this.mt.x, v.p.z * this.mt.k + this.mt.z, 8, 0, 7); c.fillStyle = q === 0 ? "#fcf551" : R.entrants[i]!.ai ? "#9aa0b4" : "#75e8f1"; c.fill(); } const v = R.cars[this.car]!; c.beginPath(); c.arc(v.p.x * this.mt.k + this.mt.x, v.p.z * this.mt.k + this.mt.z, 13, 0, 7); c.fillStyle = "#d35faa"; c.fill(); c.lineWidth = 4; c.strokeStyle = "#fff"; c.stroke();
   }
   /** Big word in the middle for a moment. */
@@ -55,11 +57,11 @@ export class Hud {
     if (e.type === "pass" && e.pos <= 3) this.shout(`P${e.pos}`, "best", 1.2);
     if (e.type === "limits") this.watch(e.n ? `Track limits. ${e.n % 4 === 0 ? "That is four." : `${e.n % 4} of 4.`}` : "Lap deleted. Track limits.", true, 3);
     if (e.type === "warning") this.watch(`${nm}. I saw that. One more and it costs you.`, true); if (e.type === "penalty") this.watch(`${nm}. ${e.sec} seconds for ${FAULT[e.why]}.`, true, 6); if (e.type === "dq") this.watch(`${nm}. You are removed from this session for ${FAULT[e.why]}.`, true, 9);
-    if (e.type === "finish") this.shout(`P${e.pos}`, e.pos <= 3 ? "best" : "", 4); if (e.type === "out") this.shout("Out", "bad", 4);
+    if (e.type === "finish") this.shout(`P${e.pos}`, e.pos <= 3 ? "best" : "", 4); if (e.type === "out") this.shout("Out", "bad", 4); if (e.type === "pit" && e.what === "box") this.fixing = fixTime(this.s.race.cars[this.car]!.dmg) > 0.3; if (e.type === "pit" && e.what === "go") this.shout("Go", "best", 0.8);
   }
   update(dt: number): void {
     const s = this.s, R = s.race, c = R.cars[this.car]!, st = R.st[this.car]!, S = save.settings, race = R.cfg.mode === "race", now = R.time, sp = R.sp[this.car]!;
-    const v = c.speed * (S.units === "kmh" ? 3.6 : 2.23694); text(this.speed, String(Math.round(v))); text(this.gear, c.spec.gears.length === 1 ? "D" : c.gear === 0 ? "R" : String(c.gear)); const rf = clamp01((c.rpm / c.spec.redline - 0.45) / 0.53), lit = Math.round(rf * 15); this.revs.forEach((r, i) => r.classList.toggle("on", i < lit)); this.gear.classList.toggle("shift", rf > 0.95 && c.spec.gears.length > 1);
+    const v = c.speed * (S.units === "kmh" ? 3.6 : 2.23694); text(this.speed, String(Math.round(v))); text(this.gear, this.s.race.st[this.car]!.pit.at === SERVICE ? "N" : c.gear < 0 ? "R" : c.spec.gears.length === 1 ? "D" : String(c.gear)); const rf = clamp01((c.rpm / c.spec.redline - 0.45) / 0.53), lit = Math.round(rf * 15); this.revs.forEach((r, i) => r.classList.toggle("on", i < lit)); this.gear.classList.toggle("shift", rf > 0.95 && c.spec.gears.length > 1);
     this.pedT.style.transform = `scaleY(${c.throttle.toFixed(2)})`; this.pedB.style.transform = `scaleY(${c.brake.toFixed(2)})`; this.spBar.style.transform = `scaleX(${clamp(sp.charge, 0, 1).toFixed(3)})`; this.sp.className = `h-special ${sp.active ? "active" : sp.ready ? "ready" : ""} ${sp.kind === "redline" && sp.charge > 0.98 ? "hot" : ""}`;
     if (this.tq > 0 && (this.tq -= dt) <= 0) this.flash.className = "h-flash"; if (this.sq > 0 && (this.sq -= dt) <= 0) this.steward.className = "h-steward"; if (this.rq > 0 && (this.rq -= dt) <= 0) this.radio.className = "h-radio";
     // Delta to the best lap, sampled every 10 m.
@@ -71,15 +73,29 @@ export class Hud {
       text(this.last, st.last ? `Last ${time(st.last)}` : ""); text(this.best, st.best < Infinity ? `Best ${time(st.best)}` : ""); text(this.spK, labelFor("boost", s.players.find((p) => p.car === this.car)!.slot.device)); text(this.spC, sp.kind === "push" ? `${sp.count} left` : sp.kind === "surge" ? `${sp.count} left · ${Math.round(sp.energy * 100)}%` : sp.kind === "redline" && sp.charge > 0.98 ? "too hot" : sp.active ? "on" : sp.ready ? "ready" : "");
       this.tyres.forEach((x, i) => { const T = c.temp[i]!; x.style.background = c.dmg.susp[i]! >= 1 ? "#0b0c12" : T < 70 ? "#75e8f1" : T < 112 ? "#5cc2b0" : T < 128 ? "#fcf551" : "#e5352b"; x.style.opacity = String(1 - c.wear[i]! * 0.5); }); const D = c.dmg; [D.front, D.rear, D.left, D.right].forEach((x, i) => { this.body[i]!.style.background = x < 0.06 ? "rgba(233,230,223,.28)" : x < 0.4 ? "#fcf551" : "#e5352b"; }); if (race) this.towerUpdate(); this.wrong.hidden = !(st.wrongT > 1.2);
     }
-    this.paintMap(); this.sides();
+    this.paintMap(); this.sides(); this.pitUpdate();
+  }
+  /** The stop: what is owed, what the crew knows, how far to the entry and the box, how long the work takes. */
+  private pitUpdate(): void {
+    const R = this.s.race, t = R.track, P = t.pit, c = R.cars[this.car]!, st = R.st[this.car]!, q = st.pit, m = (d: number) => `${Math.max(0, Math.round(d / 5) * 5)} m`; let cls = "", head = "", sub = "", bar = -1; const key = labelFor("pit", this.s.players.find((p) => p.car === this.car)!.slot.device), due = R.stops - q.stops;
+    this.owe.hidden = !R.stops || !!st.finished || st.out; text(this.oweT, due > 0 ? `${due === 1 ? "One stop" : `${due} stops`} to make` : "Stops done"); text(this.oweK, key); this.oweK.hidden = due <= 0 || q.want > 0 || q.at !== ROAD; this.owe.className = `h-owe ${due > 0 && !q.want && st.lap >= R.cfg.laps - 1 ? "now" : due > 0 ? "" : "done"}`;
+    if (P && !st.out && !st.finished && R.cfg.mode !== "quali") {
+      const u = pitU(t, c.loc.s), side = P.side > 0 ? "right" : "left", rubber = q.want ? TYRES[q.want - 1]!.name : "";
+      if (q.at === SERVICE) { cls = "work"; head = Math.max(0, q.t).toFixed(1); sub = [`${rubber} tyres`, this.fixing ? "repairs" : "", R.cfg.car === "volt" ? "charging" : ""].filter(Boolean).join(", "); bar = 1 - q.t / Math.max(0.1, q.total); }
+      else if (q.at === LANE_IN) { const d = boxU(P, this.car) - u; cls = "lane"; head = d < -4 ? "You passed your box" : d < 42 ? "Brake for your box" : "Pit limiter"; sub = d < -4 ? "Drive on and come round again" : `Your box in ${Math.max(0, Math.round(d))} m`; if (d >= -4) bar = clamp01(1 - d / 160); }
+      else if (q.at !== ROAD) { cls = "lane"; head = u < P.c ? "Pit limiter" : "Rejoining"; sub = u < P.c ? `Free in ${m(P.c - u)}` : `Track on your ${side === "left" ? "right" : "left"}`; }
+      else if (q.want && u > 0 && u < P.a) { cls = "lane"; head = `${Math.round(PIT_LIMIT * (save.settings.units === "mph" ? 2.23694 : 3.6))} at the line`; sub = `${m(P.a - u)} to go`; bar = clamp01(u / P.a); }
+      else if (q.want) { const d = u < 0 ? -u : t.length - u; cls = d < 420 ? "near" : "call"; head = d < 420 ? `Pit entry ${side}` : c.loc.s > P.s0 ? "Box next lap" : "Box this lap"; sub = d < 420 ? m(d) : `${rubber} tyres, about ${Math.round(R.pitLoss + fixTime(c.dmg))} s. ${R.cfg.wet ? `${key} cancels` : `${key} changes it`}`; if (d < 420) bar = 1 - d / 420; }
+    }
+    this.pit.className = `h-pit ${cls ? "on" : ""} ${cls}`; this.root.classList.toggle("pitting", !!cls); if (!cls) return; text(this.pitH, head); text(this.pitS, sub); this.pitB.parentElement!.style.visibility = bar < 0 ? "hidden" : ""; this.pitB.style.transform = `scaleX(${clamp01(bar).toFixed(3)})`;
   }
   private towerUpdate(): void {
     const R = this.s.race, me = R.st[this.car]!.pos - 1; R.order.forEach((car, p) => {
       const r = this.rows[p]; if (!r) return; const st = R.st[car]!, e = R.entrants[car]!; if (r.car !== car) { if (r.car >= 0) { r.li.classList.remove("moved"); void r.li.offsetWidth; r.li.classList.add("moved"); } r.car = car; text(r.n, abbr(e.name)); r.li.style.setProperty("--c", this.s.o.looks[car]?.b ?? "#fff"); }
-      text(r.p, String(p + 1)); const g = p === 0 ? "" : st.dq ? "DQ" : st.out ? "OUT" : R.phase === "run" && R.elapsed > 5 ? (R.gap(car, 1) > 90 ? "lap" : `+${R.gap(car, 1).toFixed(1)}`) : ""; text(r.g, st.penalty ? `${g} ⚑${st.penalty}` : g); r.li.className = `${car === this.car ? "me" : ""} ${st.out ? "out" : ""} ${!R.entrants[car]!.ai && car !== this.car ? "human" : ""} ${r.li.classList.contains("moved") ? "moved" : ""}`; r.li.hidden = R.order.length > 14 && p > 2 && Math.abs(p - me) > 4;
+      text(r.p, String(p + 1)); const g = p === 0 ? "" : st.dq ? "DQ" : st.out ? "OUT" : st.pit.at !== ROAD ? "PIT" : R.phase === "run" && R.elapsed > 5 ? (R.gap(car, 1) > 90 ? "lap" : `+${R.gap(car, 1).toFixed(1)}`) : ""; text(r.g, st.penalty ? `${g} ⚑${st.penalty}` : g); r.li.dataset.t = R.stops ? `${R.cars[car]!.tyre}${st.pit.stops < R.stops ? "o" : ""}` : ""; r.li.className = `${car === this.car ? "me" : ""} ${st.out ? "out" : ""} ${!R.entrants[car]!.ai && car !== this.car ? "human" : ""} ${r.li.classList.contains("moved") ? "moved" : ""}`; r.li.hidden = R.order.length > 14 && p > 2 && Math.abs(p - me) > 4;
     });
   }
   /** A bar at the edge of the screen when someone is alongside. */
-  private sides(): void { const R = this.s.race, c = R.cars[this.car]!; let l = 0, r = 0; R.cars.forEach((o, i) => { if (i === this.car || R.st[i]!.out) return; const g = loopDiff(o.loc.s, c.loc.s, R.track.length), d = o.loc.d - c.loc.d; if (Math.abs(g) < 6.5 && Math.abs(d) < 7) { const k = 1 - Math.abs(g) / 7; if (d < 0) l = Math.max(l, k); else r = Math.max(r, k); } }); this.near[0]!.style.opacity = l.toFixed(2); this.near[1]!.style.opacity = r.toFixed(2); }
+  private sides(): void { const R = this.s.race, c = R.cars[this.car]!; let l = 0, r = 0; const lane = R.st[this.car]!.pit.at === SERVICE; R.cars.forEach((o, i) => { if (lane || i === this.car || R.st[i]!.out) return; const g = loopDiff(o.loc.s, c.loc.s, R.track.length), d = o.loc.d - c.loc.d; if (Math.abs(g) < 6.5 && Math.abs(d) < 7) { const k = 1 - Math.abs(g) / 7; if (d < 0) l = Math.max(l, k); else r = Math.max(r, k); } }); this.near[0]!.style.opacity = l.toFixed(2); this.near[1]!.style.opacity = r.toFixed(2); }
 }
 export { abbr, mod };

@@ -1,6 +1,7 @@
 /** AI drivers. They use the same car, the same tyres and the same controls as the player: no hidden grip. */
-import { clamp, clamp01, lerp, loopDiff, mod, qRotate, rng, v3 } from "./math.ts";
+import { clamp, clamp01, lerp, loopDiff, mod, qRotate, rng, smooth, v3 } from "./math.ts";
 import type { Line } from "./line.ts";
+import { boxU, LEAVING, pathO, PIT_LIMIT, pitO, pitU, ROAD, SERVICE, TYRES, type PitLane, type PitStatus } from "./pit.ts";
 import { sample, type Track } from "./track.ts";
 import { noControls, type Controls, type Vehicle } from "./vehicle.ts";
 import type { Special, SpecialZones } from "./special.ts";
@@ -23,7 +24,36 @@ export const paceOf = (skill: number): number => 0.85 + 0.15 * skill;
 
 const F = v3(), U = v3();
 
-export interface AiView { track: Track; line: Line; cars: readonly Vehicle[]; sp: readonly Special[]; zones: SpecialZones; ghost: readonly boolean[]; time: number; lapsLeft: number; racing: boolean }
+export interface AiView { track: Track; line: Line; cars: readonly Vehicle[]; sp: readonly Special[]; zones: SpecialZones; ghost: readonly boolean[]; pit: readonly PitStatus[]; time: number; lapsLeft: number; racing: boolean }
+
+/** Rack position that takes the car through a point ahead, leaning on the tyres no further than their peak. Leaves the slide angle in `drift`. */
+let drift = 0;
+function aim(c: Vehicle, qx: number, qz: number, v: number): number {
+  const S = c.spec; qRotate(c.q, 0, 0, -1, F); qRotate(c.q, 0, 1, 0, U);
+  const dx = qx - c.p.x, dz = qz - c.p.z, dist = Math.hypot(dx, dz) || 1;
+  const fl = Math.hypot(F.x, F.z) || 1;
+  // Positive = target to the right.
+  const sin = (F.x * dz - F.z * dx) / (dist * fl), cos = (F.x * dx + F.z * dz) / (dist * fl);
+  const alpha = Math.atan2(sin, cos);
+  const beta = Math.atan2(c.vy, Math.max(v, 4)); drift = beta;
+  const yaw = -(c.w.x * U.x + c.w.y * U.y + c.w.z * U.z);
+  const wantYaw = (2 * v * Math.sin(clamp(alpha - beta, -1.2, 1.2))) / dist;
+  const front = Math.atan2(c.vy + yaw * S.a, Math.max(v, 4));
+  // Slip needed to make that yaw rate, plus damping.
+  const lat = wantYaw * v, slipNeed = clamp((lat / (S.muF * 9.81 * (1 + (0.6 * (S.clF + S.clR) * v * v) / (S.mass * 9.81)))) * S.peakA * 0.72, -S.peakA, S.peakA);
+  const kin = Math.atan(((S.a + S.b) * wantYaw) / Math.max(v, 4));
+  const rack = lerp(kin * 1.2, front + slipNeed + (wantYaw - yaw) * 0.07, clamp01((v - 6) / 10));
+  return clamp(clamp(rack, front - S.peakA * 1.15, front + S.peakA * 1.15) / S.steerMax, -1, 1);
+}
+/** World position of a lateral offset at s, without its height. */
+const spot = { x: 0, z: 0 };
+function spotAt(t: Track, s: number, d: number): typeof spot {
+  const u0 = mod(s, t.length) / t.ds, i0 = Math.floor(u0) % t.n, i1 = (i0 + 1) % t.n, f0 = u0 - Math.floor(u0);
+  spot.x = lerp(t.px[i0]!, t.px[i1]!, f0) - lerp(t.tz[i0]!, t.tz[i1]!, f0) * d; spot.z = lerp(t.pz[i0]!, t.pz[i1]!, f0) + lerp(t.tx[i0]!, t.tx[i1]!, f0) * d; return spot;
+}
+
+/** Corner speed the tyres are good for, against new hard ones. */
+const rubber = (c: Vehicle): number => (1 + (TYRES[c.tyre]!.grip - 1) * 0.5) * (1 - 0.085 * Math.max(c.wear[0]!, c.wear[1]!, c.wear[2]!, c.wear[3]!));
 
 export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Controls {
   const c = w.cars[me]!, t = w.track, L = w.line, S = c.spec, u = ai.out;
@@ -86,28 +116,12 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
   const look = 5 + v * 0.3;
   const qs = s + look, qd = sample(t, L.d, qs) + ai.off * (1 - 0.0);
   const hwq = sample(t, t.hw, qs) - half - 0.15;
-  const u0 = mod(qs, t.length) / t.ds, i0 = Math.floor(u0) % t.n, i1 = (i0 + 1) % t.n, f0 = u0 - Math.floor(u0);
-  const qdc = clamp(qd, -hwq, hwq);
-  const qx = lerp(t.px[i0]!, t.px[i1]!, f0) - lerp(t.tz[i0]!, t.tz[i1]!, f0) * qdc, qz = lerp(t.pz[i0]!, t.pz[i1]!, f0) + lerp(t.tx[i0]!, t.tx[i1]!, f0) * qdc;
-  qRotate(c.q, 0, 0, -1, F); qRotate(c.q, 0, 1, 0, U);
-  const dx = qx - c.p.x, dz = qz - c.p.z, dist = Math.hypot(dx, dz) || 1;
-  const fl = Math.hypot(F.x, F.z) || 1;
-  // Positive = target to the right.
-  const sin = (F.x * dz - F.z * dx) / (dist * fl), cos = (F.x * dx + F.z * dz) / (dist * fl);
-  const alpha = Math.atan2(sin, cos);
-  const beta = Math.atan2(c.vy, Math.max(v, 4));
-  const yaw = -(c.w.x * U.x + c.w.y * U.y + c.w.z * U.z);
-  const wantYaw = (2 * v * Math.sin(clamp(alpha - beta, -1.2, 1.2))) / dist;
-  const front = Math.atan2(c.vy + yaw * S.a, Math.max(v, 4));
-  // Slip needed to make that yaw rate, plus damping.
-  const lat = wantYaw * v, slipNeed = clamp((lat / (S.muF * 9.81 * (1 + (0.6 * (S.clF + S.clR) * v * v) / (S.mass * 9.81)))) * S.peakA * 0.72, -S.peakA, S.peakA);
-  const kin = Math.atan(((S.a + S.b) * wantYaw) / Math.max(v, 4));
-  let rack = lerp(kin * 1.2, front + slipNeed + (wantYaw - yaw) * 0.07, clamp01((v - 6) / 10));
-  rack = clamp(rack, front - S.peakA * 1.15, front + S.peakA * 1.15);
-  u.steer = clamp(rack / S.steerMax, -1, 1);
+  const q = spotAt(t, qs, clamp(qd, -hwq, hwq));
+  u.steer = aim(c, q.x, q.z, v);
+  const beta = drift;
 
   // --- Pedals. ---
-  const pace = (paceOf(ai.skill) + ai.mood) * (ai.slip > 0 ? 1.05 : 1) * (1 - 0.1 * c.wear[2]!) * (1 - 0.12 * c.dmg.front) * (1 - c.dirty * S.dirty * 0.25);
+  const pace = (paceOf(ai.skill) + ai.mood) * (ai.slip > 0 ? 1.05 : 1) * rubber(c) * (1 - 0.12 * c.dmg.front) * (1 - c.dirty * S.dirty * 0.25);
   const vs = sample(t, L.v, s + v * 0.1) * pace;
   let target = Math.min(vs, cap);
   const offRoad = Math.abs(d) > hw + 0.5;
@@ -144,4 +158,47 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
     }
   }
   return u;
+}
+
+/** Slowing down a pit-bound car counts on, m/s². */
+const easy = (c: Vehicle): number => Math.min(c.spec.muF, c.spec.muR) * 9.81 * 0.62 * c.grip;
+/** Is this car on its way into, through or out of the pits? */
+export function pitting(me: number, w: AiView): boolean {
+  const P = w.track.pit, q = w.pit[me]!; if (!P) return false; if (q.at !== ROAD) return true; if (!q.want) return false;
+  const c = w.cars[me]!, u = pitU(w.track, c.loc.s), v = Math.max(0, c.vx), o = pitO(w.track, c.loc.i, c.loc.d);
+  return u < 0 ? u > -Math.max(170, (v * v - PIT_LIMIT ** 2) / (2 * easy(c)) + 40 - P.a) : u < P.w0 ? o > -6 : u < P.a + 30 && o > P.wall;
+}
+/** Way through the lane for one car: past the boxes, or into its own and out again. */
+const wayO = (P: PitLane, u: number, box: number, stop: boolean, away: boolean): number => { const o = pathO(P, u); return u <= box ? (stop ? lerp(o, P.box, smooth(box - 25, box - 9, u)) : o) : stop || away ? lerp(P.box, o, smooth(box + 6, box + 20, u)) : o; };
+/**
+ * Drives a car from the approach to the pits until it is back on the road: for the AI, and for players who
+ * leave the pit lane to the car. Looks only at the state of the race, so client and server agree on it.
+ */
+export function drivePit(me: number, w: AiView, u: Controls): Controls {
+  const c = w.cars[me]!, t = w.track, P = t.pit!, q = w.pit[me]!, S = c.spec, s = c.loc.s, d = c.loc.d, v = Math.max(0, c.vx), at = pitU(t, s), o = pitO(t, c.loc.i, d), box = boxU(P, me);
+  const stop = q.want > 0 && q.at < SERVICE && at < box + 4, away = q.at >= SERVICE; let cap = Infinity, lo = -Infinity, hi = Infinity;
+  // Others: in the lane keep a gap to the car ahead; on the road leave room beside, brake for a bumper.
+  for (let j = 0; j < w.cars.length; j++) {
+    if (j === me) continue; const e = w.cars[j]!, gap = loopDiff(e.loc.s, s, t.length), len = S.hz + e.spec.hz; if (gap < -9 || gap > 90) continue; const ev = e.v.x * e.loc.tx + e.v.z * e.loc.tz;
+    if (w.pit[j]!.at !== ROAD && q.at !== ROAD) { if (w.pit[j]!.at !== SERVICE && gap > 0 && at > P.a - 60 && at < P.c && Math.abs(pitO(t, e.loc.i, e.loc.d) - P.lane) < 2.4 && Math.abs(o - P.lane) < 3) cap = Math.min(cap, Math.max(0, ev + (gap - len - 3) * 0.9)); continue; }
+    if (w.ghost[j] || w.ghost[me] || Math.abs(e.p.y - c.p.y) > 3) continue; const need = S.hx + e.spec.hx + 0.35, od = e.loc.d;
+    if (Math.abs(gap) < len + 1.2 + Math.max(0, v - ev) * 0.25 && (Math.abs(od - d) > 0.9 || Math.abs(gap) < len * 0.7)) { if (od > d) hi = Math.min(hi, od - need); else lo = Math.max(lo, od + need); }
+    if (gap > 0 && Math.abs(od - d) < need - 0.25) { const free = gap - len - 1 - v * 0.02; cap = Math.min(cap, free > 0 ? Math.sqrt(Math.max(0, ev) ** 2 + 14 * free) : Math.max(0, ev + free * 2.5 - 0.5)); }
+  }
+  // The way: over to the edge of the road, through the lane, back out.
+  const way = (x: number): number => { const a = pitU(t, x), edge = P.side * (sample(t, t.hw, x) + (a < 0 ? -1.7 : wayO(P, a, box, stop, away))); return a < 0 ? lerp(sample(t, w.line.d, x), edge, smooth(-170, -25, a)) : edge; };
+  const look = 4 + v * 0.32, m = look * clamp(4.6 / Math.max(v, 1), 0.06, 0.6), g = way(s + look); let to = d + clamp(g - d, -m, m); if (lo <= hi) to = clamp(to, lo, hi);
+  const h = spotAt(t, s + look, to); u.steer = aim(c, h.x, h.z, v);
+  // Speed: what the way allows further on, the limit line, the box.
+  let target = Math.min(cap, sample(t, w.line.v, s) * 0.99); const dec = easy(c), mu = Math.min(S.muF, S.muR) * 0.86 * c.grip;
+  for (let x = 0; x < 130; x += 13) { const y = s + x, a = pitU(t, y), i = Math.floor(mod(y, t.length) / t.ds) % t.n, k = t.k[i]!, D = way(y), over = Math.max(0, Math.abs(D) - t.hw[i]!), kk = k / Math.max(0.2, 1 + k * D); if (Math.abs(kk) < 1e-3) continue; const b = t.bank[i]! * Math.sign(k) * Math.exp(-over / 5), g1 = mu * (over > 0 ? 0.93 : 1), lim = (9.81 * (g1 + b)) / (Math.abs(kk) * Math.max(0.2, 1 - g1 * b)); void a; target = Math.min(target, Math.sqrt(lim + 2 * dec * 0.8 * x)); }
+  if (at < P.a) target = Math.min(target, Math.sqrt(PIT_LIMIT ** 2 + 2 * dec * Math.max(0, P.a - 5 - at)) - 0.4); else if (at < P.c + 1) target = Math.min(target, PIT_LIMIT - 0.3);
+  let hold = 0; const left = box - at, bite = S.brake / (S.rf * S.mass);
+  if (at < P.a && v > PIT_LIMIT) { const need = (v * v - PIT_LIMIT ** 2) / (2 * Math.max(1, P.a - 6 - at)); if (need > dec * 0.85) hold = clamp01(need / bite); }
+  if (stop) { target = Math.min(target, Math.sqrt(2 * 4.2 * Math.max(0, left)) + 0.15); if (left < 0.25) hold = 1; else if (left < 60) hold = Math.max(hold, clamp01(((v * v) / (2 * Math.max(0.2, left)) - 2.6) / bite)); }
+  // Released: wait for a gap in the lane, not for ever.
+  if (q.at === LEAVING && left > -1.5 && v < 1 && q.t < 2.6) for (let j = 0; j < w.cars.length; j++) { const e = w.cars[j]!, p = w.pit[j]!; if (j === me || p.at === ROAD || p.at === SERVICE || e.vx < 3) continue; const gap = loopDiff(e.loc.s, s, t.length); if (gap > -26 && gap < 8 && Math.abs(pitO(t, e.loc.i, e.loc.d) - P.lane) < 2.4) hold = 1; }
+  const err = target - v; u.throttle = 0; u.brake = 0; if (hold > 0.02) u.brake = hold; else if (err < -0.4) u.brake = clamp01(-err * 0.3); else u.throttle = clamp01((v < PIT_LIMIT + 2 ? 0.22 : 0.35) + err * (v < PIT_LIMIT + 2 ? 0.3 : 0.6));
+  if (Math.abs(drift) > 0.14 && v > 8) u.throttle *= 0.4;
+  u.boost = u.up = u.down = false; u.hand = 0; return u;
 }

@@ -1,11 +1,12 @@
 /** Where scenery may stand. Free of the browser, so the tests can check every circuit. */
+import { GARAGE, pitU } from "../../sim/pit.ts";
 import { at, type Track } from "../../sim/track.ts";
 
-/** Tells whether a spot is outside every barrier of the lap by at least `room` metres, also where the lap folds back on itself. */
+/** Tells whether a spot is outside every barrier of the lap, and off the garages, by at least `room` metres, also where the lap folds back on itself. */
 export function clearance(t: Track): (x: number, z: number, room: number) => boolean {
-  const step = Math.max(1, Math.round(4 / t.ds)), xs: number[] = [], zs: number[] = [], ws: number[] = [];
-  for (let i = 0; i < t.n; i += step) { let w = 0; for (let k = 0; k <= step; k++) { const j = (i + k) % t.n; w = Math.max(w, t.wallL[j]!, t.wallR[j]!); } xs.push(t.px[i]!); zs.push(t.pz[i]!); ws.push(w); }
-  return (x, z, room) => { for (let i = 0; i < xs.length; i++) { const dx = x - xs[i]!, dz = z - zs[i]!, r = ws[i]! + room; if (dx * dx + dz * dz < r * r) return false; } return true; };
+  const step = Math.max(1, Math.round(4 / t.ds)), at: { x: number; z: number; tx: number; tz: number; l: number; r: number }[] = [], P = t.pit;
+  for (let i = 0; i < t.n; i += step) { let l = 0, r = 0; for (let k = 0; k <= step; k++) { const j = (i + k) % t.n; l = Math.max(l, t.wallL[j]!); r = Math.max(r, t.wallR[j]!); } if (P) { const u = pitU(t, i * t.ds); if (u > P.a - 14 && u < P.c + 20) { const back = t.hw[i]! + P.front + GARAGE + 1.5; if (P.side > 0) r = Math.max(r, back); else l = Math.max(l, back); } } at.push({ x: t.px[i]!, z: t.pz[i]!, tx: t.tx[i]!, tz: t.tz[i]!, l, r }); }
+  return (x, z, room) => { for (const q of at) { const dx = x - q.x, dz = z - q.z, r = (dz * q.tx - dx * q.tz > 0 ? q.r : q.l) + room; if (dx * dx + dz * dz < r * r) return false; } return true; };
 }
 export interface Tree { x: number; z: number; /** Width of the crown and height, m. */ w: number; h: number; /** 0 broadleaf, 1 conifer, 2 bush. */ kind: number; turn: number; tone: number }
 const WANT: Record<string, number> = { forest: 2600, plain: 700, coast: 340 };

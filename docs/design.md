@@ -8,7 +8,13 @@ An experience more than an arcade game. The league lives inside a simulation, an
 
 ## The night
 
-Bed, feed, advert, lottery, app, light. The world comes apart into colour, a beam draws the car as a hologram, and the car drives itself in while Tilda explains the target. After each session you are back in your room, at the laptop. The window, the clock and the shelf change as you progress.
+- **The feed.** A phone in the dark, full of people whose summer is going better than yours. Real photographs, small jokes, one advert for office work. The clock shows the real time if it is night where you are. Notifications drop in: an application deadline, Mum, the battery. The last post is from Wren Halloway, who got seat 20 and later races against you.
+- **The advert.** Eight seconds of film, "shown to 1 person". 21 seats, 20 are taken, one is empty. The big button enters the draw.
+- **The draw.** Twenty names take their seats. A counter falls from four million entries to one while strangers flicker through seat 21. Then your name lands there.
+- **The ticket.** "You won a seat", with your face, your number and your first race: tonight.
+- **The light.** The world comes apart into colour, a beam draws the car as a hologram, and the car drives itself in while Tilda explains the target.
+
+After each session you are back in your room, at the laptop. The window, the clock and the shelf change as you progress.
 
 ## The career
 
@@ -26,6 +32,19 @@ Bed, feed, advert, lottery, app, light. The world comes apart into colour, a bea
 - Fourth or worse: a new league in the same series, with the same car.
 - Rivals gain skill with every stage. They never get more grip or power than you.
 - Two rivals, Wren Halloway and Casimir Dunlevy, climb with you.
+
+## Pit stops
+
+Almost every circuit has a pit lane beside the start line, with one box per driver. Only the Dustvale bowl is too short for one.
+
+- The calendar says how many stops a race asks for: none in Stock and Cup, one on most nights from GT upwards. Leaving it out costs 40 seconds.
+- You call the stop yourself and choose hard or soft tyres, or cancel it. Soft tyres grip three per cent better and last less than half as long. In the rain there are only wet tyres.
+- Tell the crew before you turn in. Nobody told them? Two seconds.
+- 80 km/h in the lane. The limiter holds it once you are inside, but braking for the line is your job. Arriving too fast costs five seconds.
+- The crew changes four wheels and repairs what is broken. The more you bent, the longer you stand. A Volt also gets some charge.
+- "The car drives itself in the pit lane" in the driving help takes over from the entry to the box and back out. It is on for new drivers.
+- The crew waits as figures of light. When the car stops, they turn solid in your colours, the old wheels dissolve and new ones take shape. When it leaves, they are gone.
+- Rivals plan their own stops and come in early when their car is badly bent.
 
 ## The look
 

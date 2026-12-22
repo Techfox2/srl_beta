@@ -17,14 +17,14 @@ interface Client { wire: Wire; id: string; name: string; num: number; paint: Pai
 interface Lobby { code: string; kind: LobbyState["kind"]; settings: LobbySettings; members: Client[]; host: string; room: Room | null; round: number; log: LobbyState["log"]; points: Map<string, { name: string; points: number }> }
 const HEX = /^#[0-9a-f]{6}$/i, PAINT: Paint = { a: "#101219", b: "#75e8f1", c: "#d35faa", pattern: 2, helmet: "#fcf551", helmet2: "#d35faa" };
 export const cleanName = (s: unknown): string => (typeof s === "string" ? s : "").normalize("NFKC").replace(/[^\p{L}\p{N} ._'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 20);
-const cleanPaint = (p: unknown): Paint => { const q = (p ?? {}) as Partial<Paint>, h = (v: unknown, d: string) => (typeof v === "string" && HEX.test(v) ? v : d); return { a: h(q.a, PAINT.a), b: h(q.b, PAINT.b), c: h(q.c, PAINT.c), pattern: clamp(Math.floor(Number(q.pattern)) || 0, 0, 7), helmet: h(q.helmet, PAINT.helmet), helmet2: h(q.helmet2, PAINT.helmet2) }; };
+const cleanPaint = (p: unknown): Paint => { const q = (p ?? {}) as Partial<Paint>, h = (v: unknown, d: string) => (typeof v === "string" && HEX.test(v) ? v : d); return { a: h(q.a, PAINT.a), b: h(q.b, PAINT.b), c: h(q.c, PAINT.c), pattern: clamp(Math.floor(Number(q.pattern)) || 0, 0, 7), helmet: h(q.helmet, PAINT.helmet), helmet2: h(q.helmet2, PAINT.helmet2), finish: clamp(Math.floor(Number(q.finish)) || 0, 0, 2), design: clamp(Math.floor(Number(q.design)) || 0, 0, 7), visor: clamp(Math.floor(Number(q.visor)) || 0, 0, 4) }; };
 const n01 = (v: unknown, d: number): number => (Number.isFinite(Number(v)) ? clamp(Number(v), 0, 1) : d);
-const cleanAssists = (a: unknown): Assists => { const q = (a ?? {}) as Partial<Assists>; return { abs: n01(q.abs, 1), tc: n01(q.tc, 1), stability: n01(q.stability, 0.6), auto: q.auto !== false }; };
+const cleanAssists = (a: unknown): Assists => { const q = (a ?? {}) as Partial<Assists>; return { abs: n01(q.abs, 1), tc: n01(q.tc, 1), stability: n01(q.stability, 0.6), auto: q.auto !== false, pit: q.pit !== false }; };
 /** Fixed for event races, so nobody wins on settings. */
-const EVENT_ASSISTS: Assists = { abs: 1, tc: 0.5, stability: 0, auto: true };
+const EVENT_ASSISTS: Assists = { abs: 1, tc: 0.5, stability: 0, auto: true, pit: false };
 export function cleanSettings(x: unknown): LobbySettings {
   const s = (x ?? {}) as Partial<LobbySettings>, i = (v: unknown, a: number, b: number, d: number) => (Number.isFinite(Number(v)) ? clamp(Math.round(Number(v)), a, b) : d); let track: LobbySettings["track"]; if (typeof s.track === "string") { if (!BUILT_IN.some((t) => t.id === s.track)) throw new Error("That circuit does not exist here."); track = s.track; } else track = cleanTrack(s.track); const event = !!s.event;
-  return { track, car: CARS[s.car ?? ""] ? s.car! : "gt", laps: i(s.laps, 1, 60, 5), wet: !!s.wet, bots: event ? 0 : i(s.bots, 0, 20, 5), botSkill: n01(s.botSkill, 0.5), damage: event ? 1 : n01(s.damage, 1), contact: event || s.contact !== false, event, rounds: event ? i(s.rounds, 1, 12, 3) : 1, minTier: event ? i(s.minTier, 0, 5, 0) : 0 };
+  return { track, car: CARS[s.car ?? ""] ? s.car! : "gt", laps: i(s.laps, 1, 60, 5), wet: !!s.wet, bots: event ? 0 : i(s.bots, 0, 20, 5), botSkill: n01(s.botSkill, 0.5), damage: event ? 1 : n01(s.damage, 1), contact: event || s.contact !== false, stops: i(s.stops, 0, 3, 0), event, rounds: event ? i(s.rounds, 1, 12, 3) : 1, minTier: event ? i(s.minTier, 0, 5, 0) : 0 };
 }
 const MAX_CARS = 21, PUBLIC = 12;
 export class Hub {
@@ -95,7 +95,7 @@ export class Hub {
     }
   }
   private launch(pack: Client[], car: string, ranked: boolean): void {
-    const st = STAGES.find((s) => s.rounds.some((r) => r.car === car))!, rounds = st.rounds.filter((r) => r.car === car), r = rounds[Math.floor(Math.random() * rounds.length)]!; const settings: LobbySettings = { track: r.track, car, laps: r.laps, wet: !!r.wet, bots: ranked ? 0 : Math.max(0, 10 - pack.length), botSkill: 0.5, damage: 1, contact: true, event: false, rounds: 1, minTier: 0 };
+    const st = STAGES.find((s) => s.rounds.some((r) => r.car === car))!, rounds = st.rounds.filter((r) => r.car === car), r = rounds[Math.floor(Math.random() * rounds.length)]!; const settings: LobbySettings = { track: r.track, car, laps: r.laps, wet: !!r.wet, bots: ranked ? 0 : Math.max(0, 10 - pack.length), botSkill: 0.5, damage: 1, contact: true, stops: r.stops ?? 0, event: false, rounds: 1, minTier: 0 };
     const l: Lobby = { code: this.code(), kind: ranked ? "ranked" : "public", settings, members: [], host: "", room: null, round: 0, log: [], points: new Map() }; this.lobbies.set(l.code, l); for (const c of pack) { c.queue = null; c.lobby = l; c.ready = true; c.spectator = false; l.members.push(c); } this.tell(l); this.begin(l);
   }
 
@@ -106,7 +106,7 @@ export class Hub {
     // Clean drivers start in front. In an event's later rounds the standings decide.
     const safety = (c: Client) => c.user?.safety ?? c.guestSafety; if (l.kind !== "private") on.sort((a, b) => safety(b) - safety(a)); else if (l.round > 0) on.sort((a, b) => (l.points.get(b.id)?.points ?? 0) - (l.points.get(a.id)?.points ?? 0)); else on.sort(() => Math.random() - 0.5);
     const stage = Math.max(0, STAGES.findIndex((q) => q.rounds.some((r) => r.car === s.car))), shift = clamp(0.1 + s.botSkill * 0.9, 0, 1) - STAGES[stage]!.skill, bots: Entrant[] = leagueField(Math.floor(Math.random() * 1e9), stage, 1, 1, { name: "x", num: 0 }, 0.5).slice(1, 1 + Math.min(s.bots, MAX_CARS - on.length)).map((e, i) => ({ ...e, id: `b${i}`, ai: { ...e.ai!, skill: clamp(e.ai!.skill + shift, 0.03, 1) } }));
-    l.round++; const room = new Room({ kind: l.kind, track: s.track, car: s.car, laps: s.laps, wet: s.wet, damage: s.damage, contact: s.contact, seats: on.map((c) => this.seat(c)), bots, watchers: l.members.filter((x) => !on.includes(x)).map((c) => this.seat(c)), round: l.round, rounds: s.rounds, done: (o) => this.settle(l, room, o) }); l.room = room; for (const c of l.members) c.room = room; this.rooms.add(room); this.tell(l);
+    l.round++; const room = new Room({ kind: l.kind, track: s.track, car: s.car, laps: s.laps, wet: s.wet, damage: s.damage, contact: s.contact, stops: s.stops, seats: on.map((c) => this.seat(c)), bots, watchers: l.members.filter((x) => !on.includes(x)).map((c) => this.seat(c)), round: l.round, rounds: s.rounds, done: (o) => this.settle(l, room, o) }); l.room = room; for (const c of l.members) c.room = room; this.rooms.add(room); this.tell(l);
   }
   /** After the flag: ratings, safety, experience, strikes. */
   private settle(l: Lobby, room: Room, o: Outcome): void {

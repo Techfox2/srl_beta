@@ -10,7 +10,7 @@ export type Device = "keys" | "keysL" | "keysR" | "wheel" | `pad${number}`;
 export type Nav = "up" | "down" | "left" | "right" | "ok" | "back" | "menu" | "alt" | "prev" | "next";
 const WHEEL = /wheel|g25|g27|g29|g920|g923|pro racing|driving force|t150|t248|t300|t500|tmx|t-gt|ts-pc|ts-xw|thrustmaster|fanatec|csl|clubsport|podium|moza|simagic|simucube|cammus|asetek|pedal|heusinkveld/i;
 /** Standard gamepad buttons. */
-const PAD: Partial<Record<Action, number[]>> = { hand: [1], boost: [0], up: [5, 2], down: [4], look: [11], camera: [3], rescue: [8], pause: [9] };
+const PAD: Partial<Record<Action, number[]>> = { hand: [1], boost: [0], up: [5, 2], down: [4], look: [11], camera: [3], rescue: [8], pause: [9], pit: [12] };
 
 const down = new Set<string>(); const hits = new Set<string>();
 let listening: ((code: string) => void) | null = null;
@@ -67,7 +67,7 @@ export function devices(): { id: Device; name: string }[] {
 export const bestDevice = (): Device => { const d = devices(), w = d.find((x) => x.id === "wheel"); if (w) return "wheel"; if (lastDevice === "pad") return d.find((x) => x.id.startsWith("pad"))?.id ?? "keys"; return "keys"; };
 
 export class Slot {
-  device: Device; private steer = 0; private thr = 0; private brk = 0; private prev = new Set<Action>(); private now = new Set<Action>(); rumbleAt = 0;
+  device: Device; private steer = 0; private thr = 0; private brk = 0; private prev = new Set<Action>(); private now = new Set<Action>(); rumbleAt = 0; /** What the crew has been told: 0 nothing, otherwise tyre + 1. */ order = 0;
   constructor(device: Device) { this.device = device; }
   private keys(): Keys { return this.device === "keysL" ? KEYS_L : this.device === "keysR" ? KEYS_R : save.settings.keys; }
   private pad(): Gamepad | undefined { return this.device.startsWith("pad") ? pads().find((g) => g.index === Number(this.device.slice(3))) : undefined; }
@@ -85,7 +85,7 @@ export class Slot {
   held(a: Action): boolean { return this.now.has(a); }
   /** Call once per frame. Turns device state into car controls. */
   read(v: Vehicle, dt: number, out: Controls): void {
-    this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause"] as const) if (this.raw(a) > 0.5) this.now.add(a);
+    this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause", "pit"] as const) if (this.raw(a) > 0.5) this.now.add(a);
     const S = save.settings, dir = this.raw("steerR") - this.raw("steerL"), t = this.raw("throttle"), b = this.raw("brake");
     if (this.device === "wheel") { out.steer = clamp(dir * (S.wheelRange / 540) ** -1 * 1, -1, 1); this.thr = t; this.brk = b; }
     else if (this.device.startsWith("keys")) {
@@ -93,7 +93,7 @@ export class Slot {
       const quick = 5.2 - 2.4 * clamp01(v.speed / 75), same = dir === 0 || Math.sign(dir) === Math.sign(this.steer) || this.steer === 0; this.steer = approach(this.steer, dir, dt * (dir === 0 ? 7 : same ? quick : 11));
       this.thr = approach(this.thr, t, dt * (t > this.thr ? 7 : 14)); this.brk = approach(this.brk, b, dt * (b > this.brk ? 6 : 16)); out.steer = assistedRack(v, this.steer, Math.max(0.6, S.help));
     } else { this.steer += (dir - this.steer) * Math.min(1, dt * 16); this.thr = t; this.brk = b; out.steer = assistedRack(v, this.steer, S.help); }
-    out.throttle = this.thr; out.brake = this.brk; out.hand = this.raw("hand"); out.boost = this.now.has("boost"); out.up = this.now.has("up"); out.down = this.now.has("down");
+    out.throttle = this.thr; out.brake = this.brk; out.hand = this.raw("hand"); out.boost = this.now.has("boost"); out.up = this.now.has("up"); out.down = this.now.has("down"); out.pit = this.order;
     if (this.device.startsWith("pad") && (t > 0.3 || Math.abs(dir) > 0.3)) lastDevice = "pad";
   }
   /** Feel: the pad's two motors, or the wheel's force feedback. */
@@ -137,6 +137,6 @@ class ForceFeedback {
 export const ffb = new ForceFeedback();
 const NAMES: Record<string, string> = { Space: "Space", ShiftLeft: "Left Shift", ShiftRight: "Right Shift", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Escape: "Esc", Enter: "Enter", Period: ".", Comma: ",", Slash: "/", Backspace: "Backspace", ControlLeft: "Left Ctrl" };
 export const keyName = (c: string): string => NAMES[c] ?? c.replace(/^Key|^Digit/, "");
-const PADNAME: Partial<Record<Action, string>> = { hand: "B", boost: "A", up: "RB", down: "LB", camera: "Y", rescue: "View", pause: "Menu", throttle: "RT", brake: "LT", steerL: "Left stick", steerR: "Left stick", look: "R3" };
+const PADNAME: Partial<Record<Action, string>> = { hand: "B", boost: "A", up: "RB", down: "LB", camera: "Y", rescue: "View", pause: "Menu", throttle: "RT", brake: "LT", steerL: "Left stick", steerR: "Left stick", look: "R3", pit: "D-pad ↑" };
 /** The label to show for an action on the device in hand. */
 export const labelFor = (a: Action, d: Device): string => (d.startsWith("pad") ? (PADNAME[a] ?? "?") : d === "wheel" ? "wheel button" : keyName((d === "keysL" ? KEYS_L : d === "keysR" ? KEYS_R : save.settings.keys)[a][0] ?? "?"));

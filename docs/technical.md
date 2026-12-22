@@ -38,6 +38,12 @@ People are built once, in Python, and stored as small files in `src/client/asset
 - `gfx/portrait.ts` photographs the same model for the account box, the league app and the face picker.
 - `tools/people/all.sh` rebuilds everything. `/dev.html?person=1` shows a driver on their own (options in `src/client/devperson.ts`).
 
+## The feed (`src/client/game/feed.ts`)
+
+- The photos are real, with a free licence, and named in `CREDITS.md` and in the game (Settings, Credits). `tests/credits.test.ts` fails if a picture has no entry.
+- The advert is a film of the game's own cars and helmet, ray-traced with Blender: `tools/feed/advert.py`, cut to the speaker's words by `tools/feed/all.sh`. If a browser won't play it, the last picture stays.
+- Wren's laptop comes from `tools/feed/laptop.py`.
+
 ## Crashes
 
 Cars collide as oriented boxes with real impulses. Each hit then does three things: it bends the body mesh around the contact point, it damages the parts behind it (suspension, wings, engine), and it can tear wheels and wings off. Damage changes how the car drives.
@@ -45,6 +51,17 @@ Cars collide as oriented boxes with real impulses. Each hit then does three thin
 ## The Steward's rules (`src/sim/race.ts`)
 
 Every touch between cars gets a share of blame from positions and speeds. Blame adds up and fades with clean distance: warning, 5 seconds, 10 seconds, disqualification. Repeated deliberate hits go straight there.
+
+## Pit lane (`src/sim/pit.ts`)
+
+The lane is worked out from the shape of a circuit, so home-made tracks get one too. `findPit` looks for a straight at the start line with room beside it and otherwise says why there is none. A track can ask for a side, or for no pits (`TrackSpec.pit`).
+
+- Positions in the lane are `u` (metres since it left the road) and `o` (metres from the edge of the road). `pathO` gives the way through.
+- `race.ts` moves each car through four states: road, lane, service, leaving. Cars in the lane pass through each other, except for keeping their distance.
+- An order is part of the controls (two bits), so online the server hears it like any other input. State, work left, tyres and stops made are in every snapshot.
+- `drivePit` in `ai.ts` drives the lane for the AI and for players who want that. It only looks at the state of the race, so client and server agree.
+- With stops to make, tyres wear faster, scaled to the length of the race. A hard set is about 40 per cent gone when it is due.
+- `gfx/pits.ts` builds garages, wall, signs and paint. `gfx/crew.ts` draws the crew.
 
 ## Online play
 
@@ -61,6 +78,6 @@ Every touch between cars gets a share of blame from positions and speeds. Blame 
 
 Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`.
 
-`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus driver first race builder split ending wet online smoke`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
+`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus driver first race pit builder split ending wet online smoke`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 
 `cssMinify` is off on purpose: the minifier writes `font-stretch` percentages into `font`, and browsers then drop the whole rule.

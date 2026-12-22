@@ -45,6 +45,11 @@ vec3 mark(vec3 c, float id, vec2 uv, float px, bool ring){ float d=ink(id,uv,px)
 /** Light that seeps through skin: a soft red edge where the main lamp fades. */
 const SEEP = /* glsl */ `{ vec3 kl=normalize((viewMatrix*vec4(uKey,0.)).xyz); float nl=dot(normal,kl); float wr=max(0.,(nl+.5)/1.5); outgoingLight+=diffuseColor.rgb*vec3(1.,.30,.17)*max(0.,wr*wr-max(nl,0.))*uKeyI*mix(.2,.7,clamp(vAo,0.,1.)); }`;
 
+/** A figure made of light: uShow 0 nothing, 1 outlines, 2 solid. HP is the point on the standing body. */
+const HOLO = (at: string): string => /* glsl */ `
+if(uShow<1.999){ vec3 hp=${at}; float grow=clamp(uShow,0.,1.), solid=clamp(uShow-1.,0.,1.), cut=mix(-.2,2.2,solid)-hp.y+(h31(floor(hp*60.))-.5)*.16;
+  if(cut>0.){ float seam=smoothstep(.2,0.,cut); gl_FragColor.rgb+=vec3(.16,.72,1.)*seam*seam*2.6; }
+  else { vec3 fq=vec3(13.), fw=fwidth(hp)*fq+1e-4, gp=smoothstep(fw*1.3,fw*.2,abs(fract(hp*fq-.5)-.5))*clamp(.25/fw,0.,1.); float rim=pow(1.-abs(dot(normalize(vViewPosition),normalize(normal))),2.), on=max(gp.x,max(gp.y,gp.z))*.5+rim*.8; if(h31(floor(hp*20.)+floor(uClock*7.))>grow*1.25) on*=.1; if(on<.1) discard; gl_FragColor.rgb=vec3(.12,.60,1.)*on*(.35+.9*grow); } }`;
 /** What a visor's coating throws back: smoke, blue, gold, ruby, green. */
 const VISOR: P3[] = [[0.05, 0.055, 0.065], [0.05, 0.16, 0.42], [0.50, 0.27, 0.05], [0.42, 0.05, 0.07], [0.05, 0.34, 0.16]];
 let blank: THREE.Texture | null = null;
@@ -56,7 +61,7 @@ function nameTexture(name: string): THREE.Texture {
   x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(s, 384, 52); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; if (names.size > 24) { const k = names.keys().next().value!; names.get(k)!.dispose(); names.delete(k); } names.set(s, t); return t;
 }
 function lookUniforms(l: Look, name: string): Uniforms {
-  const U: Uniforms = { uDecal: { value: decalAtlas().tex }, uName: { value: noName() }, uNamed: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uH: { value: new THREE.Color() }, uH2: { value: new THREE.Color() }, uPat: { value: 0 }, uNum: { value: 0 }, uBrand: { value: 0 }, uDesign: { value: 0 }, uFinish: { value: 0 }, uLit: { value: 1 }, uInside: { value: 0 }, uVisor: { value: new THREE.Vector3(0.16, 0.10, 0.30) } }; dress(U, l, name); return U;
+  const U: Uniforms = { uDecal: { value: decalAtlas().tex }, uName: { value: noName() }, uNamed: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uH: { value: new THREE.Color() }, uH2: { value: new THREE.Color() }, uPat: { value: 0 }, uNum: { value: 0 }, uBrand: { value: 0 }, uDesign: { value: 0 }, uFinish: { value: 0 }, uLit: { value: 1 }, uShow: { value: 2 }, uClock: { value: 0 }, uInside: { value: 0 }, uVisor: { value: new THREE.Vector3(0.16, 0.10, 0.30) } }; dress(U, l, name); return U;
 }
 export function dress(U: Uniforms, l: Look, name: string): void {
   (U.uA!.value as THREE.Color).set(l.a); (U.uB!.value as THREE.Color).set(l.b); (U.uC!.value as THREE.Color).set(l.c); (U.uH!.value as THREE.Color).set(l.helmet); (U.uH2!.value as THREE.Color).set(l.helmet2); (U.uVisor!.value as THREE.Vector3).fromArray(VISOR[l.visor ?? l.num % 5] ?? VISOR[0]!); U.uPat!.value = l.pattern; U.uNum!.value = numberCell(l.num); U.uBrand!.value = (l.num * 7) % 16; U.uDesign!.value = l.design ?? 1 + (l.num % 7); U.uFinish!.value = l.finish; U.uNamed!.value = name.trim() ? 1 : 0; U.uName!.value = name.trim() ? nameTexture(name) : noName();
@@ -70,7 +75,7 @@ function suitMaterial(U: Uniforms): THREE.MeshPhysicalMaterial {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aRest; attribute vec2 aKind; varying vec3 vR; varying float vKind; varying float vAo;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvR=aRest; vKind=aKind.x; vAo=aKind.y/63.;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", /* glsl */ `#include <common>
-varying vec3 vR; varying float vKind; varying float vAo; uniform vec3 uJ[8]; uniform float uLit,uInside;
+varying vec3 vR; varying float vKind; varying float vAo; uniform vec3 uJ[8]; uniform float uLit,uInside,uShow,uClock;
 ${NOISE}
 ${INK}
 float gRound;
@@ -116,8 +121,8 @@ diffuseColor.rgb=col;`)
       .replace("#include <normal_fragment_maps>", /* glsl */ `#include <normal_fragment_maps>
 if(kind<2||kind==5||kind==7){ float fz=length(vViewPosition), k=(1.-smoothstep(1.,6.,fz)); vec3 np=vR*vec3(38.,30.,38.); float e=n31(np)*.6+n31(np*2.7)*.4+n31(vR*420.)*.10*(1.-smoothstep(.6,2.2,fz)); vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition); vec3 r1=cross(dy,normal),r2=cross(normal,dx); float det=dot(dx,r1); vec3 g=sign(det)*(dFdx(e)*r1+dFdy(e)*r2)*.0042*k; vec3 qn=abs(det)*normal+g; if(dot(qn,qn)>1e-24) normal=normalize(qn); }`)
       .replace("#include <aomap_fragment>", "{ float sh=clamp(vAo,0.,1.); reflectedLight.indirectDiffuse*=sh; reflectedLight.directDiffuse*=mix(.35,1.,smoothstep(.0,.6,sh)); reflectedLight.indirectSpecular*=sh*sh; reflectedLight.directSpecular*=smoothstep(.1,.5,sh); }")
-      .replace("#include <opaque_fragment>", "outgoingLight*=uLit;\n#include <opaque_fragment>\ngl_FragColor.a=0.;");
-  }; m.customProgramCacheKey = () => "srl-suit-1"; return m;
+      .replace("#include <opaque_fragment>", `outgoingLight*=uLit;\n#include <opaque_fragment>\n${HOLO("vR")}\ngl_FragColor.a=0.;`);
+  }; m.customProgramCacheKey = () => "srl-suit-2"; return m;
 }
 const BUMP = /* glsl */ `vec3 bumped(vec3 n, float dhx, float dhy){ vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition); vec3 r1=cross(dy,n),r2=cross(n,dx); float det=dot(dx,r1); vec3 q=abs(det)*n+sign(det)*(dhx*r1+dhy*r2); float l=dot(q,q); return l>1e-24?q/sqrt(l):n; }`;
 function skinMaterial(U: Uniforms, map: THREE.Texture): THREE.MeshPhysicalMaterial {
@@ -207,7 +212,7 @@ export function helmetMaterial(U: Uniforms, shell: boolean): THREE.MeshPhysicalM
   const m = new THREE.MeshPhysicalMaterial(shell ? { color: 0xffffff, roughness: 0.34, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03 } : { color: 0xffffff, roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.03 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${VERT_IN}\nvarying vec3 vP; varying vec3 vN0;`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERT_SET}\nvP=position; vN0=normal;`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vCol; varying vec4 vMat; varying float vShade; varying vec3 vP; varying vec3 vN0; uniform float uLit; uniform vec3 uVisor;\n${NOISE}\n${INK}
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vCol; varying vec4 vMat; varying float vShade; varying vec3 vP; varying vec3 vN0; uniform float uLit,uShow,uClock; uniform vec3 uVisor;\n${NOISE}\n${INK}
 vec3 design(vec3 p){
   float x=abs(p.x), back=p.z, y=p.y; vec3 c=uH; float d;
   if(uDesign<.5) return c;
@@ -228,8 +233,8 @@ vec3 design(vec3 p){
       .replace("#include <roughnessmap_fragment>", shell ? "float roughnessFactor=uFinish>.5&&uFinish<1.5?.6:uFinish>1.5?.25:.34;" : "float roughnessFactor=vMat.x; if(vMat.z>.5&&vMat.z<1.5) roughnessFactor=.07;")
       .replace("#include <metalnessmap_fragment>", shell ? "float metalnessFactor=uFinish>1.5?.75:0.;" : "float metalnessFactor=vMat.y;")
       .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>\n${shell ? "material.clearcoat*=uFinish>.5&&uFinish<1.5?.12:1.;" : "if(vMat.z<.5) material.clearcoat*=vMat.x<.3?1.:0.; else { float nv=saturate(dot(normal,normalize(vViewPosition))); material.specularColor=mix(vec3(.05),uVisor+uVisor.brg*1.1*pow(1.-nv,1.5),.85); }"}`)
-      .replace("#include <aomap_fragment>", SHADE).replace("#include <opaque_fragment>", "outgoingLight*=uLit;\n#include <opaque_fragment>\ngl_FragColor.a=0.;");
-  }; m.customProgramCacheKey = () => `srl-helmet-2-${shell}`; return m;
+      .replace("#include <aomap_fragment>", SHADE).replace("#include <opaque_fragment>", `outgoingLight*=uLit;\n#include <opaque_fragment>\n${HOLO("vP+vec3(0.,1.6,0.)")}\ngl_FragColor.a=0.;`);
+  }; m.customProgramCacheKey = () => `srl-helmet-3-${shell}`; return m;
 }
 export function makeHelmet(H: HelmetShape, U: Uniforms, level: 0 | 1 | 2): THREE.Group {
   const g = new THREE.Group(), q = level === 0 ? H.near : level === 1 ? H.mid : H.far; q.forEach((geo, i) => { if (geo) { const o = new THREE.Mesh(geo, helmetMaterial(U, i === 0)); o.castShadow = o.receiveShadow = true; g.add(o); } }); return g;
@@ -316,6 +321,13 @@ export interface Body { group: THREE.Group; mesh: THREE.SkinnedMesh; bones: THRE
 export async function makeBody(file: string, level: number, U: Uniforms): Promise<Body> {
   const B = await suit(file), S = B.meta, list = S.joints.map(() => new THREE.Bone()); S.joints.forEach((p, i) => { const q = PARENT[i]!; if (q < 0) list[i]!.position.set(...p); else { const o = S.joints[q]!; list[i]!.position.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]); list[q]!.add(list[i]!); } });
   const V: Uniforms = { ...U, uJ: { value: S.rest.map((p) => new THREE.Vector3(Math.abs(p[0]), p[1], p[2])) } }, mesh = new THREE.SkinnedMesh(suitGeometry(B, file, level), suitMaterial(V)), group = new THREE.Group(); group.add(list[0]!, mesh); group.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(list); mesh.bind(skeleton, new THREE.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; return { group, mesh, bones: list, skeleton, meta: S, U: V };
+}
+
+/** Middle of the helmet, seen from the joint under the skull. */
+const HELMET = new THREE.Vector3(0, 0.045, 0.003);
+/** Puts a helmet on a body, tilted the way the pose holds its head. */
+export function wearHelmet(b: Body, H: HelmetShape, U: Uniforms, level: 0 | 1 | 2): THREE.Group {
+  const g = makeHelmet(H, U, level), h = b.meta.headm; g.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(h[0]!, h[1]!, h[2]!, 0, h[4]!, h[5]!, h[6]!, 0, h[8]!, h[9]!, h[10]!, 0, 0, 0, 0, 1)); g.position.copy(HELMET).applyQuaternion(g.quaternion); b.bones[BONE.head]!.add(g); return g;
 }
 
 /** A whole person, standing, helmet under the arm. */

@@ -10,11 +10,11 @@ import type { Look } from "./looks.ts";
 /** Everything needed to draw one car at one moment. Built from the live sim, a replay frame or the network. */
 export interface Pose {
   p: THREE.Vector3; q: THREE.Quaternion; steer: number; spin: number[]; om: number[]; comp: number[];
-  brake: number; heat: number; boost: number; flap: number; susp: number[];
+  brake: number; heat: number; boost: number; flap: number; susp: number[]; /** Rubber: 0 hard, 1 soft, 2 wet. */ tyre: number; /** 1 wheels on, 0 off, for a stop. */ on: number;
 }
-export const newPose = (): Pose => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), steer: 0, spin: [0, 0, 0, 0], om: [0, 0, 0, 0], comp: [0, 0, 0, 0], brake: 0, heat: 0, boost: 0, flap: 0, susp: [0, 0, 0, 0] });
+export const newPose = (): Pose => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), steer: 0, spin: [0, 0, 0, 0], om: [0, 0, 0, 0], comp: [0, 0, 0, 0], brake: 0, heat: 0, boost: 0, flap: 0, susp: [0, 0, 0, 0], tyre: 1, on: 1 });
 export function poseFrom(v: Vehicle, o: Pose, dt: number): Pose {
-  o.p.set(v.p.x, v.p.y, v.p.z); o.q.set(v.q.x, v.q.y, v.q.z, v.q.w); o.steer = v.steer;
+  o.p.set(v.p.x, v.p.y, v.p.z); o.q.set(v.q.x, v.q.y, v.q.z, v.q.w); o.steer = v.steer; o.tyre = v.tyre;
   for (let i = 0; i < 4; i++) { o.om[i] = v.om[i]!; o.spin[i] = (o.spin[i]! + v.om[i]! * dt) % (Math.PI * 2); o.comp[i] = v.comp[i]!; o.susp[i] = v.dmg.susp[i]!; }
   o.brake = v.brake; o.heat += ((v.brake * clamp01(v.speed / 60)) - o.heat) * Math.min(1, dt * (v.brake > 0.1 ? 1.1 : 0.35));
   return o;
@@ -69,12 +69,12 @@ export class Fleet {
       const front = w < 2, side = w & 1 ? 1 : -1, r = front ? S.rf : S.rr, W = this.wheels[front ? 0 : 1], m = near ? W.near : W.far, a = near ? W.nearAt : W.farAt;
       if (v.lost[w]! || (v.hidden && !S.openWheel)) continue; const k = m.count++;
       const rest = (9.81 / (2 * Math.PI * (front ? S.freqF : S.freqR)) ** 2);
-      V1.set(side * (front ? S.tf : S.tr), -S.cg + r + clamp((o.comp[w]! - rest) * 1, -0.09, 0.12), front ? -S.a : S.b);
+      V1.set(side * ((front ? S.tf : S.tr) + (1 - o.on) * 0.22), -S.cg + r + clamp((o.comp[w]! - rest) * 1, -0.09, 0.12), front ? -S.a : S.b);
       Q1.setFromAxisAngle(Y, (front ? -o.steer * S.steerMax : 0) + (side < 0 ? Math.PI : 0) + (o.susp[w]! > 0.15 ? side * o.susp[w]! * 0.22 : 0));
       Q2.setFromAxisAngle(X, (side < 0 ? 1 : -1) * o.spin[w]!); Q1.multiply(Q2);
       if (o.susp[w]! > 0.3) Q1.premultiply(Q2.setFromAxisAngle(new THREE.Vector3(0, 0, 1), side * o.susp[w]! * 0.2));
       Mtx.compose(V1, Q1, ONE); M2.multiplyMatrices(v.group.matrixWorld, Mtx); m.setMatrixAt(k, M2);
-      a.setXYZW(k, reveal, o.heat, clamp01((Math.abs(o.om[w]!) - 22) / 60), 0);
+      a.setXYZW(k, o.on >= 1 ? reveal : o.on > 0.5 ? 1.4 + (o.on - 0.5) * 0.4 : o.on * 2.8, o.on < 1 ? 0 : o.heat, clamp01((Math.abs(o.om[w]!) - 22) / 60), o.tyre);
     }
   }
   /** Call once after updating a frame's cars. */

@@ -5,6 +5,7 @@
  */
 import type { CarSpec } from "./cars.ts";
 import { approach, clamp, clamp01, curve, lerp, qFromForwardUp, qNormalize, qRotate, qUnrotate, smooth, v3, type Quat, type Vec3 } from "./math.ts";
+import { pitO, pitU, TYRES, WALL_HALF } from "./pit.ts";
 import { at, locate, nearestIndex, newLoc, SURFACE, type Loc, type Track } from "./track.ts";
 
 export const DT = 1 / 240;
@@ -12,11 +13,11 @@ export const G = 9.81;
 const RHO2 = 0.6;
 
 /** What a driver does this tick. steer is the rack position, -1 full left .. 1 full right. */
-export interface Controls { steer: number; throttle: number; brake: number; hand: number; boost: boolean; up: boolean; down: boolean }
-export const noControls = (): Controls => ({ steer: 0, throttle: 0, brake: 0, hand: 0, boost: false, up: false, down: false });
+export interface Controls { steer: number; throttle: number; brake: number; hand: number; boost: boolean; up: boolean; down: boolean; /** The stop asked for: 0 none, otherwise tyre + 1. */ pit: number }
+export const noControls = (): Controls => ({ steer: 0, throttle: 0, brake: 0, hand: 0, boost: false, up: false, down: false, pit: 0 });
 
-export interface Assists { abs: number; tc: number; stability: number; auto: boolean }
-export const FULL_ASSISTS: Assists = { abs: 1, tc: 1, stability: 0.6, auto: true };
+export interface Assists { abs: number; tc: number; stability: number; auto: boolean; /** The car drives itself through the pit lane. */ pit: boolean }
+export const FULL_ASSISTS: Assists = { abs: 1, tc: 1, stability: 0.6, auto: true, pit: true };
 
 /** A hit, for damage, sound and the bodywork. Position and direction are in the car's own axes. */
 export interface Impact { other: number; x: number; y: number; z: number; nx: number; ny: number; nz: number; dv: number; slide: number }
@@ -41,6 +42,7 @@ export interface Vehicle {
   /** Set by special.ts each tick. */ powerMul: number; dragMul: number; dfMul: number; extraF: number;
   /** Set by the race: wake of cars ahead. */ tow: number; dirty: number;
   /** 1 on dry road, lower in the wet. */ grip: number;
+  /** Index into TYRES, and how fast the league's rubber goes off tonight. */ tyre: number; wearMul: number;
   dmg: Damage; damageScale: number;
   loc: Loc;
   // --- derived each step, for drawing, sound and the HUD ---
@@ -52,7 +54,7 @@ export function createVehicle(spec: CarSpec): Vehicle {
   return {
     spec, p: v3(), v: v3(), w: v3(), q: { x: 0, y: 0, z: 0, w: 1 },
     om: [0, 0, 0, 0], comp: [0, 0, 0, 0], sa: [0, 0, 0, 0], temp: [82, 82, 82, 82], wear: [0, 0, 0, 0],
-    steer: 0, gear: 1, rpm: spec.idle, shift: 0, throttle: 0, brake: 0, powerMul: 1, dragMul: 1, dfMul: 1, extraF: 0, tow: 0, dirty: 0, grip: 1,
+    steer: 0, gear: 1, rpm: spec.idle, shift: 0, throttle: 0, brake: 0, powerMul: 1, dragMul: 1, dfMul: 1, extraF: 0, tow: 0, dirty: 0, grip: 1, tyre: 0, wearMul: 1,
     dmg: noDamage(), damageScale: 1, loc: newLoc(),
     speed: 0, vx: 0, vy: 0, onGround: 0, load: [0, 0, 0, 0], slip: [0, 0, 0, 0], surf: [0, 0, 0, 0], spinK: [0, 0, 0, 0],
     ax: 0, ay: 0, ffb: 0, impacts: [], wreck: false,
@@ -123,7 +125,8 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   const wheelRpm = Math.abs(wr * ratio * 60) / (2 * Math.PI);
   if (c.shift === 0) {
     const n = S.gears.length;
-    if (reverse) { if (u.throttle > 0.1 && vF > -1.5) { c.gear = 1; c.shift = 0.1; } }
+    // Reverse is the brake pedal held at a standstill. The handbrake takes it out again, so a car being held stays put.
+    if (reverse) { if (u.hand > 0.5 || (u.throttle > 0.1 && vF > -1.5)) { c.gear = 1; c.shift = 0.1; } }
     else if (vF < 1 && u.brake > 0.5 && u.throttle < 0.05 && u.hand < 0.5) { c.gear = -1; c.shift = 0.25; }
     else if (n > 1) {
       const slipping = Math.max(c.spinK[2]!, c.spinK[3]!) > 0.25;
@@ -135,7 +138,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
       else if (u.down && c.gear > 1 && wheelRpm * (S.gears[c.gear - 2]! / S.gears[c.gear - 1]!) < S.redline * 1.06) { c.gear--; c.shift = S.shiftTime; }
     }
   }
-  const pedal = reverse ? c.brake : c.throttle;
+  const pedal = reverse ? (u.hand > 0.5 ? 0 : c.brake) : c.throttle;
   const launch = S.idle + pedal * (S.redline * 0.55 - S.idle);
   const slipRpm = c.gear === 1 || reverse ? Math.max(wheelRpm, S.gears.length > 1 ? launch : wheelRpm) : Math.max(wheelRpm, S.idle);
   c.rpm += (Math.min(slipRpm, S.redline * 1.03) - c.rpm) * Math.min(1, dt * 28);
@@ -164,7 +167,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   // --- Wheels. ---
   const kF = m * (S.b / (S.a + S.b)) * 0.5 * (2 * Math.PI * S.freqF) ** 2, kR = m * (S.a / (S.a + S.b)) * 0.5 * (2 * Math.PI * S.freqR) ** 2;
   const cF = 2 * S.zeta * Math.sqrt(kF * m * (S.b / (S.a + S.b)) * 0.5), cR = 2 * S.zeta * Math.sqrt(kR * m * (S.a / (S.a + S.b)) * 0.5);
-  const fzNom = (m * G) / 4;
+  const fzNom = (m * G) / 4, rubber = TYRES[c.tyre]!, wearing = 2.4e-8 * rubber.wear * c.wearMul;
   let ground = 0;
   const steerA = c.steer * S.steerMax;
   // Drive split and limited-slip differentials.
@@ -244,7 +247,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     const surf = wl.surface, wet = c.grip;
     const tk = (c.temp[i]! - 92) / 62, heat = 1 - 0.13 * Math.min(1.6, tk * tk);
     const loadS = 1 - 0.055 * (Fz / fzNom - 1);
-    const mu = (front ? S.muF : S.muR) * GRIP[surf]! * wet * heat * (1 - 0.16 * c.wear[i]!) * clamp(loadS, 0.72, 1.12) * (lost ? 0.45 : 1);
+    const mu = (front ? S.muF : S.muR) * GRIP[surf]! * wet * rubber.grip * heat * (1 - 0.16 * c.wear[i]!) * clamp(loadS, 0.72, 1.12) * (lost ? 0.45 : 1);
     const sa = c.sa[i]! / S.peakA;
     let om = c.om[i]!;
     // ABS keeps the wheel just short of locking.
@@ -280,7 +283,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     // Heat from sliding, cooling from air; wear from work done.
     const work = Math.min(1.2e5, (Math.abs(Fx * kap) + Math.abs(Fy * Math.tan(c.sa[i]!))) * ref);
     c.temp[i] = c.temp[i]! + (work * 0.00021 + Fz * Math.abs(vl) * 0.0000046 - (c.temp[i]! - 38) * (0.025 + Math.abs(vl) * 0.0011) - Math.max(0, c.temp[i]! - 112) * 0.22) * dt;
-    c.wear[i] = Math.min(1, c.wear[i]! + work * 2.4e-8 * dt * (c.temp[i]! > 125 ? 2 : 1));
+    c.wear[i] = Math.min(1, c.wear[i]! + work * wearing * dt * (c.temp[i]! > 125 ? 2 : 1));
   }
   c.onGround = ground;
   c.ffb = clamp(align / (m * 9), -1.4, 1.4);
@@ -319,6 +322,7 @@ function bodyContacts(c: Vehicle, t: Track, wheelsDown: number): void {
   const S = c.spec, li = c.loc.i;
   const wl0 = Math.min(t.wallL[li]!, t.wallR[li]!);
   const nearWall = Math.abs(c.loc.d) > wl0 - 4.5, tipped = wheelsDown < 3 || c.p.y - c.loc.h > S.cg * 1.8 || c.p.y - c.loc.h < S.cg * 0.72;
+  if (t.pit) pitWall(c, t);
   if (!nearWall && !tipped) return;
   let hit = 0, bestDv = 0, hx = 0, hy = 0, hz = 0, hnx = 0, hnz = 0, slide = 0;
   for (let i = 0; i < 8; i++) {
@@ -357,6 +361,30 @@ function bodyContacts(c: Vehicle, t: Track, wheelsDown: number): void {
     c.p.x += nx * push; c.p.z += nz * push;
   }
   if (hit && bestDv > 0.25) report(c, -1, hx, hy, hz, hnx, 0, hnz, bestDv, slide);
+}
+/** The wall between the road and the pit lane: a long flat side each way, and a padded post at both ends. */
+function pitWall(c: Vehicle, t: Track): void {
+  const P = t.pit!, S = c.spec, u = pitU(t, c.loc.s); if (u < P.w0 - 8 || u > P.w1 + 8 || c.p.y - c.loc.h > 1.7) return;
+  const o = pitO(t, c.loc.i, c.loc.d) - P.wall; if (Math.abs(o) > S.hz + 1.5) return;
+  const side = o >= 0 ? 1 : -1; let best = 0, hx = 0, hy = 0, hz = 0, hnx = 0, hnz = 0, slide = 0, hit = false;
+  const push = (nx: number, nz: number, pen: number, lx: number, ly: number, lz: number, slip: number) => {
+    velAt(c, cr, cv); const vn = cv.x * nx + cv.z * nz; hit = true;
+    if (vn < 0) { frictionImpulse(c, cr, nx, 0, nz, vn, (-(1 + (vn < -8 ? 0.12 : 0.05)) * vn) / invMass(c, cr.x, cr.y, cr.z, nx, 0, nz), 0.22); if (-vn > best) { best = -vn; hx = lx; hy = ly; hz = lz; hnx = nx; hnz = nz; slide = slip; } }
+    const k = Math.min(pen, 0.5) * 0.35; c.p.x += nx * k; c.p.z += nz * k;
+  };
+  // Along the wall: no corner of the car may be past the face the car itself is on.
+  if (u > P.w0 && u < P.w1) for (let i = 0; i < 4; i++) {
+    const lx = (i & 1 ? 1 : -1) * S.hx, lz = (i & 2 ? 1 : -1) * S.hz + S.boxZ, ly = S.boxY - S.cg; qRotate(c.q, lx, ly, lz, cr); cl.i = c.loc.i; locate(t, c.p.x + cr.x, c.p.z + cr.z, cl);
+    const cu = pitU(t, cl.s), pen = WALL_HALF - (pitO(t, cl.i, cl.d) - P.wall) * side; if (pen <= 0 || cu < P.w0 || cu > P.w1) continue;
+    const way = side * P.side; push(-cl.tz * way, cl.tx * way, pen, lx, ly, lz, Math.abs(c.vx));
+  }
+  // The ends: a post against the side of the box.
+  for (const end of [P.w0, P.w1]) {
+    if (Math.abs(u - end) > S.hz + 1.5) continue; at(t, P.s0 + end, P.side * (t.hw[c.loc.i]! + P.wall), tmpAt); qUnrotate(c.q, tmpAt.x - c.p.x, 0, tmpAt.z - c.p.z, L);
+    const px = L.x, pz = L.z, qx = clamp(px, -S.hx, S.hx), qz = clamp(pz, S.boxZ - S.hz, S.boxZ + S.hz), dx = px - qx, dz = pz - qz, dist = Math.hypot(dx, dz), r = 0.5; if (dist >= r || dist < 1e-6) continue;
+    qRotate(c.q, qx, S.boxY - S.cg, qz, cr); qRotate(c.q, -dx / dist, 0, -dz / dist, W); const l = Math.hypot(W.x, W.z) || 1; push(W.x / l, W.z / l, r - dist, qx, S.boxY - S.cg, qz, 0);
+  }
+  if (hit && best > 0.25) report(c, -1, hx, hy, hz, hnx, 0, hnz, best, slide);
 }
 export function velAt(c: Vehicle, r: Vec3, out: Vec3): void {
   out.x = c.v.x + c.w.y * r.z - c.w.z * r.y; out.y = c.v.y + c.w.z * r.x - c.w.x * r.z; out.z = c.v.z + c.w.x * r.y - c.w.y * r.x;

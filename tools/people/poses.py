@@ -88,3 +88,25 @@ def seated(P, hip, lean, knee, ankle, wheel, tilt, neck, elbow):
 
 def sit(P): return seated(P, (.155, .0), 10, (.30, .41), (.14, .80), (.56, .47), .30, 9, (.42, -1.0, -.1))
 def lie(P): return seated(P, (.095, .455), 47, (.21, .87), (.14, 1.28), (.415, .46), .35, 44, (.12, -1.0, -.2))
+
+
+def crew(P, hip, lean, legs, hands, look):
+    """Someone at work on a car. hip: (height, ahead) of the hips; legs: side, ankle (x, height, ahead), where the knee points, pitch of the foot; hands: side, grip (x, height, ahead), where the hand points, where the palm looks, where the elbow points."""
+    r = Rig(P); c = lambda x, h, z: np.array([x * 10, h * 10, z * 10]); mid = (r.j("upperleg01.L") + r.j("upperleg01.R")) / 2
+    r.t["root"] = rot(X, lean * .55); r.shift = c(0, *hip) - r.on("root", mid); r.t["spine04"] = rot(X, lean * .15); r.t["spine03"] = rot(X, lean * .15); r.t["spine01"] = rot(X, lean * .15)
+    for s, ankle, knee, foot in legs:
+        a, b, e = r.j(f"upperleg01.{s}"), r.j(f"lowerleg01.{s}"), r.j(f"foot.{s}"); l1, l2 = np.linalg.norm(b - a), np.linalg.norm(e - b); h = r.now(f"upperleg01.{s}"); d = c(*ankle) - h; L = min(np.linalg.norm(d), (l1 + l2) * .995); d = unit(d); k = (l1 * l1 + L * L - l2 * l2) / (2 * L); q = unit(np.asarray(knee, float) - d * (np.asarray(knee, float) @ d)); kn = h + d * k + q * np.sqrt(max(l1 * l1 - k * k, 0)); an = h + d * L; side = np.cross(kn - h, an - kn); side = unit(side) if np.linalg.norm(side) > .3 else np.array([1., 0, 0]); side = side * np.sign(side[0] or 1)
+        r.aim(f"upperleg01.{s}", b - a, (1, 0, 0), kn - h, side); r.aim(f"lowerleg01.{s}", e - b, (1, 0, 0), an - kn, side); r.world(f"foot.{s}", rot(X, foot))
+    for s, at, way, palm, elbow in hands:
+        k = 1 if s == "L" else -1; r.t[f"clavicle.{s}"] = turn((Y, -k * 10)); way, palm = unit(np.asarray(way, float)), np.asarray(palm, float); palm = unit(palm - way * (palm @ way)); _, _, l = r.grip(s, None, way, palm, None); r.limb(f"upperarm01.{s}", f"lowerarm01.{s}", f"wrist.{s}", c(*at) - way * (l + .12) - palm * .32, elbow); r.hand(s, way, palm); r.t.update(fingers(s, (58, 62, 64, 66), (14, 18, 0)))
+    r.world("neck01", rot(X, (lean + look) * .5)); r.world("head", rot(X, look)); return r
+
+
+def kneel(P):
+    """One knee down at a wheel, the gun in both hands."""
+    return crew(P, (.47, .0), 30, [("L", (.17, .085, .36), (.10, .5, 1), 0), ("R", (-.13, .15, -.39), (-.05, -1, .35), 58)], [("R", (-.03, .40, .50), (.12, .35, 1), (1, 0, -.15), (-.55, -1, -.35)), ("L", (.045, .43, .70), (-.35, .15, 1), (-.3, 1, 0), (.75, -.8, -.2))], 14)
+
+
+def brace(P):
+    """Standing, feet apart, bent over a jack handle."""
+    return crew(P, (.80, -.16), 46, [("L", (.23, .085, .14), (.25, 0, 1), 0), ("R", (-.23, .085, -.20), (-.25, 0, 1), 0)], [("R", (-.14, .80, .52), (.10, -.45, 1), (.15, -1, -.45), (-.8, -.4, -.8)), ("L", (.14, .80, .52), (-.10, -.45, 1), (-.15, -1, -.45), (.8, -.4, -.8))], 20)

@@ -1,0 +1,31 @@
+/** Who made what is not ours. The same list, with file names, is in CREDITS.md; a test keeps the two in step. */
+import { el } from "../ui/dom.ts";
+
+/** Photos in the phone feed: file, title, photographer, page. All CC BY 2.0, cropped and made smaller. */
+export const PHOTOS: readonly (readonly [string, string, string, string])[] = [
+  ["fair", "La Nef du grand palais (paris)", "Clément Chéné", "https://www.flickr.com/photos/clementchene/4338213658"],
+  ["pigeons", "Pigeons are lovers too", "Steve Browne & John Verkleir", "https://www.flickr.com/photos/proxyindian/5159262674"],
+  ["box", "A Cat In The Box", "edera", "https://www.flickr.com/photos/edera/4315340897"],
+  ["fridge", "we have a new freezer", "woodleywonderworks", "https://www.flickr.com/photos/wwworks/9233825265"],
+  ["lake", "Crater Lake", "meowrer", "https://www.flickr.com/photos/meowrer/5412785010"],
+  ["scream", "Satisfied Spooky", "rochelle hartman", "https://www.flickr.com/photos/tinfoilraccoon/6020332300"],
+  ["soup", "5thMarch2011", "Phalinn Ooi", "https://www.flickr.com/photos/phalinn/5502014439"],
+  ["desk", "Circulation desk", "Bonner Springs Library", "https://www.flickr.com/photos/bonnerlibrary/3619639851"],
+  ["a-gull", "Ring Billed Gull 2", "Amy", "https://www.flickr.com/photos/shouldbecleaning/118405982"],
+  ["a-light", "green chem-lite painting", "diveofficer", "https://www.flickr.com/photos/diveofficer/3201605265"],
+  ["a-kitten", "Santa Cruz 5", "Alisha Vargas", "https://www.flickr.com/photos/alishav/3273721156"],
+  ["a-candle", "Philips Candlelight", "DigitPedia Gadgets", "https://www.flickr.com/photos/digitpedia/4571246081"],
+  ["a-greens", "Asparagus Soup", "Maggie Hoffman", "https://www.flickr.com/photos/maggiejane/3489630135"],
+  ["a-wing", "Bye munich.. :( see you again in Christmas?", "netwalkerz_net", "https://www.flickr.com/photos/netwalkerz/2921967777"],
+  ["a-lamp", "Stained glass lamp", "Zinnia Jones", "https://www.flickr.com/photos/zjemptv/4433520073"],
+  ["a-wren", "Singing Wren", "Jonathan Kershaw", "https://www.flickr.com/photos/tattooed-hippy/18316590783"],
+];
+const PARTS: readonly (readonly [string, string, string])[] = [
+  ["3D in the browser: three.js", "three.js authors, MIT licence", "https://github.com/mrdoob/three.js"],
+  ["Faces and hair", "MakeHuman and its community, CC0", "https://static.makehumancommunity.org"],
+  ["Voices, made with Kokoro-82M", "hexgrad, Apache 2.0", "https://github.com/hexgrad/kokoro"],
+  ["Archivo, the headlines", "Omnibus-Type, SIL Open Font License", "https://github.com/Omnibus-Type/Archivo"],
+  ["Martian Mono, the Steward's hand", "Evil Martians, SIL Open Font License", "https://github.com/evilmartians/mono"],
+];
+const link = (title: string, by: string, url: string): HTMLElement => el("li", {}, el("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, title), el("span", {}, by));
+export const creditsPage = (): HTMLElement => el("div", { class: "credit-list" }, el("p", {}, "Cars, suits, helmets, circuits, engines, music and the advert are this game's own work. These parts come from others."), el("ul", {}, ...PARTS.map(([t, b, u]) => link(t, b, u))), el("h3", {}, "Photos on the phone"), el("p", { class: "dim" }, "Used under ", el("a", { href: "https://creativecommons.org/licenses/by/2.0/", target: "_blank", rel: "noopener noreferrer" }, "CC BY 2.0"), ", cropped and made smaller. The photographers have nothing to do with this game."), el("ul", {}, ...PHOTOS.map(([, t, b, u]) => link(t, b, u))));

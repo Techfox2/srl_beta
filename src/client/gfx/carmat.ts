@@ -150,7 +150,7 @@ int part=int(vMat.w+.5); if((part==1&&uHide.x>.5)||(part==2&&uHide.y>.5)||(part=
 if(part==4&&uFlap>0.) transformed.y+=uFlap*.06*step(0.,transformed.z);
 if(part==5){ vec3 q=transformed-uWheelAt.xyz; float c=cos(uWheelAt.w),s=sin(uWheelAt.w),a=cos(uSteer),b=sin(uSteer); q=vec3(q.x,q.y*c+q.z*s,q.z*c-q.y*s); q=vec3(q.x*a-q.y*b,q.x*b+q.y*a,q.z); transformed=vec3(q.x,q.y*c-q.z*s,q.y*s+q.z*c)+uWheelAt.xyz; }`}`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vCol; varying vec4 vMat; varying float vShade; ${instanced ? "varying vec4 vInst;" : ""} uniform float uBrake,uHead,uRain; ${instanced ? "" : "uniform vec3 uA,uB,uC;"}\n${HOLO_HEAD}`)
-      .replace("#include <color_fragment>", `diffuseColor.rgb=vCol.rgb; ${instanced ? "" : "if(vCol.a>.5) diffuseColor.rgb=vCol.a>3.5?uA:vCol.a>2.5?uC:vCol.a>1.5?uB:uA;"} ${instanced ? "if(vMat.w>1.5){ float r=length(vObj.yz); diffuseColor.rgb*=.75+.25*sin(r*60.); if(fract(gl_FragCoord.x*.5+floor(gl_FragCoord.y)*.5)<.25&&vMat.w<2.5) discard; }" : ""}`)
+      .replace("#include <color_fragment>", `diffuseColor.rgb=vCol.rgb; ${instanced ? "" : "if(vCol.a>.5) diffuseColor.rgb=vCol.a>3.5?uA:vCol.a>2.5?uC:vCol.a>1.5?uB:uA;"} ${instanced ? "if(vCol.b<.06&&vCol.r>.7&&vCol.g>.4) diffuseColor.rgb=vInst.w<.5?vec3(.80,.79,.75):vInst.w<1.5?vCol.rgb:vec3(.03,.36,.92); if(vMat.w>1.5){ float r=length(vObj.yz); diffuseColor.rgb*=.75+.25*sin(r*60.); if(fract(gl_FragCoord.x*.5+floor(gl_FragCoord.y)*.5)<.25&&vMat.w<2.5) discard; }" : ""}`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=vMat.x;").replace("#include <metalnessmap_fragment>", "float metalnessFactor=vMat.y;")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${CRUMPLED}`)
       .replace("#include <aomap_fragment>", SHADE)
@@ -158,9 +158,9 @@ if(part==5){ vec3 q=transformed-uWheelAt.xyz; float c=cos(uWheelAt.w),s=sin(uWhe
 int kind=int(vMat.z+.5);
 if(kind==1) totalEmissiveRadiance+=vec3(1.,.012,.006)*(.5+uBrake*2.8); else if(kind==2) totalEmissiveRadiance+=vec3(1.,.97,.9)*uHead*16.; else if(kind==3) totalEmissiveRadiance+=vec3(1.,.01,.01)*uRain*5.*step(.5,fract(uTime*4.)); else if(kind==4) totalEmissiveRadiance+=diffuseColor.rgb*1.6; else if(kind==6) totalEmissiveRadiance+=vec3(.93,.97,1.)*(.4+uHead*7.);
 ${instanced ? "if(kind==5) totalEmissiveRadiance+=vec3(1.,.18,.02)*vInst.y*vInst.y*7.;" : ""}`)
-      .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${instanced ? HOLO_TAIL.replace(/uReveal/g, "vInst.x") : HOLO_TAIL}`);
+      .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${instanced ? HOLO_TAIL.replace(/uReveal/g, "vInst.x").replace("float cut = vObj.z", "float cut = (length(vObj.yz)-.18)*1.4") : HOLO_TAIL}`);
   };
-  m.customProgramCacheKey = () => `srl-trim-4-${instanced}`;
+  m.customProgramCacheKey = () => `srl-trim-5-${instanced}`;
   return m;
 }
 

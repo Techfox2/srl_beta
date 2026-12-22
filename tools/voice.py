@@ -1,5 +1,6 @@
 """Renders the spoken lines in src/client/audio/lines.json with Kokoro (Apache-2.0) and gives each speaker a room.
-Usage: python tools/voice.py <folder with kokoro-v1.0.onnx and voices-v1.0.bin> [only-these-ids ...]"""
+Usage: python tools/voice.py <folder with kokoro-v1.0.onnx and voices-v1.0.bin> [only-these-ids ...]
+The model comes in six parts in the npm package kokoro-q8-shards, the voices are in the npm package kokoro-js (both Apache-2.0)."""
 import json, subprocess, sys, tempfile, os
 from concurrent.futures import ThreadPoolExecutor
 import soundfile as sf

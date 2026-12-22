@@ -4,21 +4,21 @@ import type { Race } from "./race.ts";
 import { locate, type TrackSpec } from "./track.ts";
 import { DT, type Assists, type Controls } from "./vehicle.ts";
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 /** Inputs are sampled every 4 physics ticks (60 Hz); snapshots go out every 12 (20 Hz). */
 export const GROUP = 4, SNAP = 12;
 export const groupOf = (tick: number): number => Math.floor(tick / GROUP);
 
-const flags = (u: Controls): number => (u.boost ? 1 : 0) | (u.up ? 2 : 0) | (u.down ? 4 : 0);
+const flags = (u: Controls): number => (u.boost ? 1 : 0) | (u.up ? 2 : 0) | (u.down ? 4 : 0) | ((u.pit & 3) << 4);
 /** Rounds controls to what the wire can carry, so both ends simulate the same thing. */
-export const quantize = (u: Controls): Controls => ({ steer: Math.round(clamp(u.steer, -1, 1) * 32767) / 32767, throttle: Math.round(clamp(u.throttle, 0, 1) * 255) / 255, brake: Math.round(clamp(u.brake, 0, 1) * 255) / 255, hand: u.hand > 0.5 ? 1 : 0, boost: !!u.boost, up: !!u.up, down: !!u.down });
+export const quantize = (u: Controls): Controls => ({ steer: Math.round(clamp(u.steer, -1, 1) * 32767) / 32767, throttle: Math.round(clamp(u.throttle, 0, 1) * 255) / 255, brake: Math.round(clamp(u.brake, 0, 1) * 255) / 255, hand: u.hand > 0.5 ? 1 : 0, boost: !!u.boost, up: !!u.up, down: !!u.down, pit: u.pit & 3 });
 const putCtl = (d: DataView, o: number, u: Controls): number => { d.setInt16(o, Math.round(u.steer * 32767)); d.setUint8(o + 2, Math.round(u.throttle * 255)); d.setUint8(o + 3, Math.round(u.brake * 255)); d.setUint8(o + 4, flags(u) | (u.hand > 0.5 ? 8 : 0)); return o + 5; };
-const getCtl = (d: DataView, o: number): Controls => { const f = d.getUint8(o + 4); return { steer: clamp(d.getInt16(o) / 32767, -1, 1), throttle: d.getUint8(o + 2) / 255, brake: d.getUint8(o + 3) / 255, hand: f & 8 ? 1 : 0, boost: !!(f & 1), up: !!(f & 2), down: !!(f & 4) }; };
+const getCtl = (d: DataView, o: number): Controls => { const f = d.getUint8(o + 4); return { steer: clamp(d.getInt16(o) / 32767, -1, 1), throttle: d.getUint8(o + 2) / 255, brake: d.getUint8(o + 3) / 255, hand: f & 8 ? 1 : 0, boost: !!(f & 1), up: !!(f & 2), down: !!(f & 4), pit: (f >> 4) & 3 }; };
 
 export function encodeInputs(first: number, list: readonly Controls[]): Uint8Array<ArrayBuffer> { const n = Math.min(255, list.length), b = new Uint8Array(6 + n * 5), d = new DataView(b.buffer); d.setUint8(0, 1); d.setUint32(1, first); d.setUint8(5, n); let o = 6; for (let i = 0; i < n; i++) o = putCtl(d, o, list[i]!); return b; }
 export function decodeInputs(b: Uint8Array): { first: number; list: Controls[] } | null { if (b.length < 6 || b[0] !== 1 || b.length !== 6 + b[5]! * 5) return null; const d = new DataView(b.buffer, b.byteOffset, b.byteLength), list: Controls[] = []; for (let i = 0; i < b[5]!; i++) list.push(getCtl(d, 6 + i * 5)); return { first: d.getUint32(1), list }; }
 
-const HEAD = 24, CAR = 30 * 4 + 1 + 5 + 16 + 14 + 38 + 11;
+const HEAD = 24, CAR = 30 * 4 + 1 + 5 + 16 + 14 + 38 + 11 + 6;
 const PHASE = ["grid", "lights", "run", "done"] as const;
 /** The whole race at one tick. The last two header bytes are filled in per receiver: how early their inputs arrive. */
 export function encodeSnapshot(r: Race): Uint8Array<ArrayBuffer> {
@@ -26,7 +26,7 @@ export function encodeSnapshot(r: Race): Uint8Array<ArrayBuffer> {
   for (let i = 0; i < n; i++) {
     const c = r.cars[i]!, s = r.st[i]!, q = r.sp[i]!, D = c.dmg; for (const v of [c.p.x, c.p.y, c.p.z, c.v.x, c.v.y, c.v.z, c.w.x, c.w.y, c.w.z, c.q.x, c.q.y, c.q.z, c.q.w, ...c.om, ...c.comp, ...c.sa, c.steer, c.rpm, c.shift, c.throttle, c.brake]) f(v); u8(c.gear); o = putCtl(d, o, quantize(r.ctl[i]!));
     for (const v of c.temp) u16(v * 100); for (const v of c.wear) u16(v * 65535); f(q.charge); f(q.energy); f(q.timer); u8(q.count); u8((q.ready ? 1 : 0) | (q.active ? 2 : 0) | (q.held ? 4 : 0));
-    f(s.prog); f(s.lapStart); f(s.last); f(s.best); f(s.finished); f(s.ghostUntil); f(s.penalty); f(s.blame); u8(s.lap); u8(s.pos); u8(s.offs); u8((s.out ? 1 : 0) | (s.dq ? 2 : 0) | (s.valid ? 4 : 0) | (r.ghost[i] ? 8 : 0) | (c.wreck ? 16 : 0)); u16(Math.max(0, s.touchedT * 20)); for (const v of [D.front, D.rear, D.left, D.right, ...D.susp, D.engine]) u8(v * 255); u8((D.wingF ? 1 : 0) | (D.wingR ? 2 : 0)); u8(0);
+    f(s.prog); f(s.lapStart); f(s.last); f(s.best); f(s.finished); f(s.ghostUntil); f(s.penalty); f(s.blame); u8(s.lap); u8(s.pos); u8(s.offs); u8((s.out ? 1 : 0) | (s.dq ? 2 : 0) | (s.valid ? 4 : 0) | (r.ghost[i] ? 8 : 0) | (c.wreck ? 16 : 0)); u16(Math.max(0, s.touchedT * 20)); for (const v of [D.front, D.rear, D.left, D.right, ...D.susp, D.engine]) u8(v * 255); u8((D.wingF ? 1 : 0) | (D.wingR ? 2 : 0)); const P = s.pit; u8(P.want | (P.at << 2) | (c.tyre << 4) | (P.late ? 64 : 0)); u8(P.stops); f(P.t); u8(P.total * 10);
   }
   return b;
 }
@@ -39,19 +39,19 @@ export function applySnapshot(r: Race, b: Uint8Array): boolean {
   for (let i = 0; i < n; i++) {
     const c = r.cars[i]!, s = r.st[i]!, q = r.sp[i]!, D = c.dmg; c.p.x = f(); c.p.y = f(); c.p.z = f(); c.v.x = f(); c.v.y = f(); c.v.z = f(); c.w.x = f(); c.w.y = f(); c.w.z = f(); c.q.x = f(); c.q.y = f(); c.q.z = f(); c.q.w = f(); for (const a of [c.om, c.comp, c.sa]) for (let k = 0; k < 4; k++) a[k] = f(); c.steer = f(); c.rpm = f(); c.shift = f(); c.throttle = f(); c.brake = f(); c.gear = u8(); r.ctl[i] = getCtl(d, o); o += 5;
     for (let k = 0; k < 4; k++) c.temp[k] = u16() / 100; for (let k = 0; k < 4; k++) c.wear[k] = u16() / 65535; q.charge = f(); q.energy = f(); q.timer = f(); q.count = u8(); const qf = u8(); q.ready = !!(qf & 1); q.active = !!(qf & 2); q.held = !!(qf & 4);
-    s.prog = f(); s.lapStart = f(); s.last = f(); const best = f(); s.best = best > 1e20 ? Infinity : best; s.finished = f(); s.ghostUntil = f(); s.penalty = f(); s.blame = f(); s.lap = u8(); s.pos = u8(); s.offs = u8(); const sf = u8(); s.out = !!(sf & 1); s.dq = !!(sf & 2); s.valid = !!(sf & 4); r.ghost[i] = !!(sf & 8); c.wreck = !!(sf & 16); s.touchedT = u16() / 20; D.front = u8() / 255; D.rear = u8() / 255; D.left = u8() / 255; D.right = u8() / 255; for (let k = 0; k < 4; k++) D.susp[k] = u8() / 255; D.engine = u8() / 255; const w = u8(); D.wingF = !!(w & 1); D.wingR = !!(w & 2); u8();
+    s.prog = f(); s.lapStart = f(); s.last = f(); const best = f(); s.best = best > 1e20 ? Infinity : best; s.finished = f(); s.ghostUntil = f(); s.penalty = f(); s.blame = f(); s.lap = u8(); s.pos = u8(); s.offs = u8(); const sf = u8(); s.out = !!(sf & 1); s.dq = !!(sf & 2); s.valid = !!(sf & 4); r.ghost[i] = !!(sf & 8); c.wreck = !!(sf & 16); s.touchedT = u16() / 20; D.front = u8() / 255; D.rear = u8() / 255; D.left = u8() / 255; D.right = u8() / 255; for (let k = 0; k < 4; k++) D.susp[k] = u8() / 255; D.engine = u8() / 255; const w = u8(); D.wingF = !!(w & 1); D.wingR = !!(w & 2); const P = s.pit, pf = u8(); P.want = pf & 3; P.at = (pf >> 2) & 3; c.tyre = Math.min(2, (pf >> 4) & 3); P.late = !!(pf & 64); P.stops = u8(); P.t = f(); P.total = u8() / 10;
     locate(r.track, c.p.x, c.p.z, c.loc); s.lastS = c.loc.s; c.speed = Math.hypot(c.v.x, c.v.y, c.v.z); if (s.pos >= 1 && s.pos <= n) order[s.pos - 1] = i;
   }
   for (let i = 0; i < n; i++) if (order[i] === undefined) return true; r.order = order; return true;
 }
 
 // --- Messages ----------------------------------------------------------------------------------------
-export interface Paint { a: string; b: string; c: string; pattern: number; helmet: string; helmet2: string }
-export interface LobbySettings { track: TrackSpec | string; car: string; laps: number; wet: boolean; bots: number; botSkill: number; damage: number; contact: boolean; /** Esports: fixed driving help, no bots, points over several races. */ event: boolean; rounds: number; /** Lowest rank tier allowed in, 0..5 (events). */ minTier: number }
+export interface Paint { a: string; b: string; c: string; pattern: number; helmet: string; helmet2: string; finish?: number; /** Helmet pattern and visor coating. */ design?: number; visor?: number }
+export interface LobbySettings { track: TrackSpec | string; car: string; laps: number; wet: boolean; bots: number; botSkill: number; damage: number; contact: boolean; /** Pit stops everyone has to make. */ stops: number; /** Esports: fixed driving help, no bots, points over several races. */ event: boolean; rounds: number; /** Lowest rank tier allowed in, 0..5 (events). */ minTier: number }
 export interface Member { id: string; name: string; num: number; paint: Paint; ready: boolean; spectator: boolean; host: boolean; level: number; safety: number; tier: number; points: number; here: boolean }
 export interface LobbyState { code: string; kind: "private" | "public" | "ranked"; settings: LobbySettings; members: Member[]; round: number; racing: boolean; log: { at: number; name: string; text: string }[] }
 export interface Racer { id: string; name: string; num: number; paint: Paint | null; look: number; ai: boolean; assists: Assists }
-export interface RaceStart { type: "race"; id: string; kind: LobbyState["kind"]; track: TrackSpec | string; car: string; laps: number; wet: boolean; damage: number; contact: boolean; racers: Racer[]; /** Your car, or -1 to watch. */ you: number; round: number; rounds: number }
+export interface RaceStart { type: "race"; id: string; kind: LobbyState["kind"]; track: TrackSpec | string; car: string; laps: number; wet: boolean; damage: number; contact: boolean; stops: number; racers: Racer[]; /** Your car, or -1 to watch. */ you: number; round: number; rounds: number }
 export interface ResultRow { car: number; id: string; name: string; pos: number; total: number; best: number; out: boolean; dq: boolean; penalty: number; points: number; faults: number; rating?: number; change?: number; tier?: number; safety?: number; safetyChange?: number; xp?: number; note?: string }
 export interface Profile { id: string; name: string; guest: boolean; level: number; xp: number; safety: number; banned: number; strikes: number; ratings: Record<string, { rating: number; tier: number; races: number; wins: number; placed: boolean }> }
 export type ServerMsg =

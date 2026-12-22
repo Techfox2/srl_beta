@@ -9,16 +9,16 @@ import { Race, type Entrant } from "./race.ts";
 import { REFLAPS } from "./reflaps.ts";
 import { DT } from "./vehicle.ts";
 
-export interface Round { track: string; car: string; laps: number; wet?: boolean }
+export interface Round { track: string; car: string; laps: number; wet?: boolean; /** Pit stops everyone has to make. */ stops?: number }
 export interface Stage { id: string; name: string; short: string; line: string; special: string; rounds: Round[]; skill: number }
 export const LEAGUES = 8, GRID = 21, THROUGH = 3;
 export const STAGES: Stage[] = [
   { id: "stock", name: "SRL Stock", short: "Stock", line: "Heavy cars, steep banks, no secrets.", special: "slingshot", skill: 0.1, rounds: [{ track: "proving-oval", car: "stock", laps: 6 }, { track: "brinecliff-speedway", car: "stock", laps: 6 }, { track: "larkmoor-superspeedway", car: "stock", laps: 5 }] },
   { id: "cup", name: "SRL Cup", short: "Cup", line: "One make, one mistake at a time.", special: "push", skill: 0.24, rounds: [{ track: "fernhallow-park", car: "cup", laps: 4 }, { track: "port-vellamy", car: "cup", laps: 4 }, { track: "copperbeck-ridge", car: "cup", laps: 4 }] },
-  { id: "gt", name: "SRL GT", short: "GT", line: "Downforce, boost, and nerves.", special: "redline", skill: 0.38, rounds: [{ track: "copperbeck-ridge", car: "gt", laps: 5 }, { track: "port-vellamy", car: "gt", laps: 5 }, { track: "nordlys-ring", car: "gt", laps: 3 }] },
-  { id: "formula", name: "SRL Formula", short: "Formula", line: "Two nights on ovals, two on the road.", special: "drs", skill: 0.52, rounds: [{ track: "larkmoor-superspeedway", car: "formula-oval", laps: 9 }, { track: "brinecliff-speedway", car: "formula-oval", laps: 13 }, { track: "fernhallow-park", car: "formula", laps: 7 }, { track: "nordlys-ring", car: "formula", laps: 4 }] },
-  { id: "volt", name: "SRL Volt", short: "Volt", line: "Silence, streets, and a battery that is always half empty.", special: "surge", skill: 0.64, rounds: [{ track: "port-vellamy", car: "volt", laps: 6 }, { track: "copperbeck-ridge", car: "volt", laps: 6 }, { track: "halden-docks", car: "volt", laps: 6, wet: true }] },
-  { id: "proto", name: "SRL Prototype", short: "Prototype", line: "The last stage. Nothing sits above it.", special: "hybrid", skill: 0.76, rounds: [{ track: "copperbeck-ridge", car: "proto", laps: 8 }, { track: "halden-docks", car: "proto", laps: 8, wet: true }, { track: "nordlys-ring", car: "proto", laps: 6 }] },
+  { id: "gt", name: "SRL GT", short: "GT", line: "Downforce, boost, and nerves.", special: "redline", skill: 0.38, rounds: [{ track: "copperbeck-ridge", car: "gt", laps: 5, stops: 1 }, { track: "port-vellamy", car: "gt", laps: 5, stops: 1 }, { track: "nordlys-ring", car: "gt", laps: 3 }] },
+  { id: "formula", name: "SRL Formula", short: "Formula", line: "Two nights on ovals, two on the road.", special: "drs", skill: 0.52, rounds: [{ track: "larkmoor-superspeedway", car: "formula-oval", laps: 9, stops: 1 }, { track: "brinecliff-speedway", car: "formula-oval", laps: 13, stops: 1 }, { track: "fernhallow-park", car: "formula", laps: 7, stops: 1 }, { track: "nordlys-ring", car: "formula", laps: 4 }] },
+  { id: "volt", name: "SRL Volt", short: "Volt", line: "Silence, streets, and a battery that is always half empty.", special: "surge", skill: 0.64, rounds: [{ track: "port-vellamy", car: "volt", laps: 6, stops: 1 }, { track: "copperbeck-ridge", car: "volt", laps: 6, stops: 1 }, { track: "halden-docks", car: "volt", laps: 6, wet: true, stops: 1 }] },
+  { id: "proto", name: "SRL Prototype", short: "Prototype", line: "The last stage. Nothing sits above it.", special: "hybrid", skill: 0.76, rounds: [{ track: "copperbeck-ridge", car: "proto", laps: 8, stops: 1 }, { track: "halden-docks", car: "proto", laps: 8, wet: true, stops: 1 }, { track: "nordlys-ring", car: "proto", laps: 6, stops: 1 }] },
 ];
 export const POINTS = [25, 20, 17, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 export const pointsFor = (pos: number): number => POINTS[pos - 1] ?? 0;
@@ -35,7 +35,7 @@ export function leagueField(seed: number, stage: number, league: number, attempt
   const r = rng(seed ^ hashString(`${stage}/${league}/${attempt}`)), base = fieldSkill(stage, difficulty), used = new Set(RIVALS.map((q) => q.name)), nums = new Set([player.num, ...RIVALS.flatMap((q) => [q.num, q.num + 1])]), out: Entrant[] = [{ id: "me", name: player.name || "You", num: player.num, look: 0 }];
   RIVALS.forEach((q, i) => out.push({ id: `r${i}`, name: q.name, num: q.num === player.num ? q.num + 1 : q.num, look: 501 + i, ai: { skill: cap(base + 0.17 - i * 0.03), nerve: 0.75 - i * 0.3, steady: 0.9 } }));
   while (out.length < GRID) {
-    const name = `${FIRST[Math.floor(r() * FIRST.length)]} ${LAST[Math.floor(r() * LAST.length)]}`; if (used.has(name)) continue; used.add(name); let num = 2 + Math.floor(r() * 97); while (nums.has(num)) num = 2 + Math.floor(r() * 97); nums.add(num); const k = (out.length - 3) / (GRID - 3);
+    const name = `${FIRST[Math.floor(r() * FIRST.length)]} ${LAST[Math.floor(r() * LAST.length)]}`; if (used.has(name) || RIVALS.some((q) => name.split(" ").some((w) => q.name.includes(w)))) continue; used.add(name); let num = 2 + Math.floor(r() * 97); while (nums.has(num)) num = 2 + Math.floor(r() * 97); nums.add(num); const k = (out.length - 3) / (GRID - 3);
     out.push({ id: `a${out.length}`, name, num, look: Math.floor(r() * 1e6), ai: { skill: cap(base + 0.13 - k * 0.3 + (r() - 0.5) * 0.05), nerve: 0.25 + r() * 0.6, steady: 0.45 + r() * 0.5 } });
   }
   return out;

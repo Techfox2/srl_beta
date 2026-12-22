@@ -4,6 +4,7 @@
  * World axes: x east, y up, z south. "Lateral" d is metres to the RIGHT of the direction of travel.
  */
 import { clamp, lerp, loopDiff, mod, smooth } from "./math.ts";
+import { buildPit, findPit, type PitLane } from "./pit.ts";
 
 export interface TrackNode {
   x: number; z: number;
@@ -26,6 +27,7 @@ export interface TrackSpec {
   /** Metres from the racing surface to the barrier. */ margin: number;
   runoff: Runoff;
   theme: TrackTheme;
+  /** Side of the pit lane. Left out: wherever it fits best. */ pit?: "left" | "right" | "none";
   nodes: TrackNode[];
 }
 
@@ -40,6 +42,8 @@ export interface Track {
   /** Signed curvature 1/m, positive = left turn. */ k: Float64Array;
   /** Lateral distance (positive number) to the barrier on each side. */ wallL: Float64Array; wallR: Float64Array;
   /** Kerb strength 0..1 on each side. */ kerbL: Float64Array; kerbR: Float64Array;
+  /** The pit lane, or why there is none. */ pit: PitLane | null; noPit: string;
+  /** Metres of tarmac beside the road on the pit side. */ pave: Float64Array;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number };
 }
 
@@ -172,7 +176,9 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
     bounds.minZ = Math.min(bounds.minZ, pz[i]!); bounds.maxZ = Math.max(bounds.maxZ, pz[i]!);
     bounds.minY = Math.min(bounds.minY, py[i]!); bounds.maxY = Math.max(bounds.maxY, py[i]!);
   }
-  return { spec, n, ds, length: len, px, py, pz, tx, tz, grade, bank, hw, k, wallL, wallR, kerbL, kerbR, bounds };
+  const t: Track = { spec, n, ds, length: len, px, py, pz, tx, tz, grade, bank, hw, k, wallL, wallR, kerbL, kerbR, pit: null, noPit: "", pave: F(), bounds }, lane = findPit(t);
+  if (typeof lane === "string") t.noPit = lane; else { t.pit = lane; buildPit(t, lane); }
+  return t;
 }
 
 /** Where a point is on the track, and the ground under it. Reused between calls to avoid garbage. */
@@ -230,7 +236,8 @@ export function locate(t: Track, x: number, z: number, loc: Loc): Loc {
   if (over <= 0) loc.surface = SURFACE.road;
   else {
     const kerb = d > 0 ? lerp(t.kerbR[i]!, t.kerbR[j]!, f) : lerp(t.kerbL[i]!, t.kerbL[j]!, f);
-    if (over < KERB_WIDTH && kerb > 0.3) {
+    if (t.pit && over < t.pave[i]! && d > 0 === t.pit.side > 0) loc.surface = SURFACE.tarmac;
+    else if (over < KERB_WIDTH && kerb > 0.3) {
       loc.surface = SURFACE.kerb;
       // Sloped kerb with ribs you can feel through the wheel.
       h += kerb * (0.045 * Math.sin((over / KERB_WIDTH) * Math.PI * 0.75) + 0.009 * Math.sin(loc.s * 9));

@@ -13,7 +13,6 @@ These parts were built without the hardware to check them.
 ## Next
 
 - Touch controls and lighter graphics for phones and tablets
-- Pit stops and tyre choice for longer races
 - Clubs and seasons for ranked play, built on the existing rating
 - Career kept on the server, so progress follows the account
 - A browser for tracks other players share

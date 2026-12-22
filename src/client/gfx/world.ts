@@ -7,9 +7,11 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, lerp, loopDiff, mod, rng, smooth } from "../../sim/math.ts";
 import type { Line } from "../../sim/line.ts";
 import type { SpecialZones } from "../../sim/special.ts";
+import { boxOf, pitU } from "../../sim/pit.ts";
 import { at, KERB_WIDTH, locate, newLoc, type Track } from "../../sim/track.ts";
 import { clearance, woods } from "./place.ts";
 import { MOODS, skyMaterial, type Mood } from "./env.ts";
+import { buildPits, byBox, pitPaint, pitPoint, type PitView, type Team } from "./pits.ts";
 import { BRANDS, PAL, SPLASH } from "./looks.ts";
 
 export interface World {
@@ -18,9 +20,10 @@ export interface World {
   /** Start lights: 0-5 red, -1 green, -2 off. */ lights(n: number): void;
   /** Brightness of the floodlight pool at a distance along the lap. */ pool(s: number): number;
   zones(on: boolean): void;
+  /** Null where there is no pit lane. */ pits: PitView | null;
   dispose(): void;
 }
-export interface WorldOptions { mood?: Mood; detail: number; line?: Line; zones?: SpecialZones; shadows: number }
+export interface WorldOptions { mood?: Mood; detail: number; line?: Line; zones?: SpecialZones; shadows: number; /** Who stops in which box, in the order of the cars. */ teams?: Team[] }
 
 const NOISE = /* glsl */ `
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -115,10 +118,19 @@ export function buildWorld(t: Track, o: WorldOptions): World {
   const loc = newLoc(), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 }, G = { ...P };
   const poolGLSL = `float pool(float s){ float f=abs(fract(s/${lampGap.toFixed(4)})-.5)*2.; return mix(1.,.62+.52*f*f*(3.-2.*f),uLights); }`;
 
+  const boxes = byBox(o.teams), paint = pitPaint(t, boxes), pit = t.pit;
+  /** Behind the row of garages or halls, where the plain barrier stops. */
+  const garaged = (i: number): boolean => { if (!pit || oval) return false; const u = pitU(t, i * t.ds); return u > pit.first - 17.6 && u < pit.first + 201.6; };
+
   // --- The surface ---------------------------------------------------------------------------------
   {
-    const cols = (i: number): number[] => { const w = t.hw[i]!, L = t.wallL[i]!, R = t.wallR[i]!, kl = Math.min(w + KERB_WIDTH, L), kr = Math.min(w + KERB_WIDTH, R); return [-L, -lerp(kl, L, 0.5), -lerp(kl, L, 0.15), -kl, -(w + (kl - w) * 0.5), -w, -w * 0.5, 0, w * 0.5, w, w + (kr - w) * 0.5, kr, lerp(kr, R, 0.15), lerp(kr, R, 0.5), R]; };
-    const m = 15, n = t.n, pos = new Float32Array((n + 1) * m * 3), nor = new Float32Array((n + 1) * m * 3), a = new Float32Array((n + 1) * m * 4), b = new Float32Array((n + 1) * m * 4), idx: number[] = [];
+    // Outwards from the edge of the road. The pit side has more rows, so that the lane lies true on a banked apron.
+    const LANE = [3.2, 4.8, 7, 10, 13.5];
+    const cols = (i: number): number[] => {
+      const w = t.hw[i]!, out = (wall: number, pits: boolean): number[] => { const k = Math.min(w + KERB_WIDTH, wall), a = [w, w + (k - w) * 0.5, k]; if (!pits) return [...a, lerp(k, wall, 0.15), lerp(k, wall, 0.5), wall]; const f = Math.min(1, (wall - w) / 14); return [...a, ...LANE.map((q) => Math.max(k, w + q * f)), wall]; };
+      return [...out(t.wallL[i]!, pit?.side === -1).reverse().map((q) => -q), -w * 0.5, 0, w * 0.5, ...out(t.wallR[i]!, pit?.side === 1)];
+    };
+    const m = cols(0).length, ap = new Float32Array(pit ? (t.n + 1) * m * 3 : 0), n = t.n, pos = new Float32Array((n + 1) * m * 3), nor = new Float32Array((n + 1) * m * 3), a = new Float32Array((n + 1) * m * 4), b = new Float32Array((n + 1) * m * 4), idx: number[] = [];
     for (let q = 0; q <= n; q++) {
       const i = q % n, c = cols(i), v = o.line ? o.line.v[i]! : 50, vb = o.line ? o.line.v[(i + 12) % n]! : 50, brk = clamp((v - vb) / 7, 0, 1);
       for (let j = 0; j < m; j++) {
@@ -127,24 +139,25 @@ export function buildWorld(t: Track, o: WorldOptions): World {
         const same = Math.abs(loopDiff(loc.i, i, n)) < 3;
         pos[k] = x; pos[k + 1] = same ? loc.h : P.y; pos[k + 2] = z; nor[k] = same ? loc.nx : 0; nor[k + 1] = same ? loc.ny : 1; nor[k + 2] = same ? loc.nz : 0;
         const w4 = (q * m + j) * 4; a[w4] = q * t.ds; a[w4 + 1] = d; a[w4 + 2] = t.hw[i]!; a[w4 + 3] = d > 0 ? t.kerbR[i]! : t.kerbL[i]!;
-        b[w4] = o.line ? o.line.d[i]! : 0; b[w4 + 1] = brk; b[w4 + 2] = Math.abs(t.k[i]!) * 100; b[w4 + 3] = d > 0 ? t.wallR[i]! : t.wallL[i]!;
+        b[w4] = o.line ? o.line.d[i]! : 0; b[w4 + 1] = brk; b[w4 + 2] = Math.abs(t.k[i]!) * 100; b[w4 + 3] = d > 0 ? t.wallR[i]! : t.wallL[i]!; if (pit) pitPoint(t, i, ap, (q * m + j) * 3);
         if (q < n && j < m - 1) { const e = q * m + j; idx.push(e, e + 1, e + m, e + 1, e + m + 1, e + m); }
       }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("aA", new THREE.BufferAttribute(a, 4)); g.setAttribute("aB", new THREE.BufferAttribute(b, 4)); g.setIndex(idx);
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("aA", new THREE.BufferAttribute(a, 4)); g.setAttribute("aB", new THREE.BufferAttribute(b, 4)); if (pit) g.setAttribute("aP", new THREE.BufferAttribute(ap, 3)); g.setIndex(idx);
     // Winding: check one triangle faces up.
     const A = new THREE.Vector3().fromArray(pos, idx[0]! * 3), B = new THREE.Vector3().fromArray(pos, idx[1]! * 3), C = new THREE.Vector3().fromArray(pos, idx[2]! * 3);
     if (B.sub(A).cross(C.sub(A)).y < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i]!; idx[i] = idx[i + 1]!; idx[i + 1] = q; } g.setIndex(idx); }
     const mat = std({ color: 0xffffff, roughness: 0.9, envMapIntensity: 0.55 }), z = o.zones;
     const drs = z?.drs ?? [];
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uGrain: { value: grain }, uTime, uLights, uZones, uAcc: { value: new THREE.Color(accent) }, uAcc2: { value: new THREE.Color(accent2) }, uLen: { value: t.length }, uWet: { value: mood.wet ? 1 : 0 }, uDrs: { value: Array.from({ length: 3 }, (_, i) => new THREE.Vector2(...(drs[i] ?? [-1, -1]))) }, uSurge: { value: new THREE.Vector4(z?.surge.s0 ?? -1, z?.surge.s1 ?? -1, z?.surge.d0 ?? 0, z?.surge.d1 ?? 0) } });
-      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aA,aB; varying vec4 vA,vB; varying vec3 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvA=aA; vB=aB; vW=position;");
+      Object.assign(s.uniforms, { uGrain: { value: grain }, uTime, uLights, uZones, uAcc: { value: new THREE.Color(accent) }, uAcc2: { value: new THREE.Color(accent2) }, uLen: { value: t.length }, uWet: { value: mood.wet ? 1 : 0 }, uDrs: { value: Array.from({ length: 3 }, (_, i) => new THREE.Vector2(...(drs[i] ?? [-1, -1]))) }, uSurge: { value: new THREE.Vector4(z?.surge.s0 ?? -1, z?.surge.s1 ?? -1, z?.surge.d0 ?? 0, z?.surge.d1 ?? 0) }, ...paint?.uniforms });
+      s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 aA,aB; varying vec4 vA,vB; varying vec3 vW;${paint ? " attribute vec3 aP; varying vec3 vP;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvA=aA; vB=aB; vW=position;${paint ? " vP=aP;" : ""}`);
       s.fragmentShader = s.fragmentShader.replace("#include <common>", /* glsl */ `#include <common>
 varying vec4 vA,vB; varying vec3 vW; uniform sampler2D uGrain; uniform float uTime,uLights,uLen,uWet,uZones; uniform vec3 uAcc,uAcc2; uniform vec2 uDrs[3]; uniform vec4 uSurge;
 ${NOISE}
 ${poolGLSL}
-float aa(float d){ float w=fwidth(d)*.75+1e-5; return smoothstep(-w,w,d); }`)
+float aa(float d){ float w=fwidth(d)*.75+1e-5; return smoothstep(-w,w,d); }
+${paint?.head ?? ""}`)
         .replace("#include <color_fragment>", /* glsl */ `
 float s=vA.x, d=vA.y, hw=vA.z, ad=abs(d), ed=ad-hw; float dist=length(vViewPosition);
 vec3 g1=texture2D(uGrain,vW.xz*.42).rgb, g2=texture2D(uGrain,vW.zx*.071).rgb; float big=fb(vW.xz*.045);
@@ -165,13 +178,14 @@ c=mix(off,tar,isRoad);
 // Kerbs in the circuit's own colours, worn by tyres.
 float block=step(.5,fract(s/2.6)); vec3 kc=mix(vec3(.72,.70,.66),uAcc*.85,block); kc*=.55+.5*g2.r; kc=mix(kc,vec3(.03),.55*smoothstep(.35,.75,vn(vec2(d*6.,s*.23)))); c=mix(c,kc,isKerb); rough=mix(rough,.55,isKerb);
 // Paint.
-float wear=.7+.3*step(.28,vn(vW.xz*5.3)); float line=aa(.075-abs(ed+.18)); 
+float wear=.7+.3*step(.28,vn(vW.xz*5.3)); float line=aa(.075-abs(ed+.18)); ${paint ? `if(d*${pit!.side}.>0.&&vP.x>-2.&&vP.x<${(pit!.len + 2).toFixed(1)}&&vP.z<2.7) line*=step(.5,fract(s/2.4));` : ""}
 float lane=0.; ${oval ? "lane=0.;" : ""}
 float st=min(s,uLen-s); float chk=step(.5,fract(d/1.0))*step(.5,fract(s/1.0+.0))+step(fract(d/1.0),.5)*step(fract(s/1.0),.5); float inStart=aa(1.-abs(s-0.)*step(s,uLen*.5)-min(uLen-s,1e4)*step(uLen*.5,s))*isRoad;
 float back=uLen-s; float slotN=floor((back-4.)/8.2); float sl=fract((back-4.)/8.2)*8.2; float col=mod(slotN,2.)<.5?-1.:1.; float gx=min(hw*.45,3.2); float inSlot=step(4.,back)*step(slotN,20.5)*step(0.,slotN);
 float gb=inSlot*max(aa(.07-abs(sl-.8))*aa(1.25-abs(d-col*gx)), aa(.07-abs(abs(d-col*gx)-1.25))*step(.8,sl)*step(sl,3.)); ${oval ? "gb=0.;" : ""}
 c=mix(c,vec3(.70,.69,.66)*wear,max(max(line,lane)*isRoad,gb*isRoad)); c=mix(c,mix(vec3(.02),vec3(.75,.74,.72),step(.5,chk)),inStart);
 rough=mix(rough,.6,max(line*isRoad,gb));
+${paint?.body ?? ""}
 diffuseColor.rgb=c*mix(1.,.55,uWet*isRoad);
 float puddle=uWet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=mix(rough,mix(.42,.06,puddle),uWet*max(isRoad,isKerb)); rough=mix(rough,rough*(.82+.36*g1.g),isRoad);`)
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor=rough;")
@@ -182,13 +196,14 @@ float pl=pool(s); reflectedLight.directDiffuse*=pl; reflectedLight.directSpecula
         .replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
 if(uZones>.5){ float z=0.; for(int i=0;i<3;i++){ vec2 q=uDrs[i]; if(q.x<0.) continue; float inn=q.x<q.y?step(q.x,s)*step(s,q.y):max(step(q.x,s),step(s,q.y)); z=max(z,inn); }
   float chev=aa(.13-abs(fract((s*.5+abs(d)*.35)/7.-uTime*.9)-.5)); totalEmissiveRadiance+=uAcc2*z*chev*aa(.35-abs(ad-hw+.75))*1.6*isRoad;
-  float su=step(uSurge.x,s)*step(s,uSurge.y)*step(uSurge.z,d)*step(d,uSurge.w); totalEmissiveRadiance+=mix(uAcc,uAcc2,.5+.5*sin(s-uTime*9.))*su*(.35+.9*aa(.12-abs(fract((s+d)/2.-uTime*2.)-.5)))*1.3; }`);
+  float su=step(uSurge.x,s)*step(s,uSurge.y)*step(uSurge.z,d)*step(d,uSurge.w); totalEmissiveRadiance+=mix(uAcc,uAcc2,.5+.5*sin(s-uTime*9.))*su*(.35+.9*aa(.12-abs(fract((s+d)/2.-uTime*2.)-.5)))*1.3; }
+${paint?.glow ?? ""}`);
     };
     const road = add(g, mat, false, true); road.frustumCulled = false;
   }
 
   // --- Barriers and fences -------------------------------------------------------------------------
-  const wallH = oval || street ? 1.05 : 0.95;
+  const wallH = oval || street ? 1.05 : 0.95; let pitWall: THREE.Material | null = null;
   {
     const boards = keep(boardTexture(accent));
     for (const side of [-1, 1] as const) {
@@ -202,7 +217,7 @@ if(uZones>.5){ float z=0.; for(int i=0;i<3;i++){ vec2 q=uDrs[i]; if(q.x<0.) cont
         pos.push(x, y - 0.3, z, x, y + wallH, z, x + ox, y + wallH, z + oz, x + ox * 1.4, y - 6, z + oz * 1.4); uv.push(u, -0.3, u, wallH, u, wallH + 0.35, u, -6);
         const near = Math.min(i0, t.n - i0) * t.ds < 420; const b = street || near || oval ? 1 : Math.abs(t.k[i]!) > 0.004 ? 0.5 : 0; cl.push(b, b, b, b);
         fp.push(x + ox * 0.6, y + wallH, z + oz * 0.6, x + ox * 0.6, y + wallH + 2.9, z + oz * 0.6, x + ox * 0.6 - ox * 2.4, y + wallH + 3.7, z + oz * 0.6 - oz * 2.4); fu.push(u / 1.6, 0, u / 1.6, 1.8, u / 1.6, 2.4);
-        if (i0 !== t.n) { for (let k = 0; k < 3; k++) { const a = q * 4 + k; idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); } for (let k = 0; k < 2; k++) { const a = q * 3 + k; fi.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); } }
+        if (i0 !== t.n && !(pit?.side === side && garaged(i) && garaged((i + step) % t.n))) { for (let k = 0; k < 3; k++) { const a = q * 4 + k; idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); } for (let k = 0; k < 2; k++) { const a = q * 3 + k; fi.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); } }
         q++;
       }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("aB", new THREE.Float32BufferAttribute(cl, 1)); g.setIndex(idx);
@@ -221,12 +236,12 @@ vec3 bc=texture2D(uBoards,(cel+vec2(.004+bu.x*.992,bu.y*.98+.01))/vec2(8.,2.)).r
 c=mix(c,uAcc*.7,step(H-.06,y)*step(y,H+.4)); c*=1.-.5*smoothstep(.28,.0,y); c=mix(c,vec3(.02),.65*smoothstep(.6,.95,vn(vec2(vS.x*.16,y*3.)))*step(y,.7));
 diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nfloat pl=pool(vS.x); reflectedLight.directDiffuse*=pl; reflectedLight.directSpecular*=pl;");
       };
-      add(gn, m, true).frustumCulled = false;
+      add(gn, m, true).frustumCulled = false; if (pit?.side === side) pitWall = m;
       if ((oval && side > 0) || street) {
         const f = new THREE.BufferGeometry(); f.setAttribute("position", new THREE.Float32BufferAttribute(fp, 3)); f.setAttribute("uv", new THREE.Float32BufferAttribute(fu, 2)); f.setIndex(fi); f.computeVertexNormals();
         const fm = std({ map: keep(fenceTexture()), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6, opacity: 0.8 }); const mesh = add(f, fm, false, false); mesh.frustumCulled = false; mesh.renderOrder = 3;
         const pg = new THREE.CylinderGeometry(0.05, 0.05, 3.2, 6); pg.translate(0, 1.6, 0); const cnt = Math.floor(t.length / 6), im = new THREE.InstancedMesh(keep(pg), keep(std({ color: 0x8a8f98, metalness: 0.7, roughness: 0.45 })), cnt), M = new THREE.Matrix4();
-        for (let i = 0; i < cnt; i++) { const s = i * 6; at(t, s, side * (W[Math.floor(s / t.ds) % t.n]! + 0.24), P); M.makeTranslation(P.x, P.y + wallH, P.z); im.setMatrixAt(i, M); } im.frustumCulled = false; group.add(im);
+        for (let i = 0; i < cnt; i++) { const s = i * 6, j = Math.floor(s / t.ds) % t.n; at(t, s, side * (W[j]! + 0.24), P); M.makeTranslation(P.x, P.y + wallH - (pit?.side === side && garaged(j) ? 60 : 0), P.z); im.setMatrixAt(i, M); } im.frustumCulled = false; group.add(im);
       }
     }
   }
@@ -301,6 +316,13 @@ float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diff
     const sh = instanced(cone, shaft, places.map((p) => ({ ...p, x: p.x + Math.sin(p.r) * 5, z: p.z + Math.cos(p.r) * 5 }))); if (sh) sh.renderOrder = 4; }
   }
 
+  // People: rows of a picture that never quite stand still.
+  const cm = std({ map: keep(crowdTexture()), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.5 });
+  cm.onBeforeCompile = (s) => {
+    s.uniforms.uTime = uTime; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime; varying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP=(instanceMatrix*vec4(position,1.)).xyz; transformed.y+=sin(uTime*3.+vP.x*.4+vP.z*.7+position.z*2.)*.05;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP; uniform float uTime;\n${NOISE}`).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ vec2 c=floor(vec2(vP.x+vP.z,vP.y)*1.1); float f=h21(c+floor(uTime*7.)); totalEmissiveRadiance+=diffuseColor.rgb*.06; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.33))),diffuseColor.rgb,.62)*.8; totalEmissiveRadiance+=vec3(1.,1.,1.1)*step(.9985,f)*9.; }");
+  };
+
   // Grandstands on the main straight and wherever the outside of a slow corner has room.
   {
     const place: { x: number; y: number; z: number; r: number; s: [number, number, number] }[] = [], used: number[] = [];
@@ -316,11 +338,6 @@ float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diff
     for (let r = 0; r < rows; r++) { parts.push(new THREE.BoxGeometry(24, 0.52 * (r + 1), 0.86).translate(0, 0.26 * (r + 1) + 1.6, r * 0.86 - 5)); const g = new THREE.PlaneGeometry(24, 1.25); g.rotateY(Math.PI); g.translate(0, 1.6 + 0.52 * (r + 1) + 0.55, r * 0.86 - 4.9); const u = g.attributes.uv!; for (let k = 0; k < 4; k++) u.setXY(k, u.getX(k) * 0.78 + r * 0.37, (Math.floor((r * 7) % 4) + u.getY(k)) / 4); crowd.push(g); }
     parts.push(new THREE.BoxGeometry(24.2, 1.8, 0.3).translate(0, 0.9, -5.4), new THREE.BoxGeometry(24.4, 0.25, 13.5).rotateX(-0.09).translate(0, 13.6, 1)); for (const x of [-11.6, 0, 11.6]) parts.push(new THREE.BoxGeometry(0.35, 13.5, 0.35).translate(x, 6.7, 7.2), new THREE.BoxGeometry(0.2, 0.2, 12).rotateX(-0.09).translate(x, 13.2, 1));
     instanced(mergeGeometries(parts)!, std({ color: 0x565a63, roughness: 0.85 }), place, o.detail > 0.6);
-    const cm = std({ map: keep(crowdTexture()), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.5 });
-    cm.onBeforeCompile = (s) => {
-      s.uniforms.uTime = uTime; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime; varying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP=(instanceMatrix*vec4(position,1.)).xyz; transformed.y+=sin(uTime*3.+vP.x*.4+vP.z*.7+position.z*2.)*.05;");
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP; uniform float uTime;\n${NOISE}`).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ vec2 c=floor(vec2(vP.x+vP.z,vP.y)*1.1); float f=h21(c+floor(uTime*7.)); totalEmissiveRadiance+=diffuseColor.rgb*.06; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.33))),diffuseColor.rgb,.62)*.8; totalEmissiveRadiance+=vec3(1.,1.,1.1)*step(.9985,f)*9.; }");
-    };
     instanced(mergeGeometries(crowd)!, cm, place);
     // LED ribbon along the roof line.
     instanced(new THREE.BoxGeometry(24.4, 0.5, 0.12).translate(0, 14.1, -5.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(1.7) }), place);
@@ -329,7 +346,7 @@ float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diff
   // The start gantry, timing posts, braking boards.
   let lamps: THREE.MeshBasicMaterial[] = [];
   {
-    const j = Math.round(6 / t.ds) % t.n; at(t, 6, 0, P); const yaw = Math.atan2(-P.tx, -P.tz), L = t.wallL[j]! > 30 ? t.hw[j]! + 4 : t.wallL[j]! + 1, R = t.wallR[j]! + 1.1, w = L + R, g = new THREE.Group(); g.position.set(P.x, P.y, P.z); g.rotation.y = yaw; const off = (R - L) / 2;
+    const j = Math.round(6 / t.ds) % t.n; at(t, 6, 0, P); const yaw = Math.atan2(-P.tx, -P.tz), pu = pit ? pitU(t, 6) : -1, leg = pit && pu > pit.w0 + 6 && pu < pit.w1 - 6 ? t.hw[j]! + pit.wall : 0, L = leg && pit!.side < 0 ? leg : t.wallL[j]! > 30 ? t.hw[j]! + 4 : t.wallL[j]! + 1, R = leg && pit!.side > 0 ? leg : t.wallR[j]! + 1.1, w = L + R, g = new THREE.Group(); g.position.set(P.x, P.y, P.z); g.rotation.y = yaw; const off = (R - L) / 2;
     const steel = keep(std({ color: 0x1c1e25, metalness: 0.6, roughness: 0.4 })), bx = (a: number, b: number, c: number, x: number, y: number, z: number, m: THREE.Material = steel) => { const q = new THREE.Mesh(keep(new THREE.BoxGeometry(a, b, c)), m); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q; };
     bx(0.7, 7.6, 0.9, -L, 3.8, 0); bx(0.7, 7.6, 0.9, R, 3.8, 0); bx(w + 0.7, 1.7, 0.9, off, 7.6, 0);
     const c = document.createElement("canvas"); c.width = 2048; c.height = 160; const x = c.getContext("2d")!; x.fillStyle = "#07080c"; x.fillRect(0, 0, 2048, 160); x.textBaseline = "middle";
@@ -346,6 +363,13 @@ float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diff
       const bt = keep(new THREE.CanvasTexture(bc)); bt.colorSpace = THREE.SRGBColorSpace; const bm = keep(std({ map: bt, roughness: 0.6, emissive: 0xffffff, emissiveMap: bt, emissiveIntensity: 0.22, side: THREE.DoubleSide }));
       for (let i = 0; i < t.n; i++) { const v = o.line.v, a = v[i]!, b2 = v[(i + 1) % t.n]!, prev = v[mod(i - 1, t.n)]!; let min = a; for (let q = 0; q < 90; q++) min = Math.min(min, v[(i + q) % t.n]!); if (prev <= a && a > b2 && a - min > 17) { const turn = Math.sign(sampleK(t, i)); [150, 100, 50].forEach((m, q) => { const s = i * t.ds + 60 - m + 50, jx = Math.floor(mod(s, t.length) / t.ds) % t.n, sd = turn > 0 ? 1 : -1; at(t, s, sd * Math.min((sd > 0 ? t.wallR : t.wallL)[jx]! - 0.6, t.hw[jx]! + 3.4), P); const pg = new THREE.PlaneGeometry(1.1, 1.1); const u = pg.attributes.uv!; for (let e = 0; e < 4; e++) u.setX(e, (u.getX(e) + q) / 3); const me = new THREE.Mesh(keep(pg), bm); me.position.set(P.x, P.y + 1.0, P.z); me.rotation.y = Math.atan2(-P.tx, -P.tz); group.add(me); }); } }
     }
+  }
+
+  // The pits.
+  let pits: PitView | null = null;
+  if (pit && paint) {
+    const { lamp } = buildPits(t, boxes, { group, keep, std, accent, lights: mood.lights, shadows: o.shadows > 0, wall: pitWall!, wallH, crowd: cm }), G2 = paint.uniforms.uGuide!.value as THREE.Vector2[];
+    pits = { lamp, guide: (player, car, on) => { G2[player]?.set(car < 0 ? -1 : boxOf(car), car < 0 ? 0 : on); } };
   }
 
   // Scenery by setting.
@@ -376,7 +400,7 @@ if(abs(vNn.y)<.5){ vec2 q=vec2(abs(vNn.x)>.5?vP.z:vP.x,vP.y)/vec2(2.6,3.3); vec2
   if (o.shadows > 0) { sun.castShadow = true; sun.shadow.mapSize.set(o.shadows, o.shadows); const r = 42; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 260 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; }
   group.add(sun, sun.target); const hemi = new THREE.HemisphereLight(new THREE.Color(mood.horizon).lerp(new THREE.Color(mood.zenith), 0.4), new THREE.Color(mood.ground), mood.ambient * 1.2); group.add(hemi);
   return {
-    group, mood, sun, pool,
+    group, mood, sun, pool, pits,
     zones(on) { uZones.value = on ? 1 : 0; },
     update(cam, focus, time) { uTime.value = time; skyM.uniforms.uT!.value = time; sky.position.copy(cam); const g = 84 / Math.max(1, o.shadows); V.copy(focus); V.x = Math.round(V.x / g) * g; V.z = Math.round(V.z / g) * g; sun.target.position.copy(V); sun.position.copy(V).addScaledVector(dir, 130); },
     lights(n) { lamps.forEach((m, i) => (n === -1 ? m.color.setRGB(0.2, 9, 0.8) : n > i ? m.color.setRGB(11, 0.25, 0.12) : m.color.setRGB(0.05, 0.01, 0.01))); },

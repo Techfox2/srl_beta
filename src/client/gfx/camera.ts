@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { clamp, clamp01, lerp } from "../../sim/math.ts";
 import type { CarSpec } from "../../sim/cars.ts";
+import { pitU } from "../../sim/pit.ts";
 import { at, type Track } from "../../sim/track.ts";
 import type { Camera } from "../store.ts";
 
@@ -9,7 +10,7 @@ const V = new THREE.Vector3(), W = new THREE.Vector3(), F = new THREE.Vector3(),
 export interface Ride { p: THREE.Vector3; q: THREE.Quaternion; v: THREE.Vector3; ax: number; ay: number; speed: number; rough: number }
 
 export class Rig {
-  readonly cam: THREE.PerspectiveCamera; mode: Camera = "chase"; back = false; baseFov = 66; shake = 0.7;
+  readonly cam: THREE.PerspectiveCamera; mode: Camera = "chase"; back = false; /** A walk round the car while the crew works. side: 1 the garages are on the right. */ tour = { on: false, side: 1 }; private orbit = 0; private walked = 0; baseFov = 66; shake = 0.7;
   private dir = new THREE.Vector3(0, 0, -1); private y = 0; private kick = 0; private g = new THREE.Vector2(); private fov = 66; private lean = 0; private fresh = true; private t = 0; private boost = 0;
   constructor(aspect: number) { this.cam = new THREE.PerspectiveCamera(66, aspect, 0.08, 4200); }
   snap(): void { this.fresh = true; }
@@ -28,7 +29,9 @@ export class Rig {
       const pull = dist * (1 + clamp(this.g.y, -14, 14) * 0.007 + sp * 0.05);
       V.copy(r.p).addScaledVector(this.dir, -pull); const want = V.y + h; if (this.fresh) this.y = want; this.y += (want - this.y) * (1 - Math.exp(-dt * 16)); V.y = this.y;
       V.x += n(41) * amp * 3; V.y += n(53) * amp * 3; c.position.copy(V); this.lean += (clamp(this.g.x * -0.0022, -0.04, 0.04) - this.lean) * Math.min(1, dt * 4);
-      W.copy(r.p).addScaledVector(this.dir, 7 + sp * 9); W.y += close2 ? 0.75 : 0.85; M.lookAt(c.position, W, UP); c.quaternion.setFromRotationMatrix(M).multiply(Q.setFromAxisAngle(V.set(0, 0, 1), this.lean + n(37) * amp));
+      W.copy(r.p).addScaledVector(this.dir, 7 + sp * 9); W.y += close2 ? 0.75 : 0.85; this.orbit = clamp01(this.orbit + (this.tour.on ? dt / 0.8 : -dt / 0.5)); if (this.tour.on) this.walked += dt; else if (!this.orbit) this.walked = 0;
+      if (this.orbit > 0) { const k = this.orbit * this.orbit * (3 - 2 * this.orbit), a = Math.min(2.2, 0.55 + this.walked * 0.24), sa = -this.tour.side * Math.sin(a), ca = Math.cos(a), R = 4.7 + (S.hz - 2.3) * 0.8, fx = F.x, fz = F.z; V.set(r.p.x + (-fx * ca - fz * sa) * R, r.p.y + 1.15 - 0.1 * Math.min(3, this.walked), r.p.z + (-fz * ca + fx * sa) * R); c.position.lerp(V, k); V.copy(r.p); V.y += 0.05; W.lerp(V, k); }
+      M.lookAt(c.position, W, UP); c.quaternion.setFromRotationMatrix(M).multiply(Q.setFromAxisAngle(V.set(0, 0, 1), this.lean + n(37) * amp));
     } else {
       const cock = this.mode === "cockpit", x = cock ? eye.x : hood.x, y = cock ? eye.y : hood.y, z = cock ? eye.z : hood.z;
       // The head is on a neck: braking throws it forward, corners pull it out.
@@ -44,7 +47,9 @@ export class Tv {
   readonly cam = new THREE.PerspectiveCamera(30, 1, 0.5, 4200); private spots: { s: number; p: THREE.Vector3 }[] = []; private cur = -1; private aim = new THREE.Vector3(); private fov = 30; private len: number;
   constructor(t: Track) {
     this.len = t.length; const n = Math.max(6, Math.round(t.length / 210)), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
-    for (let i = 0; i < n; i++) { const s = ((i + 0.5) / n) * t.length, j = Math.floor(s / t.ds) % t.n, k = t.k[j]!, side = t.spec.kind === "oval" ? -1 : Math.abs(k) > 0.002 ? (k > 0 ? 1 : -1) : i % 2 ? 1 : -1, w = (side > 0 ? t.wallR : t.wallL)[j]!; at(t, s, side * Math.min(w - 0.8, t.hw[j]! + 11), P); this.spots.push({ s, p: new THREE.Vector3(P.x, P.y + (i % 3 === 0 ? 5.5 : i % 3 === 1 ? 1.1 : 2.6), P.z) }); }
+    for (let i = 0; i < n; i++) { const s = ((i + 0.5) / n) * t.length, j = Math.floor(s / t.ds) % t.n, k = t.k[j]!, side = t.spec.kind === "oval" ? -1 : Math.abs(k) > 0.002 ? (k > 0 ? 1 : -1) : i % 2 ? 1 : -1, w = (side > 0 ? t.wallR : t.wallL)[j]!; // Along the pits the cameras stand on the pit wall, and nobody films from the middle of the pit lane.
+      const L = t.pit, u = L ? pitU(t, s) : -1, wall = L && u > L.w0 && u < L.w1 && side === L.side, turn = L && !wall && u > -40 && u < L.len + 40 && side === L.side ? -1 : 1, d = wall ? L.wall + t.hw[j]! : Math.min((turn < 0 ? (side > 0 ? t.wallL : t.wallR)[j]! : w) - 0.8, t.hw[j]! + 11);
+      at(t, s, side * turn * d, P); this.spots.push({ s, p: new THREE.Vector3(P.x, P.y + (wall ? 3 : i % 3 === 0 ? 5.5 : i % 3 === 1 ? 1.1 : 2.6), P.z) }); }
   }
   /** Returns true when it cut to another camera. */
   update(p: THREE.Vector3, s: number, aspect: number, dt: number): boolean {

@@ -5,28 +5,28 @@ export type Camera = "chase" | "close" | "hood" | "cockpit";
 export type Quality = "low" | "medium" | "high" | "ultra";
 /** One physical control: a gamepad axis or button. `from` is the resting value, `to` the full value. */
 export interface Source { dev: string; kind: "axis" | "button"; index: number; from: number; to: number }
-export interface Rig { steerL: Source | null; steerR: Source | null; throttle: Source | null; brake: Source | null; hand: Source | null; up: Source | null; down: Source | null; boost: Source | null; look: Source | null; camera: Source | null; pause: Source | null; rescue: Source | null }
-export const noRig = (): Rig => ({ steerL: null, steerR: null, throttle: null, brake: null, hand: null, up: null, down: null, boost: null, look: null, camera: null, pause: null, rescue: null });
-export type Action = "steerL" | "steerR" | "throttle" | "brake" | "hand" | "boost" | "up" | "down" | "look" | "camera" | "rescue" | "pause";
+export interface Rig { steerL: Source | null; steerR: Source | null; throttle: Source | null; brake: Source | null; hand: Source | null; up: Source | null; down: Source | null; boost: Source | null; look: Source | null; camera: Source | null; pause: Source | null; rescue: Source | null; pit: Source | null }
+export const noRig = (): Rig => ({ steerL: null, steerR: null, throttle: null, brake: null, hand: null, up: null, down: null, boost: null, look: null, camera: null, pause: null, rescue: null, pit: null });
+export type Action = "steerL" | "steerR" | "throttle" | "brake" | "hand" | "boost" | "up" | "down" | "look" | "camera" | "rescue" | "pause" | "pit";
 export type Keys = Record<Action, string[]>;
-export const KEYS1: Keys = { steerL: ["KeyA", "ArrowLeft"], steerR: ["KeyD", "ArrowRight"], throttle: ["KeyW", "ArrowUp"], brake: ["KeyS", "ArrowDown"], hand: ["Space"], boost: ["ShiftLeft", "ShiftRight"], up: ["KeyE"], down: ["KeyQ"], look: ["KeyB"], camera: ["KeyC"], rescue: ["KeyR"], pause: ["Escape"] };
+export const KEYS1: Keys = { steerL: ["KeyA", "ArrowLeft"], steerR: ["KeyD", "ArrowRight"], throttle: ["KeyW", "ArrowUp"], brake: ["KeyS", "ArrowDown"], hand: ["Space"], boost: ["ShiftLeft", "ShiftRight"], up: ["KeyE"], down: ["KeyQ"], look: ["KeyB"], camera: ["KeyC"], rescue: ["KeyR"], pause: ["Escape"], pit: ["KeyF"] };
 /** Split screen halves the keyboard. */
 export const KEYS_L: Keys = { ...KEYS1, steerL: ["KeyA"], steerR: ["KeyD"], throttle: ["KeyW"], brake: ["KeyS"], boost: ["ShiftLeft"] };
-export const KEYS_R: Keys = { steerL: ["ArrowLeft"], steerR: ["ArrowRight"], throttle: ["ArrowUp"], brake: ["ArrowDown"], hand: ["Enter"], boost: ["ShiftRight"], up: ["Period"], down: ["Comma"], look: ["Slash"], camera: ["KeyP"], rescue: ["Backspace"], pause: ["Escape"] };
+export const KEYS_R: Keys = { steerL: ["ArrowLeft"], steerR: ["ArrowRight"], throttle: ["ArrowUp"], brake: ["ArrowDown"], hand: ["Enter"], boost: ["ShiftRight"], up: ["Period"], down: ["Comma"], look: ["Slash"], camera: ["KeyP"], rescue: ["Backspace"], pause: ["Escape"], pit: ["KeyO"] };
 
 export interface Settings {
   quality: Quality; autoQuality: boolean; blur: number; shake: number; fov: number; bloom: number;
   /** Softens beams, flashes and glitches. */ calm: boolean;
   master: number; music: number; engine: number; effects: number; voice: number; captions: boolean;
   units: "kmh" | "mph"; camera: Camera; line: boolean; hud: "full" | "race" | "none"; textSize: number;
-  abs: number; tc: number; stability: number; auto: boolean;
+  abs: number; tc: number; stability: number; auto: boolean; /** The car drives itself from the pit entry to the exit. */ pit: boolean;
   /** Steering help for keys and pads, 0..1. */ help: number; deadzone: number; curve: number; rumble: number; ffb: number; wheelRange: number;
   keys: Keys; rig: Rig; difficulty: number; damage: number;
 }
 export const defaults = (): Settings => ({
   quality: "high", autoQuality: true, blur: 0.6, shake: 0.7, fov: 66, bloom: 0.55, calm: typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
   master: 0.85, music: 0.7, engine: 0.75, effects: 0.8, voice: 1, captions: true, units: "kmh", camera: "chase", line: true, hud: "full", textSize: 1,
-  abs: 1, tc: 1, stability: 0.6, auto: true, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, damage: 1,
+  abs: 1, tc: 1, stability: 0.6, auto: true, pit: true, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, damage: 1,
 });
 
 export interface Driver {
@@ -53,11 +53,13 @@ const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0
 export interface Save { v: 1; settings: Settings; driver: Driver; career: Career; stats: Stats; tracks: TrackSpec[]; token: string; account: string; server: string }
 
 const KEY = "srl.save";
+/** Older saves lack the newer actions. A new default never takes a key the driver already uses for something else. */
+function keysFrom(old: Partial<Keys> = {}): Keys { const taken = new Set(Object.values(old).flat()), k = structuredClone(KEYS1); for (const a of Object.keys(k) as Action[]) k[a] = old[a] ?? k[a].filter((x) => !taken.has(x)); return k; }
 function read(): Save {
   const fresh: Save = { v: 1, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), tracks: [], token: "", account: "", server: "" };
   try {
     const raw = localStorage.getItem(KEY); if (!raw) return fresh; const s = JSON.parse(raw) as Partial<Save>;
-    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, keys: { ...fresh.settings.keys, ...s.settings?.keys }, rig: { ...fresh.settings.rig, ...s.settings?.rig } }, driver: driverFrom(s.driver), career: { ...fresh.career, ...s.career }, stats: { ...fresh.stats, ...s.stats } };
+    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, driver: driverFrom(s.driver), career: { ...fresh.career, ...s.career }, stats: { ...fresh.stats, ...s.stats } };
   } catch { return fresh; }
 }
 export const save = read();

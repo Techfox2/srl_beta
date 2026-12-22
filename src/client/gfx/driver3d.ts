@@ -1,7 +1,7 @@
 /** The driver in the car: suit, belts and helmet, with hands that stay on the wheel. */
 import * as THREE from "three";
 import type { Look } from "./looks.ts";
-import { BONE, type Body, dress, loadHelmet, lookUniforms, makeBody, makeHelmet } from "./people.ts";
+import { BONE, type Body, dress, loadHelmet, lookUniforms, makeBody, wearHelmet } from "./people.ts";
 
 export interface Driver {
   group: THREE.Group; setLook(l: Look): void; show(on: boolean): void;
@@ -9,8 +9,6 @@ export interface Driver {
   /** Middle and tilt of the steering wheel, in the car. */ reach(w: THREE.Vector4): void;
   /** Seen from the driver's own eyes: arms and lap only. */ inside(on: boolean): void;
 }
-/** Middle of the helmet, seen from the joint under the skull. */
-const HELMET = new THREE.Vector3(0, 0.045, 0.003);
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), E = new THREE.Vector3(), W = new THREE.Vector3(), QA = new THREE.Quaternion(), QF = new THREE.Quaternion(), QH = new THREE.Quaternion(), QT = new THREE.Quaternion(), ID = new THREE.Quaternion();
 
 class Arm {
@@ -30,7 +28,7 @@ class Arm {
 export function makeDriver(look: Look, pose: "sit" | "lie", level: number): Driver {
   const group = new THREE.Group(), U = lookUniforms(look, ""), centre = new THREE.Vector3(0, 0.5, -0.46), axis = new THREE.Vector3(0, -0.3, 0.95); let body: Body | null = null, arms: Arm[] = [], helmet: THREE.Group | null = null, a = 0, done = 99, eyes = false;
   void Promise.all([makeBody(pose === "sit" ? "seat-sit" : "seat-lie", level ? 2 : 0, U), loadHelmet()]).then(([b, H]) => {
-    body = b; const m = b.mesh; m.geometry.computeBoundingSphere(); m.boundingSphere = m.geometry.boundingSphere!.clone(); m.boundingSphere.radius *= 1.15; m.frustumCulled = true; helmet = makeHelmet(H, U, level ? 2 : 1); const h = b.meta.headm, R = new THREE.Matrix4().set(h[0]!, h[1]!, h[2]!, 0, h[4]!, h[5]!, h[6]!, 0, h[8]!, h[9]!, h[10]!, 0, 0, 0, 0, 1); helmet.quaternion.setFromRotationMatrix(R); helmet.position.copy(HELMET).applyQuaternion(helmet.quaternion); b.bones[BONE.head]!.add(helmet); helmet.visible = !eyes; if (!level) arms = [new Arm(b, BONE.armL), new Arm(b, BONE.armR)]; group.add(b.group); done = 99;
+    body = b; const m = b.mesh; m.geometry.computeBoundingSphere(); m.boundingSphere = m.geometry.boundingSphere!.clone(); m.boundingSphere.radius *= 1.15; m.frustumCulled = true; helmet = wearHelmet(b, H, U, level ? 2 : 1); helmet.visible = !eyes; if (!level) arms = [new Arm(b, BONE.armL), new Arm(b, BONE.armR)]; group.add(b.group); done = 99;
   }).catch((e) => { console.warn("Driver model", e); });
   return {
     group, setLook: (l) => dress(U, l, ""), show: (on) => { group.visible = on; },
