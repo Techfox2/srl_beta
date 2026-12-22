@@ -63,6 +63,7 @@ export class Race {
   readonly events: RaceEvent[] = [];
   phase: "grid" | "lights" | "run" | "done" = "grid";
   time = 0; tick = 0; startAt = 0; order: number[] = []; fastest = Infinity; winnerAt = 0;
+  /** A client's copy of a race the server runs: no lights, no verdicts, no ending of its own. */ remote = false;
   private lights = 0; private marks: Float64Array[] = []; private nMarks: number; private lightTimes: number[]; private readonly raceEnergy: number;
   private readonly view: AiView;
 
@@ -143,7 +144,7 @@ export class Race {
     const t = this.track, cfg = this.cfg, n = this.cars.length;
     this.time += DT; this.tick++;
     const el = this.time - this.startAt;
-    if (this.phase === "lights") {
+    if (this.phase === "lights" && !this.remote) {
       const on = this.lightTimes.slice(0, 5).filter((x) => el >= x).length;
       if (on !== this.lights) { this.lights = on; this.events.push({ t: this.time, type: "lights", n: on }); }
       if (el >= this.lightTimes[5]!) {
@@ -179,7 +180,7 @@ export class Race {
       if (dv > 0.8) this.contact(i, j, dv);
     }
     if (this.tick % 12 === 0 && running) this.rank();
-    if (this.phase === "run") this.finishCheck();
+    if (this.phase === "run" && !this.remote) this.finishCheck();
   }
 
   private progress(i: number, prev: number): boolean {
@@ -318,8 +319,8 @@ export class Race {
     const c = this.cfg;
     if (c.mode === "race") {
       const all = this.st.every((s) => s.finished || s.out);
-      const humans = this.st.every((s, i) => this.ai[i] || s.finished || s.out);
-      const anyHuman = this.ai.some((a) => !a);
+      const humans = this.st.every((s, i) => this.entrants[i]!.ai || s.finished || s.out);
+      const anyHuman = this.entrants.some((e) => !e.ai);
       if (all || (this.winnerAt && this.time - this.winnerAt > (humans && anyHuman ? 25 : 90))) this.end();
     } else if (c.duration && this.elapsed >= c.duration && this.st.every((s, i) => this.ai[i] || s.lapStart <= this.startAt + c.duration! - 0.01 === false || !s.valid || this.elapsed > c.duration! + 200)) this.end();
   }

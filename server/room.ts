@@ -1,0 +1,61 @@
+/** One race on the server: takes inputs, runs the physics in real time, tells everyone what is true, and judges it at the end. */
+import { randomUUID } from "node:crypto";
+import { newAi } from "../src/sim/ai.ts";
+import { getLine, getTrack } from "../src/sim/catalog.ts";
+import { pointsFor } from "../src/sim/career.ts";
+import { decodeInputs, encodeSnapshot, GROUP, groupOf, SNAP, stampMargin, type LobbyState, type Paint, type RaceStart, type ResultRow, type ServerMsg } from "../src/sim/net.ts";
+import { Race, type Entrant, type RaceEvent } from "../src/sim/race.ts";
+import { DT, noControls, type Assists, type Controls } from "../src/sim/vehicle.ts";
+import type { TrackSpec } from "../src/sim/track.ts";
+
+export interface Seat { id: string; name: string; num: number; paint: Paint; assists: Assists; send: (m: ServerMsg | Uint8Array) => void; alive: () => boolean }
+export interface RoomSetup { kind: LobbyState["kind"]; track: TrackSpec | string; car: string; laps: number; wet: boolean; damage: number; contact: boolean; seats: Seat[]; bots: Entrant[]; watchers: Seat[]; round: number; rounds: number; done: (r: Outcome) => void }
+export interface Outcome { id: string; rows: ResultRow[]; drives: Map<string, { metres: number; warnings: number; penalties: number; dq: boolean; ramming: boolean; quit: boolean; seconds: number }>; /** at-fault contacts: offender -> victim -> hits */ blame: Map<string, Map<string, number>> }
+const START_DELAY = 5.2;
+export class Room {
+  readonly id = randomUUID(); readonly race: Race; readonly s: RoomSetup; private seats: (Seat | null)[]; private inputs: Map<number, Controls>[] = []; private margin: number[] = []; private loaded = new Set<string>(); private born = performance.now(); private epoch = 0; private evAt = 0; private readonly racers: RaceStart["racers"]; private warn: number[]; private pen: number[]; private ram = new Set<number>(); private left = new Set<string>(); private blame: Outcome["blame"] = new Map(); private lag = 0; over = false; private heard: number[] = []; private still: number[] = []; private asleep = new Set<number>(); private rescueAt = new Map<string, number>(); private readonly pub: Pick<RaceStart, "type" | "id" | "kind" | "track" | "car" | "laps" | "wet" | "damage" | "contact" | "round" | "rounds">; stepMs = 0;
+  constructor(s: RoomSetup) {
+    this.s = s; const t = getTrack(s.track), entrants: Entrant[] = [...s.seats.map((q) => ({ id: q.id, name: q.name, num: q.num, look: 0 })), ...s.bots]; this.seats = [...s.seats, ...s.bots.map(() => null)];
+    this.race = new Race(t, { car: s.car, laps: s.laps, seed: Math.floor(Math.random() * 2 ** 31), mode: "race", damage: s.damage, wet: s.wet, rolling: t.spec.kind === "oval", steward: true, noContact: !s.contact }, entrants, getLine(t, s.car, s.wet)); this.warn = entrants.map(() => 0); this.pen = entrants.map(() => 0); this.margin = entrants.map(() => 0); this.inputs = entrants.map(() => new Map()); this.heard = entrants.map(() => 0); this.still = entrants.map(() => 0);
+    s.seats.forEach((q, i) => Object.assign(this.race.assists[i]!, q.assists)); this.racers = entrants.map((e, i) => { const q = this.seats[i]; return { id: e.id, name: e.name, num: e.num, paint: q?.paint ?? null, look: e.look, ai: !q, assists: { ...this.race.assists[i]! } }; }); this.pub = { type: "race", id: this.id, kind: s.kind, track: s.track, car: s.car, laps: s.laps, wet: s.wet, damage: s.damage, contact: s.contact, round: s.round, rounds: s.rounds };
+    for (const [i, q] of s.seats.entries()) q.send(this.brief(i)); for (const w of s.watchers) w.send(this.brief(-1));
+  }
+  private brief(you: number): RaceStart { return { ...this.pub, racers: this.racers, you }; }
+  has(id: string): boolean { return this.s.seats.some((q) => q.id === id); }
+  /** A driver whose connection dropped gets the car back. */
+  resume(q: Seat): void { const i = this.s.seats.findIndex((x) => x.id === q.id); if (i < 0) return; this.seats[i] = q; this.s.seats[i] = q; this.left.delete(q.id); if (!this.race.st[i]!.finished) this.race.ai[i] = null; this.inputs[i]!.clear(); q.send(this.brief(i)); }
+  /** Gone: a calm autopilot takes over so nobody runs into a parked car. */
+  drop(id: string): void { const i = this.s.seats.findIndex((x) => x.id === id); this.s.watchers = this.s.watchers.filter((w) => w.id !== id); if (i < 0 || this.over) return; this.left.add(id); this.race.ai[i] = newAi(i + 1, 0.3, 0.1, 1); }
+  ready(id: string): void { this.loaded.add(id); }
+  input(id: string, b: Uint8Array): void {
+    const i = this.s.seats.findIndex((x) => x.id === id), m = decodeInputs(b); if (i < 0 || !m) return; const now = groupOf(this.race.tick), map = this.inputs[i]!; this.heard[i] = this.race.time; if (this.asleep.delete(i) && !this.race.st[i]!.finished) this.race.ai[i] = null; this.margin[i] = (m.first + m.list.length) * GROUP - this.race.tick; m.list.forEach((u, k) => { const g = m.first + k; if (g >= now && g < now + 90 && !map.has(g)) map.set(g, u); });
+  }
+  rescue(id: string): void { const i = this.s.seats.findIndex((x) => x.id === id), t = this.race.time; if (i < 0 || t - (this.rescueAt.get(id) ?? -9) < 3) return; this.rescueAt.set(id, t); this.race.rescue(i); }
+  private all(m: ServerMsg | Uint8Array): void { for (const q of this.s.seats) if (!this.left.has(q.id)) q.send(m); for (const w of this.s.watchers) w.send(m); }
+
+  /** Called about 60 times a second. */
+  tick(now: number): void {
+    if (this.over) return; const r = this.race; if (!this.epoch) { const here = this.s.seats.filter((q) => !this.left.has(q.id)); if (here.every((q) => this.loaded.has(q.id)) || now - this.born > 45000 || !here.length) this.epoch = now; else return; }
+    const due = Math.floor((now - this.epoch) / 1000 / DT) - this.lag; let n = due - r.tick; if (n > 60) { this.lag += n - 60; n = 60; } const t0 = performance.now();
+    for (let k = 0; k < n; k++) {
+      if (r.phase === "grid" && r.time > START_DELAY) r.start(); const g = groupOf(r.tick); if (r.tick % GROUP === 0) this.s.seats.forEach((_, i) => { if (r.ai[i]) return; const map = this.inputs[i]!, u = map.get(g); if (u) { r.ctl[i] = { ...u }; map.delete(g); } else if (r.phase === "grid") r.ctl[i] = noControls(); else if (r.time - this.heard[i]! > 0.6) r.ctl[i] = { ...noControls(), steer: r.ctl[i]!.steer * 0.9 }; });
+      const ev = r.events.length; r.step(); if (r.events.length > ev) this.note(r.events.slice(ev)); if (r.tick % SNAP === 0) this.snapshot(); if (r.tick % 240 === 0) this.awake(); if ((r.phase as string) === "done") break;
+    }
+    if (n > 0) this.stepMs += ((performance.now() - t0) / n - this.stepMs) * 0.05; if (r.events.length > this.evAt) { this.all({ type: "events", list: r.events.slice(this.evAt) }); this.evAt = r.events.length; }
+    const people = this.s.seats.filter((q, i) => !this.left.has(q.id) && !r.st[i]!.out && !r.st[i]!.finished).length; if (r.phase === "done" || (!people && r.phase === "run" && this.s.seats.every((q) => this.left.has(q.id)))) this.finish();
+  }
+  /** Once a second: a silent line gets an autopilot; a car that never moves is taken off the road so nobody waits for it. */
+  private awake(): void {
+    const r = this.race; if (r.phase !== "run") return; this.s.seats.forEach((q, i) => { const st = r.st[i]!; if (st.finished || st.out || this.left.has(q.id)) return; if (!r.ai[i] && r.time - this.heard[i]! > 12) { this.asleep.add(i); r.ai[i] = newAi(i + 1, 0.3, 0.1, 1); } this.still[i] = r.cars[i]!.speed < 1.5 ? this.still[i]! + 1 : 0; if (this.still[i]! >= 30) { st.out = true; r.events.push({ t: r.time, type: "out", car: i }); } });
+  }
+  private snapshot(): void { const b = encodeSnapshot(this.race); this.s.seats.forEach((q, i) => { if (this.left.has(q.id)) return; const c = b.slice(); stampMargin(c, this.margin[i]!); this.margin[i]! -= SNAP; q.send(c); }); for (const w of this.s.watchers) { const c = b.slice(); stampMargin(c, -30000); w.send(c); } }
+  private note(list: RaceEvent[]): void {
+    for (const e of list) { if (e.type === "warning") this.warn[e.car]!++; if (e.type === "penalty" && e.why !== "limits") this.pen[e.car]!++; if ((e.type === "warning" || e.type === "penalty" || e.type === "dq") && e.why === "ramming") this.ram.add(e.car); if (e.type === "finish") { if (this.s.seats[e.car] && !this.race.ai[e.car]) this.race.ai[e.car] = newAi(e.car + 1, 0.4, 0.1, 1); }
+      if (e.type === "warning" || e.type === "penalty" || e.type === "dq") { const hit = list.findLast((x) => x.type === "hit" && x.other >= 0 && (x.car === e.car || x.other === e.car)) as Extract<RaceEvent, { type: "hit" }> | undefined; if (hit) { const a = this.race.entrants[e.car]!.id, b = this.race.entrants[hit.car === e.car ? hit.other : hit.car]!.id, m = this.blame.get(a) ?? new Map<string, number>(); m.set(b, (m.get(b) ?? 0) + 1); this.blame.set(a, m); } } }
+  }
+  private finish(): void {
+    this.over = true; const r = this.race; if (r.phase !== "done") r.end(); this.s.seats.forEach((q, i) => { if (this.left.has(q.id) && !r.st[i]!.finished) r.st[i]!.out = true; }); r.rank(); this.snapshot(); this.all({ type: "events", list: r.events.slice(this.evAt) }); this.evAt = r.events.length;
+    const rows: ResultRow[] = r.order.map((c, k) => { const s = r.st[c]!; return { car: c, id: r.entrants[c]!.id, name: r.entrants[c]!.name, pos: k + 1, total: s.finished ? r.total(c) : 0, best: s.best < Infinity ? s.best : 0, out: s.out, dq: s.dq, penalty: s.penalty, points: s.out ? 0 : pointsFor(k + 1), faults: this.warn[c]! + this.pen[c]! }; });
+    const drives: Outcome["drives"] = new Map(this.s.seats.map((q, i) => [q.id, { metres: Math.max(0, r.st[i]!.prog), warnings: this.warn[i]!, penalties: this.pen[i]!, dq: r.st[i]!.dq, ramming: this.ram.has(i), quit: (this.left.has(q.id) || this.asleep.has(i) || this.still[i]! >= 30) && !r.st[i]!.finished, seconds: r.elapsed }])); this.s.done({ id: this.id, rows, drives, blame: this.blame });
+  }
+}

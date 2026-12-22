@@ -26,7 +26,7 @@ export const mode = { driving: false };
 
 window.addEventListener("keydown", (e) => {
   if (listening) { e.preventDefault(); const f = listening; listening = null; f(e.code); return; }
-  if (typing()) { if (e.code === "Escape") (document.activeElement as HTMLElement).blur(); else if (e.code === "Enter") nav("ok", "keys"); return; }
+  if (typing()) { if (e.code === "Escape") (document.activeElement as HTMLElement).blur(); else if (e.code === "Enter") { e.preventDefault(); nav("ok", "keys"); } return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (!down.has(e.code)) hits.add(e.code); down.add(e.code); lastDevice = "keys";
   if (mode.driving && ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "Slash", "Backspace"].includes(e.code)) e.preventDefault();

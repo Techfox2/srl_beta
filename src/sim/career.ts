@@ -32,7 +32,7 @@ const cap = (v: number): number => clamp(v, 0.02, 1);
 /** Difficulty 0..1 shifts the whole field; it never touches grip or power. */
 export const fieldSkill = (stage: number, difficulty: number): number => STAGES[stage]!.skill + (difficulty - 0.5) * 0.5;
 export function leagueField(seed: number, stage: number, league: number, attempt: number, player: { name: string; num: number }, difficulty: number): Entrant[] {
-  const r = rng(seed ^ hashString(`${stage}/${league}/${attempt}`)), base = fieldSkill(stage, difficulty), used = new Set(RIVALS.map((q) => q.name)), nums = new Set([player.num, ...RIVALS.map((q) => q.num)]), out: Entrant[] = [{ id: "me", name: player.name || "You", num: player.num, look: 0 }];
+  const r = rng(seed ^ hashString(`${stage}/${league}/${attempt}`)), base = fieldSkill(stage, difficulty), used = new Set(RIVALS.map((q) => q.name)), nums = new Set([player.num, ...RIVALS.flatMap((q) => [q.num, q.num + 1])]), out: Entrant[] = [{ id: "me", name: player.name || "You", num: player.num, look: 0 }];
   RIVALS.forEach((q, i) => out.push({ id: `r${i}`, name: q.name, num: q.num === player.num ? q.num + 1 : q.num, look: 501 + i, ai: { skill: cap(base + 0.17 - i * 0.03), nerve: 0.75 - i * 0.3, steady: 0.9 } }));
   while (out.length < GRID) {
     const name = `${FIRST[Math.floor(r() * FIRST.length)]} ${LAST[Math.floor(r() * LAST.length)]}`; if (used.has(name)) continue; used.add(name); let num = 2 + Math.floor(r() * 97); while (nums.has(num)) num = 2 + Math.floor(r() * 97); nums.add(num); const k = (out.length - 3) / (GRID - 3);

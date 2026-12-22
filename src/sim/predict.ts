@@ -1,0 +1,32 @@
+/**
+ * Online driving without waiting for the server. The client runs the same physics a little ahead of the
+ * server, sends its inputs, and whenever the true state arrives, rewinds to it and drives forward again
+ * with the inputs it remembers. Being wrong shows up only as a small, smoothed correction.
+ */
+import { applySnapshot, encodeInputs, groupOf, quantize, readMargin, snapshotTick } from "./net.ts";
+import type { Race } from "./race.ts";
+import type { Controls, Vehicle } from "./vehicle.ts";
+
+const RATE = 240, WANT = 14;
+export interface Hooks { /** Before the rewind. */ before?: () => void; /** After driving forward again. */ after?: () => void; /** One new tick, with everything it caused. */ tick?: () => void }
+export class Predictor {
+  readonly race: Race; readonly me: number; private hist = new Map<number, Controls>(); private snap: Uint8Array | null = null; private cur = 0; private offset = -Infinity; private lead = 30; private sent = -1; started = false; margin = WANT; corrections = 0; /** Largest correction of our own car in the last rewind, m. */ slip = 0; lost = 0;
+  constructor(race: Race, me: number) { this.race = race; this.me = me; race.remote = true; race.ai.fill(null); }
+  /** A snapshot arrived. `now` in seconds, any steady clock. */
+  receive(b: Uint8Array, now: number): void {
+    const t = snapshotTick(b); if (this.snap && t <= snapshotTick(this.snap)) return; this.snap = b; this.lost = 0; const o = t - now * RATE; if (!this.started) { this.offset = o; } else this.offset = o > this.offset ? this.offset + (o - this.offset) * 0.3 : this.offset + (o - this.offset) * 0.02;
+    const m = readMargin(b); if (m > -20000) { this.margin = m; if (m < 2) this.lead += Math.min(12, 6 - m); else this.lead += (WANT - m) * 0.04; this.lead = Math.min(110, Math.max(8, this.lead)); }
+  }
+  /** How far the picture is past the last whole tick, s. */ get ahead(): number { return this.started ? Math.max(0, Math.min(1, this.cur - this.race.tick)) / RATE : 0; }
+  private step(): void { const r = this.race, u = this.hist.get(groupOf(r.tick)); if (this.me >= 0 && u) r.ctl[this.me] = { ...u }; const n = r.events.length; r.step(); r.events.length = n; }
+  /** Moves the race to the present. Returns inputs to send. */
+  frame(now: number, dt: number, input: Controls, h: Hooks = {}): Uint8Array<ArrayBuffer> | null {
+    const r = this.race; if (!this.snap && !this.started) return null; const want = now * RATE + this.offset + this.lead; if (!this.started) { this.started = true; applySnapshot(r, this.snap!); this.snap = null; this.cur = Math.max(r.tick, want); this.sent = groupOf(r.tick) - 1; }
+    this.lost += dt; if (this.lost > 1.2) return null; const err = want - this.cur; this.cur += dt * RATE; if (Math.abs(err) > 72) this.cur = want; else this.cur += Math.max(-0.12, Math.min(0.12, err * 0.02)) * dt * RATE;
+    const goal = Math.floor(this.cur); if (this.snap) { const c: Vehicle | undefined = r.cars[Math.max(0, this.me)], x = c?.p.x ?? 0, z = c?.p.z ?? 0, was = r.tick; h.before?.(); const t = snapshotTick(this.snap); applySnapshot(r, this.snap); this.snap = null; for (const g of this.hist.keys()) if (g < groupOf(t) - 1) this.hist.delete(g); while (r.tick < was) this.step(); if (c) this.slip = r.tick === was ? Math.hypot(c.p.x - x, c.p.z - z) : 0; this.corrections++; h.after?.(); }
+    if (goal - r.tick > 96) { this.jump(goal - 96); } while (r.tick < goal) { const g = groupOf(r.tick); if (!this.hist.has(g)) this.hist.set(g, quantize(input)); this.step(); h.tick?.(); }
+    // Send groups the server cannot have yet.
+    const last = groupOf(r.tick - 1), out: Controls[] = [], first = Math.max(this.sent + 1, last - 60); for (let g = first; g <= last; g++) out.push(this.hist.get(g) ?? quantize(input)); if (!out.length || this.me < 0) return null; this.sent = last; return encodeInputs(first, out);
+  }
+  private jump(to: number): void { this.race.tick = to; this.race.time = to / RATE; }
+}
