@@ -2,21 +2,28 @@
 import * as THREE from "three";
 import { clamp01, lerp, smooth } from "../../sim/math.ts";
 import { engine } from "../engine.ts";
-import { save } from "../store.ts";
+import { padAxis } from "../input.ts";
+import { type Driver, save } from "../store.ts";
 import { makeEnv, MOODS } from "./env.ts";
 import { carLoaded, loadCar } from "./carfile.ts";
 import { Fleet, newPose, type Pose } from "./fleet.ts";
 import { Fx } from "./fx.ts";
 import { PAL, type Look } from "./looks.ts";
 import { Mirror } from "./mirror.ts";
+import { dress, type Figure, loadHelmet, lookUniforms, makeHelmet, Person } from "./people.ts";
 
 const COL = [PAL.yellow, PAL.cyan, PAL.pink], LANE = 3.3, W = 2.35;
-export const playerLook = (): Look => { const d = save.driver; return { a: d.a, b: d.b, c: d.c, pattern: d.pattern, num: d.num, helmet: d.helmet, helmet2: d.helmet2, finish: 0 }; };
+export const lookOf = (d: Driver): Look => ({ a: d.a, b: d.b, c: d.c, pattern: d.pattern, num: d.num, helmet: d.helmet, helmet2: d.helmet2, finish: d.finish, design: d.design, visor: d.visor });
+export const figureOf = (d: Driver): Figure => ({ face: d.face, hair: d.style, skin: d.skin, tint: d.hair, eyes: d.eyes, build: d.build });
+export const playerLook = (): Look => lookOf(save.driver);
+/** What the camera in the menu looks at. */
+export type Focus = "car" | "driver" | "face" | "helmet";
 /** The swoop, as a function of 0..1: in from the top left, down, then away to the right. */
 const curve = new THREE.CubicBezierCurve3(new THREE.Vector3(-74, 0, -58), new THREE.Vector3(-48, 0, 2), new THREE.Vector3(-34, 0, 11.5), new THREE.Vector3(86, 0, 8.6));
 
 export class Showroom {
   readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(32, 1, 0.1, 900); private fleets: { f: Fleet; p: Pose; lane: number }[] = []; private ribbons: THREE.ShaderMaterial[] = []; private letters: THREE.ShaderMaterial; private fx: Fx; t = 0; state: "title" | "logo" | "menu" = "title"; private show: Fleet | null = null; private pose = newPose(); private showCar = ""; private az = 0.75; private blend = 0; private from = { p: new THREE.Vector3(), l: new THREE.Vector3() }; private look = new THREE.Vector3(); private env: THREE.Texture; side = 1; private floor: Mirror; private rig: THREE.SpotLight[] = []; zoom = 1;
+  focus: Focus = "car"; private person: Person | null = null; private helm: { stand: THREE.Group; turn: THREE.Group; U: ReturnType<typeof lookUniforms> } | null = null; private at = { p: new THREE.Vector3(), l: new THREE.Vector3(), fov: 34, set: false }; private turn = { x: 0, y: 0, vx: 0, near: 1 }; private off: (() => void)[] = [];
 
   constructor() {
     const s = this.scene; s.background = new THREE.Color(0x05060a); this.env = makeEnv(engine.renderer, MOODS.night, true); s.environment = this.env; s.environmentIntensity = 0.95; s.fog = new THREE.FogExp2(0x05060a, 0.0065);
@@ -29,7 +36,25 @@ export class Showroom {
     const tex = new THREE.CanvasTexture(c); tex.anisotropy = 8; this.letters = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: tex }, x: { value: -99 }, k: { value: 1 } }, vertexShader: "varying vec2 vU; varying float vX; void main(){ vU=uv; vX=position.x; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: "uniform sampler2D t; uniform float x,k; varying vec2 vU; varying float vX; void main(){ vec4 c=texture2D(t,vU); float on=smoothstep(0.,2.5,x-vX); float e=smoothstep(3.,0.,abs(x-vX-1.5)); vec3 col=mix(vec3(.02,.022,.032),vec3(.93,.92,.88),c.g)+vec3(.46,.91,.95)*e*2.; gl_FragColor=vec4(col*k,max(c.r,c.g)*on*k); }" });
     const L = new THREE.Mesh(new THREE.PlaneGeometry(54, 23.7).rotateX(-Math.PI / 2).translate(3, 0.02, -4.6), this.letters); L.renderOrder = 2; s.add(L);
     ["stock", "formula", "gt"].forEach((id, i) => { const f = new Fleet(id, [{ a: "#101219", b: COL[i]!, c: "#f0efe9", pattern: 3, num: [3, 11, 27][i]!, helmet: COL[i]!, helmet2: "#101219", finish: 0 }], false); f.views[0]!.U.uReveal!.value = 2; s.add(f.root); this.fleets.push({ f, p: newPose(), lane: (1 - i) * -LANE }); });
-    this.fx = new Fx(MOODS.night, 1, 0.5); s.add(this.fx.group); this.fx.shadow(0, new THREE.Matrix4(), 0.01, 0.01, -99, false); this.setCar("stock");
+    this.fx = new Fx(MOODS.night, 3, 0.5); s.add(this.fx.group); this.fx.shadow(0, new THREE.Matrix4(), 0.01, 0.01, -99, false); this.setCar("stock"); this.hands();
+  }
+  /** Drag, wheel and pinch turn whatever stands in the light. */
+  private hands(): void {
+    const free = (e: Event) => !(e.target as HTMLElement).closest?.("button, a, input, select, .sheet, .list, .account, .dialog"), pts = new Map<number, { x: number; y: number }>(); let gap = 0;
+    const on = <K extends keyof WindowEventMap>(k: K, f: (e: WindowEventMap[K]) => void) => { addEventListener(k, f as EventListener); this.off.push(() => removeEventListener(k, f as EventListener)); };
+    on("pointerdown", (e) => { if (this.state === "menu" && free(e)) { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); gap = 0; } }); const up = (e: PointerEvent) => { pts.delete(e.pointerId); gap = 0; }; on("pointerup", up); on("pointercancel", up);
+    on("pointermove", (e) => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (pts.size === 2) { const [a, b] = [...pts.values()] as [{ x: number; y: number }, { x: number; y: number }], d = Math.hypot(a.x - b.x, a.y - b.y); if (gap) this.closer(gap / d); gap = d; return; } this.turn.vx = (dx / innerWidth) * 5; this.turn.x += this.turn.vx; this.turn.y = Math.max(-0.35, Math.min(1, this.turn.y + (dy / innerHeight) * 1.6)); });
+    on("wheel", (e) => { if (this.state === "menu" && free(e)) this.closer(Math.exp(e.deltaY * 0.0009)); });
+  }
+  private closer(k: number): void { this.turn.near = Math.max(0.55, Math.min(1.5, this.turn.near * k)); }
+  /** Moves the camera to the car, the driver, the driver's face or the helmet. */
+  watch(f: Focus): void { if (f === this.focus) return; this.focus = f; this.turn = { x: 0, y: 0, vx: 0, near: 1 }; if (f !== "car") this.people(); }
+  private people(): void {
+    if (!this.person) { const p = (this.person = new Person(playerLook(), save.driver.name)); p.U.uLit!.value = 0.62; p.group.visible = false; this.scene.add(p.group); void p.set(figureOf(save.driver)); }
+    if (!this.helm) void loadHelmet().then((H) => {
+      if (this.gone || this.helm) return; const U = lookUniforms(playerLook(), ""), stand = new THREE.Group(), turn = makeHelmet(H, U, 0); U.uLit!.value = 0.75; turn.position.y = 1.36;
+      const dark = new THREE.MeshStandardMaterial({ color: 0x14161d, roughness: 0.35, metalness: 0.6 }), post = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.19, 0], [0.19, 0.018], [0.045, 0.045], [0.028, 0.10], [0.028, 1.16], [0.06, 1.2], [0.075, 1.25], [0, 1.25]].map(([x, y]) => new THREE.Vector2(x, y)), 48), dark); stand.add(turn, post); stand.visible = false; this.scene.add(stand); this.helm = { stand, turn, U };
+    }).catch((e) => console.warn("Helmet", e));
   }
   private ribbon(off: number, i: number): THREE.BufferGeometry { const n = 200, p: number[] = [], u: number[] = [], idx: number[] = []; for (let k = 0; k <= n; k++) { const t = k / n, a = curve.getPoint(t), d = curve.getTangent(t); for (const s of [-1, 1]) { const o = off + (s * W) / 2; p.push(a.x - d.z * o, 0.004 + i * 0.0002, a.z + d.x * o); u.push(t, s); } if (k < n) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(u, 2)); g.setIndex(idx); return g; }
   private stripe(i: number): THREE.ShaderMaterial { return new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(COL[i]!) }, h: { value: 0 } }, vertexShader: "varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: "varying vec2 vU; uniform vec3 c; uniform float h; void main(){ if(vU.x>h) discard; float hot=exp(-(h-vU.x)*26.); gl_FragColor=vec4(c*(.86+hot*2.6),1.); }" }); }
@@ -38,7 +63,9 @@ export class Showroom {
     if (this.show) { this.scene.remove(this.show.root); this.show.dispose(); } const f = (this.show = new Fleet(id, [playerLook()], false)); f.views[0]!.U.uReveal!.value = 0; this.scene.add(f.root);
   }
   private gone = false;
-  relook(): void { this.show?.setLook(0, playerLook()); }
+  relook(): void { const l = playerLook(); this.show?.setLook(0, l); if (this.person) { this.person.setLook(l, save.driver.name); void this.person.set(figureOf(save.driver)); } if (this.helm) dress(this.helm.U, l, ""); }
+  /** A short smile, when something was chosen. */
+  cheer(): void { if (this.person) { this.person.mood = 0.7; setTimeout(() => { if (this.person) this.person.mood = 0.12; }, 1400); } }
   restart(): void { this.t = 0; (this.scene.fog as THREE.FogExp2).density = 0.0065; this.state = "title"; engine.post.cut(); }
   toLogo(): void { this.t = Math.max(this.t, 6.4); this.state = "logo"; }
   toMenu(): void { if (this.state === "menu") return; this.state = "menu"; this.blend = 0; this.from.p.copy(this.cam.position); this.from.l.copy(this.look); this.show!.views[0]!.U.uReveal!.value = 0; }
@@ -50,11 +77,18 @@ export class Showroom {
     // Ride beside the cars, then climb until the stripes become a sign.
     const climb = smooth(1.5, 5.4, t), top = new THREE.Vector3(3, 74 * wide, 24 * wide), topL = new THREE.Vector3(3, 0, -1.5), low = new THREE.Vector3(lead.x + 13, 2.1, lead.z + 11.5); pos.copy(low).lerp(top, climb); look.set(lead.x - 1, 0.6, lead.z).lerp(topL, smooth(1.2, 4.6, t)); pos.x += Math.sin(t * 0.25) * 0.5 * climb; let fov = lerp(46, 32, climb);
     if (this.state === "menu") {
-      this.blend = Math.min(1, this.blend + dt * 0.75); const k = smooth(0, 1, this.blend); this.az += dt * 0.05; (this.scene.fog as THREE.FogExp2).density = lerp(0.0065, 0.03, k); const r = (5.1 + this.show!.shape.spec.hz * 1.3) * Math.max(1, 1.3 / asp) * this.zoom, shift = asp > 1.15 ? this.side * 1.4 : 0; const to = new THREE.Vector3(Math.sin(this.az) * r, 1.55, 240 - Math.cos(this.az) * r), right = new THREE.Vector3(Math.cos(this.az), 0, Math.sin(this.az)); const tl = new THREE.Vector3(0, asp > 1.15 ? 0.5 : -0.9, 240).addScaledVector(right, shift); pos.copy(this.from.p).lerp(to, k); look.copy(this.from.l).lerp(tl, k); fov = lerp(32, 34, k);
-      const f = this.show!, S = f.shape.spec, U = f.views[0]!.U; s.environmentIntensity = lerp(0.95, 1.25, k); for (const l of this.rig) l.intensity = l.userData.i * k; U.uReveal!.value = Math.min(2, (U.uReveal!.value as number) + dt * (this.blend > 0.45 ? 0.95 : 0)); this.pose.p.set(0, S.cg, 240); this.pose.comp = [0, 1, 2, 3].map((w) => 9.81 / (2 * Math.PI * (w < 2 ? S.freqF : S.freqR)) ** 2); this.pose.steer = 0.35; f.root.visible = true; f.update(0, this.pose, t); f.flush(); this.fx.shadow(0, new THREE.Matrix4().makeTranslation(0, S.cg, 240), S.hx, S.hz, -S.cg + 0.012, (U.uReveal!.value as number) > 1.3);
-    } else { if (this.show) this.show.root.visible = false; for (const l of this.rig) l.intensity = 0; }
+      this.blend = Math.min(1, this.blend + dt * 0.75); const k = smooth(0, 1, this.blend), f = this.show!, S = f.shape.spec, U = f.views[0]!.U, T = this.turn; this.az += dt; if (this.blend > 0.5) this.people(); T.x += padAxis(2) * dt * 2.2; T.y = Math.max(-0.35, Math.min(1, T.y + padAxis(3) * dt * 0.9)); T.vx *= Math.exp(-dt * 5); T.x += T.vx * dt * 6;
+      (this.scene.fog as THREE.FogExp2).density = lerp(0.0065, 0.03, k); const roomy = asp > 1.15, narrow = Math.max(1, 1.3 / asp), F = this.focus, swing = 0.72 + Math.sin(this.az * 0.13) * 0.3, stand = new THREE.Vector3(S.hx + 0.62, 0, 240 + Math.min(1.1, S.hz * 0.42)), post = new THREE.Vector3(S.hx + 0.75, 0, 239.1);
+      // Camera: a place on a circle round the subject, and a point beside it so the panel has room.
+      let a = 0.74, r = 1, h = 1.5, up = 0.5, fv = 34, move = 1.4; const mid = new THREE.Vector3(0, 0, 240);
+      if (F === "car") { a = swing + T.x; r = (4.7 + S.hz * 1.25) * narrow * this.zoom * T.near; h = 1.45 + T.y * 3.4; up = 0.52; } else if (F === "helmet") { mid.copy(post); r = 1.25 * narrow * T.near; h = 1.40 + T.y * 0.7; up = 1.355; fv = 26; move = 0.24; } else { mid.copy(stand); const face = F === "face"; r = (face ? 1.42 : 3.9) * narrow * T.near; h = face ? 1.62 + T.y * 0.4 : 1.25 + T.y * 1.2; up = face ? 1.585 : 0.93; fv = face ? 24 : 31; move = face ? 0.25 : 0.86; }
+      const right = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), to = new THREE.Vector3(mid.x + Math.sin(a) * r, h, mid.z - Math.cos(a) * r), tl = new THREE.Vector3(mid.x, roomy ? up : up - r * 0.17, mid.z).addScaledVector(right, roomy ? (F === "car" ? this.side : Math.max(-1.08, Math.min(1.08, this.side)) * T.near) * move : 0), C = this.at, e = C.set ? 1 - Math.exp(-dt * 3.6) : 1; C.set = true; C.p.lerp(to, e); C.l.lerp(tl, e); C.fov += (fv - C.fov) * e; pos.copy(this.from.p).lerp(C.p, k); look.copy(this.from.l).lerp(C.l, k); fov = lerp(32, C.fov, k);
+      s.environmentIntensity = lerp(0.95, 1.25, k); for (const l of this.rig) l.intensity = l.userData.i * k; U.uReveal!.value = Math.min(2, (U.uReveal!.value as number) + dt * (this.blend > 0.45 ? 0.95 : 0)); const full = (U.uReveal!.value as number) > 1.3; this.pose.p.set(0, S.cg, 240); this.pose.comp = [0, 1, 2, 3].map((w) => 9.81 / (2 * Math.PI * (w < 2 ? S.freqF : S.freqR)) ** 2); this.pose.steer = 0.35; f.root.visible = true; f.update(0, this.pose, t); if (f.views[0]!.driver) f.views[0]!.driver!.show(false); f.flush(); this.fx.shadow(0, new THREE.Matrix4().makeTranslation(0, S.cg, 240), S.hx, S.hz, -S.cg + 0.012, full);
+      if (this.person) { const P = this.person; P.group.position.copy(stand); P.group.rotation.y = -0.74 - 0.12 * Math.sign(this.side) + (F === "car" ? 0 : -T.x); P.group.visible = P.ready && (full || F !== "car") && k > 0.35; P.key.set(3.6 - stand.x, 3.7, 235.8 - stand.z).normalize(); P.update(dt, P.group.visible && Math.abs(T.x) < 0.9 && F !== "helmet" ? pos : null); this.fx.shadow(1, M.makeTranslation(stand.x, 0, stand.z), 0.2, 0.2, 0.012, P.group.visible); }
+      if (this.helm) { const H = this.helm; H.stand.position.copy(post); H.stand.visible = F === "helmet" && k > 0.35; H.turn.rotation.y = -0.74 + 0.55 + Math.sin(this.az * 0.5) * 0.35 - T.x; this.fx.shadow(2, M.makeTranslation(post.x, 0, post.z), 0.15, 0.15, 0.012, H.stand.visible); }
+    } else { this.at.set = false; if (this.show) this.show.root.visible = false; if (this.person) this.person.group.visible = false; if (this.helm) this.helm.stand.visible = false; for (const l of this.rig) l.intensity = 0; }
     c.position.copy(pos); this.look.copy(look); c.lookAt(look); c.fov = fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); engine.eye.copy(pos); this.fx.step(dt, t, pos, ZERO, this.state === "menu" ? 0.3 : 0.12); const st = engine.post.state; st.exposure = 1.05; st.speed = 0; engine.post.size(innerWidth * engine.scale, innerHeight * engine.scale); this.floor.render(engine.renderer, this.scene, c, this.state === "menu" && save.settings.quality !== "low" ? this.blend : 0, [this.fx.group]); engine.post.render(this.scene, c, t, dt);
   }
-  dispose(): void { this.gone = true; for (const q of this.fleets) q.f.dispose(); this.show?.dispose(); this.fx.dispose(); this.env.dispose(); this.floor.dispose(); }
+  dispose(): void { this.gone = true; for (const f of this.off) f(); this.person?.dispose(); for (const q of this.fleets) q.f.dispose(); this.show?.dispose(); this.fx.dispose(); this.env.dispose(); this.floor.dispose(); }
 }
-const V = new THREE.Vector3(), V2 = new THREE.Vector3(), ZERO = new THREE.Vector3();
+const V = new THREE.Vector3(), V2 = new THREE.Vector3(), ZERO = new THREE.Vector3(), M = new THREE.Matrix4();

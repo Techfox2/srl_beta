@@ -13,6 +13,9 @@ export const newPost = (): PostState => ({ blur: 0.6, bloom: 0.55, exposure: 1, 
 const VERT = "varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }";
 const pass = (uniforms: Record<string, THREE.IUniform>, frag: string): THREE.ShaderMaterial => new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: `varying vec2 vUv;\n${frag}`, depthTest: false, depthWrite: false, toneMapped: false });
 
+/** The film curve every picture goes through. */
+export const ACES = /* glsl */ `vec3 aces(vec3 x){ x*=.95; mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777); mat3 b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=a*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(b*x,0.,1.); }`;
+
 export class Post {
   readonly state = newPost();
   private rt!: THREE.WebGLRenderTarget; private mips: THREE.WebGLRenderTarget[] = [];
@@ -34,7 +37,7 @@ uniform sampler2D t,tD,tB; uniform mat4 uInv,uPrev; uniform vec4 uA,uB,uC; unifo
 // uA blur bloom exposure vignette | uB grain aberration splash flash | uC fade glitch speed 0
 float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-vec3 aces(vec3 x){ x*=.95; mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777); mat3 b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=a*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(b*x,0.,1.); }
+${ACES}
 vec3 pal(float x){ x=fract(x)*6.; vec3 a=vec3(.97,.91,.09),b=vec3(.18,.80,.88),c=vec3(.65,.11,.40),d=vec3(.11,.54,.45),e=vec3(.28,.22,.93),f=vec3(.49,.03,.56); float k=fract(x); k=k*k*(3.-2.*k); return x<1.?mix(a,b,k):x<2.?mix(b,c,k):x<3.?mix(c,d,k):x<4.?mix(d,e,k):x<5.?mix(e,f,k):mix(f,a,k); }
 void main(){
   vec2 uv=vUv, c0=uv-.5; float g=uC.y;

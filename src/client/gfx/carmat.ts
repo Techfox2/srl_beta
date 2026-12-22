@@ -68,10 +68,10 @@ export function sharedUniforms(row: number, crush: CrushTexture): CarUniforms {
 }
 const MAX_DECALS = 10;
 /** Vertex data every car mesh carries: aCol = colour and livery slot, aMat = roughness, metalness, glow and part, baked shade. */
-const VERT_IN = /* glsl */ `attribute vec4 aCol; attribute vec4 aMat; varying vec4 vCol; varying vec4 vMat; varying float vShade;`;
-const VERT_SET = /* glsl */ `vCol=vec4(aCol.rgb*aCol.rgb*(aCol.rgb*.305+.682)+aCol.rgb*.0125,floor(aCol.a*5.1+.5)); { float gp=floor(aMat.z+.5); float gl=floor(gp/16.); vMat=vec4(aMat.x/255.,aMat.y/255.,gl,gp-gl*16.); } vShade=aMat.w/252.;`;
+export const VERT_IN = /* glsl */ `attribute vec4 aCol; attribute vec4 aMat; varying vec4 vCol; varying vec4 vMat; varying float vShade;`;
+export const VERT_SET = /* glsl */ `vCol=vec4(aCol.rgb*aCol.rgb*(aCol.rgb*.305+.682)+aCol.rgb*.0125,floor(aCol.a*5.1+.5)); { float gp=floor(aMat.z+.5); float gl=floor(gp/16.); vMat=vec4(aMat.x/255.,aMat.y/255.,gl,gp-gl*16.); } vShade=aMat.w/252.;`;
 /** Baked shade darkens light from the surroundings, and reflections in hollows. */
-const SHADE = /* glsl */ `
+export const SHADE = /* glsl */ `
 { float sh=min(1.,vShade); reflectedLight.indirectDiffuse*=sh; reflectedLight.directDiffuse*=mix(.45,1.,smoothstep(.0,.5,sh)); float nv=saturate(dot(normal,normalize(vViewPosition))); float so=clamp(pow(nv+sh,exp2(-16.*roughnessFactor-1.))-1.+sh,0.,1.); so=mix(sh*sh,so,.35); reflectedLight.indirectSpecular*=so; reflectedLight.directSpecular*=smoothstep(.05,.45,sh);
 #ifdef USE_CLEARCOAT
 clearcoatSpecularIndirect*=so; clearcoatSpecularDirect*=smoothstep(.05,.45,sh);

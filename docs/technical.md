@@ -26,6 +26,18 @@ Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on)
 - Numbers and brands are stored as distances to their outline, so they stay sharp at any size.
 - `preview.py` renders a car without the game.
 
+## Drivers (`tools/people/`)
+
+People are built once, in Python, and stored as small files in `src/client/assets/people/`. `gfx/bag.ts` unpacks them, `gfx/people.ts` puts them together.
+
+- **Faces:** twelve, blended from the free MakeHuman head. They share all points, so every hair style, cap and expression fits every face.
+- **Suits:** our own sewing pattern, dropped on a body by a cloth simulation. That is where the folds come from. Three builds standing, two seating positions with belts and neck brace.
+- **Colours:** drawn by the shader from where a point lay on the flat pattern. Stripes, numbers and names stay in place in any pose, and changing a colour costs nothing.
+- **Levels of detail:** 36,000 triangles in the menu, 9,500 in the cockpit, 700 in the pack.
+- In a car the hands hold the wheel: shoulder, elbow and wrist are solved each frame (`gfx/driver3d.ts`).
+- `gfx/portrait.ts` photographs the same model for the account box, the league app and the face picker.
+- `tools/people/all.sh` rebuilds everything. `/dev.html?person=1` shows a driver on their own (options in `src/client/devperson.ts`).
+
 ## Crashes
 
 Cars collide as oriented boxes with real impulses. Each hit then does three things: it bends the body mesh around the contact point, it damages the parts behind it (suspension, wings, engine), and it can tear wheels and wings off. Damage changes how the car drives.
@@ -49,6 +61,6 @@ Every touch between cars gets a share of blame from positions and speeds. Blame 
 
 Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`.
 
-`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus first race builder split ending wet online smoke`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
+`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus driver first race builder split ending wet online smoke`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 
 `cssMinify` is off on purpose: the minifier writes `font-stretch` percentages into `font`, and browsers then drop the whole rule.

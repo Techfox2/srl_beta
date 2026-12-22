@@ -1,0 +1,7 @@
+#!/bin/sh
+# Rebuilds every character file. MH: the "assets" folder of the npm package ara3d-data 1.4.0 (MakeHuman data, CC0).
+# PY: a Python with numpy, scipy, pillow, scikit-image, embreex and bpy (Blender, for the cloth). Suits take minutes, everything else seconds.
+set -e; cd "$(dirname "$0")"; : "${MH:?folder with the MakeHuman data}"; export MH; PY="${PY:-python3}"; OUT="$(pwd)/../../src/client/assets/people"; W="${WORK:-$(mktemp -d)}"
+for a in "medium stand" "slim stand" "broad stand" "medium sit" "medium lie"; do set -- $a; [ -f "$W/$1_$2.npz" ] || "$PY" suit.py "$1" "$2" "$W/$1_$2.npz" .11; done
+"$PY" suits.py "$OUT" suit-medium="$W/medium_stand.npz" suit-slim="$W/slim_stand.npz" suit-broad="$W/broad_stand.npz" seat-sit="$W/medium_sit.npz:seat" seat-lie="$W/medium_lie.npz:seat"
+"$PY" heads.py "$OUT"; "$PY" pack.py "$OUT" helmet

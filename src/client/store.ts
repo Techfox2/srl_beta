@@ -29,8 +29,15 @@ export const defaults = (): Settings => ({
   abs: 1, tc: 1, stability: 0.6, auto: true, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, damage: 1,
 });
 
-export interface Driver { name: string; pronoun: "they" | "she" | "he"; figure: number; skin: string; hair: string; helmet: string; helmet2: string; num: number; a: string; b: string; c: string; pattern: number }
-export const newDriver = (): Driver => ({ name: "", pronoun: "they", figure: 0, skin: "#c98f6b", hair: "#1a1310", helmet: "#fcf551", helmet2: "#d35faa", num: 27, a: "#101219", b: "#75e8f1", c: "#d35faa", pattern: 2 });
+export interface Driver {
+  name: string; pronoun: "they" | "she" | "he"; num: number;
+  /** Who you see in the mirror: one of twelve faces, a hair style, eye colour, build. */ face: number; style: number; eyes: number; build: number; skin: string; hair: string;
+  /** Car and suit. */ a: string; b: string; c: string; pattern: number; finish: number;
+  helmet: string; helmet2: string; design: number; visor: number;
+}
+export const newDriver = (): Driver => ({ name: "", pronoun: "they", num: 27, face: 3, style: 0, eyes: 0, build: 1, skin: "#c98f6b", hair: "#1a1310", a: "#101219", b: "#75e8f1", c: "#d35faa", pattern: 2, finish: 0, helmet: "#fcf551", helmet2: "#d35faa", design: 2, visor: 1 });
+/** The first version knew six drawn figures; each becomes the closest hair style. */
+export function driverFrom(old: (Partial<Driver> & { figure?: number }) | undefined): Driver { const { figure, ...rest } = old ?? {}, d: Driver = { ...newDriver(), ...rest }; if (figure !== undefined && old!.style === undefined) d.style = [0, 13, 5, 9, 7, 14][figure] ?? 0; return d; }
 
 export interface NightResult { pos: number; points: number; best: number }
 export interface Career {
@@ -50,7 +57,7 @@ function read(): Save {
   const fresh: Save = { v: 1, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), tracks: [], token: "", account: "", server: "" };
   try {
     const raw = localStorage.getItem(KEY); if (!raw) return fresh; const s = JSON.parse(raw) as Partial<Save>;
-    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, keys: { ...fresh.settings.keys, ...s.settings?.keys }, rig: { ...fresh.settings.rig, ...s.settings?.rig } }, driver: { ...fresh.driver, ...s.driver }, career: { ...fresh.career, ...s.career }, stats: { ...fresh.stats, ...s.stats } };
+    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, keys: { ...fresh.settings.keys, ...s.settings?.keys }, rig: { ...fresh.settings.rig, ...s.settings?.rig } }, driver: driverFrom(s.driver), career: { ...fresh.career, ...s.career }, stats: { ...fresh.stats, ...s.stats } };
   } catch { return fresh; }
 }
 export const save = read();

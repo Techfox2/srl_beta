@@ -5,8 +5,10 @@ import { rng } from "../../sim/math.ts";
 export const PAL = { ink: "#0b0c12", panel: "#272931", red: "#671109", yellow: "#fcf551", teal: "#5cc2b0", cyan: "#75e8f1", peri: "#9082f7", pink: "#d35faa", purple: "#ba32c6", grey: "#cfc5c1" } as const;
 export const SPLASH = [PAL.yellow, PAL.cyan, PAL.pink, PAL.teal, PAL.peri, PAL.purple];
 
-export interface Look { a: string; b: string; c: string; pattern: number; num: number; helmet: string; helmet2: string; finish: number }
+/** pattern: car and suit. design: helmet. finish: 0 gloss, 1 matt, 2 metallic. */
+export interface Look { a: string; b: string; c: string; pattern: number; num: number; helmet: string; helmet2: string; finish: number; design?: number; visor?: number }
 export const PATTERNS = ["Plain", "Sweep", "Three lines", "Split", "Chevron", "Halftone", "Shards", "Hoops"];
+export const DESIGNS = ["Plain", "Stripes", "Flash", "Halo", "Halves", "Arrows", "Splash", "Wings"]; export const FINISHES = ["Gloss", "Matt", "Metallic"]; export const VISORS = ["Smoke", "Blue", "Gold", "Ruby", "Green"];
 /** Paints that hold up under floodlights: deep bases, one bright partner. */
 const BASES = ["#101219", "#e9e6df", "#8c1410", "#10285a", "#0f4a43", "#2b2d36", "#d9d23a", "#40249a", "#7e1d6d", "#b9b4ae", "#0c6e86", "#c8541a", "#17171c", "#1e5f2f", "#f0efe9"];
 const BRIGHT = ["#fcf551", "#75e8f1", "#d35faa", "#5cc2b0", "#9082f7", "#f0efe9", "#ff6a2b", "#ba32c6", "#e23a2e", "#101219"];
@@ -15,7 +17,7 @@ export function aiLook(seed: number, num: number): Look {
   const a = pick(BASES); let b = pick(BRIGHT), c = pick(BRIGHT);
   while (b === a) b = pick(BRIGHT);
   while (c === b) c = pick(BRIGHT);
-  return { a, b, c, pattern: 1 + Math.floor(r() * 7), num, helmet: pick(BRIGHT), helmet2: pick(BASES), finish: r() < 0.25 ? 1 : 0 };
+  return { a, b, c, pattern: 1 + Math.floor(r() * 7), num, helmet: pick(BRIGHT), helmet2: pick(BASES), finish: r() < 0.25 ? 1 : 0, design: 1 + Math.floor(r() * 7), visor: Math.floor(r() * 5) };
 }
 
 export const BRANDS = ["HALDEN", "Kestrel Oil", "VANTRY", "Quillon", "OSTVALD", "Pell & Marsh", "NORRLYS", "Brennvik", "ILVANE", "Tarn Tyres", "MERIDIAN", "Copperbeck", "SRL", "Fennimore", "AUREL", "CFT RACING"];

@@ -47,6 +47,8 @@ export function readSource(s: Source | null): number {
 }
 /** Finds the control that has moved furthest from a snapshot: the calibration wizard's ear. */
 export type Snapshot = Map<string, { axes: number[]; buttons: number[] }>;
+/** A stick of any ordinary controller, for looking around in menus. */
+export const padAxis = (i: number): number => { for (const g of pads()) { const v = g.mapping === "standard" ? (g.axes[i] ?? 0) : 0; if (Math.abs(v) > 0.16) return v; } return 0; };
 export const snapshot = (): Snapshot => new Map(pads().map((g) => [g.id, { axes: [...g.axes], buttons: g.buttons.map((b) => b.value) }]));
 export function moved(a: Snapshot, least = 0.35): Source | null {
   let best: Source | null = null, bd = least;

@@ -43,7 +43,7 @@ export class Fleet {
       S.lods.forEach((L, k) => {
         const l = new THREE.Group(); for (const [geo, mat] of [[L.paint, paint], [L.trim, trim]] as const) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadows; l.add(m); }
         if (L.glass) { const m = new THREE.Mesh(L.glass, glass); m.renderOrder = 3; l.add(m); }
-        if (k === 0 || (k === 1 && S.spec.openWheel)) { const d = makeDriver(look, S.spec.openWheel ? "lie" : "sit", k); d.group.position.copy(S.seat); d.reach(S.steer); l.add(d.group); if (driver) { const first: Driver = driver; driver = { ...first, setLook: (q) => { first.setLook(q); d.setLook(q); }, show: (on) => { first.show(on); d.show(on); }, steer: (x) => { first.steer(x); d.steer(x); } }; } else driver = d; }
+        if (k === 0 || (k === 1 && S.spec.openWheel)) { const d = makeDriver(look, S.spec.openWheel ? "lie" : "sit", k); d.group.position.copy(S.seat); d.reach(S.steer); l.add(d.group); if (driver) { const first: Driver = driver; driver = { ...first, setLook: (q) => { first.setLook(q); d.setLook(q); }, show: (on) => { first.show(on); d.show(on); }, steer: (x) => { first.steer(x); d.steer(x); }, inside: (on) => { first.inside(on); d.inside(on); } }; } else driver = d; }
         lod.addLevel(l, [0, NEAR, FAR][k]! * detail.scale, 0.08);
       });
       lod.position.y = -S.spec.cg; g.add(lod); this.root.add(g);
@@ -64,7 +64,7 @@ export class Fleet {
     v.group.position.copy(o.p); v.group.quaternion.copy(o.q); v.group.updateMatrixWorld();
     U.uBrake!.value = o.brake > 0.05 ? 1 : 0; U.uTime!.value = time; U.uFlap!.value = o.flap; U.uSteer!.value = -o.steer * 1.9; this.wheelU.uTime!.value = time;
     const reveal = U.uReveal!.value as number;
-    if (v.driver) { v.driver.show(reveal > 1.6 && !v.hidden); v.driver.steer(-o.steer * 1.9); } const near = (this.level < 0 ? v.body.getCurrentLevel() : this.level) === 0;
+    if (v.driver) { v.driver.show(reveal > 1.6); v.driver.steer(-o.steer * 1.9); } const near = (this.level < 0 ? v.body.getCurrentLevel() : this.level) === 0;
     for (let w = 0; w < 4; w++) {
       const front = w < 2, side = w & 1 ? 1 : -1, r = front ? S.rf : S.rr, W = this.wheels[front ? 0 : 1], m = near ? W.near : W.far, a = near ? W.nearAt : W.farAt;
       if (v.lost[w]! || (v.hidden && !S.openWheel)) continue; const k = m.count++;
@@ -80,7 +80,7 @@ export class Fleet {
   /** Call once after updating a frame's cars. */
   flush(): void { this.fresh = true; for (const w of this.wheels) { w.near.instanceMatrix.needsUpdate = w.far.instanceMatrix.needsUpdate = w.nearAt.needsUpdate = w.farAt.needsUpdate = true; } }
   /** Hides a body for driver's-eye views; open-wheel cars keep their nose and wheels. */
-  setInside(i: number, inside: boolean): void { const v = this.views[i]!; v.hidden = inside; v.driver?.show(!inside); (v.U.uHide!.value as THREE.Vector4).w = 0; }
+  setInside(i: number, inside: boolean): void { const v = this.views[i]!; v.hidden = inside; v.driver?.inside(inside); (v.U.uHide!.value as THREE.Vector4).w = 0; }
 
   /** Pushes the bodywork in where the car was hit. Depth follows the energy of the hit. */
   dent(i: number, h: Impact, scale = 1): void {
