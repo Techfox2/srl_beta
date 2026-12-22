@@ -1,0 +1,134 @@
+/**
+ * What makes each series race differently. Each entry has one resource, one button and one rule.
+ *  slingshot (Stock)   sit in the tow to charge, pull out and release it
+ *  push      (Cup)     a fixed number of push-to-pass shots
+ *  redline   (GT)      overboost for as long as you dare: heat builds, and past the line the engine pays
+ *  drs       (Formula, ovals)  flaps open on the straights within a second of the car ahead
+ *  override  (Formula, road)   within a second at the line, extra electric power for that lap
+ *  surge     (Volt)    a race energy budget, and an off-line zone that arms a power surge
+ *  hybrid    (Prototype) braking fills the battery, the front motor empties it
+ */
+import type { SpecialKind } from "./cars.ts";
+import { approach, clamp01, mod } from "./math.ts";
+import type { Track } from "./track.ts";
+import type { Vehicle } from "./vehicle.ts";
+
+export interface Special {
+  kind: SpecialKind;
+  /** The gauge, 0..1. */ charge: number;
+  /** Allowed right now / working right now. */ ready: boolean; active: boolean;
+  /** Uses left, or seconds left. */ count: number; timer: number;
+  /** Volt: share of the race energy left. */ energy: number;
+  held: boolean;
+}
+export const newSpecial = (kind: SpecialKind): Special => ({
+  kind, charge: kind === "hybrid" ? 0.7 : 0, ready: false, active: false, count: kind === "push" ? 6 : kind === "surge" ? 2 : 0, timer: 0, energy: 1, held: false,
+});
+
+export interface SpecialZones {
+  /** Straights where the flaps may open: [start, end] in metres. */ drs: [number, number][];
+  /** Surge zone: along the track, and the lateral band to drive through. */ surge: { s0: number; s1: number; d0: number; d1: number };
+}
+
+/** Finds the straights and the slow corner that hosts the surge zone. */
+export function findZones(t: Track): SpecialZones {
+  const limit = t.spec.kind === "oval" ? 0.0022 : 0.0016, runs: [number, number][] = [];
+  let start = -1;
+  let first = 0;
+  while (first < t.n && Math.abs(t.k[first]!) < limit) first++;
+  for (let j = 0; j <= t.n; j++) {
+    const i = (first + j) % t.n, straight = Math.abs(t.k[i]!) < limit;
+    if (straight && start < 0) start = j;
+    if ((!straight || j === t.n) && start >= 0) { runs.push([start, j]); start = -1; }
+  }
+  const drs = runs.filter(([a, b]) => (b - a) * t.ds > 260).sort((a, b) => b[1] - b[0] - (a[1] - a[0])).slice(0, 3)
+    .map(([a, b]): [number, number] => [mod((first + a) * t.ds + 60, t.length), mod((first + b) * t.ds - 40, t.length)]);
+  // The surge zone sits on the outside of a medium corner away from the line.
+  let best = 0, bs = -1;
+  for (let i = 0; i < t.n; i++) {
+    const s = i * t.ds, k = Math.abs(t.k[i]!);
+    if (s < t.length * 0.25 || s > t.length * 0.85) continue;
+    const score = k > 0.05 ? 0 : k;
+    if (score > bs) { bs = score; best = i; }
+  }
+  const hw = t.hw[best]!, side = t.k[best]! > 0 ? 1 : -1, s = best * t.ds;
+  const a = side * (hw - 0.4), b = side * (hw - 3.6);
+  return { drs, surge: { s0: mod(s - 16, t.length), s1: mod(s + 16, t.length), d0: Math.min(a, b), d1: Math.max(a, b) } };
+}
+export const inZone = (s: number, a: number, b: number): boolean => (a <= b ? s >= a && s <= b : s >= a || s <= b);
+
+/**
+ * Runs one car's special for one tick. `gapAhead` is seconds to the car ahead (Infinity when clear),
+ * `crossedLine` is true on the tick the car starts a lap, `open` is false on the first lap and in the wet.
+ */
+export function stepSpecial(x: Special, c: Vehicle, z: SpecialZones, button: boolean, gapAhead: number, crossedLine: boolean, open: boolean, raceEnergy: number, dt: number): void {
+  const pressed = button && !x.held;
+  x.held = button;
+  let power = 1, drag = 1, df = 1, extra = 0;
+  const driving = c.throttle > 0.5 && c.vx > 8;
+  switch (x.kind) {
+    case "slingshot": {
+      if (!x.active) x.charge = clamp01(x.charge + (c.tow > 0.25 && c.throttle > 0.4 ? c.tow * 0.16 : -0.015) * dt);
+      x.ready = x.charge > 0.35;
+      if (pressed && x.ready) x.active = true;
+      if (x.active) {
+        x.charge = Math.max(0, x.charge - 0.17 * dt); power = 1.1; drag = 0.84;
+        if (x.charge === 0 || (pressed && x.charge < 0.98 && x.ready === false)) x.active = false;
+      }
+      break;
+    }
+    case "push": {
+      x.ready = open && x.count > 0 && !x.active && x.timer <= 0;
+      if (pressed && x.ready) { x.active = true; x.count--; x.timer = 8; }
+      if (x.active) { power = 1.17; x.timer -= dt; if (x.timer <= 0) { x.active = false; x.timer = 4; } }
+      else if (x.timer > 0) x.timer -= dt;
+      x.charge = x.active ? x.timer / 8 : x.count / 6;
+      break;
+    }
+    case "redline": {
+      // charge is heat here: 1 is the limit.
+      x.ready = x.charge < 0.98;
+      x.active = button && driving && x.charge < 1.25;
+      if (x.active) { power = 1.13; x.charge += dt * 0.11; if (x.charge > 1) c.dmg.engine = Math.min(0.9, c.dmg.engine + dt * 0.035); }
+      else x.charge = Math.max(0, x.charge - dt * (0.02 + c.speed * 0.0009));
+      break;
+    }
+    case "drs": {
+      const zone = z.drs.some(([a, b]) => inZone(c.loc.s, a, b));
+      x.ready = open && zone && gapAhead < 1;
+      if (pressed && x.ready) x.active = true;
+      if (!zone || c.brake > 0.05) x.active = false;
+      if (x.active) { drag = 0.8; df = 0.82; }
+      x.charge = x.active ? 1 : x.ready ? 1 : 0;
+      break;
+    }
+    case "override": {
+      if (crossedLine) { x.count = open && gapAhead < 1 ? 1 : 0; if (x.count) x.charge = 1; }
+      x.ready = x.count > 0 && x.charge > 0;
+      x.active = button && x.ready && driving;
+      if (x.active) { x.charge = Math.max(0, x.charge - dt / 9); power = 1.16; }
+      break;
+    }
+    case "surge": {
+      const zone = z.surge;
+      if (open && !x.active && x.count > 0 && inZone(c.loc.s, zone.s0, zone.s1) && c.loc.d > zone.d0 && c.loc.d < zone.d1) { x.active = true; x.timer = 24; x.count--; }
+      if (x.active) { power = 1.2; x.timer -= dt; if (x.timer <= 0) x.active = false; }
+      x.ready = x.count > 0; x.charge = x.active ? x.timer / 24 : 0;
+      if (raceEnergy > 0) {
+        const kw = c.throttle * c.powerMul * Math.min(1, c.vx / 30);
+        x.energy = clamp01(x.energy - (kw / raceEnergy) * dt + (c.brake > 0.1 && c.vx > 10 ? (0.75 / raceEnergy) * dt : 0));
+        if (x.energy <= 0) power = 0.35;
+      }
+      break;
+    }
+    case "hybrid": {
+      if (c.brake > 0.08 && c.vx > 12) x.charge = Math.min(1, x.charge + dt * 0.16 * Math.min(1, c.brake * 1.6));
+      x.ready = x.charge > 0.02 && c.vx > 33;
+      x.active = button && x.ready && driving;
+      if (x.active) { x.charge = Math.max(0, x.charge - dt * 0.125); extra = Math.min(3400, 160000 / Math.max(20, c.vx)); }
+      break;
+    }
+  }
+  c.powerMul = approach(c.powerMul, power, dt * 3); c.dragMul = approach(c.dragMul, drag, dt * 2);
+  c.dfMul = approach(c.dfMul, df, dt * 4); c.extraF = extra;
+}

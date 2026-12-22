@@ -1,0 +1,147 @@
+/** AI drivers. They use the same car, the same tyres and the same controls as the player: no hidden grip. */
+import { clamp, clamp01, lerp, loopDiff, mod, qRotate, rng, v3 } from "./math.ts";
+import type { Line } from "./line.ts";
+import { sample, type Track } from "./track.ts";
+import { noControls, type Controls, type Vehicle } from "./vehicle.ts";
+import type { Special, SpecialZones } from "./special.ts";
+import { inZone } from "./special.ts";
+
+export interface AiDriver {
+  /** 0..1: pace. 1 laps on the limit of the speed profile. */ skill: number;
+  /** 0..1: how small a gap they go for. */ nerve: number;
+  /** 0..1: how rarely they slip up. */ steady: number;
+  rand: () => number;
+  off: number; want: number; side: number; hold: number;
+  mood: number; moodTo: number; moodT: number; slip: number; out: Controls;
+  stuck: number;
+}
+export const newAi = (seed: number, skill: number, nerve = 0.5, steady = 0.7): AiDriver => ({
+  skill, nerve, steady, rand: rng(seed), off: 0, want: 0, side: 0, hold: 0, mood: 0, moodTo: 0, moodT: 0, slip: 0, out: noControls(), stuck: 0,
+});
+/** Speed share of the profile a driver of this skill uses. */
+export const paceOf = (skill: number): number => 0.9 + 0.1 * skill;
+
+const F = v3(), U = v3();
+
+export interface AiView { track: Track; line: Line; cars: readonly Vehicle[]; sp: readonly Special[]; zones: SpecialZones; ghost: readonly boolean[]; time: number; lapsLeft: number; racing: boolean }
+
+export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Controls {
+  const c = w.cars[me]!, t = w.track, L = w.line, S = c.spec, u = ai.out;
+  const s = c.loc.s, d = c.loc.d, v = Math.max(0, c.vx);
+  // Form comes and goes slowly; an unsteady driver swings further, and sometimes brakes late.
+  ai.moodT -= dt;
+  if (ai.moodT <= 0) { ai.moodT = 4 + ai.rand() * 8; ai.moodTo = (ai.rand() - 0.5) * 0.03 * (1.4 - ai.steady); if (ai.rand() < 0.05 * (1 - ai.steady)) ai.slip = 0.8; }
+  ai.mood += (ai.moodTo - ai.mood) * dt * 0.4; ai.slip = Math.max(0, ai.slip - dt);
+
+  const half = S.hx, hw = t.hw[c.loc.i]!;
+  const lineD = sample(t, L.d, s);
+  let lo = -hw + half + 0.2, hi = hw - half - 0.2;
+  let cap = Infinity, block = -1, blockGap = Infinity;
+  const k0 = sample(t, L.k, s + v * 0.5), corner = Math.abs(k0) * v * v > 9;
+  for (let j = 0; j < w.cars.length; j++) {
+    if (j === me || w.ghost[j] || w.ghost[me]) continue;
+    const o = w.cars[j]!, gap = loopDiff(o.loc.s, s, t.length);
+    if (gap < -9 || gap > 90 || Math.abs(o.p.y - c.p.y) > 3) continue;
+    const len = S.hz + o.spec.hz, od = o.loc.d, need = half + o.spec.hx + 0.35;
+    const ovx = o.v.x * o.loc.tx + o.v.z * o.loc.tz, close = v - ovx;
+    if (Math.abs(gap) < len + 1.2 + Math.max(0, close) * 0.25) {
+      // Alongside: leave a car's width.
+      if (Math.abs(od - d) > 0.9 || Math.abs(gap) < len * 0.7) { if (od > d) hi = Math.min(hi, od - need); else lo = Math.max(lo, od + need); }
+      else if (gap > 0) cap = Math.min(cap, ovx - 1.5 + (gap - len) * 0.6);
+    }
+    if (gap > 0) {
+      // Never carry more speed than the brakes can lose before the bumper ahead.
+      const free = gap - len - 0.6 - v * 0.02 * (1.6 - ai.nerve);
+      if (Math.abs(od - d) < need - 0.25) cap = Math.min(cap, free > 0 ? Math.sqrt(Math.max(0, ovx) ** 2 + 2 * 7.5 * free) : Math.max(0, ovx + free * 2.5 - 0.5));
+      const stopped = ovx < v * 0.45;
+      const reach = stopped ? v * 2.6 : 9 + Math.max(0, close) * 2.4 + v * 0.18;
+      if (gap < reach + len && Math.abs(od - (d + (lineD + ai.off - d) * 0.4)) < need + (stopped ? 0.8 : 0.1) && gap < blockGap) { blockGap = gap; block = j; }
+    }
+  }
+  if (lo > hi) { const m = (lo + hi) / 2; lo = m; hi = m; }
+
+  ai.hold -= dt;
+  if (block >= 0) {
+    const o = w.cars[block]!, need = half + o.spec.hx + 0.65, od = o.loc.d, ovx = o.v.x * o.loc.tx + o.v.z * o.loc.tz;
+    const roomL = od - need - lo, roomR = hi - (od + need);
+    const nextK = sample(t, L.k, s + v * 1.6);
+    if (ai.hold <= 0 || (ai.side < 0 ? roomL : roomR) < -0.1) {
+      // Prefer the inside of the next corner, then whichever side is open.
+      const pref = clamp(nextK * 260, -1.5, 1.5);
+      const scoreL = roomL > 0 ? Math.min(roomL, 3) + pref - Math.abs(od - need - d) * 0.25 : -9, scoreR = roomR > 0 ? Math.min(roomR, 3) - pref - Math.abs(od + need - d) * 0.25 : -9;
+      ai.side = scoreL < -8 && scoreR < -8 ? 0 : scoreL > scoreR ? -1 : 1;
+      if (corner && Math.max(roomL, roomR) < 1.2 - ai.nerve) ai.side = 0;
+      ai.hold = 1.2;
+    }
+    const gapFree = blockGap - S.hz - o.spec.hz, pull = gapFree < 10 + Math.max(0, v - ovx) * (1.1 + (1 - ai.nerve)) || ovx < v * 0.5;
+    if (ai.side !== 0 && pull) ai.want = od + ai.side * need - lineD;
+    else ai.want *= 1 - dt * 0.8;
+  } else ai.want *= 1 - dt * 0.55;
+
+  const goal = clamp(lineD + ai.want, lo, hi) - lineD;
+  const rate = clamp(v * 0.075, 0.6, 4.2);
+  ai.off += clamp(goal - ai.off, -rate * dt, rate * dt);
+
+  // --- Steering: chase a point ahead on the path, then lean on the tyres no further than their peak. ---
+  const look = 5 + v * 0.3;
+  const qs = s + look, qd = sample(t, L.d, qs) + ai.off * (1 - 0.0);
+  const hwq = sample(t, t.hw, qs) - half - 0.15;
+  const u0 = mod(qs, t.length) / t.ds, i0 = Math.floor(u0) % t.n, i1 = (i0 + 1) % t.n, f0 = u0 - Math.floor(u0);
+  const qdc = clamp(qd, -hwq, hwq);
+  const qx = lerp(t.px[i0]!, t.px[i1]!, f0) - lerp(t.tz[i0]!, t.tz[i1]!, f0) * qdc, qz = lerp(t.pz[i0]!, t.pz[i1]!, f0) + lerp(t.tx[i0]!, t.tx[i1]!, f0) * qdc;
+  qRotate(c.q, 0, 0, -1, F); qRotate(c.q, 0, 1, 0, U);
+  const dx = qx - c.p.x, dz = qz - c.p.z, dist = Math.hypot(dx, dz) || 1;
+  const fl = Math.hypot(F.x, F.z) || 1;
+  // Positive = target to the right.
+  const sin = (F.x * dz - F.z * dx) / (dist * fl), cos = (F.x * dx + F.z * dz) / (dist * fl);
+  const alpha = Math.atan2(sin, cos);
+  const beta = Math.atan2(c.vy, Math.max(v, 4));
+  const yaw = -(c.w.x * U.x + c.w.y * U.y + c.w.z * U.z);
+  const wantYaw = (2 * v * Math.sin(clamp(alpha - beta, -1.2, 1.2))) / dist;
+  const front = Math.atan2(c.vy + yaw * S.a, Math.max(v, 4));
+  // Slip needed to make that yaw rate, plus damping.
+  const lat = wantYaw * v, slipNeed = clamp((lat / (S.muF * 9.81 * (1 + (0.6 * (S.clF + S.clR) * v * v) / (S.mass * 9.81)))) * S.peakA * 0.72, -S.peakA, S.peakA);
+  const kin = Math.atan(((S.a + S.b) * wantYaw) / Math.max(v, 4));
+  let rack = lerp(kin * 1.2, front + slipNeed + (wantYaw - yaw) * 0.07, clamp01((v - 6) / 10));
+  rack = clamp(rack, front - S.peakA * 1.15, front + S.peakA * 1.15);
+  u.steer = clamp(rack / S.steerMax, -1, 1);
+
+  // --- Pedals. ---
+  const pace = (paceOf(ai.skill) + ai.mood) * (ai.slip > 0 ? 1.05 : 1) * (1 - 0.1 * c.wear[2]!) * (1 - 0.12 * c.dmg.front) * (1 - c.dirty * S.dirty * 0.25);
+  const vs = sample(t, L.v, s + v * 0.1) * pace;
+  let target = Math.min(vs, cap);
+  const offRoad = Math.abs(d) > hw + 0.5;
+  if (offRoad) target = Math.min(target, 28);
+  // Off the ideal line the corner is tighter.
+  if (corner) target *= 1 - Math.min(0.06, Math.abs(ai.off) * 0.007);
+  // Running wide with the fronts already past their peak: only less speed will bring it back.
+  const wide = (lineD + ai.off - d) * Math.sign(k0) * -1;
+  if (corner && wide > 0.35) target = Math.min(target, v * (1 - Math.min(0.12, (wide - 0.35) * 0.05)));
+  if (corner && Math.max(c.slip[0]!, c.slip[1]!) > 1.06) target = Math.min(target, v - 0.2);
+  const err = target - v;
+  if (err < -0.4) { u.throttle = 0; u.brake = clamp01(-err * (cap < vs ? 0.5 : 0.28)); }
+  else { u.brake = 0; u.throttle = clamp01(0.35 + err * 0.6); }
+  const slide = Math.abs(beta) > 0.14;
+  if (slide && v > 8) u.throttle *= 0.4;
+  u.up = u.down = false; u.hand = 0;
+
+  // --- The series' special. ---
+  const x = w.sp[me]!;
+  const straight = Math.abs(k0) < 0.003, chasing = block >= 0 || c.tow > 0.2;
+  switch (x.kind) {
+    case "slingshot": u.boost = x.charge > 0.7 && straight && ai.side !== 0 && block >= 0 && !x.active && !x.held; break;
+    case "push": u.boost = x.ready && straight && u.throttle > 0.9 && (chasing || w.lapsLeft <= x.count) && !x.held; break;
+    case "redline": u.boost = straight && u.throttle > 0.95 && x.charge < 0.55 + 0.35 * ai.nerve; break;
+    case "drs": u.boost = x.ready && !x.held; break;
+    case "override": u.boost = x.ready && straight && u.throttle > 0.9; break;
+    case "hybrid": u.boost = x.ready && straight && u.throttle > 0.95 && x.charge > (chasing ? 0.05 : 0.35); break;
+    case "surge": {
+      u.boost = false;
+      const z = w.zones.surge, near = inZone(s, mod(z.s0 - 60, t.length), z.s1);
+      if (near && x.count > 0 && !x.active && ai.rand() < 0.5 && block < 0 && lo < z.d0 && hi > z.d1 && w.racing) ai.want = (z.d0 + z.d1) / 2 - lineD;
+      // Lift early when the battery is behind schedule.
+      break;
+    }
+  }
+  return u;
+}

@@ -1,0 +1,110 @@
+/**
+ * Car classes. One entry per SRL series; every car on a grid uses the same numbers, AI included.
+ * Units: SI (kg, m, N, rad). Local axes: +x right, +y up, -z forward. z offsets are from the centre of mass.
+ */
+export type SeriesId = "stock" | "cup" | "gt" | "formula" | "volt" | "proto";
+/** The one trick each series is known for (see special.ts). */
+export type SpecialKind = "slingshot" | "push" | "redline" | "drs" | "override" | "surge" | "hybrid";
+
+export interface CarSpec {
+  id: string;
+  series: SeriesId;
+  mass: number;
+  /** Radii of gyration, m: pitch, yaw, roll. */ gyr: [number, number, number];
+  /** Centre of mass height, m. */ cg: number;
+  /** Distance from the centre of mass to each axle, m. */ a: number; b: number;
+  /** Half track width, m. */ tf: number; tr: number;
+  rf: number; rr: number;
+  /** Wheel width, m (for drawing and contact). */ wf: number; wr: number;
+  /** Body box half extents and the box centre height above ground, m. */ hx: number; hy: number; hz: number; boxY: number;
+  /** z of the box centre relative to the centre of mass. */ boxZ: number;
+  /** Suspension: ride frequency (Hz) and damping ratio, anti-roll stiffness (N/m), bump travel (m). */
+  freqF: number; freqR: number; zeta: number; arbF: number; arbR: number; travel: number;
+  muF: number; muR: number;
+  /** Slip angle (rad) and slip ratio at peak grip; share of grip left when sliding. */
+  peakA: number; peakK: number; slide: number;
+  steerMax: number;
+  /** Torque curve [rpm, share of peak], peak torque Nm. */ torque: [number, number][]; peakTq: number;
+  idle: number; redline: number;
+  gears: number[]; final: number; shiftTime: number;
+  /** Share of drive torque sent to the front axle, and diff locking (Nm per rad/s). */ driveF: number; lock: number;
+  /** Total brake torque Nm and the front share. */ brake: number; bias: number;
+  cdA: number; clF: number; clR: number;
+  /** How strongly the wake of a car ahead cuts drag (0..1) and front downforce (0..1). */ tow: number; dirty: number;
+  special: SpecialKind;
+  openWheel: boolean;
+  /** AI grip use, calibrated by tools/bench.ts so the fastest driver laps cleanly at the limit. */ aiGrip: number;
+}
+
+const V8: [number, number][] = [[0, 0.5], [2000, 0.68], [4000, 0.88], [6000, 1], [7500, 0.98], [8800, 0.9], [9400, 0.72]];
+const FLAT6: [number, number][] = [[0, 0.45], [2500, 0.66], [4500, 0.86], [6200, 1], [7600, 0.97], [8600, 0.86], [9000, 0.7]];
+const TURBO: [number, number][] = [[0, 0.4], [2500, 0.72], [4000, 0.97], [5500, 1], [6800, 0.95], [7600, 0.84], [8000, 0.6]];
+const V6H: [number, number][] = [[0, 0.4], [4000, 0.7], [7000, 0.92], [10000, 1], [11500, 0.95], [12600, 0.86], [13200, 0.6]];
+const MOTOR: [number, number][] = [[0, 1], [7600, 1], [11000, 0.7], [15000, 0.52], [20000, 0.38], [23500, 0.3]];
+
+export const CARS: Record<string, CarSpec> = {
+  stock: {
+    id: "stock", series: "stock", mass: 1540, gyr: [1.42, 1.5, 0.62], cg: 0.44, a: 1.36, b: 1.43, tf: 0.8, tr: 0.8,
+    rf: 0.345, rr: 0.345, wf: 0.3, wr: 0.3, hx: 0.98, hy: 0.62, hz: 2.44, boxY: 0.72, boxZ: 0.02,
+    freqF: 2.6, freqR: 2.4, zeta: 0.62, arbF: 34000, arbR: 30000, travel: 0.1,
+    muF: 1.56, muR: 1.6, peakA: 0.118, peakK: 0.11, slide: 0.85, steerMax: 0.42,
+    torque: V8, peakTq: 660, idle: 1100, redline: 9200, gears: [2.9, 1.95, 1.45, 1.14, 0.92], final: 3.42, shiftTime: 0.09,
+    driveF: 0, lock: 260, brake: 9000, bias: 0.6, cdA: 0.92, clF: 0.75, clR: 1.05, tow: 0.42, dirty: 0.16,
+    special: "slingshot", openWheel: false, aiGrip: 0.88,
+  },
+  cup: {
+    id: "cup", series: "cup", mass: 1275, gyr: [1.3, 1.34, 0.56], cg: 0.42, a: 1.5, b: 0.96, tf: 0.83, tr: 0.82,
+    rf: 0.33, rr: 0.35, wf: 0.3, wr: 0.34, hx: 0.99, hy: 0.55, hz: 2.27, boxY: 0.65, boxZ: 0.2,
+    freqF: 2.9, freqR: 2.8, zeta: 0.62, arbF: 48000, arbR: 30000, travel: 0.085,
+    muF: 1.58, muR: 1.7, peakA: 0.115, peakK: 0.1, slide: 0.85, steerMax: 0.45,
+    torque: FLAT6, peakTq: 470, idle: 1100, redline: 8700, gears: [3.0, 2.1, 1.62, 1.31, 1.08, 0.92], final: 3.9, shiftTime: 0.06,
+    driveF: 0, lock: 240, brake: 8400, bias: 0.55, cdA: 0.9, clF: 0.85, clR: 1.35, tow: 0.3, dirty: 0.12,
+    special: "push", openWheel: false, aiGrip: 0.97,
+  },
+  gt: {
+    id: "gt", series: "gt", mass: 1310, gyr: [1.32, 1.36, 0.57], cg: 0.41, a: 1.36, b: 1.32, tf: 0.85, tr: 0.84,
+    rf: 0.345, rr: 0.355, wf: 0.32, wr: 0.34, hx: 1.01, hy: 0.55, hz: 2.36, boxY: 0.65, boxZ: 0.0,
+    freqF: 3.3, freqR: 3.1, zeta: 0.62, arbF: 60000, arbR: 34000, travel: 0.08,
+    muF: 1.62, muR: 1.7, peakA: 0.11, peakK: 0.1, slide: 0.84, steerMax: 0.42,
+    torque: TURBO, peakTq: 640, idle: 1200, redline: 7700, gears: [2.75, 1.96, 1.52, 1.23, 1.02, 0.87], final: 3.55, shiftTime: 0.05,
+    driveF: 0, lock: 260, brake: 9800, bias: 0.57, cdA: 1.06, clF: 1.35, clR: 1.75, tow: 0.27, dirty: 0.18,
+    special: "redline", openWheel: false, aiGrip: 0.97,
+  },
+  // Formula runs in two trims: low downforce on the ovals (with DRS), full wings on road courses (with the override).
+  "formula-oval": {
+    id: "formula-oval", series: "formula", mass: 790, gyr: [1.25, 1.38, 0.46], cg: 0.3, a: 1.78, b: 1.52, tf: 0.8, tr: 0.77,
+    rf: 0.36, rr: 0.36, wf: 0.3, wr: 0.38, hx: 0.95, hy: 0.42, hz: 2.65, boxY: 0.5, boxZ: -0.05,
+    freqF: 4.6, freqR: 4.2, zeta: 0.62, arbF: 90000, arbR: 46000, travel: 0.05,
+    muF: 1.66, muR: 1.78, peakA: 0.1, peakK: 0.1, slide: 0.82, steerMax: 0.33,
+    torque: V6H, peakTq: 600, idle: 3500, redline: 12800, gears: [2.85, 2.2, 1.78, 1.48, 1.26, 1.09, 0.95, 0.84], final: 4.55, shiftTime: 0.03,
+    driveF: 0, lock: 180, brake: 9500, bias: 0.57, cdA: 0.84, clF: 1.15, clR: 1.6, tow: 0.32, dirty: 0.22,
+    special: "drs", openWheel: true, aiGrip: 0.92,
+  },
+  formula: {
+    id: "formula", series: "formula", mass: 790, gyr: [1.25, 1.38, 0.46], cg: 0.3, a: 1.78, b: 1.52, tf: 0.8, tr: 0.77,
+    rf: 0.36, rr: 0.36, wf: 0.3, wr: 0.38, hx: 0.95, hy: 0.42, hz: 2.65, boxY: 0.5, boxZ: -0.05,
+    freqF: 5.4, freqR: 4.9, zeta: 0.62, arbF: 110000, arbR: 56000, travel: 0.05,
+    muF: 1.66, muR: 1.8, peakA: 0.1, peakK: 0.1, slide: 0.82, steerMax: 0.36,
+    torque: V6H, peakTq: 600, idle: 3500, redline: 12800, gears: [2.85, 2.2, 1.78, 1.48, 1.26, 1.09, 0.95, 0.84], final: 4.9, shiftTime: 0.03,
+    driveF: 0, lock: 180, brake: 12500, bias: 0.57, cdA: 1.12, clF: 2.0, clR: 2.75, tow: 0.3, dirty: 0.27,
+    special: "override", openWheel: true, aiGrip: 0.97,
+  },
+  volt: {
+    id: "volt", series: "volt", mass: 960, gyr: [1.22, 1.36, 0.48], cg: 0.31, a: 1.62, b: 1.46, tf: 0.78, tr: 0.76,
+    rf: 0.35, rr: 0.36, wf: 0.27, wr: 0.32, hx: 0.9, hy: 0.42, hz: 2.56, boxY: 0.5, boxZ: -0.03,
+    freqF: 4.4, freqR: 4.1, zeta: 0.62, arbF: 80000, arbR: 48000, travel: 0.055,
+    muF: 1.66, muR: 1.74, peakA: 0.105, peakK: 0.1, slide: 0.84, steerMax: 0.42,
+    torque: MOTOR, peakTq: 560, idle: 0, redline: 23000, gears: [1], final: 9.4, shiftTime: 0,
+    driveF: 0.4, lock: 200, brake: 9500, bias: 0.57, cdA: 0.92, clF: 1.25, clR: 1.6, tow: 0.34, dirty: 0.15,
+    special: "surge", openWheel: true, aiGrip: 0.97,
+  },
+  proto: {
+    id: "proto", series: "proto", mass: 1060, gyr: [1.36, 1.42, 0.56], cg: 0.34, a: 1.62, b: 1.52, tf: 0.84, tr: 0.82,
+    rf: 0.35, rr: 0.355, wf: 0.32, wr: 0.34, hx: 1.0, hy: 0.5, hz: 2.5, boxY: 0.58, boxZ: 0.0,
+    freqF: 4.6, freqR: 4.3, zeta: 0.62, arbF: 90000, arbR: 52000, travel: 0.055,
+    muF: 1.66, muR: 1.76, peakA: 0.105, peakK: 0.1, slide: 0.83, steerMax: 0.38,
+    torque: TURBO, peakTq: 690, idle: 1500, redline: 7900, gears: [2.9, 2.15, 1.7, 1.38, 1.15, 0.98, 0.84], final: 3.35, shiftTime: 0.035,
+    driveF: 0, lock: 220, brake: 11500, bias: 0.57, cdA: 0.96, clF: 1.75, clR: 2.35, tow: 0.27, dirty: 0.2,
+    special: "hybrid", openWheel: false, aiGrip: 0.97,
+  },
+};
