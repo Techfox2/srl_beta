@@ -3,11 +3,17 @@ import "@fontsource-variable/archivo/standard-italic.css";
 import "@fontsource-variable/martian-mono/index.css";
 import "./ui/style.css";
 import { engine } from "./engine.ts";
+import { loadCar, loadCars } from "./gfx/carfile.ts";
 await Promise.all([document.fonts.load('italic 900 40px "Archivo Variable"'), document.fonts.load('700 40px "Archivo Variable"'), document.fonts.load('500 20px "Martian Mono Variable"')]).catch(() => undefined);
 engine.start(document.getElementById("view") as HTMLCanvasElement);
-const q = new URLSearchParams(location.search);
-if (q.get("dev") === "race") (await import("./devrace.ts")).devRace(q);
-else if (q.get("dev") === "title") { const { Showroom } = await import("./gfx/showroom.ts"); const s = new Showroom(); const T = Number(q.get("t") ?? 6.5); s.frame(0.01); for (let i = 0; i < T * 20; i++) s.frame(0.05); if (q.get("menu")) { s.setCar(q.get("menu")!); s.toMenu(); for (let i = 0; i < 80; i++) s.frame(0.05); } (window as unknown as { ready: boolean }).ready = true; }
+const q = new URLSearchParams(location.search), boot = document.getElementById("boot");
+/** The three cars of the title come first, the others follow while you watch it. */
+const first = loadCars(["stock", "formula", "gt"]);
+try { await first; } catch (e) { console.error(e); if (boot) boot.dataset.failed = "The cars could not be downloaded. Check your connection and reload the page."; throw e; }
+void loadCars(["cup", "volt", "proto", "formula-oval"]).catch((e) => console.error("cars", e));
+boot?.remove();
+if (q.get("dev") === "race") { await loadCar(q.get("car") ?? "gt"); (await import("./devrace.ts")).devRace(q); }
+else if (q.get("dev") === "title") { const { Showroom } = await import("./gfx/showroom.ts"); const s = new Showroom(); if (q.get("menu")) await loadCar(q.get("menu")!); const T = Number(q.get("t") ?? 6.5), M = q.get("menu"); s.frame(0.01); if (M) { s.setCar(M); s.toMenu(); for (let i = 0; i < 16; i++) s.frame(0.25); } else for (let i = 0; i < T * 5; i++) s.frame(0.2); (window as unknown as { ready: boolean }).ready = true; }
 else if (q.get("dev") === "room") { const { Room } = await import("./gfx/room.ts"); const r = new Room(); void r.go((q.get("v") ?? "sit") as "sit", 0); for (let i = 0; i < 3; i++) r.frame(0.05); (window as unknown as { ready: boolean }).ready = true; }
 else {
   const { dev } = await import("./game/app.ts"), { title, mainMenu } = await import("./game/menu.ts");

@@ -90,8 +90,8 @@ export const CARS: Record<string, CarSpec> = {
     special: "override", openWheel: true, aiGrip: 0.97,
   },
   volt: {
-    id: "volt", series: "volt", mass: 960, gyr: [1.22, 1.36, 0.48], cg: 0.31, a: 1.62, b: 1.46, tf: 0.78, tr: 0.76,
-    rf: 0.35, rr: 0.36, wf: 0.27, wr: 0.32, hx: 0.9, hy: 0.42, hz: 2.56, boxY: 0.5, boxZ: -0.03,
+    id: "volt", series: "volt", mass: 1012, gyr: [1.26, 1.44, 0.46], cg: 0.31, a: 1.62, b: 1.46, tf: 0.75, tr: 0.732,
+    rf: 0.35, rr: 0.36, wf: 0.295, wr: 0.33, hx: 0.895, hy: 0.42, hz: 2.77, boxY: 0.5, boxZ: 0.02,
     freqF: 4.4, freqR: 4.1, zeta: 0.62, arbF: 80000, arbR: 48000, travel: 0.055,
     muF: 1.66, muR: 1.74, peakA: 0.105, peakK: 0.1, slide: 0.84, steerMax: 0.42,
     torque: MOTOR, peakTq: 560, idle: 0, redline: 23000, gears: [1], final: 9.4, shiftTime: 0,

@@ -46,8 +46,11 @@ export function makeEnv(renderer: THREE.WebGLRenderer, m: Mood, studio = false):
     const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); q.position.set(x, y, z); q.lookAt(0, 0, 0); s.add(q);
   };
   if (studio) {
-    lamp(0, 7, 0, 3.4, 11, 7); lamp(-6, 3.4, -2, 0.7, 9, 9, 0xdff3ff); lamp(6, 2.8, 3, 0.7, 9, 6, 0xffe6d2); lamp(0, 2.2, -9, 8, 0.4, 6); lamp(0, 1.6, 10, 9, 0.35, 5, 0xffb7dc);
-    lamp(-9, 0.7, 6, 6, 1.2, 1.1, 0x9082f7); lamp(9, 0.7, -6, 6, 1.2, 1.1, 0x75e8f1);
+    // Two long softboxes overhead with a dark gap between them draw the car's spine; strips at the sides draw its shoulders.
+    lamp(-1.7, 7, 0, 2.0, 13, 8.5); lamp(1.9, 7, 0, 1.1, 13, 6, 0xeaf4ff); lamp(-7, 3.1, 0, 0.9, 12, 11, 0xe4f4ff); lamp(7, 2.7, 0, 0.7, 12, 9, 0xffeede); lamp(-8, 1.25, 0, 0.22, 11, 5, 0x9fd8ff); lamp(8, 1.15, 0, 0.22, 11, 5, 0xffc7e4);
+    lamp(0, 3.6, -10, 9, 0.9, 6); lamp(0, 3.0, 10, 9, 0.7, 5, 0xffd9ea); lamp(-9, 0.7, 7, 6, 1.0, 1.4, 0x9082f7); lamp(9, 0.7, -7, 6, 1.0, 1.4, 0x75e8f1);
+    const wash = new THREE.Mesh(new THREE.CylinderGeometry(20, 20, 9, 40, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: "varying float y; void main(){ y=uv.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: "varying float y; void main(){ float k=pow(1.-y,2.5); gl_FragColor=vec4(vec3(.16,.17,.23)*k,1.); }" })); wash.position.y = 4.4; s.add(wash);
+    const under = new THREE.Mesh(new THREE.CircleGeometry(20, 32), new THREE.MeshBasicMaterial({ color: 0x0b0c12 })); under.rotation.x = -Math.PI / 2; under.position.y = -0.8; s.add(under);
   } else if (m.lights > 0.05) {
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; lamp(Math.sin(a) * 26, 11 + (i % 3) * 2, Math.cos(a) * 26, 5, 1.5, 15 * m.lights); }
     lamp(0, 30, 0, 26, 5, 2.4 * m.lights);

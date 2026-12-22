@@ -5,6 +5,7 @@ import { findZones } from "../sim/special.ts";
 import { at, type TimeOfDay } from "../sim/track.ts";
 import { CARS } from "../sim/cars.ts";
 import { createVehicle, place, stepVehicle, noControls, FULL_ASSISTS } from "../sim/vehicle.ts";
+import { loadCar } from "./gfx/carfile.ts";
 import { Fleet, newPose, poseFrom } from "./gfx/fleet.ts";
 import { makeEnv, MOODS } from "./gfx/env.ts";
 import { aiLook } from "./gfx/looks.ts";
@@ -17,7 +18,7 @@ const s = new THREE.Scene(); s.environment = makeEnv(r, mood); s.fog = new THREE
 const t0 = performance.now();
 const w = buildWorld(t, { mood, detail: n("detail", 0.7), line: getLine(t, car), zones: findZones(t), shadows: 2048 }); s.add(w.group); if (q.get("zones")) w.zones(true); w.lights(n("lights", 0));
 console.info("world ms", performance.now() - t0);
-const cars = n("n", 3), f = new Fleet(car, Array.from({ length: cars }, (_, i) => aiLook(i + 3, 10 + i * 7))); s.add(f.root);
+await loadCar(car); const cars = n("n", 3), f = new Fleet(car, Array.from({ length: cars }, (_, i) => aiLook(i + 3, 10 + i * 7))); s.add(f.root);
 for (let i = 0; i < cars; i++) { const v = createVehicle(CARS[car]!), p = newPose(); const pos = n("s", 100) + i * 7; place(v, t, pos, i ? (i % 2 ? 2.6 : -2.6) : 0, 0); for (let k = 0; k < 240; k++) stepVehicle(v, t, { ...noControls(), brake: 1 }, FULL_ASSISTS); poseFrom(v, p, 0); p.om.fill(120); f.update(i, p, 1); }
 f.flush();
 const cam = new THREE.PerspectiveCamera(n("fov", 62), innerWidth / innerHeight, 0.1, 4000), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };

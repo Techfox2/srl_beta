@@ -16,6 +16,16 @@ tests/        Vitest
 
 Units are metres, seconds and kilograms. `x` is east, `y` up, `z` south. A car looks along `-z`.
 
+## Car models (`tools/cars/`)
+
+Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on) on top of a small kit: lofted body skins, real cut-outs for windows, grilles and wheel wells, panel gaps, cabin, wings, wheels with lettering in the tyre wall. `tools/cars/all.sh` rebuilds all of them in about half a minute and writes one compact file per car to `src/client/assets/cars/`. The browser unpacks it in `gfx/carfile.ts`.
+
+- Wheel positions and sizes come from `src/sim/cars.ts`, so the model always fits the physics.
+- Each car has three levels of detail: about 62,000 triangles up close, 17,000 at racing distance, 4,600 far away.
+- Soft shading in corners and gaps is baked into the model.
+- Numbers and brands are stored as distances to their outline, so they stay sharp at any size.
+- `preview.py` renders a car without the game.
+
 ## Crashes
 
 Cars collide as oriented boxes with real impulses. Each hit then does three things: it bends the body mesh around the contact point, it damages the parts behind it (suspension, wings, engine), and it can tear wheels and wings off. Damage changes how the car drives.

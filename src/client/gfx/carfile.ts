@@ -1,0 +1,78 @@
+/** Car models. Made by tools/cars (python pack.py), stored as small binary files, unpacked here into geometry. */
+import * as THREE from "three";
+import { CARS, type CarSpec } from "../../sim/cars.ts";
+
+/** Paint, trim and glass of one level of detail. */
+export interface CarLod { paint: THREE.BufferGeometry; trim: THREE.BufferGeometry; glass: THREE.BufferGeometry | null }
+/** face: 0 both flanks, 1 top read from behind, 2 top read from the front, 3 front, 4 rear. What: -1 the car's number, 0-15 a sponsor slot. */
+export type Decal = [face: number, u: number, v: number, width: number, what: number];
+export interface CarModel {
+  spec: CarSpec; lods: CarLod[]; wheelF: THREE.BufferGeometry[]; wheelR: THREE.BufferGeometry[]; decals: Decal[];
+  /** Steering wheel: x, y, z and tilt. */ steer: THREE.Vector4; /** Where the driver sits: floor of the seat. */ seat: THREE.Vector3;
+  /** Driver's eye, and the bonnet camera. */ eye: THREE.Vector3; hood: THREE.Vector3;
+  /** Tail lamps and headlamps, for glows and beams. */ lamps: THREE.Vector3[]; heads: THREE.Vector3[]; exhaust: THREE.Vector3[];
+}
+type P3 = [number, number, number];
+interface Extra { eye: P3; hood: P3; lamps: P3[]; heads: P3[]; exhaust: P3[]; decals: Decal[] }
+const FORMULA: Extra = { eye: [0, 0.79, 0.02], hood: [0, 1.05, 0.52], lamps: [[0, 0.305, 2.27]], heads: [], exhaust: [[0, 0.405, 2.26]], decals: [[0, 1.12, 0.62, 0.40, -1], [0, 0.42, 0.40, 0.62, 0], [0, -1.05, 0.43, 0.42, 3], [2, 0, -1.98, 0.2, -1], [0, 1.72, 0.54, 0.24, 5], [1, 0, 1.0, 0.001, 0]] };
+const EXTRA: Record<string, Extra> = {
+  stock: { eye: [-0.34, 1.05, 0.28], hood: [0, 1.02, -0.9], lamps: [[0.62, 0.78, 2.5], [-0.62, 0.78, 2.5]], heads: [[0.63, 0.56, -2.32], [-0.63, 0.56, -2.32]], exhaust: [[1.0, 0.175, 0.62], [-1.0, 0.175, 0.62]], decals: [[0, 0.06, 0.57, 0.92, -1], [1, 0, 0.32, 0.98, -1], [2, 0, -1.93, 0.70, 0], [0, 1.98, 0.66, 0.62, 1], [0, -1.98, 0.545, 0.30, 4], [3, 0, 1.178, 0.36, 12], [4, 0, 0.55, 0.62, 2], [0, -0.80, 0.30, 0.26, 6], [0, 0.32, 0.275, 0.34, 7], [1, 0, 2.0, 0.62, 3]] },
+  cup: { eye: [-0.33, 1.03, 0.18], hood: [0, 0.98, -0.85], lamps: [[0.55, 0.67, 2.42], [-0.55, 0.67, 2.42]], heads: [[0.65, 0.6, -2.0], [-0.65, 0.6, -2.0]], exhaust: [[0.06, 0.335, 2.5], [-0.06, 0.335, 2.5]], decals: [[0, -0.20, 0.52, 0.70, -1], [1, 0, 0.12, 0.72, -1], [2, 0, -1.62, 0.52, 0], [0, 1.72, 0.68, 0.44, 1], [3, 0, 1.152, 0.34, 12], [4, 0, 0.555, 0.42, 2], [0, 0.10, 0.265, 0.34, 4], [0, -0.42, 0.265, 0.30, 6], [2, 0, -0.98, 0.42, 3]] },
+  gt: { eye: [-0.33, 1.02, 0.44], hood: [0, 0.99, -0.55], lamps: [[0.64, 0.75, 2.38], [-0.64, 0.75, 2.38]], heads: [[0.66, 0.54, -2.26], [-0.66, 0.54, -2.26]], exhaust: [[1.0, 0.155, 0.85], [-1.0, 0.155, 0.85]], decals: [[0, 0.10, 0.53, 0.72, -1], [2, 0, -1.72, 0.66, 0], [0, 1.86, 0.71, 0.46, 1], [3, 0, 1.132, 0.34, 12], [1, 0, 1.92, 0.80, 2], [0, 0.42, 0.25, 0.32, 4], [0, -0.22, 0.25, 0.30, 6], [4, 0, 0.83, 0.34, 5]] },
+  proto: { eye: [-0.17, 0.90, 0.02], hood: [0, 1.06, -0.6], lamps: [[0.76, 0.56, 2.5], [-0.76, 0.56, 2.5]], heads: [[0.8, 0.42, -2.3], [-0.8, 0.42, -2.3]], exhaust: [[0, 0.445, 2.56]], decals: [[0, 1.98, 0.58, 0.66, -1], [2, 0, -2.0, 0.60, -1], [0, 0.24, 0.40, 0.40, 0], [2, 0, -1.50, 0.62, 1], [0, 1.02, 0.44, 0.24, 3], [1, 0.8, 1.05, 0.001, 0]] },
+  formula: FORMULA, "formula-oval": FORMULA,
+  volt: { eye: [0, 0.81, 0.02], hood: [0, 1.08, 0.52], lamps: [[0, 0.32, 2.41]], heads: [], exhaust: [], decals: [[0, 1.36, 0.76, 0.46, -1], [0, 0.45, 0.32, 0.66, 0], [0, -1.05, 0.50, 0.40, 3], [2, 0, -1.92, 0.22, -1], [0, 1.95, 0.62, 0.34, 5]] },
+};
+
+const files = import.meta.glob("../assets/cars/*.bin", { query: "?url", import: "default", eager: true }) as Record<string, string>;
+const models = new Map<string, CarModel>(), pending = new Map<string, Promise<CarModel>>();
+export function carModel(id: string): CarModel { const m = models.get(id); if (!m) throw new Error(`Car model "${id}" is not loaded yet`); return m; }
+export const carLoaded = (id: string): boolean => models.has(id);
+/** Fetches and unpacks a model once; every caller gets the same promise. */
+export function loadCar(id: string): Promise<CarModel> {
+  let p = pending.get(id);
+  if (!p) { p = read(id).then((m) => (models.set(id, m), m)); p.catch(() => pending.delete(id)); pending.set(id, p); }
+  return p;
+}
+export const loadCars = (ids: Iterable<string>): Promise<CarModel[]> => Promise.all([...new Set(ids)].map(loadCar));
+
+/** Works for real addresses and for data: addresses, which a strict page is not allowed to fetch. */
+export async function bytesOf(url: string): Promise<Uint8Array<ArrayBuffer>> {
+  if (url.startsWith("data:")) { const s = atob(url.slice(url.indexOf(",") + 1)), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+  const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return new Uint8Array(await r.arrayBuffer());
+}
+export async function inflate(b: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()); }
+
+/** sRGB colour, livery slot, roughness, metalness, glow kind, part. */
+type MatRow = [number, number, number, number, number, number];
+interface Header { car: string; mats: MatRow[]; wheel: MatRow[]; meshes: [id: string, lod: number, cls: number, nv: number, ni: number][]; wheelAt: [number, number, number, number]; driver: P3 }
+
+/** Reads one mesh from the stream: planes of differences, see pack() in tools/cars/pack.py. */
+export function unpackMesh(d: Uint8Array, o: number, nv: number, ni: number, mats: MatRow[]): { g: THREE.BufferGeometry; next: number } {
+  const pos = new Float32Array(nv * 3), nor = new Int16Array(nv * 4), col = new Uint8Array(nv * 4), mat = new Uint8Array(nv * 4), oct = new Float32Array(nv * 2);
+  for (let a = 0; a < 5; a++) {
+    let v = 0; for (let i = 0; i < nv; i++) { const z = d[o + i]! | (d[o + nv + i]! << 8); v += (z >>> 1) ^ -(z & 1); if (a < 3) pos[i * 3 + a] = ((v &= 0xffff) - 32768) * 1e-4; else oct[i * 2 + a - 3] = v / 1000; }
+    o += nv * 2;
+  }
+  for (let i = 0; i < nv; i++) {
+    let x = oct[i * 2]!, y = oct[i * 2 + 1]!; const z = 1 - Math.abs(x) - Math.abs(y);
+    if (z < 0) { const t = (1 - Math.abs(y)) * (x >= 0 ? 1 : -1); y = (1 - Math.abs(x)) * (y >= 0 ? 1 : -1); x = t; }
+    const l = 32767 / Math.hypot(x, y, z); nor[i * 4] = x * l; nor[i * 4 + 1] = y * l; nor[i * 4 + 2] = z * l;
+  }
+  let m = 0; for (let i = 0; i < nv; i++) { m = (m + d[o + i]!) & 255; const q = mats[m]!, k = i * 4; col[k] = q[0] >> 16; col[k + 1] = (q[0] >> 8) & 255; col[k + 2] = q[0] & 255; col[k + 3] = q[1] * 50; mat[k] = q[2] * 255; mat[k + 1] = q[3] * 255; mat[k + 2] = q[4] * 16 + q[5]; }
+  o += nv; m = 0; for (let i = 0; i < nv; i++) { m = (m + d[o + i]!) & 255; mat[i * 4 + 3] = m * 4; } o += nv;
+  const idx = new Uint16Array(ni); let hw = 0; for (let i = 0; i < ni; i++) { const v = hw - (d[o + i]! | (d[o + ni + i]! << 8)); idx[i] = v; if (v === hw) hw++; } o += ni * 2;
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 4, true)); g.setAttribute("aCol", new THREE.BufferAttribute(col, 4, true)); g.setAttribute("aMat", new THREE.BufferAttribute(mat, 4)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
+  return { g, next: o };
+}
+async function read(id: string): Promise<CarModel> {
+  const url = files[`../assets/cars/${id}.bin`]; if (!url) throw new Error(`No model for car "${id}"`);
+  const raw = await bytesOf(url), n = new DataView(raw.buffer).getUint32(4, true), h = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + n))) as Header, d = await inflate(raw.slice(8 + n));
+  const lods = [0, 1, 2].map(() => ({ paint: null, trim: null, glass: null }) as unknown as CarLod), wheelF: THREE.BufferGeometry[] = [], wheelR: THREE.BufferGeometry[] = []; let o = 0;
+  for (const [mid, k, cls, nv, ni] of h.meshes) {
+    const w = mid[0] === "w", r = unpackMesh(d, o, nv, ni, w ? h.wheel : h.mats); o = r.next;
+    if (w) (mid === "wf" ? wheelF : wheelR)[k] = r.g; else lods[mid === "body" ? 0 : k + 1]![cls === 0 ? "paint" : cls === 1 ? "trim" : "glass"] = r.g;
+  }
+  const E = EXTRA[id]!, v3 = (p: P3) => new THREE.Vector3(...p);
+  return { spec: CARS[id]!, lods, wheelF, wheelR, decals: E.decals, steer: new THREE.Vector4(...h.wheelAt), seat: v3(h.driver), eye: v3(E.eye), hood: v3(E.hood), lamps: E.lamps.map(v3), heads: E.heads.map(v3), exhaust: E.exhaust.map(v3) };
+}

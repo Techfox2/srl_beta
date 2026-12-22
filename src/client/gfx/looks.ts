@@ -19,29 +19,40 @@ export function aiLook(seed: number, num: number): Look {
 }
 
 export const BRANDS = ["HALDEN", "Kestrel Oil", "VANTRY", "Quillon", "OSTVALD", "Pell & Marsh", "NORRLYS", "Brennvik", "ILVANE", "Tarn Tyres", "MERIDIAN", "Copperbeck", "SRL", "Fennimore", "AUREL", "CFT RACING"];
-const font = (w: number, px: number, stretch = "125%") => `italic ${w} ${stretch === "125%" ? "" : ""}${px}px "Archivo Variable", "Archivo", "Arial Black", sans-serif`;
-
-let atlas: { tex: THREE.CanvasTexture; ctx: CanvasRenderingContext2D } | null = null;
-/** 8 x 8 cells of 256 x 128: numbers 0-47 are assigned on demand, brands fill the last two rows. White on transparent. */
+export const CELL_W = 256, CELL_H = 128; const REACH = 14;
+let atlas: { tex: THREE.DataTexture; data: Uint8Array; pen: CanvasRenderingContext2D } | null = null;
+/** 8 x 8 cells holding distances to the outline of each word, so that edges stay sharp however close you get. 0-47 numbers, 48-63 brands. */
 export function decalAtlas(): NonNullable<typeof atlas> {
   if (atlas) return atlas;
-  const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const x = c.getContext("2d")!;
-  x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff";
-  BRANDS.forEach((b, i) => {
-    const cx = (i % 8) * 256 + 128, cy = 768 + Math.floor(i / 8) * 128 + 64;
-    let s = 74; do { x.font = font(i % 2 ? 700 : 900, s--); } while (x.measureText(b).width > 236);
-    x.fillText(b, cx, cy + 3);
-  });
-  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 8; tex.colorSpace = THREE.NoColorSpace;
-  return (atlas = { tex, ctx: x });
+  const c = document.createElement("canvas"); c.width = CELL_W; c.height = CELL_H; const pen = c.getContext("2d", { willReadFrequently: true })!, data = new Uint8Array(CELL_W * CELL_H * 64);
+  const tex = new THREE.DataTexture(data, CELL_W * 8, CELL_H * 8, THREE.RedFormat); tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.unpackAlignment = 1; atlas = { tex, data, pen };
+  BRANDS.forEach((b, i) => stamp(48 + i, b, i % 2 ? 700 : 900, 82)); return atlas;
 }
-const cells = new Map<number, number>();
+function stamp(cell: number, text: string, weight: number, size: number): void {
+  const { pen: x, data, tex } = atlas!; x.clearRect(0, 0, CELL_W, CELL_H); x.textAlign = "center"; x.textBaseline = "alphabetic"; x.fillStyle = "#fff"; let s = size;
+  const set = () => { x.font = `italic ${weight} ${s}px "Archivo Variable", "Archivo", "Arial Black", sans-serif`; (x as unknown as { fontStretch: string }).fontStretch = "expanded"; }; set(); while (s > 12 && x.measureText(text).width > CELL_W - REACH * 2) { s -= 2; set(); }
+  const m = x.measureText(text); x.fillText(text, CELL_W / 2 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, CELL_H / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  const a = x.getImageData(0, 0, CELL_W, CELL_H).data, d = distances(a, CELL_W, CELL_H, REACH), ox = (cell % 8) * CELL_W, oy = (7 - (cell >> 3)) * CELL_H; for (let y = 0; y < CELL_H; y++) data.set(d.subarray(y * CELL_W, (y + 1) * CELL_W), (oy + CELL_H - 1 - y) * CELL_W * 8 + ox); tex.needsUpdate = true;
+}
+/** Signed distance to the outline of an anti-aliased mask (alpha channel of RGBA). 128 is the edge, brighter is inside. */
+export function distances(rgba: ArrayLike<number>, w: number, h: number, reach: number): Uint8Array {
+  const n = w * h, far = 1e6, o = new Float64Array(n), q = new Float64Array(n), out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const a = rgba[i * 4 + 3]! / 255; o[i] = a >= 1 ? 0 : a <= 0 ? far : Math.max(0, 0.5 - a) ** 2; q[i] = a >= 1 ? far : a <= 0 ? 0 : Math.max(0, a - 0.5) ** 2; }
+  edt(o, w, h); edt(q, w, h); for (let i = 0; i < n; i++) out[i] = Math.max(0, Math.min(255, 128 - ((Math.sqrt(o[i]!) - Math.sqrt(q[i]!)) / reach) * 127)); return out;
+}
+/** Exact squared distance transform (Felzenszwalb and Huttenlocher), columns then rows. */
+function edt(g: Float64Array, w: number, h: number): void {
+  const m = Math.max(w, h), f = new Float64Array(m), v = new Int32Array(m), z = new Float64Array(m + 1);
+  const line = (at: number, step: number, n: number) => {
+    for (let i = 0; i < n; i++) f[i] = g[at + i * step]!; let k = 0; v[0] = 0; z[0] = -Infinity; z[1] = Infinity;
+    for (let i = 1; i < n; i++) { let s = 0; do { const r = v[k]!; s = (f[i]! - f[r]! + i * i - r * r) / (i - r) / 2; } while (s <= z[k]! && --k > -1); k++; v[k] = i; z[k] = s; z[k + 1] = Infinity; }
+    k = 0; for (let i = 0; i < n; i++) { while (z[k + 1]! < i) k++; const r = v[k]!; g[at + i * step] = f[r]! + (i - r) * (i - r); }
+  };
+  for (let x = 0; x < w; x++) line(x, w, h); for (let y = 0; y < h; y++) line(y * w, 1, w);
+}
+const cells = new Map<number, number>(); let nextCell = 0;
 export function numberCell(num: number): number {
   const known = cells.get(num); if (known !== undefined) return known;
-  const { ctx: x, tex } = decalAtlas(), i = cells.size % 48; for (const [k, v] of cells) if (v === i) cells.delete(k);
-  cells.set(num, i);
-  const px = (i % 8) * 256, py = Math.floor(i / 8) * 128;
-  x.clearRect(px, py, 256, 128); x.font = font(900, 132); x.save(); x.beginPath(); x.rect(px, py, 256, 128); x.clip();
-  x.fillText(String(num), px + 124, py + 73); x.restore(); tex.needsUpdate = true;
-  return i;
+  decalAtlas(); const i = nextCell++ % 48; for (const [k, v] of cells) if (v === i) cells.delete(k);
+  cells.set(num, i); stamp(i, String(num), 900, 130); return i;
 }

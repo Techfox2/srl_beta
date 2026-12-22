@@ -163,7 +163,7 @@ export class Session {
       let cam: THREE.PerspectiveCamera; const asp = views > 1 ? W / (H / 2) : W / H;
       if (this.watching >= 0 || !p) { this.watchCut += dt; if (this.tv.update(this.poses[Math.max(0, target)]!.p, c.loc.s, asp, dt)) engine.post.cut(); cam = this.tv.cam; V2.set(0, 0, 0); }
       else {
-        const o = this.poses[p.car]!, vel = V2.set(c.v.x, c.v.y, c.v.z), ride: Ride = { p: o.p, q: o.q, v: vel, ax: c.ax, ay: c.ay, speed: c.speed, rough: c.surf.some((x) => x === 1) ? 0.5 : c.surf.some((x) => x === 2 || x === 3) ? 1 : 0 }; cam = p.rig.cam; cam.aspect = asp; p.rig.update(ride, S.eye, S.hood, S.spec, Math.max(1e-4, dt), r.sp[p.car]!.active ? 1 : 0); this.fleet.setInside(p.car, p.rig.mode === "cockpit"); if (S.spec.openWheel) this.fleet.views[p.car]!.driver!.visible = p.rig.mode !== "cockpit";
+        const o = this.poses[p.car]!, vel = V2.set(c.v.x, c.v.y, c.v.z), ride: Ride = { p: o.p, q: o.q, v: vel, ax: c.ax, ay: c.ay, speed: c.speed, rough: c.surf.some((x) => x === 1) ? 0.5 : c.surf.some((x) => x === 2 || x === 3) ? 1 : 0 }; cam = p.rig.cam; cam.aspect = asp; p.rig.update(ride, S.eye, S.hood, S.spec, Math.max(1e-4, dt), r.sp[p.car]!.active ? 1 : 0); this.fleet.setInside(p.car, p.rig.mode === "cockpit");
         if (!this.paused) { p.slot.feel(c, dt, p.hit); p.hit *= Math.exp(-dt * 9); }
       }
       if (i === 0) { engine.eye.copy(cam.position); if (!this.paused) this.wheels(sim); this.fx.step(sim, this.time, cam.position, V2, save.settings.calm ? 0.12 : 0.34 * this.world.mood.lights + 0.05); if (p) this.updateLine(p); }
@@ -184,7 +184,7 @@ export class Session {
   // --- Replays -------------------------------------------------------------------------------------
   /** Plays clips through trackside cameras; `cap` gets each clip's title. */
   play(clips: Clip[], cap: (c: Clip | null) => void, done: () => void): void {
-    if (!clips.length) { done(); return; } for (let i = 0; i < this.rec.n; i++) { this.fleet.repair(i); this.fleet.views[i]!.U.uReveal!.value = 2; this.fleet.setInside(i, false); if (this.fleet.views[i]!.driver) this.fleet.views[i]!.driver!.visible = true; } this.fx.clear(); this.playing = { clips, i: 0, t: clips[0]!.from, done, cap, speed: 1 }; this.paused = false; this.hitAt = 0; if (this.line) this.line.visible = false; for (const p of this.players) p.hud.show(false); cap(clips[0]!); engine.post.cut(); engine.post.state.speed = 0;
+    if (!clips.length) { done(); return; } for (let i = 0; i < this.rec.n; i++) { this.fleet.repair(i); this.fleet.views[i]!.U.uReveal!.value = 2; this.fleet.setInside(i, false); } this.fx.clear(); this.playing = { clips, i: 0, t: clips[0]!.from, done, cap, speed: 1 }; this.paused = false; this.hitAt = 0; if (this.line) this.line.visible = false; for (const p of this.players) p.hud.show(false); cap(clips[0]!); engine.post.cut(); engine.post.state.speed = 0;
   }
   skipClip(): void { const p = this.playing; if (p) p.t = p.clips[p.i]!.to + 1; }
   stopReplay(): void { const p = this.playing; if (!p) return; this.playing = null; p.cap(null); p.done(); }

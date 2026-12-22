@@ -6,6 +6,7 @@ import { clamp01, lerp, rng, smooth } from "../../sim/math.ts";
 import { STAGES } from "../../sim/career.ts";
 import { engine } from "../engine.ts";
 import { save } from "../store.ts";
+import { carLoaded, loadCars } from "./carfile.ts";
 import { Fleet, newPose } from "./fleet.ts";
 import { aiLook, PAL } from "./looks.ts";
 import { playerLook } from "./showroom.ts";
@@ -63,7 +64,8 @@ void main(){ vec2 u=vU; vec3 dayS=mix(vec3(.75,.85,.95),vec3(.35,.55,.85),u.y); 
   }
   /** Model cars on the shelf: one for each series you have reached. The little proof that it happened. */
   shelf(): void {
-    for (const f of this.fleets) { this.scene.remove(f.root); f.dispose(); } this.fleets = []; const n = Math.min(STAGES.length, save.career.begun ? save.career.stage + 1 : 1); for (let i = 0; i < n; i++) { const id = STAGES[i]!.rounds.at(-1)!.car, f = new Fleet(id, [i === n - 1 && save.career.begun ? playerLook() : aiLook(i * 7 + 3, i + 2)], false), p = newPose(); f.views[0]!.U.uReveal!.value = 2; p.p.y = f.shape.spec.cg; p.comp = [0, 1, 2, 3].map((w) => 9.81 / (2 * Math.PI * (w < 2 ? f.shape.spec.freqF : f.shape.spec.freqR)) ** 2); f.update(0, p, 0); f.flush(); const g = new THREE.Group(); g.add(f.root); g.scale.setScalar(0.033); g.position.set(0.55 + i * 0.18, 1.433, -2.09); g.rotation.y = 1.15; this.scene.add(g); (f as unknown as { root: THREE.Object3D }).root = g; this.fleets.push(f); }
+    const n = Math.min(STAGES.length, save.career.begun ? save.career.stage + 1 : 1), ids = STAGES.slice(0, n).map((q) => q.rounds.at(-1)!.car); if (!ids.every(carLoaded)) { void loadCars(ids).then(() => { if (!this.gone) this.shelf(); }); return; }
+    for (const f of this.fleets) { this.scene.remove(f.root); f.dispose(); } this.fleets = []; for (let i = 0; i < n; i++) { const id = STAGES[i]!.rounds.at(-1)!.car, f = new Fleet(id, [i === n - 1 && save.career.begun ? playerLook() : aiLook(i * 7 + 3, i + 2)], false), p = newPose(); f.fix(1); f.views[0]!.U.uReveal!.value = 2; p.p.y = f.shape.spec.cg; p.comp = [0, 1, 2, 3].map((w) => 9.81 / (2 * Math.PI * (w < 2 ? f.shape.spec.freqF : f.shape.spec.freqR)) ** 2); f.update(0, p, 0); f.flush(); const g = new THREE.Group(); g.add(f.root); g.scale.setScalar(0.033); g.position.set(0.55 + i * 0.18, 1.433, -2.09); g.rotation.y = 1.15; this.scene.add(g); (f as unknown as { root: THREE.Object3D }).root = g; this.fleets.push(f); }
   }
   draw(f: (c: CanvasRenderingContext2D) => void): void { f(this.screen.getContext("2d")!); this.tex.needsUpdate = true; }
   go(v: View, sec = 1.6): Promise<void> { const q = VIEWS[v]; this.a.p.copy(this.cam.position); this.a.l.copy(this.look); this.a.fov = this.cam.fov; this.b.p.set(...q.p); this.b.l.set(...q.l); this.b.fov = q.fov; this.k = sec > 0 ? 0 : 1; this.dur = Math.max(0.01, sec); this.cur = v; if (!sec) engine.post.cut(); return new Promise((r) => setTimeout(r, sec * 1000)); }
@@ -77,6 +79,7 @@ void main(){ vec2 u=vU; vec3 dayS=mix(vec3(.75,.85,.95),vec3(.35,.55,.85),u.y); 
     const m = new Date().getMinutes(); if (m !== this.clockAt) { this.clockAt = m; const x = this.clockC.getContext("2d")!; x.fillStyle = "#050507"; x.fillRect(0, 0, 256, 96); x.fillStyle = "#ff5a4d"; x.font = '700 72px "Martian Mono Variable", monospace'; x.textAlign = "center"; x.fillText(`${String(new Date().getHours()).padStart(2, "0")}:${String(m).padStart(2, "0")}`, 128, 74); this.clock.needsUpdate = true; }
     const p = engine.post.state; p.exposure = lerp(1.9, 1.7, this.day); p.speed = 0; engine.eye.copy(c.position); engine.post.size(innerWidth * engine.scale, innerHeight * engine.scale); engine.post.render(this.scene, c, this.t, dt);
   }
-  dispose(): void { for (const f of this.fleets) f.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) { (q as THREE.MeshStandardMaterial).map?.dispose(); q.dispose(); } } }); this.env.dispose(); }
+  private gone = false;
+  dispose(): void { this.gone = true; for (const f of this.fleets) f.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) { (q as THREE.MeshStandardMaterial).map?.dispose(); q.dispose(); } } }); this.env.dispose(); }
 }
 const V = new THREE.Vector3(), SPL = [PAL.yellow, PAL.cyan, PAL.pink]; void clamp01;

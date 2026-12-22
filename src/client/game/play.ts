@@ -5,6 +5,7 @@ import type { Entrant, Race, RaceEvent } from "../../sim/race.ts";
 import type { TimeOfDay, TrackSpec } from "../../sim/track.ts";
 import { audio, line, type Line } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
+import { loadCar } from "../gfx/carfile.ts";
 import { aiLook, type Look } from "../gfx/looks.ts";
 import { playerLook } from "../gfx/showroom.ts";
 import { bestDevice, ffb, labelFor, mode, onNav, type Device } from "../input.ts";
@@ -44,7 +45,7 @@ export async function run(o: RunOptions): Promise<Run> {
     onPause: pause, onEvent: (e, s) => { if (solo) coach(e, s); if (e.type === "finish" && e.car === me && solo) void flag(s); if (e.type === "end" && !ending) finish("done"); if (e.type === "out" && e.car === me && solo && !ending) { ending = true; radio.say("e_out", 9); void seconds(5.5).then(() => finish("done")); } if (e.type === "dq" && e.car === me && solo) void audio.speak("w_dq"); },
     onFrame: (s, dt) => { if (dt > 0) follow(s, dt); },
   };
-  audio.score("off"); const build = () => { leaveRooms(); return new Session(opts); }; session = await cover(o.loading ?? t.spec.name, build); radio = new Radio(session); Object.assign(engine.post.state, { fade: 0, flash: save.settings.calm ? 0 : 0.6, splash: save.settings.calm ? 0 : 0.8 }); void clearLens(1.4); engine.frame = (dt) => session.frame(dt); session.slowmo = dev.speed; mode.driving = true; audio.score(o.mode === "race" ? "race" : "quali", o.car);
+  audio.score("off"); const build = async () => { await loadCar(opts.cfg.car); leaveRooms(); return new Session(opts); }; session = await cover(o.loading ?? t.spec.name, build); radio = new Radio(session); Object.assign(engine.post.state, { fade: 0, flash: save.settings.calm ? 0 : 0.6, splash: save.settings.calm ? 0 : 0.8 }); void clearLens(1.4); engine.frame = (dt) => session.frame(dt); session.slowmo = dev.speed; mode.driving = true; audio.score(o.mode === "race" ? "race" : "quali", o.car);
   let hint: HTMLElement | null = null; const tip = (s: string, sec: number) => { hint?.remove(); const h = (hint = el("div", { class: "hint" }, s)); document.getElementById("ui")!.append(h); void seconds(sec).then(() => { h.classList.add("gone"); setTimeout(() => h.remove(), 400); }); };
   const d = o.players[0]!.device, keys = `${labelFor("throttle", d)} accelerate   ${labelFor("brake", d)} brake   ${labelFor("steerL", d)} ${labelFor("steerR", d) === labelFor("steerL", d) ? "" : labelFor("steerR", d)} steer   ${labelFor("boost", d)} ${session.race.spec.special}   ${labelFor("rescue", d)} back on track   ${labelFor("camera", d)} camera`;
   void (async () => {

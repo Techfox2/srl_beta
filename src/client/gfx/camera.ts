@@ -14,7 +14,7 @@ export class Rig {
   constructor(aspect: number) { this.cam = new THREE.PerspectiveCamera(66, aspect, 0.08, 4200); }
   snap(): void { this.fresh = true; }
   hit(dv: number): void { this.kick = Math.min(1.6, this.kick + dv * 0.07); }
-  update(r: Ride, eye: { y: number; z: number }, hood: { y: number; z: number }, S: CarSpec, dt: number, boost = 0, close = 1): void {
+  update(r: Ride, eye: THREE.Vector3, hood: THREE.Vector3, S: CarSpec, dt: number, boost = 0, close = 1): void {
     const c = this.cam, sp = clamp01(r.speed / 90); this.t += dt; this.kick *= Math.exp(-dt * 5); this.boost += (boost - this.boost) * Math.min(1, dt * 4);
     F.set(0, 0, -1).applyQuaternion(r.q); U.set(0, 1, 0).applyQuaternion(r.q);
     this.g.x += (r.ay - this.g.x) * Math.min(1, dt * 5); this.g.y += (r.ax - this.g.y) * Math.min(1, dt * 5);
@@ -30,7 +30,7 @@ export class Rig {
       V.x += n(41) * amp * 3; V.y += n(53) * amp * 3; c.position.copy(V); this.lean += (clamp(this.g.x * -0.0022, -0.04, 0.04) - this.lean) * Math.min(1, dt * 4);
       W.copy(r.p).addScaledVector(this.dir, 7 + sp * 9); W.y += close2 ? 0.75 : 0.85; M.lookAt(c.position, W, UP); c.quaternion.setFromRotationMatrix(M).multiply(Q.setFromAxisAngle(V.set(0, 0, 1), this.lean + n(37) * amp));
     } else {
-      const cock = this.mode === "cockpit", x = 0, y = cock ? eye.y : hood.y, z = cock ? eye.z : hood.z;
+      const cock = this.mode === "cockpit", x = cock ? eye.x : hood.x, y = cock ? eye.y : hood.y, z = cock ? eye.z : hood.z;
       // The head is on a neck: braking throws it forward, corners pull it out.
       V.set(x + clamp(this.g.x * -0.0024, -0.05, 0.05), y - S.cg + clamp(-Math.abs(this.g.y) * 0.0006, -0.02, 0) + n(47) * amp, z + clamp(this.g.y * 0.0028, -0.07, 0.05)).applyQuaternion(r.q).add(r.p); c.position.copy(V);
       Q.setFromEuler(new THREE.Euler((cock ? -0.085 : -0.03) + clamp(this.g.y * 0.0012, -0.03, 0.02) + n(59) * amp * 0.5, this.back ? Math.PI : clamp(-this.g.x * 0.0035, -0.07, 0.07), clamp(this.g.x * 0.0022, -0.05, 0.05) + n(43) * amp * 0.6, "YXZ")); c.quaternion.copy(r.q).multiply(Q);
