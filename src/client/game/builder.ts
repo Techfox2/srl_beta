@@ -26,7 +26,7 @@ const STARTS: [string, string, () => TrackSpec][] = [
 
 export async function builder(): Promise<void> {
   for (;;) {
-    showroom().toMenu(); const got = await ask<TrackSpec | null>((done) => {
+    const s = showroom(); s.toMenu(); s.side = 1.55; s.zoom = 1.22; const got = await ask<TrackSpec | null>((done) => {
       const list = el("div", { class: "tracks" }); const cell = (t: TrackSpec, sub: string, go: () => void) => { const b = el("button", { type: "button", onclick: go }, mapSvg(t), el("b", {}, t.name), el("small", {}, sub)); list.append(b); }; for (const t of save.tracks) cell(t, "Yours", () => done(structuredClone(t))); for (const [n, sub, f] of STARTS) cell({ ...f(), name: n }, sub, () => done(f())); const copies = el("div", { class: "tracks" }); for (const t of BUILT_IN) copies.append(el("button", { type: "button", onclick: () => done({ ...structuredClone(t), id: `mine-${Date.now().toString(36)}`, name: `${t.name} 2`, author: nameOf() === "driver" ? "" : nameOf() }) }, mapSvg(t), el("b", {}, t.name)));
       const l = layer("sheet left choose", el("header", {}, el("h1", {}, "Track builder"), backButton(() => done(null))), el("div", { class: "scroll set-body" }, el("h3", {}, "Start from"), list, el("h3", {}, "Or change one of ours"), copies), el("nav", { class: "row-nav" }, button("Paste a track code", async () => { const t = await paste(); if (t) done(t); }))); l.back = () => done(null); return l;
     }); if (!got) return; await edit(got);

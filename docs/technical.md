@@ -26,6 +26,10 @@ Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on)
 - Numbers and brands are stored as distances to their outline, so they stay sharp at any size.
 - `preview.py` renders a car without the game.
 
+Numbers and sponsor names are drawn by the paint shader from the lists in `src/client/gfx/carfile.ts`. On closed cars the marks for the flanks only land on surfaces at least 0.55 m out from the middle, so that fins and wing mounts don't pick up slices of a number.
+
+The wet road reflects the same surroundings as the cars, with the bright lamps turned down. Floodlights have a glow but no light cone: over a road a cone reads as a stray beam.
+
 ## Drivers (`tools/people/`)
 
 People are built once, in Python, and stored as small files in `src/client/assets/people/`. `gfx/bag.ts` unpacks them, `gfx/people.ts` puts them together.

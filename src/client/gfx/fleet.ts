@@ -39,7 +39,7 @@ export class Fleet {
     this.crush = new CrushTexture(Math.max(1, n)); this.disp = looks.map(() => new Float32Array(LN * 3));
     looks.forEach((look, i) => {
       const U = sharedUniforms(i, this.crush), g = new THREE.Group(), body = new THREE.LOD(); (U.uWheelAt!.value as THREE.Vector4).copy(S.steer);
-      const paint = paintMaterial(U, S.decals, look), trim = trimMaterial(U), glass = glassMaterial(U); let driver: Driver | null = null;
+      const paint = paintMaterial(U, S.decals, look, S.spec.openWheel ? 0 : 0.55), trim = trimMaterial(U), glass = glassMaterial(U); let driver: Driver | null = null;
       S.lods.forEach((L, k) => {
         const l = new THREE.Group(); for (const [geo, mat] of [[L.paint, paint], [L.trim, trim]] as const) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadows; l.add(m); }
         if (L.glass) { const m = new THREE.Mesh(L.glass, glass); m.renderOrder = 3; l.add(m); }

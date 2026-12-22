@@ -79,7 +79,8 @@ clearcoatSpecularIndirect*=so; clearcoatSpecularDirect*=smoothstep(.05,.45,sh);
 }`;
 const CRUMPLED = /* glsl */ `{ float k=clamp(vCrush*9.,0.,1.); if(k>0.){ vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); if(dot(fn,normal)<0.) fn=-fn; normal=normalize(mix(normal,fn,k*.85)); } }`;
 
-export function paintMaterial(U: CarUniforms, decals: Decal[], look: Look): THREE.MeshPhysicalMaterial {
+/** `side`: how far out from the middle a surface has to be to carry the marks of the flanks. */
+export function paintMaterial(U: CarUniforms, decals: Decal[], look: Look, side = 0): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.25, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.025, envMapIntensity: 1.15 });
   const dk = Array.from({ length: MAX_DECALS }, (_, i) => { const d = decals[i]; return d ? new THREE.Vector4(d[0], d[1], d[2], d[3]) : new THREE.Vector4(-1, 0, 0, 1); }), dw = Array.from({ length: MAX_DECALS }, (_, i) => decals[i]?.[4] ?? -2);
   Object.assign(U, { uDecal: { value: decalAtlas().tex }, uDk: { value: dk }, uDw: { value: dw }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uPat: { value: 0 }, uNum: { value: 0 }, uBrand: { value: 0 }, uFinish: { value: 0 } });
@@ -108,7 +109,7 @@ vec3 livery(vec3 p, vec3 n){
       .replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
 vec3 oN = normalize(vObjN); vec3 col = vCol.a>3.5?livery(vObj, oN):vCol.a>2.5?uC:vCol.a>1.5?uB:uA; float sticker=0.;
 { vec3 pf=fwidth(vObj); float pix=length(pf)*.72; int face=abs(oN.x)>.52?0:oN.y>.55?1:oN.z<0.?3:4;
-  for(int i=0;i<${MAX_DECALS};i++){ vec4 k=uDk[i]; int f=int(k.x+.5); if(k.x<-.5||!(f==face||(f==2&&face==1)||(f==3&&vObj.y>.9&&oN.z<-.25))) continue;
+  for(int i=0;i<${MAX_DECALS};i++){ vec4 k=uDk[i]; int f=int(k.x+.5); if(k.x<-.5||!(f==face||(f==2&&face==1)||(f==3&&vObj.y>.9&&oN.z<-.25))||(f==0&&vObj.x*sign(oN.x)<${side.toFixed(2)})) continue;
     vec2 q = f==0?vec2((k.y-vObj.z)*(vObj.x>0.?1.:-1.),vObj.y-k.z) : f==1?vec2(vObj.x-k.y,k.z-vObj.z) : f==2?vec2(k.y-vObj.x,vObj.z-k.z) : f==3?vec2(k.y-vObj.x,vObj.y-k.z) : vec2(vObj.x-k.y,vObj.y-k.z);
     if(f==2) q.x=(vObj.x-k.y)*-1.; vec2 uv=q/vec2(k.w,k.w*.5)+.5; if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) continue;
     vec3 at=f==0?vec3(vObj.x>0.?.95:-.95,k.z,k.y):f==1||f==2?vec3(k.y,.9,k.z):vec3(k.y,k.z,vObj.z); float num=step(uDw[i],-.5), px=pix/k.w, d=ink(num>.5?uNum:48.+(uDw[i]>11.5?12.:mod(uBrand+uDw[i],12.)),uv,px), w=clamp(px*${CELL_W}./50.,.004,.35);
@@ -130,7 +131,7 @@ material.clearcoat *= (uFinish>.5&&uFinish<1.5?.12:1.)*(1.-clamp(dirt*1.5+scr,0.
       .replace("#include <aomap_fragment>", SHADE)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${HOLO_TAIL}`);
   };
-  m.customProgramCacheKey = () => "srl-paint-4";
+  m.customProgramCacheKey = () => `srl-paint-5-${side}`;
   return m;
 }
 export function setLook(U: CarUniforms, l: Look): void {

@@ -191,7 +191,9 @@ float puddle=uWet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=m
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor=rough;")
         .replace("#include <normal_fragment_maps>", /* glsl */ `#include <normal_fragment_maps>
 { float hh=mix(g1.g*.0045*(1.-puddle)+hgt, 0., smoothstep(12.,60.,dist)); vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition); vec3 r1=cross(dy,normal), r2=cross(normal,dx); float det=dot(dx,r1); vec3 gr=sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2); normal=normalize(abs(det)*normal-gr); }`)
-        .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+        // The lamps in the surroundings are there for bodywork. In a puddle they would be white blobs that follow the camera.
+        .replace("#include <lights_fragment_end>", `radiance/=1.+uWet*3.*max(radiance.r,max(radiance.g,radiance.b));
+#include <lights_fragment_end>
 float pl=pool(s); reflectedLight.directDiffuse*=pl; reflectedLight.directSpecular*=pl;`)
         .replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
 if(uZones>.5){ float z=0.; for(int i=0;i<3;i++){ vec2 q=uDrs[i]; if(q.x<0.) continue; float inn=q.x<q.y?step(q.x,s)*step(s,q.y):max(step(q.x,s),step(s,q.y)); z=max(z,inn); }
@@ -297,7 +299,7 @@ float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diff
   };
   const free = clearance(t);
 
-  // Light towers with glows and shafts.
+  // Light towers with glows. No light shafts: over a road they read as a stray beam.
   if (mood.lights > 0.05) {
     const poles: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.16, 0.3, 17, 8).translate(0, 8.5, 0), new THREE.BoxGeometry(4.6, 0.2, 0.25).translate(0, 17, 0), new THREE.BoxGeometry(4.6, 0.2, 0.25).translate(0, 18.2, 0)];
     const heads: THREE.BufferGeometry[] = []; for (let r = 0; r < 2; r++) for (let i = 0; i < 5; i++) heads.push(new THREE.BoxGeometry(0.72, 0.5, 0.18).rotateX(0.5).translate((i - 2) * 0.9, 17 + r * 1.2, 0.25));
@@ -310,10 +312,6 @@ float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diff
     instanced(mergeGeometries(heads)!, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xf4f6ff).multiplyScalar(9 * mood.lights) }), places);
     const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.Float32BufferAttribute(glow, 3));
     const pts = new THREE.Points(keep(pg), keep(new THREE.PointsMaterial({ map: keep(glowTexture()), size: 26, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(0xbfd0ff).multiplyScalar(0.55 * mood.lights), fog: false }))); pts.frustumCulled = false; pts.renderOrder = 4; group.add(pts);
-    // Light only shows in the air when there is water in it.
-    if (mood.wet) {
-      const cone = new THREE.ConeGeometry(9, 17, 18, 1, true).translate(0, 8.5, 0), shaft = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uI: { value: 0.045 * mood.lights } }, vertexShader: "varying float vY; varying vec3 vN,vV; void main(){ vY=position.y/17.; vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.); vN=normalize(mat3(modelViewMatrix)*mat3(instanceMatrix)*normal); vV=normalize(-p.xyz); gl_Position=projectionMatrix*p; }", fragmentShader: "varying float vY; varying vec3 vN,vV; uniform float uI; void main(){ float f=pow(abs(dot(normalize(vN),normalize(vV))),2.); gl_FragColor=vec4(vec3(.72,.82,1.)*uI*f*vY*vY,1.); }" });
-    const sh = instanced(cone, shaft, places.map((p) => ({ ...p, x: p.x + Math.sin(p.r) * 5, z: p.z + Math.cos(p.r) * 5 }))); if (sh) sh.renderOrder = 4; }
   }
 
   // People: rows of a picture that never quite stand still.
