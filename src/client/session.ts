@@ -1,0 +1,200 @@
+/** A session on screen: steps the race, draws it for one or two local players, and turns what happens into light, smoke and sound. */
+import * as THREE from "three";
+import { getLine } from "../sim/catalog.ts";
+import { driveAi, newAi, type AiDriver } from "../sim/ai.ts";
+import { clamp, clamp01, lerp, mod } from "../sim/math.ts";
+import { Race, type Entrant, type RaceConfig, type RaceEvent } from "../sim/race.ts";
+import { at, sample, type TimeOfDay, type Track } from "../sim/track.ts";
+import { DT, place, type Impact, type Vehicle } from "../sim/vehicle.ts";
+import { engine } from "./engine.ts";
+import { Rig, Tv, type Ride } from "./gfx/camera.ts";
+import { makeEnv, MOODS } from "./gfx/env.ts";
+import { Fleet, newPose, poseFrom, type Pose } from "./gfx/fleet.ts";
+import { Fx } from "./gfx/fx.ts";
+import type { Look } from "./gfx/looks.ts";
+import { buildWorld, type World } from "./gfx/world.ts";
+import { Slot, type Device } from "./input.ts";
+import { Recorder, type Clip } from "./replay.ts";
+import { save } from "./store.ts";
+import { Hud } from "./ui/hud.ts";
+import { audio } from "./audio/audio.ts";
+
+export interface LocalPlayer { car: number; slot: Slot; rig: Rig; hud: Hud; hit: number; lastV: THREE.Vector3; prevVP: THREE.Matrix4; auto: AiDriver | null }
+export interface SessionOptions {
+  track: Track; cfg: RaceConfig; entrants: Entrant[]; looks: Look[]; players: { car: number; device: Device }[]; time?: TimeOfDay;
+  /** Lap time the hologram drives, for qualifying. */ target?: number;
+  /** Beam-and-hologram arrival, seconds. 0 = already there. */ arrive?: number;
+  onEvent?: (e: RaceEvent, s: Session) => void; onFrame?: (s: Session, dt: number) => void; onPause?: () => void;
+  /** Runs the physics itself (online play). */ drive?: (s: Session, dt: number) => void;
+  spectate?: boolean;
+}
+const V = new THREE.Vector3(), V2 = new THREE.Vector3(), M = new THREE.Matrix4(), R = new THREE.Vector3();
+const DUST = { grass: [0.075, 0.07, 0.035], gravel: [0.36, 0.3, 0.21] } as const;
+
+export class Session {
+  readonly o: SessionOptions; readonly race: Race; readonly scene = new THREE.Scene(); readonly world: World; readonly fleet: Fleet; readonly fx: Fx; readonly players: LocalPlayer[] = []; readonly poses: Pose[]; readonly rec: Recorder;
+  private acc = 0; private evAt = 0; time = 0; paused = false; private env: THREE.Texture; private ghostT: Float64Array | null = null; private ghostAt = 0; private lost: { wF: boolean; wR: boolean; s: boolean[] }[]; private line: THREE.Mesh | null = null; private lineGeo: THREE.BufferGeometry | null = null;
+  /** Arrival: 0 = not begun, 1 = done. */ arrive = 1; private arriveFor: number; slowmo = 1; private tv: Tv; watching = -1; private watchCut = 0; readonly errP: THREE.Vector3[]; readonly errQ: THREE.Quaternion[];
+  private playing: { clips: Clip[]; i: number; t: number; done: () => void; cap: (c: Clip | null) => void; speed: number } | null = null; private disposed = false; private rainSpray = 0; private readonly human = new Set<number>();
+  clock = 0;
+
+  constructor(o: SessionOptions) {
+    this.o = o; const t = o.track, q = engine.q, mood = MOODS[o.time ?? (o.cfg.wet ? "rain" : t.spec.theme.time)];
+    this.race = new Race(t, o.cfg, o.entrants, getLine(t, o.cfg.car, o.cfg.wet)); const n = o.entrants.length, ghost = o.target ? 1 : 0;
+    this.world = buildWorld(t, { mood, detail: q.detail, line: this.race.line, zones: this.race.zones, shadows: q.shadows }); this.env = makeEnv(engine.renderer, mood); this.scene.environment = this.env; this.scene.fog = new THREE.FogExp2(new THREE.Color(mood.fog), mood.fogD); this.scene.add(this.world.group);
+    this.fleet = new Fleet(o.cfg.car, ghost ? [...o.looks, { ...o.looks[0]!, a: "#75e8f1", num: 0 }] : o.looks, q.shadows > 0); this.scene.add(this.fleet.root); this.fx = new Fx(mood, n, q.detail); this.scene.add(this.fx.group);
+    this.poses = Array.from({ length: n + ghost }, newPose); this.errP = this.poses.map(() => new THREE.Vector3()); this.errQ = this.poses.map(() => new THREE.Quaternion()); this.rec = new Recorder(n); this.lost = o.entrants.map(() => ({ wF: false, wR: false, s: [false, false, false, false] })); this.tv = new Tv(t);
+    if (o.target) { const L = this.race.line, T = (this.ghostT = new Float64Array(t.n + 1)); for (let i = 0; i < t.n; i++) T[i + 1] = T[i]! + t.ds / Math.max(6, (L.v[i]! + L.v[(i + 1) % t.n]!) / 2); const k = o.target / T[t.n]!; for (let i = 0; i <= t.n; i++) T[i]! *= k; }
+    engine.post.state.exposure = mood.exposure; this.arriveFor = o.arrive ?? 0; if (this.arriveFor > 0) this.arrive = 0;
+    o.players.forEach((p, i) => { this.human.add(p.car); const S = save.settings, rig = new Rig(innerWidth / innerHeight); rig.mode = S.camera; rig.baseFov = S.fov - (o.players.length > 1 ? 4 : 0); rig.shake = S.shake * (S.calm ? 0.3 : 1); this.players.push({ car: p.car, slot: new Slot(p.device), rig, hud: new Hud(this, p.car, i, o.players.length), hit: 0, lastV: new THREE.Vector3(), prevVP: new THREE.Matrix4(), auto: null }); Object.assign(this.race.assists[p.car]!, { abs: S.abs, tc: S.tc, stability: S.stability, auto: S.auto }); });
+    if (o.spectate) this.watching = 0;
+    if (o.cfg.mode !== "race" && this.arriveFor > 0) for (const p of this.players) { place(this.race.cars[p.car]!, t, t.length - Math.min(780, t.length * 0.42), sample(t, this.race.line.d, t.length - Math.min(780, t.length * 0.42)), Math.min(38, sample(t, this.race.line.v, t.length - Math.min(780, t.length * 0.42)) * 0.8)); const st = this.race.st[p.car]!; st.lastS = this.race.cars[p.car]!.loc.s; st.prog = st.lastS - t.length; p.auto = newAi(7, 0.35, 0.3, 1); }
+    if (save.settings.line && this.players.length === 1) this.buildLine();
+    if (this.arrive >= 1) for (const v of this.fleet.views) v.U.uReveal!.value = 2; if (ghost) this.fleet.views[n]!.U.uReveal!.value = 0.95;
+    this.fleet.views.forEach((v) => { v.U.uRain!.value = o.cfg.wet || o.cfg.car === "formula" ? (o.cfg.wet ? 1 : 0) : 0; }); this.world.zones(o.cfg.car === "volt" || o.cfg.car.startsWith("formula")); audio.enter(this.race, o.players.map((p) => p.car));
+    this.frame(0);
+  }
+  get me(): LocalPlayer { return this.players[0]!; }
+  car(i: number): Vehicle { return this.race.cars[i]!; }
+
+  /** Advances and draws one frame. */
+  frame(dt: number): void {
+    if (this.disposed) return; const sim = this.paused ? 0 : dt * this.slowmo; this.time += sim;
+    if (this.playing) { this.replayFrame(dt); return; }
+    if (!this.paused) {
+      if (this.arrive < 1) this.arrive = Math.min(1, this.arrive + dt / this.arriveFor);
+      const hold = this.arrive < 1 && this.race.cfg.mode === "race";
+      for (const p of this.players) { const u = this.race.ctl[p.car]!; if (p.auto) { u.up = u.down = u.boost = false; } p.slot.read(this.car(p.car), dt, p.auto ? SPARE : u); this.buttons(p); }
+      if (!hold) { if (this.o.drive) this.o.drive(this, sim); else { this.acc += Math.min(sim, 0.1); while (this.acc >= DT) { this.acc -= DT; this.tick(); } } }
+      this.events();
+    }
+    this.o.onFrame?.(this, dt); if (this.disposed) return; this.draw(dt, sim);
+  }
+  /** One physics step plus what the drawing needs from it. */
+  tick(quiet = false): void {
+    const r = this.race; for (const p of this.players) if (p.auto && r.tick % 4 === 0) { const c = driveAi(p.auto, p.car, { track: r.track, line: r.line, cars: r.cars, sp: r.sp, zones: r.zones, ghost: r.ghost, time: r.time, lapsLeft: 1, racing: false }, DT * 4); Object.assign(r.ctl[p.car]!, { ...c, throttle: Math.min(c.throttle, 0.72), boost: false }); }
+    r.step(); if (quiet) return; r.cars.forEach((c, i) => { for (const h of c.impacts) this.impact(i, h, c); }); this.rec.add(r);
+  }
+  /** Hands the wheel to the player and starts the clock. */
+  release(): void { for (const p of this.players) { p.auto = null; p.slot.reset(); } this.race.startAt = this.race.time; }
+  private buttons(p: LocalPlayer): void {
+    const s = p.slot; p.rig.back = s.held("look"); if (s.pressed("camera")) { const m = ["chase", "close", "hood", "cockpit"] as const; p.rig.mode = m[(m.indexOf(p.rig.mode) + 1) % 4]!; p.rig.snap(); engine.post.cut(); if (p === this.me) { save.settings.camera = p.rig.mode; } }
+    if (s.pressed("rescue") && !p.auto && this.race.phase === "run") { if (this.o.drive) this.o.onFrame?.(this, -1); else { this.race.rescue(p.car); save.stats.rescues++; } p.rig.snap(); }
+    if (s.pressed("pause") && this.o.players.length > 1) this.o.onPause?.();
+  }
+  impact(i: number, h: Impact, c: Vehicle): void {
+    const me = this.players.find((p) => p.car === i); if (h.dv > 0.8 && me) { me.rig.hit(h.dv); me.hit = Math.max(me.hit, h.dv); }
+    V.set(h.x, h.y, h.z).applyQuaternion(Q.set(c.q.x, c.q.y, c.q.z, c.q.w)).add(V2.set(c.p.x, c.p.y, c.p.z)); const near = V.distanceTo(engine.eye) < 160;
+    if (h.dv > 1.9) { this.fleet.dent(i, h, this.race.cfg.damage); this.rec.hits.push({ t: this.race.time, car: i, ...h }); if (near && h.dv > 3.2) this.fx.shards(V.x, V.y, V.z, c.v.x, 1, c.v.z, Math.min(26, h.dv * 1.6)); }
+    if (near && (h.slide > 7 || h.dv > 2)) this.fx.sparks(V.x, V.y, V.z, c.v.x, 0.5, c.v.z, Math.ceil(clamp(h.dv * 1.3 + h.slide * 0.06, 1, 24)), 4 + h.dv * 0.4);
+    if (near || me) audio.impact(h.dv, h.slide, h.other >= 0, V, !!me);
+  }
+  private events(): void {
+    const E = this.race.events; while (this.evAt < E.length) { const e = E[this.evAt++]!; this.rec.events.push(e); if (e.type === "lights") this.world.lights(e.n); if (e.type === "go") this.world.lights(-1); for (const p of this.players) p.hud.event(e); audio.event(e, this); this.o.onEvent?.(e, this); if (this.disposed) return; }
+  }
+  /** Online play delivers events from the server instead. */
+  push(e: RaceEvent): void { this.race.events.push(e); }
+
+  private parts(): void {
+    this.race.cars.forEach((c, i) => {
+      const L = this.lost[i]!, d = c.dmg, vel = V.set(c.v.x, c.v.y, c.v.z), floor = c.loc.h;
+      if (d.wingF && !L.wF) { L.wF = true; this.fleet.shed(i, 1, vel, floor); } if (d.wingR && !L.wR) { L.wR = true; this.fleet.shed(i, 2, vel, floor); }
+      for (let w = 0; w < 4; w++) if (d.susp[w]! >= 1 && !L.s[w]) { L.s[w] = true; this.fleet.shed(i, 10 + w, vel, floor); }
+      if (!d.wingF && L.wF && !d.susp.some((x) => x > 0)) { this.lost[i] = { wF: false, wR: false, s: [false, false, false, false] }; this.fleet.repair(i); }
+    });
+  }
+  private wheels(dt: number): void {
+    const wet = this.race.cfg.wet, S = this.fleet.shape.spec, eye = engine.eye; this.rainSpray += dt;
+    this.race.cars.forEach((c, i) => {
+      const dist = Math.hypot(c.p.x - eye.x, c.p.z - eye.z); if (dist > 170) return; Q.set(c.q.x, c.q.y, c.q.z, c.q.w); R.set(1, 0, 0).applyQuaternion(Q); const far = dist > 70 ? 0.4 : 1;
+      for (let w = 0; w < 4; w++) {
+        const key = i * 4 + w, f = w < 2, side = w & 1 ? 1 : -1; if (c.load[w]! < 60 || c.dmg.susp[w]! >= 1) { this.fx.skid(key, 0, 0, 0, 0, 0, 0, 0, 0); continue; }
+        V.set(side * (f ? S.tf : S.tr), -S.cg + 0.015, f ? -S.a : S.b).applyQuaternion(Q); const x = c.p.x + V.x, y = c.p.y + V.y, z = c.p.z + V.z, sl = c.slip[w]!, su = c.surf[w]!, road = su === 0 || su === 1 || su === 4, over = clamp01((sl - 1.15) / 1.6) * clamp01((c.speed + Math.abs(c.om[w]! * S.rr - c.speed)) / 8);
+        this.fx.skid(key, x, y, z, R.x, R.y, R.z, (f ? S.wf : S.wr) * 0.42, road && !wet ? over * 0.75 : su === 2 && c.speed > 4 ? 0.3 : 0);
+        if (road && !wet && over > 0.18 && Math.random() < over * dt * 75 * far) this.fx.tyreSmoke(x, y, z, c.v.x, c.v.y, c.v.z, over);
+        if (!road && c.speed > 7 && Math.random() < dt * 34 * far) this.fx.dust(x, y, z, c.v.x, c.v.z, su === 3 ? DUST.gravel : DUST.grass, clamp01(c.speed / 30));
+        if (wet && road && !f && c.speed > 14 && Math.random() < dt * 60 * clamp01(c.speed / 60) * far) this.fx.spray(x, y, z, c.v.x, c.v.z, clamp01(c.speed / 55));
+      }
+      // Floors strike the road over crests and kerbs.
+      if (S.openWheel || S.id === "proto") { const hard = Math.max(...c.comp); if (hard > S.travel * 0.93 && c.speed > 45 && Math.random() < 0.5) { V.set(0, -S.cg + 0.03, S.b).applyQuaternion(Q); this.fx.sparks(c.p.x + V.x, c.p.y + V.y, c.p.z + V.z, c.v.x, 1, c.v.z, 2, 3); } }
+      if (c.dmg.engine > 0.55 && Math.random() < dt * 24) { V.set(0, 0.35, S.id === "stock" || S.id === "gt" ? -S.a : S.b).applyQuaternion(Q); this.fx.tyreSmoke(c.p.x + V.x, c.p.y + V.y, c.p.z + V.z, c.v.x, c.v.y, c.v.z, c.dmg.engine); }
+    });
+  }
+  private buildLine(): void {
+    const g = (this.lineGeo = new THREE.BufferGeometry()), n = 90; g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute("aC", new THREE.BufferAttribute(new Float32Array(n * 8), 4).setUsage(THREE.DynamicDrawUsage)); const idx: number[] = []; for (let i = 0; i < n - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(idx);
+    this.line = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8, vertexShader: "attribute vec4 aC; varying vec4 vC; void main(){ vC=aC; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: "varying vec4 vC; void main(){ float d=step(.45,fract(vC.w)); gl_FragColor=vec4(vC.rgb*d,1.); }" })); this.line.frustumCulled = false; this.line.renderOrder = 3; this.scene.add(this.line);
+  }
+  private updateLine(p: LocalPlayer): void {
+    const m = this.line; if (!m || !this.lineGeo) return; m.visible = save.settings.line && !this.playing && this.arrive >= 1; if (!m.visible) return; const t = this.race.track, L = this.race.line, c = this.car(p.car), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 }, a = this.lineGeo.attributes.position!.array as Float32Array, b = this.lineGeo.attributes.aC!.array as Float32Array, s0 = Math.floor((c.loc.s + 5) / 2.4) * 2.4;
+    for (let i = 0; i < 90; i++) {
+      const s = s0 + i * 2.4, d = sample(t, L.d, s), dist = s - c.loc.s; at(t, s, d - 0.16, P); a.set([P.x, P.y + 0.03, P.z], i * 6); at(t, s, d + 0.16, P); a.set([P.x, P.y + 0.03, P.z], i * 6 + 3);
+      // Speed the brakes could still reach by that point, against what the corner takes.
+      const need = c.vx * c.vx - sample(t, L.v, s) ** 2 * 0.97, dec = need / (2 * Math.max(4, dist)), f = clamp01((dec - 3) / 9), fade = clamp01(i / 8) * clamp01((90 - i) / 30) * 0.5, r = lerp(0.16, 1, f), g = lerp(0.78, f > 0.6 ? 0.1 : 0.7, f), bl = lerp(0.85, 0.3, f); for (let k = 0; k < 2; k++) b.set([r * fade, g * fade, bl * fade, s / 4.8], i * 8 + k * 4);
+    }
+    this.lineGeo.attributes.position!.needsUpdate = true; this.lineGeo.attributes.aC!.needsUpdate = true;
+  }
+  private ghost(dt: number): void {
+    const T = this.ghostT; if (!T) return; const i = this.poses.length - 1, t = this.race.track, U = this.fleet.views[i]!.U; this.ghostAt += dt; const st = this.race.st[this.me.car]!, lapT = st.lap > 0 ? this.race.time - st.lapStart : -1; const o = this.poses[i]!; U.uReveal!.value = lapT < 0 || lapT > this.o.target! + 1 ? 0 : 0.75 + 0.15 * Math.sin(this.time * 3);
+    if (lapT < 0) { o.p.set(0, -900, 0); return; } const tt = mod(lapT, this.o.target!); let a = 0, b = t.n; while (b - a > 1) { const m = (a + b) >> 1; if (T[m]! <= tt) a = m; else b = m; } const s = (a + (tt - T[a]!) / Math.max(1e-6, T[b]! - T[a]!)) * t.ds; const G = this.spare ??= structuredCloneCar(this.car(0)); place(G, t, s, sample(t, this.race.line.d, s), 60); o.p.set(G.p.x, G.p.y, G.p.z); o.q.set(G.q.x, G.q.y, G.q.z, G.q.w); o.om.fill(160); for (let w = 0; w < 4; w++) o.spin[w] = (o.spin[w]! + 160 * dt) % 6.283;
+  }
+  private spare: Vehicle | null = null;
+
+  private draw(dt: number, sim: number): void {
+    const r = this.race, n = r.cars.length, S = this.fleet.shape, lead = this.acc; this.ghost(sim); this.parts();
+    r.cars.forEach((c, i) => {
+      const o = poseFrom(c, this.poses[i]!, sim); if (!this.o.drive) o.p.addScaledVector(V.set(c.v.x, c.v.y, c.v.z), lead); else { const e = this.errP[i]!, k = Math.exp(-dt * 9); e.multiplyScalar(k); o.p.add(e); this.errQ[i]!.slerp(IDENT, 1 - k); o.q.premultiply(this.errQ[i]!); }
+      o.flap = r.sp[i]!.kind === "drs" && r.sp[i]!.active ? 1 : 0;
+      if (this.arrive < 1) this.fleet.views[i]!.U.uReveal!.value = clamp((this.arrive * this.arriveFor - (this.human.has(i) ? 0.9 : 0.2 + (i % 7) * 0.35)) / 2.4, 0, 2); else if ((this.fleet.views[i]!.U.uReveal!.value as number) < 2 && !r.st[i]!.out) this.fleet.views[i]!.U.uReveal!.value = Math.min(2, (this.fleet.views[i]!.U.uReveal!.value as number) + dt * 0.7);
+      // Out of the race: the simulation lets the wreck go.
+      if (r.st[i]!.out && c.speed < 1.5 && r.time - r.st[i]!.touchedT > 7) this.fleet.views[i]!.U.uReveal!.value = Math.max(0, (this.fleet.views[i]!.U.uReveal!.value as number) - dt * 0.9);
+      const hx = this.fleet.views[i]!.U.uReveal!.value as number; this.fleet.update(i, o, this.time); this.fx.shadow(i, M.compose(o.p, o.q, ONE), S.spec.hx, S.spec.hz, -S.spec.cg + 0.03, hx > 1.4 && c.onGround > 2);
+    });
+    if (this.ghostT) this.fleet.update(n, this.poses[n]!, this.time); this.fleet.flush(); this.fleet.stepDebris(sim);
+    const views = this.players.length || 1, W = innerWidth, H = innerHeight;
+    for (let i = 0; i < views; i++) {
+      const p = this.players[i]; const target = this.watching >= 0 || !p ? this.watching : p.car, c = this.car(Math.max(0, target)); if (i === 0) { this.fx.floor = c.loc.h; }
+      let cam: THREE.PerspectiveCamera; const asp = views > 1 ? W / (H / 2) : W / H;
+      if (this.watching >= 0 || !p) { this.watchCut += dt; if (this.tv.update(this.poses[Math.max(0, target)]!.p, c.loc.s, asp, dt)) engine.post.cut(); cam = this.tv.cam; V2.set(0, 0, 0); }
+      else {
+        const o = this.poses[p.car]!, vel = V2.set(c.v.x, c.v.y, c.v.z), ride: Ride = { p: o.p, q: o.q, v: vel, ax: c.ax, ay: c.ay, speed: c.speed, rough: c.surf.some((x) => x === 1) ? 0.5 : c.surf.some((x) => x === 2 || x === 3) ? 1 : 0 }; cam = p.rig.cam; cam.aspect = asp; p.rig.update(ride, S.eye, S.hood, S.spec, Math.max(1e-4, dt), r.sp[p.car]!.active ? 1 : 0); this.fleet.setInside(p.car, p.rig.mode === "cockpit"); if (S.spec.openWheel) this.fleet.views[p.car]!.driver!.visible = p.rig.mode !== "cockpit";
+        if (!this.paused) { p.slot.feel(c, dt, p.hit); p.hit *= Math.exp(-dt * 9); }
+      }
+      if (i === 0) { engine.eye.copy(cam.position); if (!this.paused) this.wheels(sim); this.fx.step(sim, this.time, cam.position, V2, save.settings.calm ? 0.12 : 0.34 * this.world.mood.lights + 0.05); if (p) this.updateLine(p); }
+      this.world.update(cam.position, this.poses[Math.max(0, target)]!.p, this.time);
+      const st = engine.post.state, fast = p && this.watching < 0 ? clamp01((c.speed - 45) / 50) : 0; st.speed += (fast * (save.settings.calm ? 0.3 : 1) - st.speed) * Math.min(1, dt * 3);
+      this.arrival(dt);
+      if (views > 1) { const h = Math.floor(H / 2); engine.post.size(W * engine.scale, h * engine.scale); engine.post.swapHistory(p!.prevVP); engine.post.render(this.scene, cam, this.time, dt, { x: 0, y: i === 0 ? H - h : 0, w: W, h }); engine.post.swapHistory(p!.prevVP); }
+      else { engine.post.size(W * engine.scale, H * engine.scale); engine.post.render(this.scene, cam, this.time, dt); }
+      p?.hud.update(dt);
+    }
+    audio.frame(this, dt);
+  }
+  private arrival(dt: number): void {
+    if (this.arrive >= 1) { if (this.fx.beam.visible) { const u = (this.beamA = Math.max(0, this.beamA - dt * 1.6)); this.fx.setBeam(null, u); } return; } const t = this.arrive * this.arriveFor, p = this.players[0], c = p ? this.poses[p.car]! : this.poses[0]!; this.beamA = clamp01(t * 2) * clamp01((3.4 - t) * 0.9 + 0.35) * (save.settings.calm ? 0.35 : 0.8); V.copy(c.p); V.y -= 1; this.fx.setBeam(V, this.beamA); if (t < 3 && Math.random() < dt * 40) this.fx.splash(c.p.x, c.p.y - 0.2, c.p.z, 3, 7);
+  }
+  private beamA = 0;
+
+  // --- Replays -------------------------------------------------------------------------------------
+  /** Plays clips through trackside cameras; `cap` gets each clip's title. */
+  play(clips: Clip[], cap: (c: Clip | null) => void, done: () => void): void {
+    if (!clips.length) { done(); return; } for (let i = 0; i < this.rec.n; i++) { this.fleet.repair(i); this.fleet.views[i]!.U.uReveal!.value = 2; this.fleet.setInside(i, false); if (this.fleet.views[i]!.driver) this.fleet.views[i]!.driver!.visible = true; } this.fx.clear(); this.playing = { clips, i: 0, t: clips[0]!.from, done, cap, speed: 1 }; this.paused = false; this.hitAt = 0; if (this.line) this.line.visible = false; for (const p of this.players) p.hud.show(false); cap(clips[0]!); engine.post.cut(); engine.post.state.speed = 0;
+  }
+  skipClip(): void { const p = this.playing; if (p) p.t = p.clips[p.i]!.to + 1; }
+  stopReplay(): void { const p = this.playing; if (!p) return; this.playing = null; p.cap(null); p.done(); }
+  get replaying(): boolean { return !!this.playing; }
+  private hitAt = 0; private rcam = new Rig(1);
+  private replayFrame(dt: number): void {
+    const p = this.playing!; let c = p.clips[p.i]!; const mid = (c.from + c.to) / 2, slow = c.score > 6 && Math.abs(p.t - mid) < 0.55 ? 0.35 : 1, prev = p.t; p.speed += (slow - p.speed) * Math.min(1, dt * 7); const d = dt * p.speed; p.t += d;
+    if (p.t > c.to) { p.i++; if (p.i >= p.clips.length) { this.stopReplay(); return; } c = p.clips[p.i]!; p.t = c.from; p.cap(c); engine.post.cut(); this.fx.clear(); this.rcam.snap(); }
+    for (const h of this.rec.hits) if (h.t > prev && h.t <= p.t) { this.fleet.dent(h.car, { ...h, other: 0, slide: 0 }, this.race.cfg.damage); const o = this.poses[h.car]!; V.set(h.x, h.y, h.z).applyQuaternion(o.q).add(o.p); this.fx.sparks(V.x, V.y, V.z, 20, 1, 0, 12, 7); this.fx.shards(V.x, V.y, V.z, 10, 1, 0, 10); audio.impact(h.dv, 0, true, V, false); }
+    let focus: [number, number] = [0, 0]; const S = this.fleet.shape.spec; for (let i = 0; i < this.rec.n; i++) { const o = this.poses[i]!, r = this.rec.pose(p.t, i, o, d); if (i === c.car) focus = r; o.comp = [0, 1, 2, 3].map((w) => 9.81 / (2 * Math.PI * (w < 2 ? S.freqF : S.freqR)) ** 2); this.fleet.update(i, o, p.t); this.fx.shadow(i, M.compose(o.p, o.q, ONE), S.hx, S.hz, -S.cg + 0.03, true); }
+    if (this.ghostT) { const g = this.poses[this.rec.n]!; g.p.y = -900; this.fleet.update(this.rec.n, g, p.t); }
+    this.fleet.flush(); const o = this.poses[c.car]!; let cam: THREE.PerspectiveCamera; const asp = innerWidth / innerHeight;
+    if (p.i % 3 === 1) { this.rcam.mode = "chase"; this.rcam.back = true; this.rcam.cam.aspect = asp; V2.set(0, 0, -1).applyQuaternion(o.q).multiplyScalar(focus[0]); this.rcam.update({ p: o.p, q: o.q, v: V2, ax: 0, ay: 0, speed: focus[0], rough: 0 }, this.fleet.shape.eye, this.fleet.shape.hood, S, dt); cam = this.rcam.cam; } else { if (this.tv.update(o.p, focus[1], asp, dt)) engine.post.cut(); cam = this.tv.cam; }
+    engine.eye.copy(cam.position); this.fx.step(d, p.t, cam.position, V2.set(0, 0, 0), 0.05); this.world.update(cam.position, o.p, p.t); engine.post.size(innerWidth * engine.scale, innerHeight * engine.scale); engine.post.render(this.scene, cam, p.t, dt); audio.replay(focus[0], o.p, dt);
+  }
+  dispose(): void { if (this.disposed) return; this.disposed = true; for (const p of this.players) p.hud.dispose(); audio.leave(); this.world.dispose(); this.fx.dispose(); this.env.dispose(); this.fleet.dispose(); this.line?.geometry.dispose(); engine.post.cut(); Object.assign(engine.post.state, { speed: 0, glitch: 0 }); }
+}
+const Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), IDENT = new THREE.Quaternion();
+const SPARE = { steer: 0, throttle: 0, brake: 0, hand: 0, boost: false, up: false, down: false };
+const structuredCloneCar = (c: Vehicle): Vehicle => ({ ...structuredClone({ ...c, spec: null }), spec: c.spec }) as unknown as Vehicle;

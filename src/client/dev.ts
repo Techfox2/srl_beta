@@ -5,6 +5,7 @@ import { makeEnv, MOODS } from "./gfx/env.ts";
 import { aiLook } from "./gfx/looks.ts";
 const q = new URLSearchParams(location.search), n = (k: string, d: number) => Number(q.get(k) ?? d);
 await (document as Document).fonts.ready;
+if (q.get("track")) await import("./devworld.ts"); else {
 const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = n("exp", 0.9); document.body.append(r.domElement);
 r.shadowMap.enabled = true;
 const s = new THREE.Scene(); s.environment = makeEnv(r, MOODS.night, q.get("env") !== "track"); s.background = new THREE.Color(0x07080c);
@@ -26,3 +27,4 @@ const cam = new THREE.PerspectiveCamera(n("fov", 28), innerWidth / innerHeight, 
 cam.position.set(Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d + n("ty", 0.5), -Math.cos(az) * Math.cos(el) * d); cam.lookAt(n("tx", 0), n("ty", 0.5), n("tz", 0));
 r.render(s, cam); r.render(s, cam);
 (window as unknown as { ready: boolean }).ready = true;
+}

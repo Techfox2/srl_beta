@@ -124,6 +124,7 @@ export class Fleet {
     const r = Math.random;
     this.debris.push({ mesh, v: vel.clone().multiplyScalar(0.8).add(new THREE.Vector3((r() - 0.5) * 5, 2 + r() * 4, (r() - 0.5) * 5)), w: new THREE.Vector3((r() - 0.5) * 12, (r() - 0.5) * 9, (r() - 0.5) * 12), life: 14, floor });
   }
+  dispose(): void { this.crush.tex.dispose(); this.wF.dispose(); this.wR.dispose(); this.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; m?.dispose?.(); }); }
   stepDebris(dt: number): void {
     for (let i = this.debris.length - 1; i >= 0; i--) {
       const d = this.debris[i]!; d.life -= dt; d.v.y -= 9.8 * dt; d.mesh.position.addScaledVector(d.v, dt);

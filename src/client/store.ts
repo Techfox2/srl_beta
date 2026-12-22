@@ -1,0 +1,66 @@
+/** Everything kept on this device: settings, driver, career, tracks. The server keeps its own record for online play. */
+import type { TrackSpec } from "../sim/track.ts";
+
+export type Camera = "chase" | "close" | "hood" | "cockpit";
+export type Quality = "low" | "medium" | "high" | "ultra";
+/** One physical control: a gamepad axis or button. `from` is the resting value, `to` the full value. */
+export interface Source { dev: string; kind: "axis" | "button"; index: number; from: number; to: number }
+export interface Rig { steerL: Source | null; steerR: Source | null; throttle: Source | null; brake: Source | null; hand: Source | null; up: Source | null; down: Source | null; boost: Source | null; look: Source | null; camera: Source | null; pause: Source | null; rescue: Source | null }
+export const noRig = (): Rig => ({ steerL: null, steerR: null, throttle: null, brake: null, hand: null, up: null, down: null, boost: null, look: null, camera: null, pause: null, rescue: null });
+export type Action = "steerL" | "steerR" | "throttle" | "brake" | "hand" | "boost" | "up" | "down" | "look" | "camera" | "rescue" | "pause";
+export type Keys = Record<Action, string[]>;
+export const KEYS1: Keys = { steerL: ["KeyA", "ArrowLeft"], steerR: ["KeyD", "ArrowRight"], throttle: ["KeyW", "ArrowUp"], brake: ["KeyS", "ArrowDown"], hand: ["Space"], boost: ["ShiftLeft", "ShiftRight"], up: ["KeyE"], down: ["KeyQ"], look: ["KeyB"], camera: ["KeyC"], rescue: ["KeyR"], pause: ["Escape"] };
+/** Split screen halves the keyboard. */
+export const KEYS_L: Keys = { ...KEYS1, steerL: ["KeyA"], steerR: ["KeyD"], throttle: ["KeyW"], brake: ["KeyS"], boost: ["ShiftLeft"] };
+export const KEYS_R: Keys = { steerL: ["ArrowLeft"], steerR: ["ArrowRight"], throttle: ["ArrowUp"], brake: ["ArrowDown"], hand: ["Enter"], boost: ["ShiftRight"], up: ["Period"], down: ["Comma"], look: ["Slash"], camera: ["KeyP"], rescue: ["Backspace"], pause: ["Escape"] };
+
+export interface Settings {
+  quality: Quality; autoQuality: boolean; blur: number; shake: number; fov: number; bloom: number;
+  /** Softens beams, flashes and glitches. */ calm: boolean;
+  master: number; music: number; engine: number; effects: number; voice: number; captions: boolean;
+  units: "kmh" | "mph"; camera: Camera; line: boolean; hud: "full" | "race" | "none"; textSize: number;
+  abs: number; tc: number; stability: number; auto: boolean;
+  /** Steering help for keys and pads, 0..1. */ help: number; deadzone: number; curve: number; rumble: number; ffb: number; wheelRange: number;
+  keys: Keys; rig: Rig; difficulty: number; damage: number;
+}
+export const defaults = (): Settings => ({
+  quality: "high", autoQuality: true, blur: 0.6, shake: 0.7, fov: 66, bloom: 0.55, calm: typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  master: 0.85, music: 0.7, engine: 0.75, effects: 0.8, voice: 1, captions: true, units: "kmh", camera: "chase", line: true, hud: "full", textSize: 1,
+  abs: 1, tc: 1, stability: 0.6, auto: true, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, damage: 1,
+});
+
+export interface Driver { name: string; pronoun: "they" | "she" | "he"; figure: number; skin: string; hair: string; helmet: string; helmet2: string; num: number; a: string; b: string; c: string; pattern: number }
+export const newDriver = (): Driver => ({ name: "", pronoun: "they", figure: 0, skin: "#c98f6b", hair: "#1a1310", helmet: "#fcf551", helmet2: "#d35faa", num: 27, a: "#101219", b: "#75e8f1", c: "#d35faa", pattern: 2 });
+
+export interface NightResult { pos: number; points: number; best: number }
+export interface Career {
+  begun: boolean; /** 0..5 */ stage: number; /** 1..8 */ league: number; round: number; attempt: number;
+  /** Points per entrant index; 0 is the player. */ points: number[]; nights: NightResult[]; seed: number;
+  /** Grid position from qualifying for this round; 0 = not done. */ grid: number; qualiTime: number;
+  done: boolean; ended: boolean; totalNights: number; seen: string[]; hold: number;
+}
+export const newCareer = (): Career => ({ begun: false, stage: 0, league: 1, round: 0, attempt: 1, points: [], nights: [], seed: Math.floor(Math.random() * 1e9), grid: 0, qualiTime: 0, done: false, ended: false, totalNights: 0, seen: [], hold: 0 });
+
+export interface Stats { firstSeen: number; lastSeen: number; sessions: number; seconds: number; metres: number; races: number; wins: number; crashes: number; topSpeed: number; warnings: number; rescues: number; bests: Record<string, number> }
+const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {} });
+export interface Save { v: 1; settings: Settings; driver: Driver; career: Career; stats: Stats; tracks: TrackSpec[]; token: string; account: string; server: string }
+
+const KEY = "srl.save";
+function read(): Save {
+  const fresh: Save = { v: 1, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), tracks: [], token: "", account: "", server: "" };
+  try {
+    const raw = localStorage.getItem(KEY); if (!raw) return fresh; const s = JSON.parse(raw) as Partial<Save>;
+    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, keys: { ...fresh.settings.keys, ...s.settings?.keys }, rig: { ...fresh.settings.rig, ...s.settings?.rig } }, driver: { ...fresh.driver, ...s.driver }, career: { ...fresh.career, ...s.career }, stats: { ...fresh.stats, ...s.stats } };
+  } catch { return fresh; }
+}
+export const save = read();
+/** Seconds since the last visit, measured before this one is noted. */
+export const awayFor = save.stats.lastSeen ? (Date.now() - save.stats.lastSeen) / 1000 : 0;
+save.stats.sessions++; save.stats.lastSeen = Date.now();
+let timer = 0;
+export function persist(now = false): void {
+  const go = () => { timer = 0; save.stats.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private window: the game still runs, it just forgets */ } };
+  if (now) go(); else if (!timer) timer = window.setTimeout(go, 400);
+}
+export function wipe(): void { try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } }
+if (typeof window !== "undefined") window.addEventListener("pagehide", () => persist(true));

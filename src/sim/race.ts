@@ -324,7 +324,7 @@ export class Race {
   }
   end(): void { if (this.phase === "done") return; this.rank(); this.phase = "done"; this.events.push({ t: this.time, type: "end" }); }
 }
-const HOLD: Controls = { ...noControls(), brake: 1 };
+const HOLD: Controls = { ...noControls(), brake: 1, hand: 1 };
 
 /** Share of the blame (0..1) that belongs to car a for a touch with car b. */
 export function faultShare(a: Vehicle, b: Vehicle, len: number): number {

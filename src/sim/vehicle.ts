@@ -124,7 +124,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   if (c.shift === 0) {
     const n = S.gears.length;
     if (reverse) { if (u.throttle > 0.1 && vF > -1.5) { c.gear = 1; c.shift = 0.1; } }
-    else if (vF < 1 && u.brake > 0.5 && u.throttle < 0.05) { c.gear = -1; c.shift = 0.25; }
+    else if (vF < 1 && u.brake > 0.5 && u.throttle < 0.05 && u.hand < 0.5) { c.gear = -1; c.shift = 0.25; }
     else if (n > 1) {
       const slipping = Math.max(c.spinK[2]!, c.spinK[3]!) > 0.25;
       if (as.auto) {

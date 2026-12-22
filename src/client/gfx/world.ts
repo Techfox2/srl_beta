@@ -97,7 +97,9 @@ export function glowTexture(): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c); return t;
 }
 
-const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
+/** Shaders here are assembled per circuit, so no two materials may share a compiled program by accident. */
+let serial = 0;
+const std = (o: THREE.MeshStandardMaterialParameters) => { const m = new THREE.MeshStandardMaterial(o), id = `srl-world-${serial++}`; m.customProgramCacheKey = () => id; return m; };
 const LAMP_GAP = 78;
 
 export function buildWorld(t: Track, o: WorldOptions): World {
@@ -213,7 +215,7 @@ if(uZones>.5){ float z=0.; for(int i=0;i<3;i++){ vec2 q=uDrs[i]; if(q.x<0.) cont
 vec3 c=vec3(.30,.30,.29)*(.65+.4*gg.r)*(.75+.35*fb(vS*vec2(.2,2.)));
 ${oval || street ? "" : "{ float rail=abs(fract(y*3.1)-.5); c=vec3(.33,.345,.36)*(.55+.8*smoothstep(.1,.4,rail)); }"}
 float bn=floor(vS.x/9.); float on=step(.35,vB)*step(.12,y)*step(y,H-.06)*step(h21(vec2(bn,3.)),.35+vB*.6);
-vec2 bu=vec2(fract(vS.x/9.),clamp((y-.12)/(H-.18),0.,1.)); float id=floor(h21(vec2(bn,${side + 5}.))*16.); vec2 cel=vec2(mod(id,8.),1.-floor(id/8.)); ${side < 0 ? "bu.x=1.-bu.x;" : ""}
+vec2 bu=vec2(fract(vS.x/9.),clamp((y-.12)/(H-.18),0.,1.)); float id=floor(h21(vec2(bn,${side + 5}.))*16.); vec2 cel=vec2(mod(id,8.),1.-floor(id/8.)); ${side > 0 ? "bu.x=1.-bu.x;" : ""}
 vec3 bc=texture2D(uBoards,(cel+vec2(.004+bu.x*.992,bu.y*.98+.01))/vec2(8.,2.)).rgb; c=mix(c,bc*.75,on*step(.01,bu.x)*step(bu.x,.99));
 c=mix(c,uAcc*.7,step(H-.06,y)*step(y,H+.4)); c*=1.-.5*smoothstep(.28,.0,y); c=mix(c,vec3(.02),.65*smoothstep(.6,.95,vn(vec2(vS.x*.16,y*3.)))*step(y,.7));
 diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nfloat pl=pool(vS.x); reflectedLight.directDiffuse*=pl; reflectedLight.directSpecular*=pl;");
@@ -302,7 +304,7 @@ float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diff
     const tryAt = (s: number, side: number) => {
       const j = Math.floor(mod(s, t.length) / t.ds) % t.n, d = side * ((side > 0 ? t.wallR : t.wallL)[j]! + 13); at(t, s, d, P);
       if (Math.abs(t.k[j]!) > 0.0025 && !oval) return; if (!free(P.x, P.z, 9) || used.some((u) => Math.abs(loopDiff(u, s * 1, t.length)) < 23 && u * side > 0)) return;
-      used.push(s * side || 0.01 * side); place.push({ x: P.x, y: P.y - (oval ? 2.2 : 0.2), z: P.z, r: Math.atan2(P.tz * side, -P.tx * side), s: [1, 1, 1] });
+      used.push(s * side || 0.01 * side); place.push({ x: P.x, y: P.y - (oval ? 2.2 : 0.2), z: P.z, r: Math.atan2(-P.tz * side, P.tx * side), s: [1, 1, 1] });
     };
     const span = oval ? 0.18 : 0.045; for (let s = -t.length * span; s < t.length * span; s += 24.5) { tryAt(s, 1); if (!oval) tryAt(s, -1); }
     for (let i = 0; i < t.n; i += Math.round(24.5 / t.ds)) { const k = Math.abs(t.k[mod(i - Math.round(60 / t.ds), t.n)]!); if (!oval && k > 0.012 && place.length < 46) { const side = t.k[mod(i - Math.round(60 / t.ds), t.n)]! > 0 ? 1 : -1; tryAt(i * t.ds, side); } }
@@ -314,7 +316,7 @@ float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diff
     const cm = std({ map: keep(crowdTexture()), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.5 });
     cm.onBeforeCompile = (s) => {
       s.uniforms.uTime = uTime; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime; varying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP=(instanceMatrix*vec4(position,1.)).xyz; transformed.y+=sin(uTime*3.+vP.x*.4+vP.z*.7+position.z*2.)*.05;");
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP; uniform float uTime;\n${NOISE}`).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ vec2 c=floor(vec2(vP.x+vP.z,vP.y)*1.1); float f=h21(c+floor(uTime*7.)); totalEmissiveRadiance+=diffuseColor.rgb*.10; totalEmissiveRadiance+=vec3(1.,1.,1.1)*step(.9985,f)*9.; }");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP; uniform float uTime;\n${NOISE}`).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ vec2 c=floor(vec2(vP.x+vP.z,vP.y)*1.1); float f=h21(c+floor(uTime*7.)); totalEmissiveRadiance+=diffuseColor.rgb*.06; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.33))),diffuseColor.rgb,.62)*.8; totalEmissiveRadiance+=vec3(1.,1.,1.1)*step(.9985,f)*9.; }");
     };
     instanced(mergeGeometries(crowd)!, cm, place);
     // LED ribbon along the roof line.
@@ -346,13 +348,13 @@ float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diff
   if (setting === "forest" || setting === "plain" || setting === "coast") {
     const list: { x: number; y: number; z: number; r: number; s: [number, number, number]; c: THREE.Color }[][] = [[], [], []], want = (setting === "forest" ? 2600 : setting === "plain" ? 700 : 340) * o.detail;
     for (let i = 0, made = 0; i < want * 5 && made < want; i++) {
-      const j = Math.floor(rnd() * t.n), side = rnd() < 0.5 ? -1 : 1, d = side * ((side > 0 ? t.wallR : t.wallL)[j]! + 7 + rnd() ** 1.7 * 260); at(t, j * t.ds, d, P); if (!free(P.x, P.z, 5)) continue; if (setting === "plain" && vnoise(P.x / 60, P.z / 60) < 0.55) continue;
+      const j = Math.floor(rnd() * t.n), side = rnd() < 0.5 ? -1 : 1, d = side * ((side > 0 ? t.wallR : t.wallL)[j]! + 13 + rnd() ** 1.6 * 250); at(t, j * t.ds, d, P); if (!free(P.x, P.z, 5)) continue; if (setting === "plain" && vnoise(P.x / 60, P.z / 60) < 0.55) continue;
       if (Math.min(j, t.n - j) * t.ds < t.length * 0.05 && Math.abs(d) < 60) continue;
       const h = land(P.x, P.z); if (setting === "coast" && h.y < B.minY - 16) continue; const k = setting === "forest" ? (rnd() < 0.55 ? 1 : rnd() < 0.7 ? 0 : 2) : rnd() < 0.6 ? 0 : 2, s = (k === 1 ? 12 : 8.5) * (0.7 + rnd() * 0.7), q = 0.6 + rnd() * 0.6;
       list[k]!.push({ x: P.x, y: h.y - 0.5, z: P.z, r: rnd() * 3.14, s: [s * (k === 1 ? 0.75 : 1), s, s * (k === 1 ? 0.75 : 1)], c: new THREE.Color(q * (0.9 + rnd() * 0.2), q, q * 0.9) }); made++;
     }
     const tex = keep(treeTexture());
-    list.forEach((l, k) => { const gs = [0, 1, 2].map((r) => { const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY((r * Math.PI) / 3), u = g.attributes.uv!, nn = g.attributes.normal!; for (let e = 0; e < 4; e++) { u.setX(e, (u.getX(e) + k) / 3); nn.setXYZ(e, 0, 0.85, 0.5); } return g; }); const m = std({ map: tex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.5 }); instanced(mergeGeometries(gs)!, m, l, false); });
+    list.forEach((l, k) => { const gs = [0, 1, 2].map((r) => { const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY((r * Math.PI) / 3), u = g.attributes.uv!, nn = g.attributes.normal!; for (let e = 0; e < 4; e++) { u.setX(e, (u.getX(e) + k) / 3); nn.setXYZ(e, 0, 0.85, 0.5); } return g; }); const m = std({ map: tex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.9 }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal; float faceDirection=1.;"); }; instanced(mergeGeometries(gs)!, m, l, false); });
   }
   if (setting === "city") {
     const list: { x: number; y: number; z: number; r: number; s: [number, number, number]; c: THREE.Color }[] = []; for (let i = 0; i < 2600 * o.detail && list.length < 420; i++) { const x = lerp(B.minX - 330, B.maxX + 330, rnd()), z = lerp(B.minZ - 330, B.maxZ + 330, rnd()), w = 16 + rnd() * 20, dd = 16 + rnd() * 20; if (!free(x, z, Math.hypot(w, dd) / 2 + 5) || list.some((q) => Math.abs(q.x - x) < (q.s[0] + w) / 2 + 3 && Math.abs(q.z - z) < (q.s[2] + dd) / 2 + 3)) continue; const [, dist] = nearest(x, z); const h = (10 + rnd() ** 2 * 60) * (0.55 + smooth(40, 260, dist)); list.push({ x, y: B.minY - 1, z, r: 0, s: [w, h, dd] as [number, number, number], c: new THREE.Color().setHSL(0.6 + rnd() * 0.15, 0.08, 0.1 + rnd() * 0.16) }); }

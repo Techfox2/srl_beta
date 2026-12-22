@@ -1,0 +1,55 @@
+/** Cameras. They lag, lean and shake the way a person strapped to the car would. */
+import * as THREE from "three";
+import { clamp, clamp01, lerp } from "../../sim/math.ts";
+import type { CarSpec } from "../../sim/cars.ts";
+import { at, type Track } from "../../sim/track.ts";
+import type { Camera } from "../store.ts";
+
+const V = new THREE.Vector3(), W = new THREE.Vector3(), F = new THREE.Vector3(), U = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+export interface Ride { p: THREE.Vector3; q: THREE.Quaternion; v: THREE.Vector3; ax: number; ay: number; speed: number; rough: number }
+
+export class Rig {
+  readonly cam: THREE.PerspectiveCamera; mode: Camera = "chase"; back = false; baseFov = 66; shake = 0.7;
+  private dir = new THREE.Vector3(0, 0, -1); private y = 0; private kick = 0; private g = new THREE.Vector2(); private fov = 66; private lean = 0; private fresh = true; private t = 0; private boost = 0;
+  constructor(aspect: number) { this.cam = new THREE.PerspectiveCamera(66, aspect, 0.08, 4200); }
+  snap(): void { this.fresh = true; }
+  hit(dv: number): void { this.kick = Math.min(1.6, this.kick + dv * 0.07); }
+  update(r: Ride, eye: { y: number; z: number }, hood: { y: number; z: number }, S: CarSpec, dt: number, boost = 0, close = 1): void {
+    const c = this.cam, sp = clamp01(r.speed / 90); this.t += dt; this.kick *= Math.exp(-dt * 5); this.boost += (boost - this.boost) * Math.min(1, dt * 4);
+    F.set(0, 0, -1).applyQuaternion(r.q); U.set(0, 1, 0).applyQuaternion(r.q);
+    this.g.x += (r.ay - this.g.x) * Math.min(1, dt * 5); this.g.y += (r.ax - this.g.y) * Math.min(1, dt * 5);
+    const n = (k: number) => Math.sin(this.t * k) * 0.6 + Math.sin(this.t * k * 1.73 + 1.3) * 0.4;
+    const amp = this.shake * (0.0022 * sp * sp + r.rough * 0.012 * sp + this.kick * 0.09);
+    if (this.mode === "chase" || this.mode === "close") {
+      const close2 = this.mode === "close", dist = (close2 ? 4.6 : 6.2) * close + (S.hz - 2.3) * 1.2, h = (close2 ? 1.25 : 1.75) * (0.6 + 0.4 * close);
+      // Follow where the car is going, not where it points: slides become visible.
+      W.copy(r.v); if (r.speed > 4) W.normalize().lerp(F, 0.45); else W.copy(F); if (this.back) W.negate(); W.y *= 0.5; W.normalize();
+      if (this.fresh) this.dir.copy(W); else this.dir.lerp(W, 1 - Math.exp(-dt * (5 + sp * 5))).normalize();
+      const pull = dist * (1 + clamp(this.g.y, -14, 14) * 0.007 + sp * 0.05);
+      V.copy(r.p).addScaledVector(this.dir, -pull); const want = V.y + h; if (this.fresh) this.y = want; this.y += (want - this.y) * (1 - Math.exp(-dt * 16)); V.y = this.y;
+      V.x += n(41) * amp * 3; V.y += n(53) * amp * 3; c.position.copy(V); this.lean += (clamp(this.g.x * -0.0022, -0.04, 0.04) - this.lean) * Math.min(1, dt * 4);
+      W.copy(r.p).addScaledVector(this.dir, 7 + sp * 9); W.y += close2 ? 0.75 : 0.85; M.lookAt(c.position, W, UP); c.quaternion.setFromRotationMatrix(M).multiply(Q.setFromAxisAngle(V.set(0, 0, 1), this.lean + n(37) * amp));
+    } else {
+      const cock = this.mode === "cockpit", x = 0, y = cock ? eye.y : hood.y, z = cock ? eye.z : hood.z;
+      // The head is on a neck: braking throws it forward, corners pull it out.
+      V.set(x + clamp(this.g.x * -0.0024, -0.05, 0.05), y - S.cg + clamp(-Math.abs(this.g.y) * 0.0006, -0.02, 0) + n(47) * amp, z + clamp(this.g.y * 0.0028, -0.07, 0.05)).applyQuaternion(r.q).add(r.p); c.position.copy(V);
+      Q.setFromEuler(new THREE.Euler((cock ? -0.085 : -0.03) + clamp(this.g.y * 0.0012, -0.03, 0.02) + n(59) * amp * 0.5, this.back ? Math.PI : clamp(-this.g.x * 0.0035, -0.07, 0.07), clamp(this.g.x * 0.0022, -0.05, 0.05) + n(43) * amp * 0.6, "YXZ")); c.quaternion.copy(r.q).multiply(Q);
+    }
+    const inside = this.mode === "cockpit" || this.mode === "hood", target = this.baseFov + (inside ? 4 : 0) + sp * sp * (inside ? 12 : 21) + this.boost * 5; this.fov = this.fresh ? target : lerp(this.fov, target, Math.min(1, dt * 3)); c.fov = this.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); this.fresh = false;
+  }
+}
+
+/** Trackside cameras for replays: long lenses that pan, zoom and lose focus for a moment as cars go by. */
+export class Tv {
+  readonly cam = new THREE.PerspectiveCamera(30, 1, 0.5, 4200); private spots: { s: number; p: THREE.Vector3 }[] = []; private cur = -1; private aim = new THREE.Vector3(); private fov = 30; private len: number;
+  constructor(t: Track) {
+    this.len = t.length; const n = Math.max(6, Math.round(t.length / 210)), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
+    for (let i = 0; i < n; i++) { const s = ((i + 0.5) / n) * t.length, j = Math.floor(s / t.ds) % t.n, k = t.k[j]!, side = t.spec.kind === "oval" ? -1 : Math.abs(k) > 0.002 ? (k > 0 ? 1 : -1) : i % 2 ? 1 : -1, w = (side > 0 ? t.wallR : t.wallL)[j]!; at(t, s, side * Math.min(w - 0.8, t.hw[j]! + 11), P); this.spots.push({ s, p: new THREE.Vector3(P.x, P.y + (i % 3 === 0 ? 5.5 : i % 3 === 1 ? 1.1 : 2.6), P.z) }); }
+  }
+  /** Returns true when it cut to another camera. */
+  update(p: THREE.Vector3, s: number, aspect: number, dt: number): boolean {
+    let b = this.cur, bd = Infinity; this.spots.forEach((q, i) => { let d = Math.abs(q.s - s - 18); d = Math.min(d, this.len - d); if (d < bd) { bd = d; b = i; } });
+    const cut = b !== this.cur; this.cur = b; const c = this.cam; c.position.copy(this.spots[b]!.p); if (cut) this.aim.copy(p); else this.aim.lerp(p, 1 - Math.exp(-dt * 11));
+    const d = c.position.distanceTo(p), want = clamp((2 * Math.atan(4.6 / d) * 180) / Math.PI, 7, 62); this.fov = cut ? want : lerp(this.fov, want, 1 - Math.exp(-dt * 3)); c.aspect = aspect; c.fov = this.fov; c.lookAt(this.aim.x, this.aim.y + 0.3, this.aim.z); c.updateProjectionMatrix(); c.updateMatrixWorld(); return cut;
+  }
+}

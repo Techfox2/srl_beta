@@ -46,16 +46,16 @@ vec3 splash(float t){ t=fract(t)*4.; vec3 y=vec3(.97,.91,.09), c=vec3(.18,.81,.8
 /** Runs last: decides hologram / seam of light / finished surface. uReveal 0 = nothing, 1 = outlines, 2 = solid. */
 const HOLO_TAIL = /* glsl */ `
 if(uReveal<2.){
-  vec3 fw = fwidth(vObj)*1.1; vec3 gp = abs(fract(vObj*vec3(5.,6.,5.)-.5)-.5)/ (fw*vec3(5.,6.,5.)+1e-4);
-  float lines = 1.-min(min(gp.z, gp.y),1.); float rim = pow(1.-abs(dot(normalize(vViewPosition), normalize(normal))),2.2);
+  vec3 fq = vec3(5.,6.,5.), fw = fwidth(vObj)*fq + 1e-4; vec3 gp = smoothstep(fw*1.3, fw*.2, abs(fract(vObj*fq-.5)-.5)) * clamp(.22/fw,0.,1.);
+  vec3 an = abs(normalize(vObjN)); float lines = max(gp.z*(1.-an.z*an.z), max(gp.y*(1.-an.y*an.y), gp.x*step(.75,an.y))); float rim = pow(1.-abs(dot(normalize(vViewPosition), normalize(normal))),3.);
   float grow = clamp(uReveal,0.,1.), solid = clamp(uReveal-1.,0.,1.);
-  float cut = vObj.z + (hash31(floor(vObj*34.))-.5)*.5 - mix(3.3,-3.5,solid);
+  float cut = vObj.z + (hash31(floor(vObj*46.))-.5)*.34 - mix(3.3,-3.5,solid);
   if(cut > 0.){
-    float seam = smoothstep(.55,0.,cut); gl_FragColor.rgb += splash(vObj.y*.6+uTime*.4+vObj.z*.35)*seam*9.;
+    float seam = smoothstep(.34,0.,cut); vec3 sc=splash(vObj.y*.6+uTime*.4+vObj.z*.35); gl_FragColor.rgb += sc*sc*seam*seam*3.2;
   } else {
-    float on = lines*.9+rim*.8; if(hash31(floor(vObj*22.)+floor(uTime*8.))>grow*1.3) on*=.12; if(on<.18) discard;
-    vec3 blue = mix(vec3(.22,.62,1.),splash(vObj.z*.22+uTime*.25),smoothstep(.2,1.,solid+grow*.35));
-    gl_FragColor = vec4(blue*(.5+2.6*on)*(.35+.65*grow),0.);
+    float on = lines*.8+rim*.55; if(hash31(floor(vObj*22.)+floor(uTime*8.))>grow*1.3) on*=.12; if(on<.10) discard;
+    vec3 blue = mix(vec3(.16,.55,1.),splash(vObj.z*.22+uTime*.25),smoothstep(.2,1.,solid+grow*.35));
+    gl_FragColor = vec4(blue*on*(.6+1.5*grow),0.);
   }
 }
 gl_FragColor.rgb *= uCarLit; gl_FragColor.a = 0.;`;
@@ -117,8 +117,8 @@ float glass=smoothstep(.35,.65,pm.g), blk=smoothstep(.35,.65,pm.b), lamp=pm.a; f
 float carbon=.5+.5*step(.5,fract((vObj.z+vObj.y+vObj.x)*38.))*step(.5,fract((vObj.z-vObj.y-vObj.x)*38.));
 col=mix(col, vec3(.012,.013,.015)*(1.+carbon*.5), blk); col=mix(col, vec3(.006,.007,.009), glass);
 col*=mix(.12,1.,gap);
-float scr = clamp(vCrush*5.-.15,0.,1.); float sn=vnoise(vObj*vec3(40.,70.,9.))*.6+vnoise(vObj*vec3(120.,160.,30.))*.4;
-col=mix(col, vec3(.10,.10,.11), smoothstep(.62-scr*.35,.70-scr*.3,sn)*scr*(1.-glass)*.9);
+float scr = clamp(vCrush*3.4-.32,0.,1.); float sn=vnoise(vObj*vec3(40.,70.,9.))*.6+vnoise(vObj*vec3(120.,160.,30.))*.4;
+col=mix(col, vec3(.10,.10,.11), smoothstep(.66-scr*.24,.72-scr*.2,sn)*min(1.,scr*1.6)*(1.-glass)*.85);
 float low=smoothstep(.55,.05,vObj.y); float dirt=uDirt*(.25+low)*(.6+.4*hash31(floor(vObj*40.))); col=mix(col, vec3(.09,.08,.07), clamp(dirt,0.,.7));
 diffuseColor.rgb = col;`)
       .replace("#include <roughnessmap_fragment>", /* glsl */ `float roughnessFactor = roughness; roughnessFactor=mix(roughnessFactor,.62,uFinish); roughnessFactor=mix(roughnessFactor,.05,glass); roughnessFactor=mix(roughnessFactor,.5,blk); roughnessFactor=mix(roughnessFactor,.85,clamp(dirt*1.4+scr*.5,0.,1.));`)
@@ -131,7 +131,7 @@ clearcoatNormal = normal;`)
       .replace("#include <lights_physical_fragment>", /* glsl */ `#include <lights_physical_fragment>
 material.clearcoat *= (1.-uFinish*.85)*(1.-clamp(dirt*1.5+scr,0.,1.))*(1.-blk*.55);`)
       .replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
-if(lamp>.04){ float front=step(vObj.z,0.); vec3 head=vec3(1.,.97,.9)*uHead*14.*smoothstep(.5,1.,lamp); vec3 tail=vec3(1.,.03,.02)*(.7+uBrake*9.)*smoothstep(.3,1.,lamp); totalEmissiveRadiance += mix(tail,head,front); }`)
+if(lamp>.04){ float front=step(vObj.z,0.); vec3 head=vec3(1.,.97,.9)*uHead*14.*smoothstep(.5,1.,lamp); vec3 tail=vec3(1.,.012,.006)*(.55+uBrake*2.6)*smoothstep(.3,1.,lamp); totalEmissiveRadiance += mix(tail,head,front); }`)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${HOLO_TAIL}`);
   };
   m.customProgramCacheKey = () => "srl-paint-3";
@@ -158,7 +158,7 @@ if(part==4.&&uFlap>0.) transformed.y+=uFlap*.06*step(0.,transformed.z);`}`);
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n{ float k=clamp(vCrush*9.,0.,1.); if(k>0.){ vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); normal=normalize(mix(normal,fn,k*.85)); } }`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
 float kind=floor(vMat.z+.5);
-if(kind==1.) totalEmissiveRadiance+=vec3(1.,.03,.02)*(.6+uBrake*10.); else if(kind==2.) totalEmissiveRadiance+=vec3(1.,.97,.9)*uHead*16.; else if(kind==3.) totalEmissiveRadiance+=vec3(1.,.02,.02)*uRain*14.*step(.5,fract(uTime*4.)); else if(kind==4.) totalEmissiveRadiance+=diffuseColor.rgb*3.;
+if(kind==1.) totalEmissiveRadiance+=vec3(1.,.012,.006)*(.5+uBrake*2.8); else if(kind==2.) totalEmissiveRadiance+=vec3(1.,.97,.9)*uHead*16.; else if(kind==3.) totalEmissiveRadiance+=vec3(1.,.01,.01)*uRain*5.*step(.5,fract(uTime*4.)); else if(kind==4.) totalEmissiveRadiance+=diffuseColor.rgb*3.;
 ${instanced ? "if(kind==5.) totalEmissiveRadiance+=vec3(1.,.18,.02)*vInst.y*vInst.y*7.;" : ""}`)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${instanced ? HOLO_TAIL.replace(/uReveal/g, "vInst.x") : HOLO_TAIL}`);
   };

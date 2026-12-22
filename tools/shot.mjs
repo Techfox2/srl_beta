@@ -7,8 +7,9 @@ await Promise.all(jobs.map(async ([out, url, w = 1100, h = 620]) => {
   const p = await b.newPage({ viewport: { width: +w, height: +h } });
   p.on("console", (m) => { if ((m.type() === "error" || m.type() === "warning") && !m.text().includes("GPU stall")) console.log(out.split("/").at(-1), m.text().slice(0, 1500)); });
   p.on("pageerror", (e) => console.log("ERR", e.message.slice(0, 800)));
+  p.on("response", (r) => { if (r.status() >= 500) { console.log("500", r.url()); process.exit(1); } });
   await p.goto(`http://127.0.0.1:5173${url}`);
-  await p.waitForFunction(() => window.ready, null, { timeout: 90000 }).catch(() => console.log("timeout", url));
+  await p.waitForFunction(() => window.ready, null, { timeout: 50000 }).catch(() => console.log("timeout", url));
   await p.screenshot({ path: out });
 }));
 await b.close();

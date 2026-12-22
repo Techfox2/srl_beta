@@ -9,11 +9,11 @@ export interface Mood {
   /** Floodlight pools and lamps on? */ lights: number; wet: boolean;
 }
 export const MOODS: Record<TimeOfDay, Mood> = {
-  night: { zenith: "#04060f", horizon: "#141c38", glow: "#6b3a78", glowAt: 0.6, glowSize: 0.35, ground: "#0a0b10", key: "#dfe8ff", keyI: 2.3, keyEl: 0.95, keyAz: 0.8, ambient: 0.55, fog: "#0c1124", fogD: 0.00125, stars: 1, clouds: 0.25, cloud: "#1a2038", exposure: 1.15, lights: 1, wet: false },
-  dusk: { zenith: "#16204a", horizon: "#e8683f", glow: "#ffc27a", glowAt: 2.4, glowSize: 0.5, ground: "#1a1518", key: "#ffb27a", keyI: 3.4, keyEl: 0.24, keyAz: 2.4, ambient: 0.8, fog: "#9a5a5e", fogD: 0.00075, stars: 0.25, clouds: 0.75, cloud: "#d8607a", exposure: 0.95, lights: 0.55, wet: false },
-  dawn: { zenith: "#3d6a94", horizon: "#f2c9a8", glow: "#fff0cf", glowAt: 1.2, glowSize: 0.55, ground: "#23262a", key: "#ffe0b4", keyI: 3.8, keyEl: 0.36, keyAz: 1.2, ambient: 0.95, fog: "#b9b9bd", fogD: 0.0012, stars: 0, clouds: 0.55, cloud: "#ffe9dc", exposure: 0.85, lights: 0.1, wet: false },
-  day: { zenith: "#2a66ac", horizon: "#b9d6e6", glow: "#ffffff", glowAt: 0.4, glowSize: 0.3, ground: "#33363a", key: "#fff4e0", keyI: 4.6, keyEl: 0.85, keyAz: 0.4, ambient: 1.05, fog: "#b6cad6", fogD: 0.0005, stars: 0, clouds: 0.6, cloud: "#ffffff", exposure: 0.78, lights: 0, wet: false },
-  rain: { zenith: "#0c1118", horizon: "#2b3644", glow: "#5c7a8c", glowAt: 0.8, glowSize: 0.6, ground: "#0e1013", key: "#cfe0ee", keyI: 1.7, keyEl: 1.0, keyAz: 0.8, ambient: 0.75, fog: "#1f2833", fogD: 0.0026, stars: 0, clouds: 1, cloud: "#26303c", exposure: 1.2, lights: 1, wet: true },
+  night: { zenith: "#04060f", horizon: "#141c38", glow: "#6b3a78", glowAt: 0.6, glowSize: 0.35, ground: "#0a0b10", key: "#dfe8ff", keyI: 5.2, keyEl: 0.95, keyAz: 0.8, ambient: 0.9, fog: "#0c1124", fogD: 0.00125, stars: 1, clouds: 0.25, cloud: "#1a2038", exposure: 1.15, lights: 1, wet: false },
+  dusk: { zenith: "#23407e", horizon: "#e2a27a", glow: "#ffcf96", glowAt: 2.4, glowSize: 0.5, ground: "#1a1518", key: "#ffc592", keyI: 5.2, keyEl: 0.24, keyAz: 2.4, ambient: 1.5, fog: "#93808c", fogD: 0.0007, stars: 0.2, clouds: 0.62, cloud: "#d9a9a4", exposure: 1.1, lights: 0.55, wet: false },
+  dawn: { zenith: "#3d6a94", horizon: "#f2c9a8", glow: "#fff0cf", glowAt: 1.2, glowSize: 0.55, ground: "#23262a", key: "#ffe0b4", keyI: 5.5, keyEl: 0.36, keyAz: 1.2, ambient: 0.95, fog: "#b9b9bd", fogD: 0.0012, stars: 0, clouds: 0.55, cloud: "#ffe9dc", exposure: 1.15, lights: 0.1, wet: false },
+  day: { zenith: "#2a66ac", horizon: "#b9d6e6", glow: "#ffffff", glowAt: 0.4, glowSize: 0.3, ground: "#33363a", key: "#fff4e0", keyI: 6.2, keyEl: 0.85, keyAz: 0.4, ambient: 1.05, fog: "#b6cad6", fogD: 0.0005, stars: 0, clouds: 0.6, cloud: "#ffffff", exposure: 0.78, lights: 0, wet: false },
+  rain: { zenith: "#0c1118", horizon: "#2b3644", glow: "#5c7a8c", glowAt: 0.8, glowSize: 0.6, ground: "#0e1013", key: "#cfe0ee", keyI: 3.6, keyEl: 1.0, keyAz: 0.8, ambient: 1.1, fog: "#1f2833", fogD: 0.0026, stars: 0, clouds: 1, cloud: "#26303c", exposure: 1.2, lights: 1, wet: true },
 };
 export const skyMaterial = (m: Mood, forEnv = false): THREE.ShaderMaterial => new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
