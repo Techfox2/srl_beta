@@ -385,7 +385,7 @@ export function report(c: Vehicle, other: number, x: number, y: number, z: numbe
   if (d.front > 0.55) d.wingF = true;
   if (d.rear > 0.6) d.wingR = true;
   const w = (fz > 0 ? 0 : 2) + (sx > 0 ? 1 : 0), near = smooth(0.25, 0.85, Math.abs(fz));
-  if (dv > 5) d.susp[w] = Math.min(1, d.susp[w]! + sev * 0.75 * near * (S.openWheel ? 1.35 : 0.85));
+  if (dv > 5) d.susp[w] = Math.min(1, d.susp[w]! + sev * 0.75 * near * (S.openWheel ? 1.05 : 0.8));
   if (dv > 9) d.engine = Math.min(1, d.engine + sev * 0.3 * (fz > 0 && !S.openWheel ? lon : 0.5));
 }
 

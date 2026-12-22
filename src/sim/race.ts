@@ -223,7 +223,8 @@ export class Race {
 
   private health(i: number): void {
     const c = this.cars[i]!, st = this.st[i]!;
-    if (st.out) return;
+    // The simulation lets go of a wreck: solid while it matters, then only light.
+    if (st.out) { this.ghost[i] = this.ghost[i]! || this.time - st.touchedT > 1.2; return; }
     for (const im of c.impacts) if (im.other < 0 && im.dv > 1.5) { st.touchedT = this.time; this.events.push({ t: this.time, type: "hit", car: i, other: im.other, dv: im.dv }); }
     if (c.wreck && this.cfg.mode === "race" && !st.finished) { st.out = true; this.events.push({ t: this.time, type: "out", car: i }); return; }
     if (this.ai[i] && !st.finished) {
@@ -231,7 +232,7 @@ export class Race {
       const facing = c.v.x * c.loc.tx + c.v.z * c.loc.tz < -2;
       if (st.stuckT > 3 || (facing && (st.stuckT += DT * 2) > 3)) this.rescue(i);
     }
-    this.ghost[i] = !!this.cfg.noContact || this.time < st.ghostUntil || (this.ghost[i]! && this.overlapping(i)) || (st.out && this.time - st.touchedT > 6 && c.speed < 1);
+    this.ghost[i] = !!this.cfg.noContact || this.time < st.ghostUntil || (this.ghost[i]! && this.overlapping(i));
   }
   private overlapping(i: number): boolean {
     const a = this.cars[i]!.p;

@@ -146,7 +146,7 @@ export class Session {
       o.flap = r.sp[i]!.kind === "drs" && r.sp[i]!.active ? 1 : 0;
       if (this.arrive < 1) this.fleet.views[i]!.U.uReveal!.value = clamp((this.arrive * this.arriveFor - (this.human.has(i) ? 0.9 : 0.2 + (i % 7) * 0.35)) / 2.4, 0, 2); else if ((this.fleet.views[i]!.U.uReveal!.value as number) < 2 && !r.st[i]!.out) this.fleet.views[i]!.U.uReveal!.value = Math.min(2, (this.fleet.views[i]!.U.uReveal!.value as number) + dt * 0.7);
       // Out of the race: the simulation lets the wreck go.
-      if (r.st[i]!.out && c.speed < 1.5 && r.time - r.st[i]!.touchedT > 7) this.fleet.views[i]!.U.uReveal!.value = Math.max(0, (this.fleet.views[i]!.U.uReveal!.value as number) - dt * 0.9);
+      if (r.st[i]!.out && r.time - r.st[i]!.touchedT > 1.2) this.fleet.views[i]!.U.uReveal!.value = Math.max(0, (this.fleet.views[i]!.U.uReveal!.value as number) - dt * 0.9);
       const hx = this.fleet.views[i]!.U.uReveal!.value as number; this.fleet.update(i, o, this.time); this.fx.shadow(i, M.compose(o.p, o.q, ONE), S.spec.hx, S.spec.hz, -S.spec.cg + 0.03, hx > 1.4 && c.onGround > 2);
     });
     if (this.ghostT) this.fleet.update(n, this.poses[n]!, this.time); this.fleet.flush(); this.fleet.stepDebris(sim);

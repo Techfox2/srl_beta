@@ -19,7 +19,7 @@ export const newAi = (seed: number, skill: number, nerve = 0.5, steady = 0.7): A
   skill, nerve, steady, rand: rng(seed), off: 0, want: 0, side: 0, hold: 0, mood: 0, moodTo: 0, moodT: 0, slip: 0, out: noControls(), stuck: 0,
 });
 /** Speed share of the profile a driver of this skill uses. */
-export const paceOf = (skill: number): number => 0.9 + 0.1 * skill;
+export const paceOf = (skill: number): number => 0.85 + 0.15 * skill;
 
 const F = v3(), U = v3();
 

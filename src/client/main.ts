@@ -7,3 +7,5 @@ await Promise.all([document.fonts.load('italic 900 40px "Archivo Variable"'), do
 engine.start(document.getElementById("view") as HTMLCanvasElement);
 const q = new URLSearchParams(location.search);
 if (q.get("dev") === "race") (await import("./devrace.ts")).devRace(q);
+else if (q.get("dev") === "title") { const { Showroom } = await import("./gfx/showroom.ts"); const s = new Showroom(); const T = Number(q.get("t") ?? 6.5); s.frame(0.01); for (let i = 0; i < T * 20; i++) s.frame(0.05); if (q.get("menu")) { s.setCar(q.get("menu")!); s.toMenu(); for (let i = 0; i < 80; i++) s.frame(0.05); } (window as unknown as { ready: boolean }).ready = true; }
+else if (q.get("dev") === "room") { const { Room } = await import("./gfx/room.ts"); const r = new Room(); void r.go((q.get("v") ?? "sit") as "sit", 0); for (let i = 0; i < 3; i++) r.frame(0.05); (window as unknown as { ready: boolean }).ready = true; }
