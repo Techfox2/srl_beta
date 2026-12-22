@@ -14,6 +14,7 @@ import { bestDevice, ffb, labelFor, mode, onNav, type Device } from "../input.ts
 import { Session, type SessionOptions } from "../session.ts";
 import { persist, save } from "../store.ts";
 import { clear, el, ordinal, signed, text, time } from "../ui/dom.ts";
+import { SPECIAL } from "../ui/hud.ts";
 import { button, layer, type Layer } from "../ui/kit.ts";
 import { clearLens, cover, dev, leaveRooms, nameOf, seconds } from "./app.ts";
 import { settings } from "./settings.ts";
@@ -57,10 +58,11 @@ export async function run(o: RunOptions): Promise<Run> {
   };
   audio.score("off"); const build = async () => { await Promise.all([loadCar(opts.cfg.car), preloadDrivers()]); leaveRooms(); return new Session(opts); }; session = await cover(o.loading ?? t.spec.name, build); radio = new Radio(session); Object.assign(engine.post.state, { fade: 0, flash: save.settings.calm ? 0 : 0.6, splash: save.settings.calm ? 0 : 0.8 }); void clearLens(1.4); engine.frame = (dt) => session.frame(dt); session.slowmo = dev.speed; mode.driving = true; audio.score(o.mode === "race" ? "race" : "quali", o.car);
   let hint: HTMLElement | null = null; const tip = (s: string, sec: number) => { hint?.remove(); const h = (hint = el("div", { class: "hint" }, s)); document.getElementById("ui")!.append(h); void seconds(sec).then(() => { h.classList.add("gone"); setTimeout(() => h.remove(), 400); }); };
-  const d = o.players[0]!.device, keys = `${labelFor("throttle", d)} accelerate   ${labelFor("brake", d)} brake   ${labelFor("steerL", d)} ${labelFor("steerR", d) === labelFor("steerL", d) ? "" : labelFor("steerR", d)} steer   ${labelFor("boost", d)} ${session.race.spec.special}   ${session.race.track.pit && o.mode !== "quali" ? `${labelFor("pit", d)} pit stop   ` : ""}${labelFor("rescue", d)} back on track   ${labelFor("camera", d)} camera`;
+  const d = o.players[0]!.device, keys = d === "touch" ? `Keep the gas down and push up: ${SPECIAL[session.race.sp[me]!.kind]!.name}` : `${labelFor("throttle", d)} accelerate   ${labelFor("brake", d)} brake   ${labelFor("steerL", d)} ${labelFor("steerR", d) === labelFor("steerL", d) ? "" : labelFor("steerR", d)} steer   ${labelFor("boost", d)} ${session.race.spec.special}   ${session.race.track.pit && o.mode !== "quali" ? `${labelFor("pit", d)} pit stop   ` : ""}${labelFor("rescue", d)} back on track   ${labelFor("camera", d)} camera`;
   void (async () => {
     while (session.arrive < 1 && !over) await seconds(0.05); started = true; let skip = false; const sk = onNav((n) => { if (n === "ok") skip = true; }); const kd = (e: KeyboardEvent) => { if (e.code === "Enter") skip = true; }; addEventListener("keydown", kd);
-    for (const id of o.intro ?? []) { if (over || skip || session.paused && over) break; radio.say(id, 8, 0); await seconds(0.1); while (radio.left > 0 && !skip && !over && !(o.mode === "quali" && !session.me.auto)) await seconds(0.05); } sk(); removeEventListener("keydown", kd); if (over) return; if (skip) audio.hush();
+    const chip = o.intro?.length ? button("Skip", () => { skip = true; }, { class: "btn skip" }) : null; if (chip) { if (d !== "touch") chip.append(el("kbd", {}, d.startsWith("pad") ? "A" : "Enter")); document.getElementById("ui")!.append(chip); }
+    for (const id of o.intro ?? []) { if (over || skip || session.paused && over) break; radio.say(id, 8, 0); await seconds(0.1); while (radio.left > 0 && !skip && !over && !(o.mode === "quali" && !session.me.auto)) await seconds(0.05); } sk(); removeEventListener("keydown", kd); chip?.remove(); if (over) return; if (skip) audio.hush();
     if (solo) tip(keys, 9);
     if (o.mode === "race") { while (session.paused) await seconds(0.1); session.race.start(); } else { session.release(); radio.say("e_go", 9, 0); }
     if (dev.bot) for (const p of o.players) session.race.ai[p.car] = newAi(3, 0.95, 0.6, 1);

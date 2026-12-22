@@ -74,10 +74,19 @@ The lane is worked out from the shape of a circuit, so home-made tracks get one 
 
 **Known gap:** the career runs on the player's device, so the server believes the stage a client claims when it joins a queue. Cheating there only opens a car class. It gives no rating, level or advantage.
 
+## Phones and tablets
+
+- `src/client/ui/touch.ts` lays the controls over the race display and writes to `finger` in `input.ts`. From there on, touch is a device like any other, so physics and server see no difference. `ui/thumb.ts` and `tilt.ts` hold the arithmetic, tested in `tests/touch.test.ts`.
+- Alone at the wheel, the device you touched last drives. Connecting a controller to a phone swaps the display at once.
+- `device.ts` asks for full screen, a sideways picture and a screen that stays on. Each is refused somewhere, and nothing depends on it. iPhones ask before giving tilt data, and only after a tap.
+- Quality (`engine.ts`) starts at low or medium on touch devices. Low means no shadows, simpler cars sooner and fewer trees: about 0.4 to 0.5 million triangles and 85 to 110 draw calls with a full grid in view. If the frame rate stays low at the smallest resolution for 8 seconds, quality drops a step.
+- The back gesture means "back" in a menu and "pause" in a race.
+- `public/manifest.webmanifest` and `public/sw.js` let the built game go on the home screen and start without a connection. The page is asked for first, files with a hash in the name come from the copy, and copies of older builds are deleted. `node tools/icons.mjs` draws the icons. The single-file build has none of this.
+
 ## Working on it
 
 Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`.
 
-`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus driver first race pit builder split ending wet online smoke`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
+`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus driver first race pit builder split ending wet online smoke`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race first night builder online`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 
 `cssMinify` is off on purpose: the minifier writes `font-stretch` percentages into `font`, and browsers then drop the whole rule.

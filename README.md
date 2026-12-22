@@ -34,6 +34,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 - **Online:** private lobbies with a code, public races, ranked races, events with spectators and a results export.
 - **Split screen** for two.
 - **Input:** keyboard, controllers, wheels with separate pedals and shifters. Settings has a guide that maps any wheel.
+- **Phones and tablets:** steer with a thumb, by turning the phone or with arrows. Pedals with pressure, a layout for both ways of holding it, home-screen install, starts without a connection.
 
 ## Read more
 

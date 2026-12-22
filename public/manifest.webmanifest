@@ -1,0 +1,19 @@
+{
+  "name": "SRL: Simulated Racing League",
+  "short_name": "SRL",
+  "description": "A racing career inside a simulation that knows your name.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#0b0c12",
+  "theme_color": "#0b0c12",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

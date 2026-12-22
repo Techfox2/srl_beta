@@ -15,10 +15,11 @@ import { Fleet, newPose, poseFrom, type Pose } from "./gfx/fleet.ts";
 import { Fx } from "./gfx/fx.ts";
 import type { Look } from "./gfx/looks.ts";
 import { buildWorld, type World } from "./gfx/world.ts";
-import { Slot, type Device } from "./input.ts";
+import { bestDevice, Slot, type Device } from "./input.ts";
 import { Recorder, type Clip } from "./replay.ts";
 import { save } from "./store.ts";
 import { Hud } from "./ui/hud.ts";
+import { waitForTurn } from "./ui/turn.ts";
 import { audio } from "./audio/audio.ts";
 
 export interface LocalPlayer { car: number; slot: Slot; rig: Rig; hud: Hud; hit: number; lastV: THREE.Vector3; prevVP: THREE.Matrix4; auto: AiDriver | null; /** Light on the way to the box. */ guide: number }
@@ -39,14 +40,14 @@ export class Session {
   /** Time not yet stepped, s: the picture runs ahead by this much. */ acc = 0; private evAt = 0; time = 0; paused = false; private env: THREE.Texture; private ghostT: Float64Array | null = null; private ghostAt = 0; private lost: { wF: boolean; wR: boolean; s: boolean[] }[]; private line: THREE.Mesh | null = null; private lineGeo: THREE.BufferGeometry | null = null;
   /** Arrival: 0 = not begun, 1 = done. */ arrive = 1; private arriveFor: number; slowmo = 1; private tv: Tv; watching = -1; private watchCut = 0; readonly errP: THREE.Vector3[]; readonly errQ: THREE.Quaternion[];
   private playing: { clips: Clip[]; i: number; t: number; done: () => void; cap: (c: Clip | null) => void; speed: number } | null = null; private disposed = false; private rainSpray = 0; private readonly human = new Set<number>();
-  clock = 0;
+  clock = 0; private waiting = false;
   /** Speed limit for the car driving itself in, m/s, so the engineer can finish talking. */ autoCap = 99;
 
   constructor(o: SessionOptions) {
     this.o = o; const t = o.track, q = engine.q, mood = MOODS[o.time ?? (o.cfg.wet ? "rain" : t.spec.theme.time)];
     this.race = new Race(t, o.cfg, o.entrants, getLine(t, o.cfg.car, o.cfg.wet)); const n = o.entrants.length, ghost = o.target ? 1 : 0;
     this.world = buildWorld(t, { mood, detail: q.detail, line: this.race.line, zones: this.race.zones, shadows: q.shadows, teams: o.entrants.map((e, i) => ({ look: o.looks[i]!, name: e.name })) }); this.env = makeEnv(engine.renderer, mood); this.scene.environment = this.env; this.scene.fog = new THREE.FogExp2(new THREE.Color(mood.fog), mood.fogD); this.scene.add(this.world.group);
-    this.fleet = new Fleet(o.cfg.car, ghost ? [...o.looks, { ...o.looks[0]!, a: "#75e8f1", num: 0 }] : o.looks, q.shadows > 0); this.scene.add(this.fleet.root); this.fx = new Fx(mood, n, q.detail); this.scene.add(this.fx.group); if (t.pit && o.cfg.mode !== "quali") { this.crews = new Crews(q.detail > 0.6 ? 3 : 2, q.detail > 0.6 ? 1 : 2); this.scene.add(this.crews.root); }
+    this.fleet = new Fleet(o.cfg.car, ghost ? [...o.looks, { ...o.looks[0]!, a: "#75e8f1", num: 0 }] : o.looks, q.shadows > 0, engine.lod); this.scene.add(this.fleet.root); this.fx = new Fx(mood, n, q.detail); this.scene.add(this.fx.group); if (t.pit && o.cfg.mode !== "quali") { this.crews = new Crews(q.detail > 0.6 ? 3 : 2, q.detail > 0.6 ? 1 : 2); this.scene.add(this.crews.root); }
     this.poses = Array.from({ length: n + ghost }, newPose); this.errP = this.poses.map(() => new THREE.Vector3()); this.errQ = this.poses.map(() => new THREE.Quaternion()); this.rec = new Recorder(n); this.lost = o.entrants.map(() => ({ wF: false, wR: false, s: [false, false, false, false] })); this.tv = new Tv(t);
     if (o.target) { const L = this.race.line, T = (this.ghostT = new Float64Array(t.n + 1)); for (let i = 0; i < t.n; i++) T[i + 1] = T[i]! + t.ds / Math.max(6, (L.v[i]! + L.v[(i + 1) % t.n]!) / 2); const k = o.target / T[t.n]!; for (let i = 0; i <= t.n; i++) T[i]! *= k; }
     engine.post.state.exposure = mood.exposure; this.arriveFor = o.arrive ?? 0; if (this.arriveFor > 0) this.arrive = 0;
@@ -63,10 +64,10 @@ export class Session {
 
   /** Advances and draws one frame. */
   frame(dt: number): void {
-    if (this.disposed) return; const sim = this.paused ? 0 : dt * this.slowmo; this.time += sim;
+    if (this.disposed) return; const wait = waitForTurn(!this.paused && !this.playing && this.me?.slot.device === "touch"); if (wait !== this.waiting) { this.waiting = wait; audio.muffle(wait); } if (wait && !this.o.drive) dt = 0; const sim = this.paused ? 0 : dt * this.slowmo; this.time += sim;
     if (this.playing) { this.replayFrame(dt); return; }
     if (!this.paused) {
-      if (this.arrive < 1) this.arrive = Math.min(1, this.arrive + dt / this.arriveFor);
+      this.adopt(); if (this.arrive < 1) this.arrive = Math.min(1, this.arrive + dt / this.arriveFor);
       const hold = this.arrive < 1 && this.race.cfg.mode === "race" && !this.o.drive;
       for (const p of this.players) { const u = this.race.ctl[p.car]!; if (p.auto) { u.up = u.down = u.boost = false; } p.slot.read(this.car(p.car), dt, p.auto ? SPARE : u); this.buttons(p); }
       if (!hold) { if (this.o.drive) this.o.drive(this, sim); else { this.acc += Math.min(sim, 0.1 * Math.max(1, this.slowmo)); while (this.acc >= DT) { this.acc -= DT; this.tick(); } } }
@@ -92,8 +93,10 @@ export class Session {
     if (s.pressed("rescue") && !p.auto && this.race.phase === "run") { if (this.o.drive) this.o.onFrame?.(this, -1); else { this.race.rescue(p.car); save.stats.rescues++; } p.rig.snap(); }
     const st = this.race.st[p.car]!, q = st.pit, C = this.race.cfg; if (q.at > LANE_IN || st.finished) s.order = 0;
     if (s.pressed("pit") && this.race.track.pit && C.mode !== "quali" && q.at === ROAD && !p.auto && !st.finished && !st.out && this.race.phase === "run") { if (C.mode === "race" && st.lap >= C.laps) p.hud.shout("Too late to stop", "", 1.4); else { const o = orders(C.wet); s.order = o[(o.indexOf(s.order) + 1) % o.length]!; this.o.onCall?.(s.order, p.car); } }
-    if (s.pressed("pause") && (p.slot.device === "wheel" || p.slot.device.startsWith("pad"))) this.o.onPause?.();
+    if (s.pressed("pause") && (p.slot.device === "wheel" || p.slot.device === "touch" || p.slot.device.startsWith("pad"))) this.o.onPause?.();
   }
+  /** Alone at the wheel, whatever you touched last is what you drive with. */
+  private adopt(): void { const p = this.players[0]; if (!p || this.players.length > 1) return; const d = bestDevice(); if (d !== p.slot.device) { p.slot.device = d; p.slot.reset(); } p.hud.touch(d === "touch"); }
   impact(i: number, h: Impact, c: Vehicle): void {
     const me = this.players.find((p) => p.car === i); if (h.dv > 0.8 && me) { me.rig.hit(h.dv); me.hit = Math.max(me.hit, h.dv); }
     V.set(h.x, h.y, h.z).applyQuaternion(Q.set(c.q.x, c.q.y, c.q.z, c.q.w)).add(V2.set(c.p.x, c.p.y, c.p.z)); const near = V.distanceTo(engine.eye) < 160;
@@ -220,7 +223,7 @@ export class Session {
     if (p.i % 3 === 1) { this.rcam.mode = "chase"; this.rcam.back = true; this.rcam.cam.aspect = asp; V2.set(0, 0, -1).applyQuaternion(o.q).multiplyScalar(focus[0]); this.rcam.update({ p: o.p, q: o.q, v: V2, ax: 0, ay: 0, speed: focus[0], rough: 0 }, this.fleet.shape.eye, this.fleet.shape.hood, S, dt); cam = this.rcam.cam; } else { if (this.tv.update(o.p, focus[1], asp, dt)) engine.post.cut(); cam = this.tv.cam; }
     engine.eye.copy(cam.position); this.fx.step(d, p.t, cam.position, V2.set(0, 0, 0), 0.05); this.world.update(cam.position, o.p, p.t); engine.post.size(innerWidth * engine.scale, innerHeight * engine.scale); engine.post.render(this.scene, cam, p.t, dt); audio.replay(focus[0], o.p, dt);
   }
-  dispose(): void { if (this.disposed) return; this.disposed = true; for (const p of this.players) p.hud.dispose(); audio.leave(); this.world.dispose(); this.fx.dispose(); this.crews?.dispose(); this.env.dispose(); this.fleet.dispose(); this.line?.geometry.dispose(); engine.post.cut(); Object.assign(engine.post.state, { speed: 0, glitch: 0 }); }
+  dispose(): void { if (this.disposed) return; this.disposed = true; waitForTurn(false); for (const p of this.players) p.hud.dispose(); audio.leave(); this.world.dispose(); this.fx.dispose(); this.crews?.dispose(); this.env.dispose(); this.fleet.dispose(); this.line?.geometry.dispose(); engine.post.cut(); Object.assign(engine.post.state, { speed: 0, glitch: 0 }); }
 }
 const Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), IDENT = new THREE.Quaternion();
 const SPARE = { steer: 0, throttle: 0, brake: 0, hand: 0, boost: false, up: false, down: false, pit: 0 };

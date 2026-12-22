@@ -7,6 +7,8 @@ import { at, type Track } from "../../sim/track.ts";
 import type { Camera } from "../store.ts";
 
 const V = new THREE.Vector3(), W = new THREE.Vector3(), F = new THREE.Vector3(), U = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+/** An upright phone sees little to the sides, so it gets a taller picture. */
+const tall = (fov: number, aspect: number): number => { const k = Math.min(1.5, Math.max(1, 0.9 / aspect)); return k === 1 ? fov : (Math.atan(Math.tan((fov * Math.PI) / 360) * k) * 360) / Math.PI; };
 export interface Ride { p: THREE.Vector3; q: THREE.Quaternion; v: THREE.Vector3; ax: number; ay: number; speed: number; rough: number }
 
 export class Rig {
@@ -38,7 +40,7 @@ export class Rig {
       V.set(x + clamp(this.g.x * -0.0024, -0.05, 0.05), y - S.cg + clamp(-Math.abs(this.g.y) * 0.0006, -0.02, 0) + n(47) * amp, z + clamp(this.g.y * 0.0028, -0.07, 0.05)).applyQuaternion(r.q).add(r.p); c.position.copy(V);
       Q.setFromEuler(new THREE.Euler((cock ? -0.085 : -0.03) + clamp(this.g.y * 0.0012, -0.03, 0.02) + n(59) * amp * 0.5, this.back ? Math.PI : clamp(-this.g.x * 0.0035, -0.07, 0.07), clamp(this.g.x * 0.0022, -0.05, 0.05) + n(43) * amp * 0.6, "YXZ")); c.quaternion.copy(r.q).multiply(Q);
     }
-    const inside = this.mode === "cockpit" || this.mode === "hood", target = this.baseFov + (inside ? 4 : 0) + sp * sp * (inside ? 12 : 21) + this.boost * 5; this.fov = this.fresh ? target : lerp(this.fov, target, Math.min(1, dt * 3)); c.fov = this.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); this.fresh = false;
+    const inside = this.mode === "cockpit" || this.mode === "hood", target = this.baseFov + (inside ? 4 : 0) + sp * sp * (inside ? 12 : 21) + this.boost * 5; this.fov = this.fresh ? target : lerp(this.fov, target, Math.min(1, dt * 3)); c.fov = tall(this.fov, c.aspect); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.fresh = false;
   }
 }
 
@@ -55,6 +57,6 @@ export class Tv {
   update(p: THREE.Vector3, s: number, aspect: number, dt: number): boolean {
     let b = this.cur, bd = Infinity; this.spots.forEach((q, i) => { let d = Math.abs(q.s - s - 18); d = Math.min(d, this.len - d); if (d < bd) { bd = d; b = i; } });
     const cut = b !== this.cur; this.cur = b; const c = this.cam; c.position.copy(this.spots[b]!.p); if (cut) this.aim.copy(p); else this.aim.lerp(p, 1 - Math.exp(-dt * 11));
-    const d = c.position.distanceTo(p), want = clamp((2 * Math.atan(4.6 / d) * 180) / Math.PI, 7, 62); this.fov = cut ? want : lerp(this.fov, want, 1 - Math.exp(-dt * 3)); c.aspect = aspect; c.fov = this.fov; c.lookAt(this.aim.x, this.aim.y + 0.3, this.aim.z); c.updateProjectionMatrix(); c.updateMatrixWorld(); return cut;
+    const d = c.position.distanceTo(p), want = clamp((2 * Math.atan(4.6 / d) * 180) / Math.PI, 7, 62); this.fov = cut ? want : lerp(this.fov, want, 1 - Math.exp(-dt * 3)); c.aspect = aspect; c.fov = tall(this.fov, aspect); c.lookAt(this.aim.x, this.aim.y + 0.3, this.aim.z); c.updateProjectionMatrix(); c.updateMatrixWorld(); return cut;
   }
 }

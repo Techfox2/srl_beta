@@ -3,9 +3,11 @@ import "@fontsource-variable/archivo/standard-italic.css";
 import "@fontsource-variable/martian-mono/index.css";
 import "./ui/style.css";
 import { engine } from "./engine.ts";
+import { keepCopies } from "./offline.ts";
 import { loadCar, loadCars } from "./gfx/carfile.ts";
 await Promise.all([document.fonts.load('italic 900 40px "Archivo Variable"'), document.fonts.load('700 40px "Archivo Variable"'), document.fonts.load('500 20px "Martian Mono Variable"')]).catch(() => undefined);
 engine.start(document.getElementById("view") as HTMLCanvasElement);
+engine.onStep = (q) => void import("./ui/kit.ts").then((k) => k.toast(`Picture quality is now ${q}, to keep the frame rate.`, 4000));
 const q = new URLSearchParams(location.search), boot = document.getElementById("boot");
 /** The three cars of the title come first, the others follow while you watch it. */
 const first = loadCars(["stock", "formula", "gt"]);
@@ -18,5 +20,5 @@ else if (q.get("dev") === "room") { const { Room } = await import("./gfx/room.ts
 else {
   const { dev } = await import("./game/app.ts"), { title, mainMenu } = await import("./game/menu.ts");
   if (import.meta.env.DEV) { dev.bot = q.has("bot"); dev.speed = Number(q.get("speed") ?? 1); const g = window as unknown as Record<string, unknown>; g.save = (await import("./store.ts")).save; }
-  if (!q.has("menu")) await title(); await mainMenu();
+  keepCopies(); if (!q.has("menu")) await title(); await mainMenu();
 }

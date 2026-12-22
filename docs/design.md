@@ -46,6 +46,18 @@ Almost every circuit has a pit lane beside the start line, with one box per driv
 - The crew waits as figures of light. When the car stops, they turn solid in your colours, the old wheels dissolve and new ones take shape. When it leaves, they are gone.
 - Rivals plan their own stops and come in early when their car is badly bent.
 
+## On a phone
+
+The first night fits a phone better than any other device: you hold it upright and scroll the feed on it, full screen, without a drawn phone around it. For the race you turn it sideways, and the race waits until you have. "Drive upright" is there for people who lock the rotation.
+
+- **Steering.** A thumb that slides: where it comes down is straight ahead. Or turn the phone like a wheel, or use two arrows. How far you slide or turn for full lock is a setting.
+- **Pedals.** Brake left, gas right, both with pressure: the higher the finger, the more. Sliding from one to the other works without lifting. The special power sits above the gas, so you push up into it.
+- **Help.** The car can accelerate by itself, and the sides can be swapped.
+- **Reading.** The lower corners belong to the thumbs. Position, map and messages sit at the top, speed and gear in the middle.
+- **Buttons.** Pit stop, camera, look back and pause along the top. "Back on track" appears only when you are stuck.
+
+Every screen has a layout for both ways of holding the phone. Split screen is hidden on phones unless two controllers are connected.
+
 ## The look
 
 Photoreal circuits that fall apart into a holographic grid. Three stripes (yellow, cyan, pink) are the logo, the cursor, the loading screen and the first thing you see. The palette comes from CFT Academy. Headlines are Archivo, wide and italic. Every flash and beam gets softer with "Calm the light" in settings.

@@ -1,5 +1,6 @@
 /** Everything kept on this device: settings, driver, career, tracks. The server keeps its own record for online play. */
 import type { TrackSpec } from "../sim/track.ts";
+import { apple, phone, touchy } from "./device.ts";
 
 export type Camera = "chase" | "close" | "hood" | "cockpit";
 export type Quality = "low" | "medium" | "high" | "ultra";
@@ -21,12 +22,13 @@ export interface Settings {
   units: "kmh" | "mph"; camera: Camera; line: boolean; hud: "full" | "race" | "none"; textSize: number;
   abs: number; tc: number; stability: number; auto: boolean; /** The car drives itself from the pit entry to the exit. */ pit: boolean;
   /** Steering help for keys and pads, 0..1. */ help: number; deadzone: number; curve: number; rumble: number; ffb: number; wheelRange: number;
+  /** Fingers: a sliding thumb, turning the phone, or two arrows. */ touch: "slide" | "tilt" | "arrows"; /** How far to slide or turn for full lock, 1 is normal. */ reach: number; /** The car accelerates by itself. */ autoGas: boolean; /** Steering right, pedals left. */ lefty: boolean;
   keys: Keys; rig: Rig; difficulty: number; damage: number;
 }
 export const defaults = (): Settings => ({
-  quality: "high", autoQuality: true, blur: 0.6, shake: 0.7, fov: 66, bloom: 0.55, calm: typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  quality: phone && !apple && ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) < 8 ? "low" : touchy ? "medium" : "high", autoQuality: true, blur: touchy ? 0.3 : 0.6, shake: 0.7, fov: 66, bloom: 0.55, calm: typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
   master: 0.85, music: 0.7, engine: 0.75, effects: 0.8, voice: 1, captions: true, units: "kmh", camera: "chase", line: true, hud: "full", textSize: 1,
-  abs: 1, tc: 1, stability: 0.6, auto: true, pit: true, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, damage: 1,
+  abs: 1, tc: 1, stability: 0.6, auto: true, pit: true, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, touch: "slide", reach: 1, autoGas: false, lefty: false, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, damage: 1,
 });
 
 export interface Driver {

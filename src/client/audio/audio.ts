@@ -23,7 +23,7 @@ class Audio {
 
   /** Call from a click or key press. */
   unlock(): void {
-    if (this.ctx) { if (this.ctx.state === "suspended") void this.ctx.resume(); return; } let c: AudioContext; try { c = new AudioContext({ latencyHint: "interactive" }); } catch { return; } this.ctx = c;
+    if (this.ctx) { if (this.ctx.state !== "running") void this.ctx.resume().catch(() => undefined); return; } let c: AudioContext; try { c = new AudioContext({ latencyHint: "interactive" }); } catch { return; } this.ctx = c;
     this.master = c.createGain(); const comp = c.createDynamicsCompressor(); comp.threshold.value = -11; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.16; this.master.connect(comp).connect(c.destination); const bus = () => { const g = c.createGain(); g.connect(this.master); return g; }; this.bEng = bus(); this.bFx = bus(); this.bVoice = bus(); this.bMus = bus(); this.bUi = bus();
     this.room = c.createConvolver(); this.room.buffer = space(c, 1.1, 0.5); const rg = c.createGain(); rg.gain.value = 0.22; this.room.connect(rg).connect(this.master); this.music = new Music(c, this.bMus); this.music.play(this.scene, this.car); this.volumes();
     this.hits = [crash(c, 1, 0.12), crash(c, 2, 0.35), crash(c, 3, 0.7), crash(c, 4, 1)]; this.wn = noise(c, 2.3); const brown = noise(c, 2.9, 1);

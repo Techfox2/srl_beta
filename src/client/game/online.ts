@@ -43,7 +43,7 @@ function screen<T>(net: Net, race: () => RaceStart | null, build: (done: (v: T |
 
 // --- Hub ---------------------------------------------------------------------------------------------
 function hub(net: Net, race: () => RaceStart | null): Promise<"leave" | "race" | "again"> {
-  const s = showroom(); s.toMenu(); s.side = -1.05; s.setCar(CLASSES.filter(([c]) => unlocked(c)).at(-1)?.[0] ?? "stock");
+  const s = showroom(); s.toMenu(); s.side = 1.55; s.zoom = 1.22; s.setCar(CLASSES.filter(([c]) => unlocked(c)).at(-1)?.[0] ?? "stock");
   return screen<"leave" | "again">(net, race, (done) => {
     const who = el("div", { class: "on-who" }), classes = el("div", { class: "on-classes" }), wait = el("div", { class: "on-wait", role: "status" }), count = el("p", { class: "dim" }), code = el("input", { type: "text", maxlength: "5", placeholder: "Code", "aria-label": "Lobby code", autocapitalize: "characters", spellcheck: "false" }), join = () => net.say({ type: "join", code: code.value }); onEnter(code, () => { join(); }); let clock = 0, was = "";
     const l = layer("sheet left on", el("header", {}, el("h1", {}, "Online"), backButton(() => done("leave"))), who, wait, el("div", { class: "scroll set-body", tabindex: "-1" }, el("h3", {}, "With friends"), el("div", { class: "row-nav" }, button("Open a private lobby", () => void open(), { class: "btn main", first: true }), code, button("Join", join)), el("h3", {}, "Public races"), count, classes)); l.back = () => { if (net.waiting) net.say({ type: "unqueue" }); else done("leave"); };
@@ -69,7 +69,7 @@ export function account(net: Net): Promise<void> {
 
 // --- Lobby -------------------------------------------------------------------------------------------
 function lobby(net: Net, race: () => RaceStart | null): Promise<"leave" | "race" | "again"> {
-  const s = showroom(); s.toMenu(); s.side = -1.05; s.setCar(net.lobby!.settings.car);
+  const s = showroom(); s.toMenu(); s.side = 1.55; s.zoom = 1.22; s.setCar(net.lobby!.settings.car);
   return screen<"leave" | "again">(net, race, (done) => {
     const people = el("ul", { class: "on-people" }), what = el("div", { class: "on-what" }), rules = el("div", { class: "on-rules" }), log = el("ol", { class: "on-log", "aria-live": "polite" }), say = el("input", { type: "text", maxlength: "200", placeholder: "Say something", "aria-label": "Message" }), nav = el("nav", { class: "row-nav" }), code = el("button", { type: "button", class: "on-code", title: "Copy the code" }); onEnter(say, () => { if (say.value.trim()) { net.say({ type: "chat", text: say.value }); say.value = ""; } }); code.addEventListener("click", () => { void navigator.clipboard?.writeText(net.lobby!.code).then(() => toast("Code copied."), () => undefined); });
     const l = layer("sheet left on", el("header", {}, el("div", {}, el("h1", {}, "Lobby"), code), backButton(() => net.say({ type: "leave" }), "Leave")), what, el("div", { class: "scroll set-body", tabindex: "-1" }, people, rules, log), say, nav); l.back = () => net.say({ type: "leave" }); let was = "", ruled = "", navKey = "", crowd = "", timer = 0; const set = (o: Partial<LobbySettings>) => { clearTimeout(timer); const next = (net.lobby!.settings = { ...net.lobby!.settings, ...o }); timer = window.setTimeout(() => net.say({ type: "set", settings: next }), 260); };

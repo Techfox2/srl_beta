@@ -25,29 +25,29 @@ export interface CarView { group: THREE.Group; body: THREE.LOD; U: CarUniforms; 
 
 const Mtx = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V1 = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 
-/** Distances at which cars get simpler, and a factor for slower machines. */
-export const detail = { scale: 1 }; const NEAR = 14, FAR = 46;
+/** Distances at which cars get simpler, in metres. */
+const NEAR = 14, FAR = 46;
 
 interface Wheels { near: THREE.InstancedMesh; far: THREE.InstancedMesh; nearAt: THREE.InstancedBufferAttribute; farAt: THREE.InstancedBufferAttribute }
 export class Fleet {
   readonly shape: CarModel; readonly views: CarView[] = []; readonly root = new THREE.Group(); readonly debris: Debris[] = [];
   private crush: CrushTexture; private wheels: [Wheels, Wheels]; private wheelU: CarUniforms; private disp: Float32Array[]; readonly looks: Look[];
 
-  /** The model must be loaded first, see loadCar(). */
-  constructor(car: string, looks: Look[], shadows = true) {
+  /** The model must be loaded first, see loadCar(). `lod` below 1 makes cars simpler sooner, for slower machines. */
+  constructor(car: string, looks: Look[], shadows = true, lod = 1) {
     const S = (this.shape = carModel(car)), n = looks.length; this.looks = looks;
     this.crush = new CrushTexture(Math.max(1, n)); this.disp = looks.map(() => new Float32Array(LN * 3));
     looks.forEach((look, i) => {
-      const U = sharedUniforms(i, this.crush), g = new THREE.Group(), lod = new THREE.LOD(); (U.uWheelAt!.value as THREE.Vector4).copy(S.steer);
+      const U = sharedUniforms(i, this.crush), g = new THREE.Group(), body = new THREE.LOD(); (U.uWheelAt!.value as THREE.Vector4).copy(S.steer);
       const paint = paintMaterial(U, S.decals, look), trim = trimMaterial(U), glass = glassMaterial(U); let driver: Driver | null = null;
       S.lods.forEach((L, k) => {
         const l = new THREE.Group(); for (const [geo, mat] of [[L.paint, paint], [L.trim, trim]] as const) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadows; l.add(m); }
         if (L.glass) { const m = new THREE.Mesh(L.glass, glass); m.renderOrder = 3; l.add(m); }
         if (k === 0 || (k === 1 && S.spec.openWheel)) { const d = makeDriver(look, S.spec.openWheel ? "lie" : "sit", k); d.group.position.copy(S.seat); d.reach(S.steer); l.add(d.group); if (driver) { const first: Driver = driver; driver = { ...first, setLook: (q) => { first.setLook(q); d.setLook(q); }, show: (on) => { first.show(on); d.show(on); }, steer: (x) => { first.steer(x); d.steer(x); }, inside: (on) => { first.inside(on); d.inside(on); } }; } else driver = d; }
-        lod.addLevel(l, [0, NEAR, FAR][k]! * detail.scale, 0.08);
+        body.addLevel(l, [0, NEAR, FAR][k]! * lod, 0.08);
       });
-      lod.position.y = -S.spec.cg; g.add(lod); this.root.add(g);
-      this.views.push({ group: g, body: lod, U, driver, hidden: false, lost: [false, false, false, false] });
+      body.position.y = -S.spec.cg; g.add(body); this.root.add(g);
+      this.views.push({ group: g, body, U, driver, hidden: false, lost: [false, false, false, false] });
     });
     this.wheelU = sharedUniforms(0, this.crush);
     const mk = (geo: THREE.BufferGeometry) => { const g = new THREE.BufferGeometry(); g.setIndex(geo.index); for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, a as THREE.BufferAttribute); const at = new THREE.InstancedBufferAttribute(new Float32Array(n * 2 * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aInst", at); const m = new THREE.InstancedMesh(g, trimMaterial(this.wheelU, true), n * 2); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = m.receiveShadow = shadows; m.frustumCulled = false; m.count = 0; this.root.add(m); return [m, at] as const; };

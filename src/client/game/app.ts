@@ -3,6 +3,7 @@ import { audio, line, type Line } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
 import { Room } from "../gfx/room.ts";
 import { Showroom } from "../gfx/showroom.ts";
+import { sideways } from "../device.ts";
 import { mode } from "../input.ts";
 import { save } from "../store.ts";
 import { el } from "../ui/dom.ts";
@@ -13,8 +14,8 @@ let show: Showroom | null = null, room: Room | null = null;
 export const dev = { bot: false, speed: 1 };
 export const seconds = (s: number): Promise<void> => new Promise((r) => setTimeout(r, (s * 1000) / dev.speed));
 export function tween(sec: number, f: (k: number) => void): Promise<void> { return new Promise((res) => { let t = 0; const step = (dt: number) => { t += dt * dev.speed; const k = Math.min(1, t / sec); f(k); if (k >= 1) { engine.each.delete(step); res(); } }; engine.each.add(step); }); }
-export function showroom(): Showroom { if (room) { room.dispose(); room = null; } mode.driving = false; if (!show) { engine.post.cut(); show = new Showroom(); } const s = show; engine.frame = (dt) => s.frame(dt); return s; }
-export function bedroom(): Room { if (show) { show.dispose(); show = null; } mode.driving = false; if (!room) { engine.post.cut(); room = new Room(); addEventListener("pointermove", look); } const r = room; engine.frame = (dt) => r.frame(dt); return r; }
+export function showroom(): Showroom { if (room) { room.dispose(); room = null; } mode.driving = false; sideways(false); if (!show) { engine.post.cut(); show = new Showroom(); } const s = show; engine.frame = (dt) => s.frame(dt); return s; }
+export function bedroom(): Room { if (show) { show.dispose(); show = null; } mode.driving = false; sideways(false); if (!room) { engine.post.cut(); room = new Room(); addEventListener("pointermove", look); } const r = room; engine.frame = (dt) => r.frame(dt); return r; }
 const look = (e: PointerEvent): void => { room?.mouse.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
 export function leaveRooms(): void { show?.dispose(); show = null; room?.dispose(); room = null; removeEventListener("pointermove", look); }
 

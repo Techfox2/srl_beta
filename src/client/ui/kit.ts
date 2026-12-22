@@ -1,6 +1,8 @@
 /** Screens: layers, focus that follows any device, and the few controls the menus are made of. */
 import { audio } from "../audio/audio.ts";
 import { onNav, type Nav } from "../input.ts";
+import { save } from "../store.ts";
+import { tilt } from "../tilt.ts";
 import { clear, el } from "./dom.ts";
 
 export interface Layer { root: HTMLElement; close(): void; back: (() => void) | null; nav: ((n: Nav) => boolean) | null }
@@ -23,7 +25,7 @@ onNav((n, from) => {
   const l = top(); if (!l) return; if (l.nav?.(n)) return; if (n === "back") { if (l.back) { audio.ui("back"); l.back(); } return; }
   if (n === "ok") { const e = document.activeElement as HTMLElement | null; if (from === "pad" && e && l.root.contains(e)) e.click(); else if (e?.tagName === "INPUT") move(l.root, "down"); return; } if (n === "up" || n === "down" || n === "left" || n === "right") { if (move(l.root, n)) audio.ui("move"); }
 });
-document.addEventListener("click", (e) => { audio.unlock(); const b = (e.target as HTMLElement).closest?.("button, a"); if (b && !(b as HTMLButtonElement).disabled) audio.ui(b.classList.contains("back") ? "back" : "ok"); }, true); document.addEventListener("keydown", () => audio.unlock(), true);
+document.addEventListener("click", (e) => { audio.unlock(); if (save.settings.touch === "tilt" && !tilt.live) void tilt.start(); const b = (e.target as HTMLElement).closest?.("button, a"); if (b && !(b as HTMLButtonElement).disabled) audio.ui(b.classList.contains("back") ? "back" : "ok"); }, true); document.addEventListener("keydown", () => audio.unlock(), true);
 
 export interface ButtonOptions { class?: string; note?: string; first?: boolean; disabled?: boolean; key?: string }
 export const button = (label: string, go: () => void, o: ButtonOptions = {}): HTMLButtonElement => { const b = el("button", { type: "button", class: o.class ?? "btn", onclick: go }, el("span", {}, label), o.note ? el("small", {}, o.note) : null); if (o.first) b.dataset.first = ""; if (o.disabled) b.disabled = true; return b; };

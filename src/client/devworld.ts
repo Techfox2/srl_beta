@@ -22,11 +22,12 @@ const t0 = performance.now(), field = leagueField(3, 0, 1, 0, { name: "Leo Brand
 const teams = field.map((e, i) => ({ look: aiLook(i + 3, e.num), name: e.name }));
 /** Along and across the lane instead of the road. */
 const spot = (s: number, d: number, o: Parameters<typeof at>[3]) => (P0 ? at(t, P0.s0 + s, P0.side * (t.hw[mod(Math.round((P0.s0 + s) / t.ds), t.n)]! + d), o) : at(t, s, d, o));
-const w = buildWorld(t, { mood, detail: n("detail", 0.7), line: getLine(t, car), zones: findZones(t), shadows: 2048, teams }); s.add(w.group); if (q.get("zones")) w.zones(true); w.lights(n("lights", 0));
+const w = buildWorld(t, { mood, detail: n("detail", 0.7), line: getLine(t, car), zones: findZones(t), shadows: n("shadows", 2048), teams }); s.add(w.group); r.shadowMap.enabled = n("shadows", 1) > 0; if (q.get("zones")) w.zones(true); w.lights(n("lights", 0));
 console.info("world ms", performance.now() - t0);
-await loadCar(car); const cars = n("n", 3), f = new Fleet(car, Array.from({ length: cars }, (_, i) => teams[i % 21]!.look)); s.add(f.root);
-for (let i = 0; i < cars; i++) { const v = createVehicle(CARS[car]!), p = newPose(); const pos = n("s", 100) + i * 7; if (P0) { const u = boxU(P0, i), s1 = P0.s0 + u; place(v, t, s1, P0.side * (t.hw[mod(Math.round(s1 / t.ds), t.n)]! + P0.box), 0); w.pits?.lamp(i, 1 + (i % 2)); } else place(v, t, pos, i ? (i % 2 ? 2.6 : -2.6) : 0, 0); for (let k = 0; k < 240; k++) stepVehicle(v, t, { ...noControls(), brake: 1 }, FULL_ASSISTS); poseFrom(v, p, 0); p.om.fill(120); f.update(i, p, 1); }
-f.flush();
+await loadCar(car); const cars = n("n", 3), f = new Fleet(car, Array.from({ length: cars }, (_, i) => teams[i % 21]!.look), true, n("lod", 1)); s.add(f.root); const poses: ReturnType<typeof newPose>[] = [];
+for (let i = 0; i < cars; i++) { const v = createVehicle(CARS[car]!), p = newPose(); const pos = n("s", 100) + i * 7; if (P0) { const u = boxU(P0, i), s1 = P0.s0 + u; place(v, t, s1, P0.side * (t.hw[mod(Math.round(s1 / t.ds), t.n)]! + P0.box), 0); w.pits?.lamp(i, 1 + (i % 2)); } else place(v, t, pos, i ? (i % 2 ? 2.6 : -2.6) : 0, 0); for (let k = 0; k < 240; k++) stepVehicle(v, t, { ...noControls(), brake: 1 }, FULL_ASSISTS); poseFrom(v, p, 0); p.om.fill(120); poses.push(p); }
+/** Wheels follow the level of detail the body had in the last frame. */
+const dress = () => { poses.forEach((p, i) => f.update(i, p, 1)); f.flush(); }; dress();
 const cam = new THREE.PerspectiveCamera(n("fov", 62), innerWidth / innerHeight, 0.1, 4000), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
 if (n("guide", -1) >= 0) w.pits?.guide(0, n("guide", 0), 1);
 spot(n("s", 100) - n("back", 6.5), n("d", 0), P); cam.position.set(P.x, P.y + n("h", 1.9), P.z); spot(n("s", 100) + n("fwd", 12), n("ld", 0), P); cam.lookAt(P.x, P.y + n("lh", 0.8), P.z);
@@ -35,6 +36,7 @@ const post = new Post(r); post.size(innerWidth, innerHeight); post.state.exposur
 w.update(cam.position, new THREE.Vector3(P.x, P.y, P.z), 1.3);
 cam.updateMatrixWorld(); post.render(s, cam, 1.2, 1 / 60);
 if (q.get("move")) { const d = new THREE.Vector3(); cam.getWorldDirection(d); cam.position.addScaledVector(d, n("move", 1)); cam.updateMatrixWorld(); }
-r.info.autoReset = false; r.info.reset(); post.render(s, cam, 1.3, 1 / 60);
+dress(); r.info.autoReset = false; r.info.reset(); post.render(s, cam, 1.3, 1 / 60);
 console.info("calls", r.info.render.calls, "tris", r.info.render.triangles);
+if (q.get("stat")) { const L: [number, string][] = []; s.traverseVisible((o) => { const m = o as THREE.InstancedMesh, g = m.geometry; if (!m.isMesh || !g) return; const k = (g.drawRange.count < 1e9 ? g.drawRange.count : (g.index?.count ?? g.attributes.position?.count ?? 0)) / 3; let c = m.isInstancedMesh ? m.count : 1; if (m.frustumCulled) { cam.updateMatrixWorld(); const F = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); if (!F.intersectsObject(m)) c = 0; } if (c) L.push([Math.round(k * c), `${m.name || m.parent?.name || (m.material as THREE.Material).type} x${c} ${m.castShadow ? "casts" : ""}`]); }); L.sort((a, b) => b[0] - a[0]); console.info("calls by mesh", L.length, JSON.stringify(L.slice(0, 24))); }
 (window as unknown as { ready: boolean }).ready = true;

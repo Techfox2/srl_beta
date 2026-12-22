@@ -5,6 +5,7 @@
 These parts were built without the hardware to check them.
 
 - Frame rate on real graphics cards, and the automatic quality setting
+- Phones and tablets. Touch, layout and offline start were checked on pretend devices in a desktop browser. Frame rate, heat, tilt steering, vibration and full screen need real ones.
 - Wheels, pedals and force feedback. Browsers only pass simple forces to a wheel, and some pass none.
 - How the engines, music and voices sound on speakers and headphones
 - Online races over the real internet, with a full grid of people
@@ -12,7 +13,6 @@ These parts were built without the hardware to check them.
 
 ## Next
 
-- Touch controls and lighter graphics for phones and tablets
 - Clubs and seasons for ranked play, built on the existing rating
 - Career kept on the server, so progress follows the account
 - A browser for tracks other players share
@@ -20,5 +20,6 @@ These parts were built without the hardware to check them.
 
 ## Later
 
+- An app for the phone stores, if the version from the home screen is not enough
 - A desktop version, which also opens up full force feedback
 - More stories from the same world, together with the book idea
