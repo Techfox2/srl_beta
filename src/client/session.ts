@@ -157,7 +157,7 @@ export class Session {
       const hx = this.fleet.views[i]!.U.uReveal!.value as number; this.fleet.update(i, o, this.time); this.fx.shadow(i, M.compose(o.p, o.q, ONE), S.spec.hx, S.spec.hz, -S.spec.cg + 0.03, hx > 1.4 && c.onGround > 2);
     });
     if (this.ghostT) this.fleet.update(n, this.poses[n]!, this.time); this.fleet.flush(); this.fleet.stepDebris(sim);
-    const views = this.players.length || 1, W = innerWidth, H = innerHeight;
+    const views = this.watching >= 0 ? 1 : this.players.length || 1, W = innerWidth, H = innerHeight;
     for (let i = 0; i < views; i++) {
       const p = this.players[i]; const target = this.watching >= 0 || !p ? this.watching : p.car, c = this.car(Math.max(0, target)); if (i === 0) { this.fx.floor = c.loc.h; }
       let cam: THREE.PerspectiveCamera; const asp = views > 1 ? W / (H / 2) : W / H;

@@ -1,1 +1,44 @@
-# srl_beta
+# SRL: Simulated Racing League
+
+You are lying in bed, scrolling. An advert offers 21 seats in a simulation. You enter the draw, and you get in.
+
+SRL is a racing game with a story. You climb six series, from stock cars to prototypes, against drivers who get better as you do. The Steward runs the league. It sees everything you do on track, and it remembers.
+
+It runs in the browser (Chrome, Edge, Firefox or Safari with WebGL 2). There is no install for players.
+
+## Start it
+
+You need Node 22.13 or newer.
+
+```
+npm install
+npm start
+```
+
+Then open http://localhost:8787. That one command builds the game and starts the server, so online play works too. Friends on the same network can open `http://<your computer's address>:8787`.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | The game with live reload on port 5173. Run `npm run server` next to it for online play. |
+| `npm test` | All tests (about a minute) |
+| `npm run build:single` | The whole game in one HTML file, `dist-single/index.html`, without online play |
+| `npm run reflaps` | Measures the reference laps again. Needed after any change to physics, cars or built-in circuits. |
+| `npm run bench` | Lap times, braking distances and race statistics for every car |
+
+## What is in it
+
+- **Career:** the first night, qualifying against a hologram, six series with eight leagues each. The top three of 21 go up. It has an ending.
+- **Six series, seven cars**, each with its own trick: slingshot, push, redline, DRS, override, surge, hybrid.
+- **Nine circuits:** four ovals and five road and street circuits, plus the ones you build.
+- **Track builder** with height, banking, width, checks, test drives and share codes.
+- **Online:** private lobbies with a code, public races, ranked races, events with spectators and a results export.
+- **Split screen** for two.
+- **Input:** keyboard, controllers, wheels with separate pedals and shifters. Settings has a guide that maps any wheel.
+
+## Read more
+
+- [docs/design.md](docs/design.md): the story, the look, the rules of the career
+- [docs/technical.md](docs/technical.md): how the code is laid out, physics, crashes, online play
+- [docs/hosting.md](docs/hosting.md): putting the server on the internet, and running an event
+- [docs/roadmap.md](docs/roadmap.md): what is missing and what comes next
+- [CREDITS.md](CREDITS.md): everything that was not made for this game
