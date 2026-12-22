@@ -37,6 +37,7 @@ export class Session {
   /** Arrival: 0 = not begun, 1 = done. */ arrive = 1; private arriveFor: number; slowmo = 1; private tv: Tv; watching = -1; private watchCut = 0; readonly errP: THREE.Vector3[]; readonly errQ: THREE.Quaternion[];
   private playing: { clips: Clip[]; i: number; t: number; done: () => void; cap: (c: Clip | null) => void; speed: number } | null = null; private disposed = false; private rainSpray = 0; private readonly human = new Set<number>();
   clock = 0;
+  /** Speed limit for the car driving itself in, m/s, so the engineer can finish talking. */ autoCap = 99;
 
   constructor(o: SessionOptions) {
     this.o = o; const t = o.track, q = engine.q, mood = MOODS[o.time ?? (o.cfg.wet ? "rain" : t.spec.theme.time)];
@@ -65,14 +66,14 @@ export class Session {
       if (this.arrive < 1) this.arrive = Math.min(1, this.arrive + dt / this.arriveFor);
       const hold = this.arrive < 1 && this.race.cfg.mode === "race";
       for (const p of this.players) { const u = this.race.ctl[p.car]!; if (p.auto) { u.up = u.down = u.boost = false; } p.slot.read(this.car(p.car), dt, p.auto ? SPARE : u); this.buttons(p); }
-      if (!hold) { if (this.o.drive) this.o.drive(this, sim); else { this.acc += Math.min(sim, 0.1); while (this.acc >= DT) { this.acc -= DT; this.tick(); } } }
+      if (!hold) { if (this.o.drive) this.o.drive(this, sim); else { this.acc += Math.min(sim, 0.1 * Math.max(1, this.slowmo)); while (this.acc >= DT) { this.acc -= DT; this.tick(); } } }
       this.events();
     }
     this.o.onFrame?.(this, dt); if (this.disposed) return; this.draw(dt, sim);
   }
   /** One physics step plus what the drawing needs from it. */
   tick(quiet = false): void {
-    const r = this.race; for (const p of this.players) if (p.auto && r.tick % 4 === 0) { const c = driveAi(p.auto, p.car, { track: r.track, line: r.line, cars: r.cars, sp: r.sp, zones: r.zones, ghost: r.ghost, time: r.time, lapsLeft: 1, racing: false }, DT * 4); Object.assign(r.ctl[p.car]!, { ...c, throttle: Math.min(c.throttle, 0.72), boost: false }); }
+    const r = this.race; for (const p of this.players) if (p.auto && r.tick % 4 === 0) { const c = driveAi(p.auto, p.car, { track: r.track, line: r.line, cars: r.cars, sp: r.sp, zones: r.zones, ghost: r.ghost, time: r.time, lapsLeft: 1, racing: false }, DT * 4); Object.assign(r.ctl[p.car]!, { ...c, throttle: r.cars[p.car]!.speed > this.autoCap ? 0 : Math.min(c.throttle, 0.72), brake: r.cars[p.car]!.speed > this.autoCap + 6 ? 0.35 : c.brake, boost: false }); }
     r.step(); if (quiet) return; r.cars.forEach((c, i) => { for (const h of c.impacts) this.impact(i, h, c); }); this.rec.add(r);
   }
   /** Hands the wheel to the player and starts the clock. */
@@ -80,7 +81,7 @@ export class Session {
   private buttons(p: LocalPlayer): void {
     const s = p.slot; p.rig.back = s.held("look"); if (s.pressed("camera")) { const m = ["chase", "close", "hood", "cockpit"] as const; p.rig.mode = m[(m.indexOf(p.rig.mode) + 1) % 4]!; p.rig.snap(); engine.post.cut(); if (p === this.me) { save.settings.camera = p.rig.mode; } }
     if (s.pressed("rescue") && !p.auto && this.race.phase === "run") { if (this.o.drive) this.o.onFrame?.(this, -1); else { this.race.rescue(p.car); save.stats.rescues++; } p.rig.snap(); }
-    if (s.pressed("pause") && this.o.players.length > 1) this.o.onPause?.();
+    if (s.pressed("pause") && (p.slot.device === "wheel" || p.slot.device.startsWith("pad"))) this.o.onPause?.();
   }
   impact(i: number, h: Impact, c: Vehicle): void {
     const me = this.players.find((p) => p.car === i); if (h.dv > 0.8 && me) { me.rig.hit(h.dv); me.hit = Math.max(me.hit, h.dv); }
@@ -167,12 +168,12 @@ export class Session {
       else { engine.post.size(W * engine.scale, H * engine.scale); engine.post.render(this.scene, cam, this.time, dt); }
       p?.hud.update(dt);
     }
-    audio.frame(this, dt);
+    try { audio.frame(this, dt); } catch (e) { if (!this.deaf) { this.deaf = true; console.error("sound", e); } }
   }
   private arrival(dt: number): void {
     if (this.arrive >= 1) { if (this.fx.beam.visible) { const u = (this.beamA = Math.max(0, this.beamA - dt * 1.6)); this.fx.setBeam(null, u); } return; } const t = this.arrive * this.arriveFor, p = this.players[0], c = p ? this.poses[p.car]! : this.poses[0]!; this.beamA = clamp01(t * 2) * clamp01((3.4 - t) * 0.9 + 0.35) * (save.settings.calm ? 0.35 : 0.8); V.copy(c.p); V.y -= 1; this.fx.setBeam(V, this.beamA); if (t < 3 && Math.random() < dt * 40) this.fx.splash(c.p.x, c.p.y - 0.2, c.p.z, 3, 7);
   }
-  private beamA = 0;
+  private beamA = 0; private deaf = false;
 
   // --- Replays -------------------------------------------------------------------------------------
   /** Plays clips through trackside cameras; `cap` gets each clip's title. */

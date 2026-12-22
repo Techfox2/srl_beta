@@ -9,7 +9,7 @@ const ui = (): HTMLElement => document.getElementById("ui")!;
 export const top = (): Layer | undefined => stack[stack.length - 1];
 export function layer(cls: string, ...kids: (Node | string | null | undefined | false)[]): Layer {
   const root = el("section", { class: `layer ${cls}` }, ...kids), prev = document.activeElement as HTMLElement | null; ui().append(root); const l: Layer = { root, back: null, nav: null, close() { const i = stack.indexOf(l); if (i >= 0) stack.splice(i, 1); root.classList.add("gone"); root.inert = true; setTimeout(() => root.remove(), 260); if (prev?.isConnected) prev.focus({ preventScroll: true }); } };
-  stack.push(l); requestAnimationFrame(() => { root.classList.add("in"); if (!root.contains(document.activeElement)) focusables(root).find((x) => x.dataset.first !== undefined)?.focus({ preventScroll: true }) ?? focusables(root)[0]?.focus({ preventScroll: true }); }); return l;
+  stack.push(l); requestAnimationFrame(() => { root.classList.add("in"); if (!root.contains(document.activeElement)) (focusables(root).find((x) => x.dataset.first !== undefined) ?? focusables(root)[0])?.focus({ preventScroll: true }); }); return l;
 }
 const focusables = (r: HTMLElement): HTMLElement[] => [...r.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex='0']")].filter((e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null);
 function move(r: HTMLElement, n: "up" | "down" | "left" | "right"): boolean {
@@ -39,3 +39,4 @@ export function swatches(label: string, value: string, set: (v: string) => void,
 export function typeOut(e: HTMLElement, s: string, cps = 38, sound = true): Promise<void> { return new Promise((res) => { let i = 0, t = 0; const fin = () => { clearInterval(t); e.textContent = s; res(); }; t = window.setInterval(() => { if (!e.isConnected) { fin(); return; } i++; e.textContent = s.slice(0, i); if (sound && i % 2) audio.ui("type"); if (i >= s.length) fin(); }, 1000 / cps); }); }
 export const toast = (s: string, ms = 2600): void => { const t = el("div", { class: "toast", role: "status" }, s); ui().append(t); setTimeout(() => t.classList.add("gone"), ms); setTimeout(() => t.remove(), ms + 400); };
 export { clear, el, ui };
+export const onNavOnce = (f: (n: Nav) => void): void => { const off = onNav((n) => { off(); f(n); }); };

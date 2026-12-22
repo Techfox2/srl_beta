@@ -1,0 +1,22 @@
+/** Clean laps by an average AI driver, seconds. Written by `npm run reflaps`; a test checks they still hold. */
+export const REFLAPS: Record<string, number> = {
+  "proving-oval/stock/false": 25.529,
+  "brinecliff-speedway/stock/false": 32.638,
+  "larkmoor-superspeedway/stock/false": 45.129,
+  "fernhallow-park/cup/false": 76.467,
+  "port-vellamy/cup/false": 85.504,
+  "copperbeck-ridge/cup/false": 78.587,
+  "copperbeck-ridge/gt/false": 75.771,
+  "port-vellamy/gt/false": 82.833,
+  "nordlys-ring/gt/false": 130.437,
+  "larkmoor-superspeedway/formula-oval/false": 40.175,
+  "brinecliff-speedway/formula-oval/false": 26.438,
+  "fernhallow-park/formula/false": 58.992,
+  "nordlys-ring/formula/false": 104.767,
+  "port-vellamy/volt/false": 76.375,
+  "copperbeck-ridge/volt/false": 69.837,
+  "halden-docks/volt/true": 87.758,
+  "copperbeck-ridge/proto/false": 70.162,
+  "halden-docks/proto/true": 90.871,
+  "nordlys-ring/proto/false": 118.817,
+};

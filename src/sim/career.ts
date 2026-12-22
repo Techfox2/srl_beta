@@ -6,6 +6,7 @@ import { newAi, paceOf } from "./ai.ts";
 import { getLine, getTrack } from "./catalog.ts";
 import { clamp, hashString, rng } from "./math.ts";
 import { Race, type Entrant } from "./race.ts";
+import { REFLAPS } from "./reflaps.ts";
 import { DT } from "./vehicle.ts";
 
 export interface Round { track: string; car: string; laps: number; wet?: boolean }
@@ -42,8 +43,8 @@ export function leagueField(seed: number, stage: number, league: number, attempt
 
 const laps = new Map<string, number>();
 /** A clean lap by an average AI driver, measured by driving it. */
-export function referenceLap(track: string, car: string, wet = false): number {
-  const key = `${track}/${car}/${wet}`, known = laps.get(key); if (known) return known;
+export function referenceLap(track: string, car: string, wet = false, measure = false): number {
+  const key = `${track}/${car}/${wet}`, known = laps.get(key) ?? (measure ? 0 : REFLAPS[key]); if (known) return known;
   const t = getTrack(track), line = getLine(t, car, wet), r = new Race(t, { car, laps: 9, seed: 1, mode: "practice", damage: 0, wet, rolling: false, steward: false }, [{ id: "ref", name: "", num: 0, look: 0 }], line); r.ai[0] = newAi(1, 0.5, 0.5, 1); let n = 0; const max = (line.time * 3.2 + 30) / DT; while (r.st[0]!.lap < 3 && n++ < max) r.step();
   const s = r.st[0]!, best = Number.isFinite(s.best) ? s.best : line.time * 1.15; laps.set(key, best); return best;
 }
