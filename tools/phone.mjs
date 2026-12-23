@@ -34,6 +34,16 @@ const see = async (k) => { await shot(k); await audit(k); }, S = {
   async builder() {
     await saveWith({ driver: { name: "Robin" } }); await p.goto(url + bot); await wait(2500); await tap("Track builder"); await wait(800); await see("starts"); await p.getByText("Road course", { exact: true }).tap(); await wait(1800); await see("editor"); const q = await p.locator(".plan canvas").boundingBox(), x = q.x + q.width / 2, y = q.y + q.height / 2; await touch("touchStart", [[x - 30, y], [x + 30, y]]); for (let i = 1; i <= 10; i++) { await touch("touchMove", [[x - 30 - i * 8, y], [x + 30 + i * 8, y]]); await wait(20); } await touch("touchEnd", []); await wait(500); await see("zoomed");
   },
+  /** Every page of the circuit chooser, then the same circuits as a start for the builder: TAB="Speedways" TRACK=Concord. */
+  async circuits() {
+    await saveWith({ driver: { name: "Robin" } }); await p.goto(url + bot); await wait(2500); await tap("Single player"); await tap("Quick race"); await wait(1500); for (const g of ["League", "Race tracks", "Streets", "Speedways"]) { await tab(g); await wait(500); await see(g.toLowerCase().replace(" ", "-")); } await tap("Back"); await wait(500); await tap(/^Back/); await wait(500);
+    await tap("Track builder"); await wait(900); await see("starts"); await tab(process.env.TAB ?? "Race tracks"); await wait(500); await see("real"); await tap(process.env.TRACK ?? "Nordschleife"); await wait(2400); await see("copy");
+  },
+  /** Packing a save and loading one. */
+  async data() {
+    await saveWith({ driver: { name: "Robin" }, career: { begun: true, stage: 2 } }); await p.goto(url + bot); await wait(2500); await tap("Settings"); await wait(600); await tab("Data"); await wait(400); await see("data"); await tap("Pack a save"); await wait(700); await see("pack"); const code = await p.locator("textarea.share").inputValue(); await tap("Close"); await wait(500); await tap("Load a save"); await wait(500); await p.locator("textarea.share").fill(code); await see("load"); await tap("Load it"); await wait(700); await see("sure"); await tap("Not now"); await wait(500);
+    await tap("Erase everything"); await wait(500); await see("erase"); await tap("Keep it"); await wait(400); await tap("Skip the career"); await wait(500); await see("skip");
+  },
   /** The garage after the call, the sponsors, and Ranked. */
   async pro() {
     await saveWith({ driver: { name: "Robin" }, career: { begun: true, stage: 5, done: true, ended: true, seed: 5, seen: ["met", "pro"], pro: { signed: true, season: 1, series: 2, round: 1, points: Array.from({ length: 21 }, (_, i) => 25 - i), seed: 77, fame: 24, money: 7400, deals: [{ id: "halftime", trust: 4 }, { id: "dingley", trust: 2 }, null], wear: true, raced: 1, nights: [{ pos: 3, points: 17, best: 70 }] } } }); await p.goto(url + bot); await wait(2500); await see("menu"); await tap(/^Ranked/); await p.locator(".ranked").waitFor({ timeout: 40000 }); await wait(1500); await see("ranked"); await tap("Back"); await wait(1200); if (await p.locator(".dialog").count()) await tap("Back"); await wait(800);

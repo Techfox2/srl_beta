@@ -3,7 +3,7 @@ import { newPro, type Pro } from "../sim/pro.ts";
 import type { TrackSpec } from "../sim/track.ts";
 import { apple, phone, touchy } from "./device.ts";
 
-export type Camera = "chase" | "close" | "hood" | "cockpit";
+export const CAMERAS = ["chase", "close", "hood", "cockpit"] as const; export type Camera = (typeof CAMERAS)[number];
 export type Quality = "low" | "medium" | "high" | "ultra";
 /** One physical control: a gamepad axis or button. `from` is the resting value, `to` the full value. */
 export interface Source { dev: string; kind: "axis" | "button"; index: number; from: number; to: number }
@@ -74,10 +74,12 @@ export const save = read();
 /** Seconds since the last visit, measured before this one is noted. */
 export const awayFor = save.stats.lastSeen ? (Date.now() - save.stats.lastSeen) / 1000 : 0;
 save.stats.sessions++; save.stats.lastSeen = Date.now();
-let timer = 0;
+let timer = 0, over = false;
 export function persist(now = false): void {
-  const go = () => { timer = 0; save.stats.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private window: the game still runs, it just forgets */ } };
+  const go = () => { timer = 0; if (over) return; save.stats.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private window: the game still runs, it just forgets */ } };
   if (now) go(); else if (!timer) timer = window.setTimeout(go, 400);
 }
-export function wipe(): void { try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } }
+/** Both of these need the page to be loaded anew. Until then nothing is written, or the page would save the old state on its way out. */
+export function wipe(): void { over = true; try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } }
+export function replace(s: Partial<Save>): boolean { try { localStorage.setItem(KEY, JSON.stringify(s)); over = true; return true; } catch { return false; } }
 if (typeof window !== "undefined") window.addEventListener("pagehide", () => persist(true));

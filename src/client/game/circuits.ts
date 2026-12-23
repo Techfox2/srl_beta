@@ -49,8 +49,11 @@ export function circuits(now: string | null, go: (t: TrackSpec) => void, skip: r
     for (const t of list) { if (groupOf(t) !== g) continue; const b = el("button", { type: "button", "aria-pressed": String(t.id === picked) }, mapSvg(t), el("b", {}, t.name), el("small", {}, note(t))); b.addEventListener("click", () => { if (now !== null) { picked = t.id; for (const x of grid.children) x.setAttribute("aria-pressed", String(x === b)); } go(t); }); grid.append(b); }
     map.hidden = g === "league" || g === "mine";
   };
-  for (const [g, n] of shown) tabs.append(el("button", { type: "button", role: "tab", "data-v": g, onclick: () => paint(g) }, n)); if (!shown.some(([g]) => g === at)) at = shown[0]![0]; paint(at);
-  return { root: el("div", { class: "circuits" }, tabs, hint, grid, map), turn: (by) => { const i = shown.findIndex(([g]) => g === at); paint(shown[(i + by + shown.length) % shown.length]![0]); } };
+  const root = el("div", { class: "circuits" }, tabs, hint, grid, map);
+  /** Turns the page. On a small screen the maps lie below the edge, and whoever turns the page wants to see them. */
+  const open = (g: Group): void => { paint(g); const pane = root.closest(".scroll"), first = grid.firstElementChild; if (!pane || !first) return; const p = pane.getBoundingClientRect(); if (first.getBoundingClientRect().bottom > p.bottom) pane.scrollBy({ top: root.getBoundingClientRect().top - p.top, behavior: "smooth" }); };
+  for (const [g, n] of shown) tabs.append(el("button", { type: "button", role: "tab", "data-v": g, onclick: () => open(g) }, n)); if (!shown.some(([g]) => g === at)) at = shown[0]![0]; paint(at);
+  return { root, turn: (by) => { const i = shown.findIndex(([g]) => g === at); open(shown[(i + by + shown.length) % shown.length]![0]); } };
 }
 
 /** What the player asks for: the circuit's own light, another hour, or rain. */
