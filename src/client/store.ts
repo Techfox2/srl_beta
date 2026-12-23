@@ -1,6 +1,7 @@
 /** Everything kept on this device: settings, driver, career, tracks. The server keeps its own record for online play. */
 import { newPro, type Pro } from "../sim/pro.ts";
 import type { TrackSpec } from "../sim/track.ts";
+import type { Lap } from "./laps.ts";
 import { apple, phone, touchy } from "./device.ts";
 
 export const CAMERAS = ["chase", "close", "hood", "cockpit"] as const; export type Camera = (typeof CAMERAS)[number];
@@ -53,6 +54,9 @@ export interface Social {
   /** How far two people have come: the one who can't stand you, and the one who pretends not to know you. */ apex: number; bins: number; /** The race people are waiting to hear about. */ last: { n: number; how: "win" | "pod" | "ok" | "bad" | "out"; pos: number; track: string; gained: number } | null;
 }
 export const newSocial = (): Social => ({ fans: 63, posts: [], hearts: [], blocked: [], said: {}, news: 0, apex: 0, bins: 0, last: null });
+/** A piece in the paper, a letter in the inbox (with what it was sent with, and which answers you gave). */
+export interface Item { n: number; h: string; t: string; pic?: string }
+export interface Letter { id: string; n: number; a: string[]; read?: boolean; said?: number[] }
 export interface Career {
   begun: boolean; /** 0..5 */ stage: number; /** 1..8 */ league: number; round: number; attempt: number;
   /** Points per entrant index; 0 is the player. */ points: number[]; nights: NightResult[]; seed: number;
@@ -62,11 +66,12 @@ export interface Career {
   /** The phone: conversations, chats that have not been opened (id and its details), people with something new, and what was said that still matters. */ chat: Record<string, [me: 0 | 1, text: string][]>; inbox: string[][]; fresh: string[]; mem: string[];
   /** The seasons after the call. */ pro: Pro;
   /** The feed. */ social: Social; /** What is behind the icons on the phone: a name, or p: and a photo. */ wall: string; /** Your best at the five lights, in seconds; 0 for none. */ lights: number;
+  /** The laptop: what the paper writes, your letters, vouchers from the league, and what they became in your room (or somebody gave you). */ paper: Item[]; mail: Letter[]; purse: number; things: string[];
 }
-export const newCareer = (): Career => ({ begun: false, stage: 0, league: 1, round: 0, attempt: 1, points: [], nights: [], seed: Math.floor(Math.random() * 1e9), grid: 0, qualiTime: 0, last: false, cups: [], again: 0, done: false, ended: false, totalNights: 0, seen: [], hold: 0, chat: {}, inbox: [], fresh: [], mem: [], pro: newPro(Math.floor(Math.random() * 1e9)), social: newSocial(), wall: "stripes", lights: 0 });
+export const newCareer = (): Career => ({ begun: false, stage: 0, league: 1, round: 0, attempt: 1, points: [], nights: [], seed: Math.floor(Math.random() * 1e9), grid: 0, qualiTime: 0, last: false, cups: [], again: 0, done: false, ended: false, totalNights: 0, seen: [], hold: 0, chat: {}, inbox: [], fresh: [], mem: [], pro: newPro(Math.floor(Math.random() * 1e9)), social: newSocial(), wall: "stripes", lights: 0, paper: [], mail: [], purse: 30, things: [] });
 
-export interface Stats { firstSeen: number; lastSeen: number; sessions: number; seconds: number; metres: number; races: number; wins: number; crashes: number; topSpeed: number; warnings: number; rescues: number; bests: Record<string, number>; /** Best lap in the kart, 0 for none. */ kart: number }
-const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {}, kart: 0 });
+export interface Stats { firstSeen: number; lastSeen: number; sessions: number; seconds: number; metres: number; races: number; wins: number; crashes: number; topSpeed: number; warnings: number; rescues: number; bests: Record<string, number>; /** Best lap in the kart, 0 for none. */ kart: number; /** Your best laps, place by place. */ laps: Record<string, Lap> }
+const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {}, kart: 0, laps: {} });
 /** What the server last said about your rank, for the menu. Never sent back. */
 export interface KnownRank { tier: number; rating: number; races: number; placed: boolean }
 export interface Save { v: 1; ranks: Record<string, KnownRank>; settings: Settings; driver: Driver; career: Career; stats: Stats; tracks: TrackSpec[]; token: string; account: string; server: string }

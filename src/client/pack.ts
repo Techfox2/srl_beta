@@ -5,6 +5,7 @@
 import { LEAGUES, STAGES } from "../sim/career.ts";
 import { SERIES, SPONSORS, TRUST_MAX } from "../sim/pro.ts";
 import { cleanTrack } from "../sim/share.ts";
+import { SPOTS } from "./laps.ts";
 import { CAMERAS, defaults, type Save } from "./store.ts";
 
 type Rule = (x: unknown) => unknown;
@@ -28,7 +29,10 @@ const PRO = some({
   signed: bool, season: int(0, 9999), series: int(0, SERIES.length - 1), round: int(0, 99), points: list(sum, 30), seed: count, grid: int(0, 21), qualiTime: sum, deals: row(...[0, 1, 2].map(() => maybe(whole({ id: sponsor, trust: int(0, TRUST_MAX) })))),
   left: list(sponsor), money: num(-1e9, 1e12), fame: sum, bought: list(str(60)), nights: list(night, 99), titles: list(whole({ season: int(0, 9999), series: int(0, SERIES.length - 1), pos: int(1, 99) })), wear: bool, raced: count,
 });
-const comment: Rule = (x) => { const a = whole({ w: str(40), t: str(300), k: int(0, 3) })(x), b = some({ r: str(200), b: str(300), h: bool })(x); return isObj(a) && isObj(b) ? { ...a, ...b } : undefined; }, how = one("win", "pod", "ok", "bad", "out");
+/** Some parts have to be there, others may. */
+const part = (must: Record<string, Rule>, may: Record<string, Rule>): Rule => (x) => { const a = whole(must)(x), b = some(may)(x); return isObj(a) && isObj(b) ? { ...a, ...b } : undefined; };
+const lap: Rule = (x) => { const l = whole({ t: sum, v: list(int(0, 999), SPOTS), p: str(SPOTS) })(x) as { v: number[]; p: string } | undefined; return l && l.v.length === SPOTS && /^[0-9a-j]+$/.test(l.p) && l.p.length === SPOTS ? l : undefined; };
+const comment = part({ w: str(40), t: str(300), k: int(0, 3) }, { r: str(200), b: str(300), h: bool }), how = one("win", "pod", "ok", "bad", "out");
 const SOCIAL = some({
   fans: count, posts: list(whole({ n: count, pic: str(60), t: str(200), tone: int(0, 4), how, likes: count, com: list(comment, 20) }), 40), hearts: list(str(40), 200), blocked: list(str(40), 60), said: map(int(0, 9), 200), news: count, apex: int(0, 9), bins: int(0, 9),
   last: maybe(whole({ n: count, how, pos: int(1, 99), track: str(80), gained: int(-40, 40) })),
@@ -36,8 +40,9 @@ const SOCIAL = some({
 const CAREER = some({
   begun: bool, stage: int(0, STAGES.length - 1), league: int(1, LEAGUES), round: int(0, 99), attempt: int(1, 1e6), points: list(sum, 30), nights: list(night, 99), seed: count, grid: int(0, 21), qualiTime: sum, last: bool, cups: list(int(0, STAGES.length - 1), 60), again: count, done: bool, ended: bool, totalNights: count, seen: list(str(80)), hold: sum,
   chat: map(list(row(one(0, 1), str(1000)), 600), 60), inbox: list(list(str(80), 9), 99), fresh: list(str(40), 60), mem: list(str(80)), pro: PRO, social: SOCIAL, wall: str(80), lights: num(0, 99),
+  paper: list(part({ n: count, h: str(200), t: str(1200) }, { pic: str(60) }), 40), mail: list(part({ id: str(24), n: count, a: list(str(80), 6) }, { read: bool, said: list(int(0, 9), 9) }), 60), purse: int(0, 1e6), things: list(str(24), 60),
 });
-const STATS = some({ ...Object.fromEntries(["firstSeen", "lastSeen", "sessions", "seconds", "metres", "races", "wins", "crashes", "topSpeed", "warnings", "rescues", "kart"].map((k) => [k, sum])), bests: map(sum, 5000) });
+const STATS = some({ ...Object.fromEntries(["firstSeen", "lastSeen", "sessions", "seconds", "metres", "races", "wins", "crashes", "topSpeed", "warnings", "rescues", "kart"].map((k) => [k, sum])), bests: map(sum, 5000), laps: map(lap, 60) });
 const TRACK: Rule = (x) => { try { const t = cleanTrack(x), id = isObj(x) && typeof x.id === "string" && /^mine-[\w-]{1,60}$/.test(x.id) ? x.id : `mine-${t.id}`; return { ...t, id }; } catch { return undefined; } };
 const PARCEL = some({ at: count, touch: bool, settings: SETTINGS, driver: DRIVER, career: CAREER, stats: STATS, tracks: list(TRACK, 300) });
 

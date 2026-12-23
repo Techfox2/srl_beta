@@ -1,11 +1,11 @@
 /** The career: the night it starts, the bedroom, qualifying, the league nights, and how it ends. */
 import { KEY } from "../gfx/showroom.ts";
-import { cutTime, GRID, gridOrder, addNight, chanceField, LEAGUES, leagueField, nightOf, otherLeagues, pointsFor, qualiTimes, referenceLap, settled, STAGES, standings, THROUGH, verdict } from "../../sim/career.ts";
+import { cutTime, gridOrder, addNight, LEAGUES, pointsFor, qualiTimes, referenceLap, STAGES, standings, THROUGH, verdict } from "../../sim/career.ts";
 import { trackSpec } from "../../sim/catalog.ts";
 import { audio, type Line } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
 import type { Room } from "../gfx/room.ts";
-import { keep } from "../photos.ts";
+import { keep, photos } from "../photos.ts";
 import { awayFor, newCareer, persist, save } from "../store.ts";
 import { clear, el, ordinal, time } from "../ui/dom.ts";
 import { ask, button, layer, onNavOnce, typeOut, type Layer } from "../ui/kit.ts";
@@ -13,23 +13,20 @@ import { bedroom, clearLens, cover, dissolve, leaveRooms, nameOf, narrate, secon
 import { driver } from "./driver.ts";
 import { draw, scroll, ticket } from "./feed.ts";
 import { afterRace, beforeRace, drop, stewardOn, unread, type Door } from "./life.ts";
-import { gotIn, phone, waiting } from "./phone.ts";
+import { gotIn } from "./phone.ts";
+import { deliver, wages } from "./post.ts";
 import { told } from "./fame.ts";
-import { boardAfter, company, howItWorks, outlook, rise, season, words, zoneTable } from "./league.ts";
+import { lookAt } from "./around.ts";
+import { type Act, laptop, lastTab } from "./desk.ts";
+import { boardAfter, company, outlook, rise } from "./league.ts";
+import { watchLive } from "./live.ts";
+import { print } from "./paper.ts";
 import { bestDevice, highlights, results, run } from "./play.ts";
 import { pro } from "./pro.ts";
 import { school } from "./school.ts";
 import { PRESETS, settings, usePreset } from "./settings.ts";
+import { C, field, once, round, safe } from "./tonight.ts";
 
-const C = () => save.career;
-/** True the first time only. */
-const once = (k: string): boolean => { if (C().seen.includes(k)) return false; C().seen.push(k); persist(); return true; };
-const league = () => { const c = C(); return leagueField(c.seed, c.stage, c.league, c.attempt, save.driver, save.settings.difficulty); };
-/** Who races tonight: the league, or everybody who still wants one of the last seats. */
-const field = () => { const c = C(); return c.last ? chanceField(c.seed, c.stage, c.league, c.attempt, save.driver, save.settings.difficulty, c.points) : league(); };
-const round = () => nightOf(C().stage, C().round, C().last, C().attempt);
-/** Nobody can catch the player any more, and there are nights left. */
-const safe = (): boolean => { const c = C(); return !c.last && settled(c.points, STAGES[c.stage]!.rounds.length - c.round); };
 
 // --- The first night --------------------------------------------------------------------------------
 export async function firstNight(skippable = false): Promise<void> {
@@ -43,32 +40,12 @@ function greeting(): Line | { who: string; text: string } | null {
   const c = C(), h = new Date().getHours(), s = c.stage; if (once(`met`)) return null; if (safe() && once(`safe${s}/${c.attempt}`)) return "e_settled"; const out = stewardOn(); if (out) return out; if (awayFor > 3 * 86400 && once(`away${save.stats.sessions}`)) return "w_away"; if (h < 5 && once(`late${new Date().toDateString()}`)) return "w_late"; if (s >= 1 && s <= 5 && once(`w_s${s}`)) return (["w_s2", "w_s2", "w_s3", "w_s4", "w_s5", "w_s6"] as const)[s]!; if (c.attempt > 1 && once(`again${s}/${c.attempt}`)) return "w_again";
   const T = save.stats, own = [T.rescues > 12 && `You have asked me to put you back on the road ${T.rescues} times. I never mind.`, T.topSpeed > 85 && `${Math.round(T.topSpeed * 3.6)} kilometres an hour. Your hands were steady. I checked.`, T.seconds > 7200 && `${Math.floor(T.seconds / 3600)} hours in my cars. What did you do with them before?`, T.warnings > 5 && `${T.warnings} warnings. You are not careless, ${nameOf()}. You are impatient. It is different.`, h >= 5 && h < 9 && "You are up early. The others are still asleep.", bestDevice().startsWith("pad") && "You hold the controller very tightly. Did you know that?"].filter((x): x is string => typeof x === "string"); const line = own.find((x) => once(`own:${x.replace(/\d+/g, "#")}`)); return line ? { who: "stw", text: line } : null;
 }
-type Act = "quali" | "race" | "practice" | "leave" | "settings" | "driver" | "clips" | "up";
-/** The app on the laptop. Laid over the 3D screen, so it sits on the glass. */
-export async function laptop(room: Room): Promise<Act> {
-  room.draw((x) => { x.fillStyle = "#0b0c12"; x.fillRect(0, 0, 1280, 800); ["#fcf551", "#75e8f1", "#d35faa"].forEach((q, i) => { x.strokeStyle = q; x.lineWidth = 26; x.beginPath(); x.moveTo(-20, 160 + i * 40); x.bezierCurveTo(500, 170 + i * 40, 600, 470 + i * 40, 1320, 480 + i * 40); x.stroke(); }); x.fillStyle = "#f3f0ea"; x.font = 'italic 900 260px "Archivo Variable"'; x.fillText("SRL", 380, 460); });
-  await room.dive(); let track!: () => void;
-  const act = await ask<Act>((done) => {
-    const c = C(), S = STAGES[c.stage]!, r = round(), F = league(), T = trackSpec(r.track), glass = el("div", { class: "glass" }), table = standings(c.points.length ? c.points : F.map(() => 0)), started = c.points.length > 0, mine = table.find((x) => x.i === 0)!; let tab: "tonight" | "league" | "how" | "ladder" = once("how") ? "how" : "tonight", tour = tab === "how"; const how = howItWorks(c.stage, c.league), talk = button("Phone", () => void phone().then(badge), { class: "g-small talk" }), badge = () => { const n = waiting(); talk.classList.toggle("new", n > 0); talk.firstElementChild!.textContent = n ? `Phone (${n})` : "Phone"; }; badge(); const main = el("div", { class: "g-main" });
-    const paint = () => {
-      if (tab !== "how") how.stop(); clear(main); main.classList.toggle("bare", tab === "how"); for (const b of nav.querySelectorAll("button[data-t]")) b.setAttribute("aria-selected", String((b as HTMLElement).dataset.t === tab));
-      if (tab === "tonight") main.append(el("div", { class: "g-hero" }, el("p", { class: "g-where" }, c.last ? `League ${c.league} of ${LEAGUES}, after the season` : `League ${c.league} of ${LEAGUES}, night ${c.round + 1} of ${S.rounds.length}`), el("h1", {}, c.last ? "Last chance" : S.name), el("p", { class: "g-line" }, outlook(c)), season(c), el("dl", {}, el("div", {}, el("dt", {}, "Circuit"), el("dd", {}, T.name)), el("div", {}, el("dt", {}, "Race"), el("dd", {}, `${r.laps} laps${r.wet ? ", wet" : ""}${r.stops ? ", one pit stop" : ""}`)), el("div", {}, el("dt", {}, c.grid ? "You start" : "On the grid"), el("dd", {}, c.grid ? ordinal(c.grid) : `${GRID} of 300`)), started ? el("div", {}, el("dt", {}, "In the league"), el("dd", {}, `${ordinal(mine.pos)}, ${mine.points} pts`)) : null)), el("nav", { class: "g-go" }, c.grid ? button("Race", () => done("race"), { class: "btn main", first: true }) : button("Qualify", () => done("quali"), { class: "btn main", first: true, note: "5 minutes, one time to beat" }), button("Practise here", () => done("practice"), { class: "btn" }), c.grid ? button("Qualify again", () => done("quali"), { class: "btn" }) : null, safe() ? button("Go up now", () => done("up"), { class: "btn", note: "Skip the nights that are left" }) : null));
-      if (tab === "league") { main.append(el("div", { class: "g-cols" }, el("div", { class: "scroll", tabindex: "0" }, zoneTable(table, F, `League ${c.league}`)), el("div", { class: "g-side" }, el("h3", {}, started ? `You are ${ordinal(mine.pos)}` : `${words(S.rounds.length)} nights`), el("p", { class: "dim" }, outlook(c)), season(c), button("How the league works", () => { tab = "how"; tour = true; paint(); }, { class: "btn" }), ...(started ? [el("h3", {}, "In the other leagues"), ...otherLeagues(c.seed, c.stage, c.league, c.attempt).map((o) => el("p", { class: "g-other" }, el("b", {}, `League ${o.league}`), " ", o.names.join(", ")))] : [])))); requestAnimationFrame(() => main.querySelector(".me")?.scrollIntoView({ block: "center" })); }
-      if (tab === "how") { const out = button(tour ? "Got it" : "Tonight's race", () => { tab = "tonight"; paint(); main.querySelector<HTMLElement>("[data-first]")?.focus(); }, { class: "btn main", first: true }); main.append(how.root, el("nav", { class: "g-go" }, out, button("Again, from the start", () => void how.tell(), { class: "btn" }))); if (tour) { tour = false; void how.tell(); } else how.step(1); requestAnimationFrame(() => out.focus({ preventScroll: true })); }
-      if (tab === "ladder") main.append(el("ol", { class: "ladder" }, ...STAGES.map((q, i) => el("li", { class: i < c.stage || c.done ? "done" : i === c.stage ? "now" : "" }, el("span", { class: "dots", "aria-hidden": "true" }, ...Array.from({ length: LEAGUES }, (_, k) => el("i", { class: i === c.stage && k + 1 === c.league ? "on" : "" }))), el("b", {}, i > c.stage + 1 ? "Not shown to you yet" : q.name), el("small", {}, i > c.stage + 1 ? "" : i < c.stage ? "Through" : `${LEAGUES} leagues, ${THROUGH} drivers from each go up`)))));
-    };
-    const tabBtn = (t: typeof tab, n: string) => el("button", { type: "button", role: "tab", "data-t": t, onclick: () => { tab = t; paint(); } }, n), nav = el("nav", { class: "g-nav" }, el("span", { class: "mini-logo" }, "SRL"), tabBtn("tonight", "Tonight"), tabBtn("league", "League"), tabBtn("how", "How it works"), tabBtn("ladder", "The ladder"), el("span", { class: "grow" }), talk, button("Driver", () => done("driver"), { class: "g-small" }), button("Settings", () => done("settings"), { class: "g-small" }), button("Close laptop", () => done("leave"), { class: "g-small back" })); glass.append(nav, main); paint(); const l = layer("glass-layer", glass); l.back = () => done("leave"); l.nav = (n) => { const o = ["tonight", "league", "how", "ladder"] as const; if (n !== "prev" && n !== "next") return false; tab = o[(o.indexOf(tab) + (n === "next" ? 1 : 3)) % 4]!; paint(); return true; };
-    track = () => { const q = room.rect(); Object.assign(glass.style, { left: `${q.x - 1.5}px`, top: `${q.y - 1.5}px`, width: `${q.w + 3}px`, height: `${q.h + 3}px` }); }; engine.each.add(track); return l;
-  });
-  engine.each.delete(track); audio.hush(); return act;
-}
-
 /** The career, from wherever it stands. Returns when the player leaves the room. */
 export async function career(): Promise<void> {
   const c = C(); if (!c.begun) { if (!c.seen.includes("school") && !save.stats.races) { leaveRooms(); await school(); } if (!(await driver(true))) return; await helpLevel(); await firstNight(save.stats.races > 0); await quali(true); }
-  for (;;) {
+  let stay: ReturnType<typeof lastTab> | undefined; for (;;) {
     if (c.done && !c.ended) { await ending(); return; } audio.score("room"); const fresh = engine.post.state.flash > 0.3 || engine.post.state.fade > 0.3 || engine.post.state.splash > 0.3; const room = await cover("", () => { const r = bedroom(); r.shelf(); void r.go("sit", 0); return r; }); if (fresh) void clearLens(1.6); if (c.grid && !c.totalNights && !c.seen.includes("in")) await gotIn(room, nameOf(), c.grid); void room.go("desk", 3.2); buzz(); const g = greeting(); if (g) await narrate(g); else await seconds(1.1);
-    let act = await laptop(room); while (act === "settings") { await settings(); act = await laptop(room); } if (act === "leave") { void room.go("sit", 1); return; } if (act === "driver") { await driver(); continue; } if (act === "up") { await verdictOf(standings(c.points), "through"); continue; } await room.go("desk", 0.8); const door = act === "race" ? await beforeRace(room) : null; await dissolve(); if (act === "practice") await practice(); else if (act === "quali") await quali(false); else await night(door!);
+    let act: Act = await laptop(room, stay); stay = undefined; while (act === "settings" || act.startsWith("look:")) { if (act === "settings") await settings(); else await lookAt(room, act.slice(5)); act = await laptop(room, lastTab()); } if (act === "leave") { void room.go("sit", 1); return; } if (act === "driver") { await driver(); continue; } if (act === "up") { await verdictOf(standings(c.points), "through"); continue; } if (act === "watch") { await room.go("desk", 0.6); await dissolve(); await watchLive(); stay = "live"; continue; } await room.go("desk", 0.8); const door = act === "race" ? await beforeRace(room) : null; await dissolve(); if (act === "practice") await practice(); else if (act === "quali") await quali(false); else await night(door!);
   }
 }
 /** Somebody has written while you were away. */
@@ -102,10 +79,10 @@ async function night(door: Door): Promise<void> {
   }
   // Turn grid indices back into league indices before the points are counted.
   const fin = R.race.order.map((g) => order[g]!), out = new Set(R.race.st.flatMap((s, g) => (s.out ? [order[g]!] : []))), pos = fin.indexOf(0) + 1, best = Number.isFinite(R.best) ? R.best : 0, before = c.points.length ? standings(c.points) : []; c.totalNights++; c.grid = 0; c.qualiTime = 0;
-  const cas = F.findIndex((f) => f.name.startsWith("Casimir")), what = { pos, out: out.has(0), best: R.best, bang, track: T(r.track) }; keep(R.session.photograph(R.session.moments(me, grid.map((g) => g.name))), c.totalNights); if (!what.out && pos <= 3 && !c.mem.includes("podium")) c.mem.push("podium"); told(what, me + 1 - pos, cas > 0 ? fin.indexOf(cas) + 1 : 99);
+  const cas = F.findIndex((f) => f.name.startsWith("Casimir")), what = { pos, out: out.has(0), best: R.best, bang, track: T(r.track) }; keep(R.session.photograph(R.session.moments(me, grid.map((g) => g.name))), c.totalNights); const how = what.out ? "out" : pos === 1 ? "win" : pos <= 3 ? "pod" : pos <= 12 ? "ok" : "bad", paper = (place: number, leader: string): void => { print({ n: c.totalNights, track: what.track, how, pos, of: F.length, winner: F[fin[0]!]!.name, second: F[fin[1]!]!.name, out: out.size, bang, pic: photos().find((p) => p.n === c.totalNights)?.id ?? "", place, leader }); c.purse += wages(c.last || out.has(0) ? 0 : pointsFor(pos), out.has(0)); deliver(how); }; if (!what.out && pos <= 3 && !c.mem.includes("podium")) c.mem.push("podium"); told(what, me + 1 - pos, cas > 0 ? fin.indexOf(cas) + 1 : 99);
   const next = STAGES[c.stage + 1]?.name, tellThem = (v: string): void => afterRace({ ...what, ...(v === "through" && next ? { up: next } : {}), chance: v === "chance", held: v === "held" });
-  if (c.last) { const v = verdict(c.stage, c.round, out.has(0) ? 99 : pos, true); tellThem(v); persist(true); await home(R.session); await verdictOf(fin.map((i, k) => ({ i, points: 0, pos: k + 1 })), v === "held" ? "held" : "through"); return; }
-  c.points = addNight(c.points, fin, out); c.nights.push({ pos, points: out.has(0) ? 0 : pointsFor(pos), best }); const table = standings(c.points, fin), lp = table.find((x) => x.i === 0)!.pos, v = verdict(c.stage, c.round, lp), left = S.rounds.length - c.round - 1; tellThem(v); if (v === "next") c.round++; persist(true);
+  if (c.last) { const v = verdict(c.stage, c.round, out.has(0) ? 99 : pos, true); tellThem(v); paper(0, ""); persist(true); await home(R.session); await verdictOf(fin.map((i, k) => ({ i, points: 0, pos: k + 1 })), v === "held" ? "held" : "through"); return; }
+  c.points = addNight(c.points, fin, out); c.nights.push({ pos, points: out.has(0) ? 0 : pointsFor(pos), best }); const table = standings(c.points, fin), lp = table.find((x) => x.i === 0)!.pos, v = verdict(c.stage, c.round, lp), left = S.rounds.length - c.round - 1; tellThem(v); paper(lp, F[table[0]!.i]!.name); if (v === "next") c.round++; persist(true);
   await boardAfter(F, before, table, { title: `League ${c.league}`, note: `After night ${S.rounds.length - left} of ${S.rounds.length}`, next: v === "next" ? "Back to your room" : "Go on", say: v === "next" ? (safe() ? "Nobody can catch you any more." : outlook(c)) : `You are ${ordinal(lp)} in the league.` }); await home(R.session);
   if (v === "next") return;
   if (lp === 1) c.cups.push(c.stage); await verdictOf(table, v);

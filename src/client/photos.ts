@@ -8,5 +8,5 @@ function read(): Photo[] { if (all) return all; try { const v: unknown = JSON.pa
 function write(): void { while (all) { try { localStorage.setItem(KEY, JSON.stringify(all)); return; } catch { if (!all.length) return; all.shift(); } } }
 export const photos = (): Photo[] => read().filter((p) => p.c === save.career.seed).reverse();
 export const photo = (id: string): Photo | undefined => read().find((p) => p.id === id);
-export function keep(list: { title: string; src: string }[], n: number): void { const c = save.career.seed; list.forEach((p, i) => read().push({ id: `${c}-${n}-${i}`, c, n, ...p })); const mine = read().filter((p) => p.c === c); for (const old of mine.slice(0, Math.max(0, mine.length - MOST))) all = read().filter((p) => p !== old); write(); }
+export function keep(list: { title: string; src: string }[], n: number): void { const c = save.career.seed; list.forEach((p, i) => read().push({ id: `${c}-${n}-${i}`, c, n, ...p })); const mine = read().filter((p) => p.c === c); /* The one in the frame stays. */ const framed = save.career.mem.find((x) => x.startsWith("frame:"))?.slice(6); for (const old of mine.filter((p) => p.id !== framed).slice(0, Math.max(0, mine.length - MOST))) all = read().filter((p) => p !== old); write(); }
 export function discard(id: string): void { all = read().filter((p) => p.id !== id); write(); }

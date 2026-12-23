@@ -200,6 +200,15 @@ Rules that keep both healthy:
 
 `src/client/game/phone.ts` is the shell: home screen, status bar, one screen at a time with a way back (`Ui`). `life.ts` has the conversations and decides who writes after a race, `social.ts` draws the feed, `apps.ts` the smaller things. The words are in `wall.ts` and `life.ts`, the rules of the feed (followers, who answers, the bet with Casimir) in `fame.ts`, which needs no browser: `tests/social.test.ts` posts forty times and checks that nobody repeats themselves. `/?dev=league&show=phone&app=feed&nights=12` opens it as it is after twelve races; `&tap=Post something` presses buttons.
 
+## The laptop in the bedroom
+
+`src/client/game/desk.ts` lays the interface over the laptop's screen in the 3D room and has one function for each page. The rules and words live apart from it and need no browser: `post.ts` (letters, who writes when, vouchers), `paper.ts` (the paper), `attic.ts` (things and prices). `tests/desk.test.ts` plays 33 nights and checks that every letter arrives.
+
+- **Laps.** While you drive alone, `LapLog` in `laps.ts` notes speed and pedals at 120 places round the circuit. Your best lap for each circuit and car is kept in `stats.laps`, 48 at most, about 600 bytes each. `Example` lets the AI at full skill drive three laps with the same physics, a few milliseconds per picture, and `compare()` finds the bends and what you lose in each.
+- **Things** are built in `src/client/gfx/things.ts`, each with its place in the room and a place to look at it from. The product photos come from `node tools/thumbs.mjs <python>`.
+- **Pictures behind "Tonight"** are taken by the game: `node tools/postcards.mjs <python>` drives all 33 combinations of circuit and car to the same spot and photographs them. Run it again when a circuit changes its looks. Both tools need the development server and a Python with Pillow.
+- **To look at a page:** `/?dev=league&show=data` (or `news mail live attic tonight`), with `&nights=12&stage=2`, and `&tap=Emil|trolley` to press buttons. `show=room` is the room with everything in it, `show=thing&id=fish` one of the things.
+
 ## Phones and tablets
 
 - `src/client/ui/touch.ts` lays the controls over the race display and writes to `finger` in `input.ts`. From there on, touch is a device like any other, so physics and server see no difference. `ui/thumb.ts` and `tilt.ts` hold the arithmetic, tested in `tests/touch.test.ts`.
@@ -213,6 +222,6 @@ Rules that keep both healthy:
 
 Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`. After changes to physics or cars also `npm run figures`: the table in `src/sim/figures.ts` is what the data sheet in the game shows, and it is driven, not claimed.
 
-`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver school first race league retire pause pit builder copy split ending wet online smoke pad life pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race school first night builder circuits data online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
+`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver school first race league retire pause pit builder copy split ending wet online smoke pad life desk pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race school first night builder circuits data online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 
 `cssMinify` is off on purpose: the minifier writes `font-stretch` percentages into `font`, and browsers then drop the whole rule.
