@@ -63,7 +63,7 @@ def human(female=0.5, african=1 / 3, asian=1 / 3, caucasian=1 / 3, muscle=0.6, w
 def proxy(f, P):
     """Clothes, hair, eyes: every vertex hangs on three points of the body."""
     m, a = read(f"proxies/{f}.pack"); R = a["refs"].reshape(-1, 3); W = a["weights"].reshape(-1, 3); O = a["offsets"].reshape(-1, 3); s = m.get("scale") or []
-    k = np.array([abs(P[i][q] - P[j][q]) / d for q, (i, j, d) in enumerate(s)]) if len(s) == 3 else np.ones(3); return (P[R] * W[..., None]).sum(1) + O * k
+    k = np.array([abs(P[e[0]][q] - P[e[1]][q]) / e[2] if e else 1. for q, e in enumerate(s)]) if len(s) == 3 else np.ones(3); return (P[R] * W[..., None]).sum(1) + O * k
 
 
 def polys(a):

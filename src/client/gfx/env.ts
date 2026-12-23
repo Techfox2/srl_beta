@@ -10,9 +10,9 @@ export interface Mood {
 }
 export const MOODS: Record<TimeOfDay, Mood> = {
   night: { zenith: "#04060f", horizon: "#141c38", glow: "#6b3a78", glowAt: 0.6, glowSize: 0.35, ground: "#0a0b10", key: "#dfe8ff", keyI: 5.2, keyEl: 0.95, keyAz: 0.8, ambient: 0.9, fog: "#0c1124", fogD: 0.00125, stars: 1, clouds: 0.25, cloud: "#1a2038", exposure: 1.15, lights: 1, wet: false },
-  dusk: { zenith: "#23407e", horizon: "#e2a27a", glow: "#ffcf96", glowAt: 2.4, glowSize: 0.5, ground: "#1a1518", key: "#ffc592", keyI: 5.2, keyEl: 0.24, keyAz: 2.4, ambient: 1.5, fog: "#93808c", fogD: 0.0007, stars: 0.2, clouds: 0.62, cloud: "#d9a9a4", exposure: 1.1, lights: 0.55, wet: false },
-  dawn: { zenith: "#3d6a94", horizon: "#f2c9a8", glow: "#fff0cf", glowAt: 1.2, glowSize: 0.55, ground: "#23262a", key: "#ffe0b4", keyI: 5.5, keyEl: 0.36, keyAz: 1.2, ambient: 0.95, fog: "#b9b9bd", fogD: 0.0012, stars: 0, clouds: 0.55, cloud: "#ffe9dc", exposure: 1.15, lights: 0.1, wet: false },
-  day: { zenith: "#2a66ac", horizon: "#b9d6e6", glow: "#ffffff", glowAt: 0.4, glowSize: 0.3, ground: "#33363a", key: "#fff4e0", keyI: 6.2, keyEl: 0.85, keyAz: 0.4, ambient: 1.05, fog: "#b6cad6", fogD: 0.0005, stars: 0, clouds: 0.6, cloud: "#ffffff", exposure: 0.78, lights: 0, wet: false },
+  dusk: { zenith: "#24489a", horizon: "#f0a070", glow: "#ffc684", glowAt: 2.4, glowSize: 0.5, ground: "#1a1518", key: "#ffbe84", keyI: 6.4, keyEl: 0.24, keyAz: 2.4, ambient: 1.5, fog: "#9a8492", fogD: 0.0006, stars: 0.2, clouds: 0.6, cloud: "#ffb8a0", exposure: 1.24, lights: 0.55, wet: false },
+  dawn: { zenith: "#3a72b0", horizon: "#f6cda4", glow: "#ffeabf", glowAt: 1.2, glowSize: 0.55, ground: "#23262a", key: "#ffdca8", keyI: 6.6, keyEl: 0.36, keyAz: 1.2, ambient: 1.0, fog: "#bcc2cc", fogD: 0.001, stars: 0, clouds: 0.5, cloud: "#fff0e4", exposure: 1.32, lights: 0.1, wet: false },
+  day: { zenith: "#2468b8", horizon: "#b4d6ec", glow: "#ffffff", glowAt: 0.4, glowSize: 0.3, ground: "#33363a", key: "#fff4e0", keyI: 7.0, keyEl: 0.85, keyAz: 0.4, ambient: 1.0, fog: "#b4cbdc", fogD: 0.0005, stars: 0, clouds: 0.55, cloud: "#ffffff", exposure: 1.12, lights: 0, wet: false },
   rain: { zenith: "#0c1118", horizon: "#2b3644", glow: "#5c7a8c", glowAt: 0.8, glowSize: 0.6, ground: "#0e1013", key: "#cfe0ee", keyI: 3.6, keyEl: 1.0, keyAz: 0.8, ambient: 1.1, fog: "#1f2833", fogD: 0.0026, stars: 0, clouds: 1, cloud: "#26303c", exposure: 1.2, lights: 1, wet: true },
 };
 export const skyMaterial = (m: Mood, forEnv = false): THREE.ShaderMaterial => new THREE.ShaderMaterial({
@@ -23,16 +23,22 @@ export const skyMaterial = (m: Mood, forEnv = false): THREE.ShaderMaterial => ne
   float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
   float fbm(vec2 p){ float a=.5,r=0.; for(int i=0;i<5;i++){ r+=a*n2(p); p=p*2.03+17.; a*=.5; } return r; }
-  void main(){ vec3 d=normalize(vD); float e=d.y, az=atan(d.x,-d.z);
-    vec3 c=mix(uH,uZ,pow(clamp(e,0.,1.),.42));
+  void main(){ vec3 d=normalize(vD); float e=d.y, az=atan(d.x,-d.z); vec3 k=vec3(sin(uK.y)*cos(uK.x),sin(uK.x),-cos(uK.y)*cos(uK.x)); float sd=max(dot(d,k),0.), open_=1.-smoothstep(.8,1.,uS.w);
     float da=abs(mod(az-uS.x+3.14159,6.28318)-3.14159);
+    // The colour of a sunset lies on the sun's side; opposite, the horizon is pale and cool.
+    float hl=dot(uH,vec3(.3,.6,.1)); vec3 hz=mix(mix(uH,hl*vec3(.86,.98,1.22),.62*step(uS.z,.5)),uH,exp(-da*da*.55)); vec3 c=mix(hz,uZ,pow(clamp(e,0.,1.),.42));
     c+=uG*exp(-da*da/(uS.y*2.2))*exp(-abs(e)*7.)*.85;
+    // Light round the sun, or a small moon at night.
+    float night=smoothstep(.5,1.,uS.z); c+=uG*(pow(sd,7.)*.16+pow(sd,60.)*.32)*open_*(1.-.9*night);
     if(e>0.){
-      vec2 q=d.xz/(e+.13); float f=fbm(q*.85+uT*.004); float cl=smoothstep(1.-uS.w*.72,1.12,f+.18)*smoothstep(.0,.16,e);
-      vec3 lit=mix(uC*.35,uC,smoothstep(.35,.75,fbm(q*1.7+3.))); lit+=uG*exp(-da*da/1.2)*exp(-e*3.)*.6; c=mix(c,lit,cl*.85);
-      if(uS.z>0.){ vec2 g=vec2(az*42.,asin(e)*60.); vec2 id=floor(g); float s=h2(id); vec2 o=fract(g)-.5-(vec2(h2(id+7.),h2(id+13.))-.5)*.7; c+=vec3(.8,.87,1.)*step(.93,s)*smoothstep(.08,0.,length(o))*uS.z*(1.-cl)*(.3+2.*h2(id+3.))*smoothstep(.02,.3,e); }
+      if(uS.z>0.){ vec2 g=vec2(az*42.,asin(e)*60.); vec2 id=floor(g); float s=h2(id); vec2 o=fract(g)-.5-(vec2(h2(id+7.),h2(id+13.))-.5)*.7; c+=vec3(.8,.87,1.)*step(.93,s)*smoothstep(.08,0.,length(o))*uS.z*(.3+2.*h2(id+3.))*smoothstep(.02,.3,e); }
+      if(uK.z<.5) c+=mix(uG,vec3(.9,.95,1.),night)*open_*(smoothstep(mix(.99978,.99990,night),mix(.99990,.99996,night),sd)*mix(26.,2.6,night)+pow(sd,1400.)*mix(3.,.35,night));
+      // Thin veils high up, then heaped clouds: bright towards the sun, blue-grey on the far side.
+      vec2 q=d.xz/(e+.13), ks=k.xz/(k.y+.13); float veil=smoothstep(.42,.9,fbm(vec2(q.x*.35+q.y*.2,q.y*1.5-q.x*.4)+9.))*smoothstep(.05,.4,e)*min(1.,uS.w*1.3); c=mix(c,uC*.9+uG*.12*pow(sd,4.),veil*.34);
+      vec2 p=q*.8+uT*.004, to=ks-q; to=to/(length(to)+.7)*.30; float f=fbm(p), th=.66-.30*uS.w, dens=smoothstep(th,th+mix(.17,.5,smoothstep(.8,1.,uS.w)),f)*smoothstep(.0,.13,e);
+      float lit=clamp(.52+(f-fbm(p+to))*3.1,0.,1.); vec3 shade=mix(hz,uZ,.45)*mix(.74,.9,open_)*.86+uC*.10; vec3 cl=mix(shade,uC*1.06+uG*(.10+.55*pow(sd,5.))*open_,lit); cl*=1.-.16*smoothstep(.45,1.,dens)*(1.-lit); c=mix(c,mix(hz,cl,smoothstep(.0,.26,e)),dens*.93);
     } else c=uK.z<.5&&uHolo<.5?uF:mix(uH*.5,uB,smoothstep(0.,.12,-e)); // out in the world the haze goes on below the horizon
-    if(uK.z>.5){ vec3 k=vec3(sin(uK.y)*cos(uK.x),sin(uK.x),-cos(uK.y)*cos(uK.x)); c+=uG*pow(max(dot(d,k),0.),350.)*20.; }
+    if(uK.z>.5) c+=uG*pow(sd,350.)*20.;
     gl_FragColor=vec4(c,1.); }`,
 });
 

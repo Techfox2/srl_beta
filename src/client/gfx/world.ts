@@ -14,10 +14,21 @@ import { boats } from "./boats.ts";
 import { buildGround } from "./ground.ts";
 import { onBridge } from "./near.ts";
 import { clearance, inStand, realWoods, standSpots, woods, type Tree } from "./place.ts";
-import { lookOf, placeOf, STAND } from "./real.ts";
+import { coverAt, FLATS, HALL, HOTEL, lookOf, OFFICE, placeOf, STAND, type Building, type Place } from "./real.ts";
 import { grain, NOISE, std } from "./shade.ts";
 import { buildStands, type Front } from "./stands.ts";
 import { buildTown } from "./town.ts";
+import { hasTrees, plant, species, type Grove, type Planted } from "./trees.ts";
+import { Crowd, PLAIN_CLOTHES, rowsOfPeople } from "./crowd.ts";
+import { buildAir, type Air } from "./air.ts";
+import { buildAfar, dressFronts, hologram, type Afar } from "./afar.ts";
+import { buildBanks, type Dressing } from "./banks.ts";
+import { buildFields } from "./fields.ts";
+import { Heap, propMaterial, shapes } from "./props.ts";
+import { bedSheets, Hangings } from "./signage.ts";
+import { buildTrackside, type Trackside } from "./trackside.ts";
+import { buildTurf } from "./turf.ts";
+import { occupiedBy, plan, type Venue } from "./venue.ts";
 import { MOODS, skyMaterial, type Mood } from "./env.ts";
 import { buildKartPark, inYard } from "./kartpark.ts";
 import { buildLamps, lampGLSL, type LampKind, type Lamps } from "./lamps.ts";
@@ -31,10 +42,10 @@ export interface World {
   /** How much of the daylight reaches the camera: less in a tunnel. */ day: number;
   zones(kind: string): void;
   /** Puts water on a stretch of a kart track, in metres round the lap. */ puddle(from: number, to: number): void;
-  /** Null where there is no pit lane. */ pits: PitView | null; /** Light that passes overhead, null by day at a race track. */ lamps: Lamps | null;
+  /** Null where there is no pit lane. */ pits: PitView | null; /** Light that passes overhead, null by day at a race track. */ lamps: Lamps | null; /** The people who watch, and how loud they are. */ crowd: Crowd; /** Where everything went. */ venue: Venue | null; /** Marshals and big screens; null at a kart track. */ side: Trackside | null; /** What flies over it. */ air: Air | null; /** Puts up a huge car made of light, out of these meshes; only in the league. */ statue(parts: readonly THREE.BufferGeometry[]): void; /** Its colours. */ tint(a: string, b: string): void;
   dispose(): void;
 }
-export interface WorldOptions { mood?: Mood; detail: number; line?: Line; zones?: SpecialZones; shadows: number; /** Who stops in which box, in the order of the cars. */ teams?: Team[]; /** Hangs on the hut of a kart track. */ banner?: string; /** Racing in reality: the ground goes on to the horizon, and the gantry carries the circuit's own name. Circuits from the map are always like that. */ real?: boolean }
+export interface WorldOptions { mood?: Mood; detail: number; line?: Line; zones?: SpecialZones; shadows: number; /** Who stops in which box, in the order of the cars. */ teams?: Team[]; /** Hangs on the hut of a kart track. */ banner?: string; /** Somebody's own bed sheet in the crowd. */ sheet?: string; /** Racing in reality: the ground goes on to the horizon, and the gantry carries the circuit's own name. Circuits from the map are always like that. */ real?: boolean }
 
 /** In the league one board in sixteen is its own; out in the world a tyre maker has that place. */
 function boardTexture(accent: string, real: boolean): THREE.CanvasTexture {
@@ -173,7 +184,7 @@ tar=mix(tar,vec3(.017,.017,.019),clamp(groove*.62*streak,0.,.82));
 float marbles=exp(-pow(abs(dl)-2.6,2.)*1.6)*step(.86,vn(vW.xz*7.)); tar*=1.-.25*marbles;
 float isRoad=aa(-ed); float isKerb=aa(ed)*aa(${KERB_WIDTH.toFixed(2)}-ed)*step(.3,vA.w);
 // Beyond the road.
-float gn=fb(vW.xz*.35), gd=fb(vW.xz*3.7); vec3 grass=${spot ? "uGrass*mix(vec3(.80,.90,.80),vec3(1.25,1.12,.88),gn)" : "mix(vec3(.020,.040,.013),vec3(.050,.072,.022),gn)"}*(.55+.9*gd)*(.7+.5*g1.g); grass=mix(grass,vec3(.10,.085,.04)*(.6+.6*gd),smoothstep(.52,.8,big)*${spot ? ".22" : ".55"}); grass*=.85+.3*step(.5,fract(s/16.));
+float gn=fb(vW.xz*.35), gd=fb(vW.xz*3.7); vec3 grass=${spot ? "uGrass*mix(vec3(.80,.90,.80),vec3(1.25,1.12,.88),gn)" : "mix(vec3(.027,.056,.015),vec3(.066,.098,.027),gn)"}*(.55+.9*gd)*(.7+.5*g1.g); grass=mix(grass,vec3(.10,.085,.04)*(.6+.6*gd),smoothstep(.52,.8,big)*${spot ? ".22" : ".55"}); grass*=.85+.3*step(.5,fract(s/16.));
 vec3 grav=vec3(.24,.205,.155)*(.45+.75*g1.r)*(.75+.4*gn); vec3 flat_=tar*1.5+vec3(.012);
 vec3 off; ${spec.runoff === "tarmac" ? `off=flat_; { float st=aa(.5-abs(fract((s+ad*1.0)/7.)-.5)*2.-.12); off=mix(off,uAcc*.32,st*step(1.8,ed)*step(ed,4.6)*step(.45,vB.z)); } rough=.8;` : spec.runoff === "gravel" ? `float gv=smoothstep(.36,.44,vB.z+ .06*(gn-.5))*smoothstep(1.4,2.4,ed+gd*.8); off=mix(grass,grav,gv); hgt=gd*.02;` : `off=grass; hgt=gd*.02;`}
 c=mix(off,tar,isRoad);
@@ -209,15 +220,17 @@ ${paint?.glow ?? ""}`);
 
   // --- Land, and what the map knows about it --------------------------------------------------------
   const tools = { add, keep, uTime, put: (x: THREE.Object3D) => void group.add(x) }, B = t.bounds, ground = buildGround(t, spot, look, { ...tools, mood, detail: o.detail, real, accent, accent2, rnd }), { land, nearest, taken } = ground, soil = (x: number, z: number): number => land(x, z).y;
-  // People: rows of a picture that never quite stand still.
-  const cm = std({ map: keep(crowdTexture(real)), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.5 });
+  // People. Close by everybody is a person; the rows of the stands further off are a picture of the same people.
+  const cloths = { cloth: real ? PLAIN_CLOTHES : [...PLAIN_CLOTHES, ...SPLASH], colours: real ? [accent, accent2, "#e7e3da"] : [accent, accent2, ...SPLASH.slice(0, 3)], loyal: spot?.buildings.length && spec.id === "zandvoort" ? 0.75 : real ? 0.3 : 0.42 }, crowd = new Crowd(cloths, o.detail, keep), rows = crowd.sheet ? rowsOfPeople(cloths) : null, drawn = rows ? new THREE.CanvasTexture(rows) : crowdTexture(real);
+  if (rows) { drawn.wrapS = THREE.RepeatWrapping; drawn.colorSpace = THREE.SRGBColorSpace; drawn.anisotropy = 4; } const TALL = rows ? 1.95 : 1.25;
+  const cm = std({ map: keep(drawn), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.5 });
   cm.onBeforeCompile = (s) => {
-    s.uniforms.uTime = uTime; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime; varying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvP=(instanceMatrix*vec4(position,1.)).xyz;\n#else\nvP=position;\n#endif\ntransformed.y+=sin(uTime*3.+vP.x*.4+vP.z*.7+position.z*2.)*.05;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP; uniform float uTime;\n${NOISE}`).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ vec2 c=floor(vec2(vP.x+vP.z,vP.y)*1.1); float f=h21(c+floor(uTime*7.)); totalEmissiveRadiance+=diffuseColor.rgb*.06; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.33))),diffuseColor.rgb,.62)*.8; totalEmissiveRadiance+=vec3(1.,1.,1.1)*step(.9985,f)*9.; }");
+    Object.assign(s.uniforms, { uTime, uCheer: crowd.cheer, uReach: { value: rows ? crowd.reach : 0 } }); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime,uCheer; varying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nvP=(instanceMatrix*vec4(position,1.)).xyz;\n#else\nvP=position;\n#endif\ntransformed.y+=sin(uTime*3.+vP.x*.4+vP.z*.7+position.z*2.)*(.03+.09*uCheer);");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP; uniform float uTime,uReach;\n${NOISE}`).replace("#include <map_fragment>", "if(uReach>0.&&distance(cameraPosition,vP)<uReach) discard;\n#include <map_fragment>").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ vec2 c=floor(vec2(vP.x+vP.z,vP.y)*1.1); float f=h21(c+floor(uTime*7.)); totalEmissiveRadiance+=diffuseColor.rgb*.06; totalEmissiveRadiance+=vec3(1.,1.,1.1)*step(.9988,f)*9.; }");
   };
 
   let fronts: Front[] = [];
-  if (spot) { buildTown(spot, look, soil, (x, z) => nearest(x, z)[1], { circuit: !street, ...tools, mood, shadows: o.shadows > 0 && o.detail > 0.5 }); fronts = buildStands(t, spot, nearest, soil, cm, { ...tools, accent, shadows: o.shadows > 0 && o.detail > 0.5, detail: o.detail }); boats(spot, look, ground, { ...tools, mood, detail: o.detail }); }
+  if (spot) { buildTown(spot, look, soil, (x, z) => nearest(x, z)[1], { circuit: !street, ...tools, mood, shadows: o.shadows > 0 && o.detail > 0.5 }); fronts = buildStands(t, spot, nearest, soil, cm, { ...tools, crowd, tall: TALL, accent, shadows: o.shadows > 0 && o.detail > 0.5, detail: o.detail }); boats(spot, look, ground, { ...tools, mood, detail: o.detail }); }
   buildBridges(t, ground.crossings, tools); buildTunnels(t, roofs, tools, ground.built);
 
   // --- Barriers and fences -------------------------------------------------------------------------
@@ -281,17 +294,41 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
   const stands = !kart && (spot?.buildings.filter((b) => b.style === STAND).length ?? 0) < 4 ? standSpots(t, free, (i, x, z) => covered(i) || taken(x, z, 9)) : [];
   if (stands.length) {
     const place = stands.map((q) => ({ ...q, s: [1, 1, 1] as [number, number, number] }));
-    const parts: THREE.BufferGeometry[] = [], rows = 14, crowd: THREE.BufferGeometry[] = [];
+    const parts: THREE.BufferGeometry[] = [], rows14 = 14, seats: THREE.BufferGeometry[] = [];
     // Local axes: +z faces away from the track, x along it.
-    for (let r = 0; r < rows; r++) { parts.push(new THREE.BoxGeometry(24, 0.52 * (r + 1), 0.86).translate(0, 0.26 * (r + 1) + 1.6, r * 0.86 - 5)); const g = new THREE.PlaneGeometry(24, 1.25); g.rotateY(Math.PI); g.translate(0, 1.6 + 0.52 * (r + 1) + 0.55, r * 0.86 - 4.9); const u = g.attributes.uv!; for (let k = 0; k < 4; k++) u.setXY(k, u.getX(k) * 0.78 + r * 0.37, (Math.floor((r * 7) % 4) + u.getY(k)) / 4); crowd.push(g); }
+    for (let r = 0; r < rows14; r++) { parts.push(new THREE.BoxGeometry(24, 0.52 * (r + 1), 0.86).translate(0, 0.26 * (r + 1) + 1.6, r * 0.86 - 5)); const g = new THREE.PlaneGeometry(24, TALL); g.rotateY(Math.PI); g.translate(0, 1.6 + 0.52 * (r + 1) + TALL / 2 - 0.07, r * 0.86 - 4.9); const u = g.attributes.uv!; for (let k = 0; k < 4; k++) u.setXY(k, u.getX(k) * 0.78 + r * 0.37, (Math.floor((r * 7) % 4) + u.getY(k)) / 4); seats.push(g); }
     parts.push(new THREE.BoxGeometry(24.2, 1.8, 0.3).translate(0, 0.9, -5.4), new THREE.BoxGeometry(24.4, 0.25, 13.5).rotateX(-0.09).translate(0, 13.6, 1)); for (const x of [-11.6, 0, 11.6]) parts.push(new THREE.BoxGeometry(0.35, 13.5, 0.35).translate(x, 6.7, 7.2), new THREE.BoxGeometry(0.2, 0.2, 12).rotateX(-0.09).translate(x, 13.2, 1));
     instanced(mergeGeometries(parts)!, std({ color: 0x565a63, roughness: 0.85 }), place, o.detail > 0.6);
-    instanced(mergeGeometries(crowd)!, cm, place);
+    instanced(mergeGeometries(seats)!, cm, place);
+    // One person every half metre and a bit, each on their own step.
+    for (const [n, q] of stands.entries()) { const c = Math.cos(q.r), w = Math.sin(q.r), full = 0.72 + 0.25 * rnd(); void n; for (let r = 0; r < rows14; r++) for (let x = -11.7; x < 11.7; x += 0.58) { if (rnd() > full * (o.detail < 0.5 ? 0.6 : 1)) continue; const a = x + (rnd() - 0.5) * 0.2, b = r * 0.86 - 4.85 + rnd() * 0.12; crowd.put(q.x + a * c + b * w, q.y + 1.6 + 0.52 * (r + 1), q.z - a * w + b * c, "fan"); } }
     // LED ribbon along the roof line.
     instanced(new THREE.BoxGeometry(24.4, 0.5, 0.12).translate(0, 14.1, -5.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(1.7) }), place);
   }
 
-  const lampRowOf = lamped ? buildLamps(t, { ...tools, kind: lampKind, lights: dark, warm, shadows: o.shadows > 0 && o.detail > 0.5, covered, free, taken: (x, z, room) => taken(x, z, room) || inStand(stands, x, z, room) }) : null;
+  // Everything between the barrier and the horizon: planned first, so that no two things want the same spot.
+  const off = (x: number, z: number, room: number): boolean => taken(x, z, room) || inStand(stands, x, z, room), venue = kart || !crowd.sheet ? null : plan(t, { free, skip: off, street, covered, rnd, height: ground.drawn }), busy = venue ? occupiedBy(t, venue, nearest) : () => false; let side: Trackside | null = null, air: Air | null = null, afar: Afar | null = null, fields: { update(time: number, cam: THREE.Vector3): void } | null = null;
+  /** A town out of the same bricks as the real ones: blocks along the road, towers behind, and in the docks sheds, containers and cranes. */
+  const town = (D: Dressing | null): Building[] => {
+    const docks = spec.id === "halden-docks" || (spec.id !== "port-vellamy" && Math.round(t.length) % 2 === 1), blocks: Building[] = [], spots: { x: number; z: number; r: number }[] = [], fits = (x: number, z: number, r: number): boolean => free(x, z, r + 4) && !busy(x, z, r) && !inStand(stands, x, z, r) && !spots.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < (q.r + r) ** 2 * 0.72), put = (x: number, z: number, w: number, d: number, yaw: number, h: number, style: number): void => { const c = Math.cos(yaw), s = Math.sin(yaw); blocks.push({ p: Float32Array.from([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [x + (a! * w * c - b! * d * s) / 2, z + (a! * w * s + b! * d * c) / 2])), h, style, lift: 0 }); spots.push({ x, z, r: Math.hypot(w, d) / 2 }); };
+    for (let i = 0; i < t.n; i += Math.max(1, Math.round(7 / t.ds))) for (const sd of [-1, 1]) { const w = 16 + rnd() * 22, d = 13 + rnd() * 9, off0 = (sd > 0 ? t.wallR : t.wallL)[i]! + 5 + rnd() * rnd() * 14 + d / 2 + (rnd() < 0.3 ? 9 : 0), x = t.px[i]! - t.tz[i]! * sd * off0, z = t.pz[i]! + t.tx[i]! * sd * off0; if (rnd() < 0.18 || !fits(x, z, Math.hypot(w, d) / 2 * 0.86)) continue; const shed = docks && rnd() < 0.5; put(x, z, w * (shed ? 1.25 : 1), d, Math.atan2(t.tz[i]!, t.tx[i]!), shed ? 8 + rnd() * 5 : 11 + rnd() ** 2 * 26, shed ? HALL : rnd() < 0.3 ? OFFICE : rnd() < 0.3 ? HOTEL : FLATS); }
+    for (let i = 0; i < 2200 * o.detail && blocks.length < 560; i++) { const x = lerp(B.minX - 380, B.maxX + 380, rnd()), z = lerp(B.minZ - 380, B.maxZ + 380, rnd()), w = 17 + rnd() * 20, d = 17 + rnd() * 20; if (!fits(x, z, Math.hypot(w, d) / 2)) continue; const [, dist] = nearest(x, z), h = (12 + rnd() ** 2.4 * 92) * (0.5 + 0.7 * smooth(40, 260, dist)); put(x, z, w, d, rnd() < 0.8 ? 0.3 : rnd() * 1.5, h, rnd() < 0.45 ? OFFICE : rnd() < 0.3 ? HOTEL : FLATS); }
+    if (docks && D) { const S0 = D.shapes, col = ["#a3392c", "#2f5f8a", "#c98a2c", "#3f6f56", "#8a8d92", "#6a3f5a", "#c9c4b6"]; for (let i = 0, stacks = 0; i < 1500 && stacks < 330 * o.detail; i++) { const j = Math.floor(rnd() * t.n), sd = rnd() < 0.5 ? 1 : -1, d = (sd > 0 ? t.wallR : t.wallL)[j]! + 12 + rnd() * 120, x = t.px[j]! - t.tz[j]! * sd * d, z = t.pz[j]! + t.tx[j]! * sd * d; if (!fits(x, z, 7.4)) continue; const yaw = -Math.atan2(t.tz[j]!, t.tx[j]!) + (rnd() < 0.2 ? 1.57 : 0), y = ground.drawn(x, z); for (let e = -1; e <= 1; e++) for (let h = 0, n = 1 + Math.floor(rnd() * 4); h < n; h++) D.heap(x, z).stamp(S0.container!, x + Math.sin(yaw) * e * 2.6, y + h * 2.62, z + Math.cos(yaw) * e * 2.6, yaw, { paint: [col[Math.floor(rnd() * 7)]!] }); spots.push({ x, z, r: 7.4 }); stacks++; }
+      for (let i = 0, n = 0; i < 400 && n < 7; i++) { const j = Math.floor(rnd() * t.n), sd = rnd() < 0.5 ? 1 : -1, d = (sd > 0 ? t.wallR : t.wallL)[j]! + 24 + rnd() * 60, x = t.px[j]! - t.tz[j]! * sd * d, z = t.pz[j]! + t.tx[j]! * sd * d; if (!fits(x, z, 9)) continue; D.heap(x, z).stamp(S0.crane!, x, ground.drawn(x, z), z, rnd() * 6.28, { size: 1 + rnd() * 0.5, paint: [rnd() < 0.5 ? "#c9b21e" : "#c2452c"] }); spots.push({ x, z, r: 9 }); n++; } }
+    buildTown({ buildings: blocks } as unknown as Place, look, soil, (x, z) => nearest(x, z)[1], { circuit: false, ...tools, mood, shadows: o.shadows > 0 && o.detail > 0.5 }); return blocks;
+  };
+  if (setting === "city" && !spot && !venue) town(null);
+  if (venue) {
+    const heaps = new Map<string, Heap>(), pm = keep(propMaterial({ uTime, lights: mood.lights })), sheets = new Hangings(2, 8), ads = new Hangings(8, 2), cast = o.shadows > 0 && o.detail > 0.8, teams = (o.teams ?? []).map((q) => ({ name: q.name, num: q.look.num, a: q.look.a, b: q.look.b, c: q.look.c }));
+    const D: Dressing = { ...tools, ground, crowd, shapes: shapes(), rnd, detail: o.detail, lights: mood.lights, shadows: cast, colours: cloths.colours, sheets, ads, heap(x, z) { const k = `${Math.floor(x / 230)},${Math.floor(z / 230)}`; return heaps.get(k) ?? heaps.set(k, new Heap()).get(k)!; },
+      move(q, n, paint) { const im = new THREE.InstancedMesh(keep(new Heap().stamp(q, 0, 0, 0).done()), pm, n); if (paint) paint.forEach((c, i) => im.setColorAt(i, new THREE.Color(c[0]!))); im.castShadow = cast; group.add(im); return im; },
+      solid(g, n) { const im = new THREE.InstancedMesh(keep(g), pm, n); group.add(im); return im; } };
+    buildBanks(t, venue, D); side = buildTrackside(t, venue, { ...D, accent }); air = buildAir(t, { ...D, real, night: mood.lights, wet: mood.wet, place: spec.name, screen: side.screen!.tex }); fields = buildFields(venue, { ...D, teams }); afar = buildAfar(t, { ...D, free, busy: (x, z, room) => busy(x, z, room) || off(x, z, room), setting, real, cover: spot ? (x, z) => coverAt(spot, x, z) : null, walls: look.walls, roofs: look.roofs }); if (spot && (street || setting === "city")) dressFronts(t, spot.buildings, D, nearest);
+    if (setting === "city" && !spot) dressFronts(t, town(D), D, nearest); for (const h of heaps.values()) add(h.done(), pm, cast, true); const stage = { ...tools, lights: mood.lights };
+    ads.build(keep(boardTexture(accent, real)), stage, 0.55); sheets.build(keep(bedSheets(teams, Math.round(t.length), o.sheet)), stage);
+  }
+
+  const lampRowOf = lamped ? buildLamps(t, { ...tools, kind: lampKind, lights: dark, warm, shadows: o.shadows > 0 && o.detail > 0.5, covered, free, taken: off }) : null;
 
   // The start gantry, timing posts, braking boards.
   let lamps: THREE.MeshBasicMaterial[] = [];
@@ -318,28 +355,28 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
   // The pits.
   let pits: PitView | null = null;
   if (pit && paint) {
-    const { lamp } = buildPits(t, boxes, { group, keep, std, accent, lights: mood.lights, shadows: o.shadows > 0, wall: pitWall!, wallH, crowd: cm, place: real ? spec.name : null }), G2 = paint.uniforms.uGuide!.value as THREE.Vector2[];
+    const { lamp } = buildPits(t, boxes, { group, keep, std, accent, lights: mood.lights, shadows: o.shadows > 0, wall: pitWall!, wallH, crowd: cm, tall: TALL, guest: (x, y, z) => crowd.put(x, y, z, rnd() < 0.6 ? "guest" : "fan"), place: real ? spec.name : null }), G2 = paint.uniforms.uGuide!.value as THREE.Vector2[];
     pits = { lamp, guide: (player, car, on) => { G2[player]?.set(car < 0 ? -1 : boxOf(car), car < 0 ? 0 : on); } };
   }
 
   // Scenery by setting.
+  let grove: Grove | null = null;
   if (spot || setting === "forest" || setting === "plain" || setting === "coast") {
     type Item = { x: number; y: number; z: number; r: number; s: [number, number, number]; c: THREE.Color }; const list = new Map<string, Item[]>(), TILE = 420;
-    const all: Tree[] = spot ? realWoods(t, spot, look, rnd, o.detail, free, (x, z, r) => taken(x, z, r) || inStand(stands, x, z, r + 2), nearest) : woods(t, setting, rnd, o.detail, stands, setting === "plain" ? (x, z) => ground.noise(x / 60, z / 60) >= 0.55 : undefined);
+    const all: Tree[] = spot ? realWoods(t, spot, look, rnd, o.detail, free, (x, z, r) => off(x, z, r + 2) || busy(x, z, r), nearest) : woods(t, setting, rnd, o.detail, stands, (x, z) => (setting !== "plain" || ground.noise(x / 60, z / 60) >= 0.55) && !busy(x, z, 2));
     // Birch Lane has its name from somewhere.
     if (kart) { for (let i = 0; i < 74; i++) { const s = -70 + (i >> 1) * 7.5 + rnd() * 2, d = -(i & 1 ? 47 : 39) - rnd() * 2.5, x = t.px[0]! + t.tx[0]! * s - t.tz[0]! * d, z = t.pz[0]! + t.tz[0]! * s + t.tx[0]! * d, h = 10 + rnd() * 5; if (free(x, z, 4)) all.push({ x, z, w: h * 0.68, h, kind: 3, turn: rnd() * 3, tone: 0.8 + rnd() * 0.4 }); } }
     if (kart) for (const q of all) { if (inYard(t, q.x, q.z)) q.h = 0; if (q.kind === 0 && q.tone > 0.72) { q.kind = 3; q.h *= 1.25; q.w = q.h * 0.72; } }
+    if (hasTrees()) {
+      const wood = new THREE.Color(look.wood), base = new THREE.Color("#1c2a12"), tone = (a: number, b: number) => clamp((a / b) ** 0.6, 0.72, 1.4), planted: Planted[] = [];
+      for (const q of all) { if (!q.h) continue; const h = land(q.x, q.z); if (!spot && setting === "coast" && h.y < B.minY - 16) continue; const sp = kart && q.kind === 3 ? { kind: 2, w: q.w, h: q.h } : species(q, spec.id, ground.noise(q.x / 95 + 7, q.z / 95)), dim = spot ? lerp(1, 0.1 + 0.9 * Math.exp(-Math.max(0, h.far) / 45), mood.lights) : 1; planted.push({ x: q.x, y: h.y - 0.25, z: q.z, ...sp, turn: q.turn, tone: (0.72 + q.tone * 0.28) * dim, dry: ground.noise(q.x / 40, q.z / 40 + 9) - 0.4, road: h.far }); }
+      grove = plant(planted, { ...tools, detail: o.detail, shadows: o.shadows > 0 && o.detail > 0.6, lights: mood.lights, tint: `#${new THREE.Color(tone(wood.r, base.r), tone(wood.g, base.g), tone(wood.b, base.b)).multiplyScalar(0.62).getHexString()}` });
+    } else {
     for (const q of all) { if (!q.h) continue; const h = land(q.x, q.z); if (!spot && setting === "coast" && h.y < B.minY - 16) continue; const id = `${q.kind},${Math.floor(q.x / TILE)},${Math.floor(q.z / TILE)}`; (list.get(id) ?? list.set(id, []).get(id)!).push({ x: q.x, y: h.y - 0.5, z: q.z, r: q.turn, s: [q.w, q.h, q.w], c: new THREE.Color(q.tone * 0.98, q.tone, q.tone * 0.9).multiplyScalar(spot ? lerp(1, 0.1 + 0.9 * Math.exp(-Math.max(0, h.far) / 45), mood.lights) : 1) }); }
     const tex = keep(treeTexture(kart)), kinds = [0, 1, 2, 3].map((k) => { const gs = [0, 1, 2].map((r) => { const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY((r * Math.PI) / 3), u = g.attributes.uv!, nn = g.attributes.normal!; for (let e = 0; e < 4; e++) { u.setX(e, (u.getX(e) + k) / 4); nn.setXYZ(e, 0, 0.85, 0.5); } return g; }); const m = std({ map: tex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.9 }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal; float faceDirection=1.;"); }; return { g: keep(mergeGeometries(gs)!), m: keep(m) }; });
     // Trees near the road throw their shadow on it.
     for (const [id, l] of list) { const k = kinds[Number(id[0])]!, im = new THREE.InstancedMesh(k.g, k.m, l.length); let far = Infinity; l.forEach((p, i) => { im.setMatrixAt(i, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.r), S1.set(...p.s))); im.setColorAt(i, p.c); far = Math.min(far, i % 4 ? Infinity : nearest(p.x, p.z)[1]); }); im.computeBoundingSphere(); im.castShadow = o.shadows > 0 && o.detail > 0.6 && far < 60; group.add(im); }
-  }
-  if (setting === "city" && !spot) {
-    const list: { x: number; y: number; z: number; r: number; s: [number, number, number]; c: THREE.Color }[] = []; for (let i = 0; i < 2600 * o.detail && list.length < 420; i++) { const x = lerp(B.minX - 330, B.maxX + 330, rnd()), z = lerp(B.minZ - 330, B.maxZ + 330, rnd()), w = 16 + rnd() * 20, dd = 16 + rnd() * 20; if (!free(x, z, Math.hypot(w, dd) / 2 + 5) || list.some((q) => Math.abs(q.x - x) < (q.s[0] + w) / 2 + 3 && Math.abs(q.z - z) < (q.s[2] + dd) / 2 + 3)) continue; const [, dist] = nearest(x, z); const h = (10 + rnd() ** 2 * 60) * (0.55 + smooth(40, 260, dist)); list.push({ x, y: B.minY - 1, z, r: 0, s: [w, h, dd] as [number, number, number], c: new THREE.Color().setHSL(0.6 + rnd() * 0.15, 0.08, 0.1 + rnd() * 0.16) }); }
-    const m = std({ roughness: 0.55, metalness: 0.1 });
-    m.onBeforeCompile = (s) => { s.uniforms.uTime = uTime; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP,vNn; varying float vId;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP=(instanceMatrix*vec4(position,1.)).xyz; vNn=normal; vId=instanceMatrix[3].x*.37+instanceMatrix[3].z*.71;"); s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP,vNn; varying float vId; uniform float uTime;\n${NOISE}`).replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
-if(abs(vNn.y)<.5){ vec2 q=vec2(abs(vNn.x)>.5?vP.z:vP.x,vP.y)/vec2(2.6,3.3); vec2 id=floor(q), f=fract(q); float on=step(.62,h21(id+floor(vId))); float w=step(.16,f.x)*step(f.x,.84)*step(.25,f.y)*step(f.y,.8); vec3 wc=mix(vec3(1.,.72,.42),vec3(.62,.8,1.),step(.7,h21(id*1.7+vId))); totalEmissiveRadiance+=wc*w*on*(.25+.9*h21(id+3.))*${(0.25 + mood.lights * 0.75).toFixed(2)}; diffuseColor.rgb*=1.-w*.6; }`); };
-    instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), m, list, false);
+    }
   }
   if (setting === "desert" && !spot) {
     const g = new THREE.CylinderGeometry(0.62, 1, 1, 14, 5), p = g.attributes.position!; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), r = 1 + 0.13 * Math.sin(a * 5) + 0.08 * Math.sin(a * 11 + p.getY(i) * 6) + (Math.round(p.getY(i) * 5) % 2 ? 0.05 : 0); p.setXYZ(i, p.getX(i) * r, p.getY(i) + 0.5, p.getZ(i) * r); } g.computeVertexNormals();
@@ -349,18 +386,25 @@ if(abs(vNn.y)<.5){ vec2 q=vec2(abs(vNn.x)>.5?vP.z:vP.x,vP.y)/vec2(2.6,3.3); vec2
     instanced(rock, std({ roughness: 1, flatShading: true }), rl);
   }
 
+  // The same green as in the shader of the road, where nothing else covers it.
+  const turf = spec.runoff === "tarmac" ? null : buildTurf(t, { ...tools, detail: o.detail, colour: spot ? new THREE.Color(look.grass).multiplyScalar(0.98) : new THREE.Color(0.044, 0.074, 0.021), near: nearest, bare: (i, sd, ed) => (spec.runoff === "gravel" && Math.abs(t.k[i]!) * 100 > 0.35 && ed > 1.7) || covered(i) || (!!pit && pit.side === sd && ((u) => u > 0 && u < pit.len)(pitU(t, i * t.ds))) });
+  crowd.build({ ...tools, lights: mood.lights, real });
+
+  let statue: ReturnType<typeof hologram> | null = null;
   // --- Sky and light -------------------------------------------------------------------------------
   /** Light comes back from the fronts of a town. */ const fill = spot && setting === "city" ? 1.5 : 1, open_ = 1 - dark * (lampKind === "street" ? 0.42 : 0.15); const skyM = keep(skyMaterial(mood)); if (real) { skyM.uniforms.uHolo!.value = 0; skyM.uniforms.uF!.value = new THREE.Color(mood.fog); } const sky = new THREE.Mesh(keep(new THREE.SphereGeometry(900, 48, 32)), skyM); sky.frustumCulled = false; sky.renderOrder = -10; group.add(sky);
   /** The lamps carry most of a night in a street; at a race track the masts only come on top. */ const sun = new THREE.DirectionalLight(mood.key, mood.keyI * (1 - dark * (lampKind === "street" ? 0.6 : 0.3))), dir = new THREE.Vector3(Math.sin(mood.keyAz) * Math.cos(mood.keyEl), Math.sin(mood.keyEl), -Math.cos(mood.keyAz) * Math.cos(mood.keyEl));
   if (o.shadows > 0) { sun.castShadow = true; sun.shadow.mapSize.set(o.shadows, o.shadows); const r = 56; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 420 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; }
-  group.add(sun, sun.target); const hemi = new THREE.HemisphereLight(new THREE.Color(mood.horizon).lerp(new THREE.Color(mood.zenith), 0.4), new THREE.Color(mood.ground).lerp(new THREE.Color(look.town), spot ? 0.6 : 0), mood.ambient * 1.2 * fill * open_); group.add(hemi);
+  group.add(sun, sun.target); const hemi = new THREE.HemisphereLight(new THREE.Color(mood.horizon).lerp(new THREE.Color(mood.zenith), 0.62).multiplyScalar(1.15), new THREE.Color(mood.ground).lerp(new THREE.Color(look.town), spot ? 0.6 : 0), mood.ambient * 1.2 * fill * open_); group.add(hemi);
   // Under a roof the lamps pass overhead.
   const bulbs = roofs.length ? [0, 1].map(() => { const l = new THREE.PointLight(0xffcf94, 0, 26, 2); group.add(l); return l; }) : [];
   const world: World = {
-    group, mood, sun, day: 1, pits, lamps: lampRowOf,
+    group, mood, sun, day: 1, pits, lamps: lampRowOf, crowd, side, venue, air,
+    statue(parts) { if (real || kart || !venue || o.detail < 0.5) return; const s = venue.fair ? venue.fair.s + 160 : t.length * 0.06; let best: THREE.Vector3 | null = null; for (let q = 0; q < 60 && !best; q++) { const j = Math.floor(mod(s + q * 45, t.length) / t.ds) % t.n, sd = q % 2 ? 1 : -1, d = (sd > 0 ? t.wallR : t.wallL)[j]! + 78, x = t.px[j]! - t.tz[j]! * sd * d, z = t.pz[j]! + t.tx[j]! * sd * d; if (free(x, z, 60)) best = new THREE.Vector3(x, soil(x, z) + 34, z); } if (!best) return; statue = hologram(parts, best, uTime, keep); group.add(statue.root); },
+    tint(a, b) { statue?.colours(a, b); },
     puddle(a, b) { uPatch.value.set(a, b); },
     zones(kind) { uZones.value = kind === "drs" ? 1 : kind === "surge" ? 2 : 0; },
-    update(cam, focus, time) { uTime.value = time; skyM.uniforms.uT!.value = time; sky.position.copy(cam);
+    update(cam, focus, time) { uTime.value = time; crowd.update(cam); grove?.update(cam); turf?.update(cam); fields?.update(time, cam); afar?.update(time); if (statue) statue.root.rotation.y = time * 0.16; const N0 = crowd.near.value[0]!; V.copy(N0.w > 0 ? V.set(N0.x, N0.y, N0.z) : focus); side?.follow(V); air?.update(time, cam, focus); skyM.uniforms.uT!.value = time; sky.position.copy(cam);
       if (roofs.length) { const [i, d] = nearest(cam.x, cam.z), [j] = nearest(focus.x, focus.z), k = d < 14 ? under(roofs, i * t.ds) : 0, c = under(roofs, j * t.ds), a = roofs[0]![0]; this.day = 1 - 0.82 * k; hemi.intensity = mood.ambient * 1.2 * fill * open_ * (1 - 0.75 * k); bulbs.forEach((l, q) => { const s = a + (Math.round((j * t.ds - a) / LAMP - 0.5) + 0.5 + (q ? Math.sign(mod((j * t.ds - a) / LAMP, 1) - 0.5) || 1 : 0)) * LAMP; at(t, s, 0, P); l.position.set(P.x, P.y + 5.2, P.z); l.intensity = 95 * c; }); }
       // The shadows reach further ahead of the camera than behind it.
       const g = 112 / Math.max(1, o.shadows); V.set(focus.x - cam.x, 0, focus.z - cam.z); const l = V.length(); if (l > 0.5) V.multiplyScalar(Math.min(26, l * 6) / l); V.add(focus); V.x = Math.round(V.x / g) * g; V.z = Math.round(V.z / g) * g; sun.target.position.copy(V); sun.position.copy(V).addScaledVector(dir, 210); },

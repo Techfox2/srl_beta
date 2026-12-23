@@ -34,7 +34,7 @@ export function standSpots(t: Track, clear: Clear, skip: (i: number, x: number, 
 export const inStand = (list: readonly Stand[], x: number, z: number, room: number): boolean => list.some((q) => { const c = Math.cos(q.r), n = Math.sin(q.r), dx = x - q.x, dz = z - q.z, a = dx * c - dz * n, b = dx * n + dz * c; return Math.abs(a) < 12.3 + room && b > -6 - room && b < 8 + room; });
 
 export interface Tree { x: number; z: number; /** Width of the crown and height, m. */ w: number; h: number; /** 0 broadleaf, 1 conifer, 2 bush, 3 palm. */ kind: number; turn: number; tone: number }
-const WANT: Record<string, number> = { forest: 2600, plain: 700, coast: 340 };
+const WANT: Record<string, number> = { forest: 6400, plain: 1900, coast: 900 };
 /** Trees for a setting: denser near the barrier, never with a branch over it. `grove` thins them out into clumps. */
 export function woods(t: Track, setting: string, rnd: () => number, detail: number, stands: readonly Stand[] = [], grove: (x: number, z: number) => boolean = () => true): Tree[] {
   const want = (WANT[setting] ?? 0) * detail, out: Tree[] = [], clear = clearance(t), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };

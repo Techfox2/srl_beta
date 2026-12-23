@@ -4,6 +4,7 @@
  */
 import { bytesOf, inflate } from "./carfile.ts";
 import type { Mood } from "./env.ts";
+import { loadPictures } from "./pictures.ts";
 
 /** What a patch of ground is. From WATER on, the number tells which body of water. */
 export const GRASS = 0, WOOD = 1, TOWN = 2, SAND = 3, FIELD = 4, PAVED = 5, ROCK = 6, WATER = 8;
@@ -50,6 +51,9 @@ const LOOKS: Record<string, Partial<Look>> = {
   concord: { accent: "#c4241c", accent2: "#1c4c9c", walls: ["#a56a50", "#d6d2c8"], field: "#7c6240", sand: "#a06a48", pines: 0.55, far: ["#34482a", "#2d4024"], sprawl: 0.2 },
   klettwitz: { accent: "#1a7a44", accent2: "#e8b820", roofs: ["#8a4a34", "#4a4c52"], sand: "#a8946a", field: "#6d6a3c", pines: 0.85, far: ["#3c4c28", "#2c3e20"], sprawl: 0.06 },
   loudon: { accent: "#1a7a44", accent2: "#c4241c", walls: ["#d8d4c8", "#a8a49a"], pines: 0.45, wood: "#1b2a14", far: ["#2c4022", "#26381e"], sprawl: 0.03 },
+  // The league's own towns: harbours with a lot of light in them.
+  "port-vellamy": { walls: ["#b9b2a6", "#8f98a4", "#a88f86", "#c9c2b4", "#7d8694", "#9a8478"], roofs: ["#4a4c52", "#3c3f47"], pitched: 0, glass: 0.6, neon: 1, town: "#33353c" },
+  "halden-docks": { walls: ["#8d9096", "#7a8088", "#a08a76", "#9a9ea4", "#6f757e", "#8a7468"], roofs: ["#4a4c52", "#3c3f47"], pitched: 0, glass: 0.45, neon: 0.7, town: "#33353c" },
   nordschleife: { walls: ["#d8d4c8", "#b9ad9c", "#e0dacb"], roofs: ["#33373d", "#3d4147"], pitched: 1, grass: "#3a5222", wood: "#17250f", far: ["#30441f", "#23351a"], pines: 0.55, sprawl: 0.05 },
 };
 export const lookOf = (id: string): Look => ({ ...PLAIN, ...LOOKS[areaOf(id)] });
@@ -97,9 +101,9 @@ export function built(p: Place): (x: number, z: number, room: number) => boolean
 /** The air of a real place: clearer than in the simulation, and at night a town lights its own haze. */
 export function airOf(m: Mood, id: string): Mood {
   // The kart track lies in good weather, or at least in warmer light.
-  if (id === "karting") return m.wet ? m : { ...m, exposure: m.exposure * (m.keyEl > 0.5 ? 1.5 : 1.2), key: "#ffecc8", horizon: m.keyEl > 0.5 ? "#c9dfe8" : m.horizon, clouds: m.clouds * 0.75, fogD: m.fogD * 1.3, lights: 0 };
+  if (id === "karting") return m.wet ? m : { ...m, exposure: m.exposure * (m.keyEl > 0.5 ? 1.08 : 1.05), key: "#ffecc8", horizon: m.keyEl > 0.5 ? "#c9dfe8" : m.horizon, clouds: m.clouds * 0.75, fogD: m.fogD * 1.3, lights: 0 };
   if (!placeOf(id)) return m; const k = lookOf(id).sprawl * m.lights, mix = (a: string, b: string, f: number): string => { const p = (s: string, i: number) => parseInt(s.slice(1 + i * 2, 3 + i * 2), 16); return `#${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * f).toString(16).padStart(2, "0")).join("")}`; };
-  return { ...m, fogD: m.fogD * (m.wet ? 0.85 : 0.6), fog: mix(m.fog, "#4a3a34", 0.45 * k), horizon: mix(m.horizon, "#7a5a48", 0.5 * k), exposure: m.exposure * (m.lights ? 1.08 : m.keyEl > 0.5 ? 1.55 : 1.25) };
+  return { ...m, fogD: m.fogD * (m.wet ? 0.85 : 0.6), fog: mix(m.fog, "#4a3a34", 0.45 * k), horizon: mix(m.horizon, "#7a5a48", 0.5 * k), exposure: m.exposure * (m.lights ? 1.08 : m.keyEl > 0.5 ? 1.08 : 1.06) };
 }
 
 const files = import.meta.glob("../assets/places/*.bin", { query: "?url", import: "default", eager: true }) as Record<string, string>;
@@ -107,7 +111,9 @@ const places = new Map<string, Place>(), pending = new Map<string, Promise<void>
 /** The place of a circuit, once loaded; null for circuits that are not anywhere. */
 export const placeOf = (id: string): Place | null => places.get(areaOf(id)) ?? null;
 /** Fetches what stands around a circuit. Without it the circuit still works, only emptier, so a failed download stops nobody. */
-export function loadPlace(id: string): Promise<void> {
+/** Everything a circuit needs from outside before it can be built: the people and the green, and for a real place what the map knows. */
+export const loadPlace = (id: string): Promise<void> => Promise.all([loadPictures(), loadMap(id)]).then(() => undefined);
+function loadMap(id: string): Promise<void> {
   const a = areaOf(id), url = files[`../assets/places/${a}.bin`]; if (!url) return Promise.resolve(); let p = pending.get(a);
   if (!p) { p = bytesOf(url).then(async (raw) => { const n = new DataView(raw.buffer).getUint32(4, true); places.set(a, unpackPlace(JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + n))) as Head, await inflate(raw.slice(8 + n)))); }).catch((e: unknown) => { console.warn("place", a, e); pending.delete(a); }); pending.set(a, p); }
   return p;

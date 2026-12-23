@@ -98,9 +98,15 @@ A circuit is a closed loop of nodes: position, height, banking, width. Everythin
 - `real.ts` reads the file and knows how each place looks: stone, roofs, haze, kerbs.
 - `ground.ts` builds the land and its waters, `town.ts` the houses, `stands.ts` grandstands, `bridge.ts` bridges and tunnels, `boats.ts` the yachts in a harbour.
 - `place.ts` decides where trees and grandstands may stand: clear of every barrier, of the garages and of each other. It is free of browser code, so the tests check every circuit.
+- `venue.ts` plans everything else, for the league's circuits and the real ones alike: banks of grass, people at the fence, marshals, towers, screens, bridges, camps, car parks, the fair, the paddock, stalls. It asks what is free, so nothing stands on the circuit, in water or in a house, and `tests/scenery.test.ts` checks that for every circuit. Then the others build it:
+  - `banks.ts` lays the banks as strips along the barrier and puts people on them. `crowd.ts` draws the people: small pictures that turn towards the camera, from one sheet of 126. Each one is calm or loud. How loud comes from the race (`Session.audience()`): the start, a pass for the lead, a car close by. Far away the stands show rows made from the same sheet.
+  - `trees.ts` grows eight kinds from clusters of leaves. The nearest few hundred are models that move in the wind, all others are pictures of the same models, painted when the game loads. `turf.ts` sows blades of grass round the camera only.
+  - `trackside.ts` has the marshals, cameras that follow the cars, screens and bridges; `signage.ts` everything with writing, and the flags and lamps. What they show is decided in `src/client/direction.ts` from the state of the race. It tells the player nothing the race doesn't know, and changes nothing.
+  - `fields.ts` fills camps, car parks, paddock and fair, `air.ts` the sky (helicopter in the real world, drones in the league, balloons, an airship, birds, rockets), `afar.ts` hamlets, herds, wind turbines, banners on house fronts and the big car made of light.
+  - `props.ts` holds the shapes. A shape is put together once from boxes, tubes and cloth, then stamped into one mesh for every 230 m square: a whole camp is one draw call.
 - `near.ts` finds the road next to any point of the land. `shade.ts` holds what all surfaces share: noise, the grain of tarmac, soft glows.
 
-`/dev.html?track=monaco&s=1200&car=formula&time=dusk` shows a circuit at a given metre; `src/client/devworld.ts` lists the options.
+`/dev.html?track=monaco&s=1200&car=formula&time=dusk` shows a circuit at a given metre; `src/client/devworld.ts` lists the options. `&at=camps.0&far=60&h=20` looks at something from the plan, and so does `/?dev=race&track=…&see=screens.0` in the middle of a race. The pictures behind it are made by `tools/people/crowd.py` and `tools/scenery/leaves.py`.
 
 ## Drivers (`tools/people/`)
 

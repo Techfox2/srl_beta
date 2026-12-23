@@ -143,7 +143,7 @@ function signs(place: string | null): THREE.CanvasTexture {
 
 export interface PitTools {
   group: THREE.Group; keep: <T extends { dispose(): void }>(x: T) => T; std: (o: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial; accent: string; lights: number; shadows: boolean;
-  /** The barrier's own material, for a wall that matches. */ wall: THREE.Material; wallH: number; /** People, for the terrace. */ crowd: THREE.Material; /** Out in the world the circuit signs its own walls, not the league. */ place: string | null;
+  /** The barrier's own material, for a wall that matches. */ wall: THREE.Material; wallH: number; /** People, for the terrace: the picture of them for far away with the height of its rows, and somebody at a spot for close by. */ crowd: THREE.Material; tall: number; guest: (x: number, y: number, z: number) => void; /** Out in the world the circuit signs its own walls, not the league. */ place: string | null;
 }
 /** Puts everything beside the lane. teams: by box. */
 export function buildPits(t: Track, teams: (Team | undefined)[], o: PitTools): Pick<PitView, "lamp"> {
@@ -183,8 +183,8 @@ else totalEmissiveRadiance+=vC*vE;${inside ? `\nif(vL.y<3.95&&vL.y>-.05&&vL.z>.3
   }
   if (!oval) {
     // Guests on the terrace, more of them near race control.
-    const rows: THREE.BufferGeometry[] = []; for (const [r, z] of [0.05, 0.9].entries()) { const g = new THREE.PlaneGeometry(BOX_GAP, 1.32).rotateY(Math.PI).translate(0, 5.18, z), u = g.attributes.uv!; for (let i = 0; i < 4; i++) u.setXY(i, u.getX(i) * 0.29 + r * 0.41, (r * 2 + u.getY(i)) / 4); rows.push(g); }
-    const g = mergeGeometries(rows)!, im = place(g, o.crowd, boxes.filter((_, b) => b % 5 !== 3), false); im.receiveShadow = false;
+    const rows: THREE.BufferGeometry[] = []; for (const [r, z] of [0.05, 0.9].entries()) { const g = new THREE.PlaneGeometry(BOX_GAP, o.tall).rotateY(Math.PI).translate(0, 4.52 + o.tall / 2, z), u = g.attributes.uv!; for (let i = 0; i < 4; i++) u.setXY(i, u.getX(i) * 0.29 + r * 0.41, (r * 2 + u.getY(i)) / 4); rows.push(g); }
+    const g = mergeGeometries(rows)!, open_ = boxes.filter((_, b) => b % 5 !== 3), im = place(g, o.crowd, open_, false); im.receiveShadow = false; open_.forEach((q, b) => { const c = Math.cos(q.r), s = Math.sin(q.r); for (let i = 0; i < 13; i++) { const f = Math.sin(b * 37.7 + i * 91.3) * 0.5 + 0.5, a = (i / 12 - 0.5) * (BOX_GAP - 0.6) + f * 0.4, z = i % 2 ? 0.95 : 0.05; if (f > 0.2) o.guest(q.x + a * c + z * s, q.y + 4.57, q.z - a * s + z * c); } });
   }
   if (!oval) { const w0 = 13, w1 = 17, a = hall(w0, 2), b = hall(w1, 4); for (const [g, u] of [[a, P.first - BOX_GAP / 2 - w0 / 2], [b, P.first + (BOXES - 0.5) * BOX_GAP + w1 / 2]] as const) { dress(g, [undefined]); place(g, shell(0.6, 0), [spot(u, P.front)], true); }
     // The end wall is the first thing a driver sees on the way in.

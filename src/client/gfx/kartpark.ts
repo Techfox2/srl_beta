@@ -24,7 +24,7 @@ function block(): THREE.BufferGeometry {
 }
 /** Three old kart tyres on top of each other. */
 function stack(seg: number): THREE.BufferGeometry {
-  const pr = [[0.155, 0.02], [0.2, 0], [0.265, 0.015], [0.285, 0.055], [0.285, 0.135], [0.265, 0.175], [0.2, 0.19], [0.155, 0.17]].map(([x, y]) => new THREE.Vector2(x, y)), one = (k: number) => new THREE.LatheGeometry(pr, seg).rotateY(k * 1.3).translate(Math.sin(k * 4.1) * 0.012, k * 0.192, Math.cos(k * 2.7) * 0.012);
+  const pr = [[0.165, 0.004], [0.262, 0.01], [0.287, 0.055], [0.287, 0.135], [0.262, 0.182], [0.165, 0.188]].map(([x, y]) => new THREE.Vector2(x, y)), one = (k: number) => new THREE.LatheGeometry(pr, seg).rotateY(k * 1.3).translate(Math.sin(k * 4.1) * 0.012, k * 0.192, Math.cos(k * 2.7) * 0.012);
   return mergeGeometries([one(0), one(1), one(2)])!;
 }
 
@@ -46,7 +46,7 @@ export function buildKartPark(t: Track, o: ParkOptions): Park {
   }
   const worn = (rough: number, dirt: string): THREE.MeshStandardMaterial => { const m = std({ color: 0xffffff, roughness: rough, envMapIntensity: 0.8 }); m.onBeforeCompile = (s) => { s.uniforms.uGrain = { value: grain() }; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW; varying float vH;").replace("#include <project_vertex>", "vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvW=wq.xyz; vH=transformed.y;\n#include <project_vertex>"); s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vW; varying float vH; uniform sampler2D uGrain;\n${NOISE}`).replace("#include <color_fragment>", `#include <color_fragment>\n{ float n=fb(vW.xz*2.3+vW.y*3.), g=texture2D(uGrain,(vW.xz+vW.y)*.7).r; diffuseColor.rgb*=.72+.36*n; ${dirt} }`); }; return m; };
   const plastic = keep(worn(0.42, "diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.028,.025),.55*smoothstep(.16,.0,vH)+.35*smoothstep(.62,.9,vn(vec2(vW.x+vW.z,vW.y)*vec2(3.,16.)))*smoothstep(.5,.2,vH));")), rubber = keep(worn(0.88, "diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018),smoothstep(.45,.75,n+.25*g)*.75);"));
-  inst(keep(block()), plastic, blocks, o.shadows); inst(keep(stack(o.detail > 0.6 ? 14 : 9)), rubber, tyres, o.shadows);
+  inst(keep(block()), plastic, blocks, o.shadows); inst(keep(stack(o.detail > 0.9 ? 14 : o.detail > 0.6 ? 11 : 8)), rubber, tyres, o.shadows);
 
   // --- The yard --------------------------------------------------------------------------------------
   const tx = t.tx[0]!, tz = t.tz[0]!, yaw = Math.atan2(-tz, tx), spot = (s: number, d: number): THREE.Vector3 => new THREE.Vector3(t.px[0]! + tx * s - tz * d, 0, t.pz[0]! + tz * s + tx * d), base = t.py[0]!, g = new THREE.Group(), home = spot(HUT.s, HUT.d); g.position.set(home.x, base, home.z); g.rotation.y = yaw; put(g);

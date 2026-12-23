@@ -187,6 +187,10 @@ Photoreal circuits that fall apart into a holographic grid. Three stripes (yello
 
 **Lamps.** Streets have street lamps, with an arm over the kerb, warm in old towns and white in new ones; where a house stands at the barrier the arm comes out of its wall. Race tracks have tall floodlight masts behind the barrier. Every lamp puts a pool of light on the road under it, and its reflection runs over the cars and through the cockpit as they pass.
 
+**Round the circuit.** A race is an event, and you should see that from the car. Banks full of people with flags, bed sheets and folding chairs. They wave when you come past, and they shout when somebody takes the lead; when the safety car is out they go quiet. Behind them campsites, stalls, a fair with a big wheel, car parks, trucks in the paddock. Marshals show real flags and lamps: yellow before an accident, blue when you are about to be lapped, SC, green, the chequered flag. Screens show the running order. In towns people stand behind the fence, with shops, banners and pennants over the street.
+
+The league and the real world look different. In the real world a helicopter follows the race and wind turbines turn on the hills. The league films with drones, sweeps the sky with beams, writes the leader's number in the air at night, and above the trees turns a car made of light in the leader's colours. Fans in the league wear lights on their wrists. At your races in the real world there is one bed sheet in the crowd that can only come from home.
+
 ## Rules for new content
 
 - No names, logos, car shapes, layouts, sounds or texts from real series or other games. There are two exceptions: the layouts of real circuits, named after places, and the shape of the Volt, which follows the Gen4 car of electric racing without its names or logos.

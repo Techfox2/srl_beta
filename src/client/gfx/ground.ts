@@ -13,7 +13,10 @@ export interface Ground {
   /** Is a building within `room` metres? */ built(x: number, z: number, room: number): boolean;
   /** Is a building or water within `room` metres? */ taken(x: number, z: number, room: number): boolean;
   /** Rounded noise, the same at the same spot. */ noise(x: number, z: number): number;
+  /** Height of the ground as it is drawn, for things that stand on it. */ drawn(x: number, z: number): number; /** What it is made of, for more land on top. Needs `aF`, metres behind the barrier. */ material: THREE.Material;
 }
+/** Is a building or water of a real place within `room` metres? */
+export function occupied(p: Place | null, block = p ? built(p) : () => false): (x: number, z: number, room: number) => boolean { return (x, z, room) => { if (!p) return false; if (block(x, z, room)) return true; for (const [a, b] of [[0, 0], [room, 0], [-room, 0], [0, room], [0, -room]] as const) if (coverAt(p, x + a, z + b) >= WATER) return true; return false; }; }
 export interface GroundOptions extends Stage { mood: Mood; detail: number; /** No lines of light: the land goes on. */ real: boolean; accent: string; accent2: string; rnd: () => number }
 const PAD = 620;
 
@@ -29,7 +32,7 @@ export function buildGround(t: Track, p: Place | null, look: Look, o: GroundOpti
   const hill = (x: number, z: number): number => { const s = setting === "forest" ? 52 : setting === "desert" ? 40 : setting === "coast" ? 22 : 12; return (noise(x / 260, z / 260) * 0.7 + noise(x / 110, z / 110) * 0.22 + noise(x / 45, z / 45) * 0.08 - 0.35) * s; };
   const cross = crossings(t), nearest = nearestTo(t, PAD + 60, cross.length ? (i) => onBridge(t, cross, i) : undefined);
   const block = p ? built(p) : () => false, cc = p?.cover.cell ?? 16;
-  const taken = (x: number, z: number, room: number): boolean => { if (!p) return false; if (block(x, z, room)) return true; for (const [a, b] of [[0, 0], [room, 0], [-room, 0], [0, room], [0, -room]] as const) if (coverAt(p, x + a, z + b) >= WATER) return true; return false; };
+  const taken = occupied(p, block);
   const land = (x: number, z: number): { y: number; far: number } => {
     const [i, dist] = nearest(x, z); loc.i = i; locate(t, x, z, loc);
     const d = loc.d, R = t.wallR[loc.i]!, L = t.wallL[loc.i]!, w = d > 0 ? R : L, over = Math.abs(d) < dist * 0.7 ? dist - w : Math.abs(d) - w;
@@ -67,12 +70,16 @@ export function buildGround(t: Track, p: Place | null, look: Look, o: GroundOpti
   }
   if (!p) { if (setting === "coast") { const s = add(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2), waterMaterial("#06141c", uTime, mood), false, false); s.position.set(0, B.minY - 20, 0); } }
   else { country(p, look, rect, o); waters(p, look, rect, o, (x, z) => { const [i, d] = nearest(x, z); return d - Math.max(t.wallL[i]!, t.wallR[i]!); }); }
-  void keep; return { land, nearest, crossings: cross, built: block, taken, noise };
+  const drawn = (x: number, z: number): number => {
+    const u = clamp((x - x0) / cell, 0, W - 1.001), v = clamp((z - z0) / cell, 0, H - 1.001), s = isFine(Math.floor(u / Q), Math.floor(v / Q)) ? 1 : K, i = Math.floor(u / s) * s, j = Math.floor(v / s) * s, a = (u - i) / s, b = (v - j) / s, h = (e: number, f: number): number => snap(i + e * s, j + f * s);
+    return a + b <= 1 ? h(0, 0) + (h(1, 0) - h(0, 0)) * a + (h(0, 1) - h(0, 0)) * b : h(1, 1) + (h(0, 1) - h(1, 1)) * (1 - a) + (h(1, 0) - h(1, 1)) * (1 - b);
+  };
+  void keep; return { land, nearest, crossings: cross, built: block, taken, noise, drawn, material: m };
 }
 
 /** The ground of the league: grass that turns into lines of light where the simulation runs out of world. */
 function madeGround(setting: string, o: GroundOptions): THREE.Material {
-  const col = ({ forest: ["#1c2a12", "#39431c"], desert: ["#8a5a38", "#b98a5c"], coast: ["#3d4a26", "#7b7350"], city: ["#2a2c30", "#3b3d42"], plain: ["#273517", "#4e5426"], void: ["#101218", "#181b24"] } as Record<string, [string, string]>)[setting]!, m = std({ roughness: 0.95, envMapIntensity: 0.4 });
+  const col = ({ forest: ["#283c17", "#4f5f26"], desert: ["#8a5a38", "#b98a5c"], coast: ["#465829", "#8a8156"], city: ["#2a2c30", "#3b3d42"], plain: ["#30451b", "#66702f"], void: ["#101218", "#181b24"] } as Record<string, [string, string]>)[setting]!, m = std({ roughness: 0.95, envMapIntensity: 0.4 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: o.uTime, uC1: { value: new THREE.Color(col[0]) }, uC2: { value: new THREE.Color(col[1]) }, uAcc: { value: new THREE.Color(o.accent) }, uAcc2: { value: new THREE.Color(o.accent2) }, uGrain: { value: grain() }, uEdge: { value: o.real ? 1e6 : setting === "void" ? 20 : 260 } });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aF; varying float vF; varying vec3 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvF=aF; vW=position;");
@@ -94,10 +101,11 @@ function realGround(p: Place, look: Look, rect: THREE.Vector4, o: GroundOptions)
   const tex = o.keep(new THREE.DataTexture(px, c.nx, c.nz)); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true;
   const m = std({ roughness: 0.95, envMapIntensity: 0.4 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uCover: { value: tex }, uAt: { value: new THREE.Vector4(p.near.x0, p.near.z0, 1 / (c.nx * c.cell), 1 / (c.nz * c.cell)) }, uJog: { value: c.cell * 1.5 }, uGrain: { value: grain() }, uWet: { value: o.mood.wet ? 1 : 0 }, uNight: { value: o.mood.lights } });
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aF; varying float vF; varying vec3 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvF=aF; vW=position;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vF; varying vec3 vW; uniform vec4 uAt; uniform float uJog,uWet,uNight; uniform sampler2D uGrain,uCover;\n${NOISE}`)
-      .replace("#include <color_fragment>", /* glsl */ `vec2 jog=(vec2(vn(vW.xz*.09),vn(vW.zx*.09+31.))-.5)*uJog+(vec2(vn(vW.xz*.6),vn(vW.zx*.6+11.))-.5)*uJog*.35; vec4 cc=texture2D(uCover,(vW.xz+jog-uAt.xy)*uAt.zw);
+    Object.assign(s.uniforms, { uCover: { value: tex }, uAt: { value: new THREE.Vector4(p.near.x0, p.near.z0, 1 / (c.nx * c.cell), 1 / (c.nz * c.cell)) }, uJog: { value: c.cell * 1.5 }, uGrain: { value: grain() }, uWet: { value: o.mood.wet ? 1 : 0 }, uNight: { value: o.mood.lights }, uTurf: { value: new THREE.Color(look.grass) } });
+    // Banks are laid with turf, whatever the map says is below them.
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aF,aG; varying float vF,vG; varying vec3 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvF=aF; vG=aG; vW=position;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vF,vG; varying vec3 vW; uniform vec3 uTurf; uniform vec4 uAt; uniform float uJog,uWet,uNight; uniform sampler2D uGrain,uCover;\n${NOISE}`)
+      .replace("#include <color_fragment>", /* glsl */ `vec2 jog=(vec2(vn(vW.xz*.09),vn(vW.zx*.09+31.))-.5)*uJog+(vec2(vn(vW.xz*.6),vn(vW.zx*.6+11.))-.5)*uJog*.35; vec4 cc=mix(texture2D(uCover,(vW.xz+jog-uAt.xy)*uAt.zw),vec4(uTurf*(.85+.3*vn(vW.xz*.4)),0.),vG);
 float n1=fb(vW.xz*.013), n2=fb(vW.xz*.31), g1=texture2D(uGrain,vW.xz*.13).r; vec3 soft_=cc.rgb*mix(vec3(.86,.94,.84),vec3(1.22,1.1,.86),smoothstep(.3,.72,n1))*(.5+.9*n2)*(.72+.45*g1), hard_=cc.rgb*(.78+.3*n2)*(.8+.35*g1);
 diffuseColor.rgb=mix(soft_,hard_,cc.a);${"\n"}// Lanes for the marshals run behind the barrier.
 float lane=smoothstep(2.7,1.9,abs(vF-7.5))*smoothstep(.44,.52,vn(vW.xz*.006)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.075,.08)*(.7+.6*g1),lane*.85*step(cc.a,.6)); diffuseColor.rgb*=1.-.35*uWet;`)
