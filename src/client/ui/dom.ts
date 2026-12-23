@@ -12,3 +12,5 @@ export const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout
 export const time = (s: number, dp = 3): string => { if (!Number.isFinite(s) || s <= 0) return "–:––.–––".slice(0, 5 + dp); if (dp === 0) s = Math.ceil(s); const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(dp).padStart(dp ? 3 + dp : 2, "0")}`; };
 export const signed = (s: number, dp = 3): string => (s < 0 ? "−" : "+") + Math.abs(s).toFixed(dp);
 export const ordinal = (n: number): string => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+/** A piece of a drawing. */
+export const svg = (tag: string, at: Record<string, string | number>, ...kids: SVGElement[]): SVGElement => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, String(v)); e.append(...kids); return e; };

@@ -19,8 +19,8 @@ export const KEYS_R: Keys = { steerL: ["ArrowLeft"], steerR: ["ArrowRight"], thr
 
 export interface Settings {
   quality: Quality; autoQuality: boolean; blur: number; shake: number; fov: number; bloom: number;
-  /** Softens beams, flashes and glitches. */ calm: boolean;
-  master: number; music: number; engine: number; effects: number; voice: number; captions: boolean;
+  /** Softens beams, flashes and glitches. */ calm: boolean; /** What the rig does to you in the views from inside, once it can. */ feel: boolean;
+  master: number; music: number; engine: number; effects: number; voice: number; captions: boolean; /** How much Tilda talks when nothing is wrong. */ chat: "lots" | "some" | "little";
   units: "kmh" | "mph"; camera: Camera; line: boolean; hud: "full" | "race" | "none"; textSize: number;
   abs: number; tc: number; stability: number; auto: boolean; /** The car drives itself from the pit entry to the exit. */ pit: boolean;
   /** Controller buttons the driver has changed, in the standard order. */ pad: Partial<Record<Action, number[]>>; padStick: "left" | "right"; /** The set-up under `rig` is a controller with a stick, not a wheel. */ rigStick: boolean;
@@ -29,8 +29,8 @@ export interface Settings {
   keys: Keys; rig: Rig; difficulty: number; /** Ask after a race that was too easy or too hard. */ askLevel: boolean; damage: number;
 }
 export const defaults = (): Settings => ({
-  quality: phone && !apple && ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) < 8 ? "low" : touchy ? "medium" : "high", autoQuality: true, blur: touchy ? 0.3 : 0.6, shake: 0.7, fov: 66, bloom: 0.55, calm: typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
-  master: 0.85, music: 0.7, engine: 0.75, effects: 0.8, voice: 1, captions: true, units: "kmh", camera: "chase", line: true, hud: "full", textSize: 1,
+  quality: phone && !apple && ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) < 8 ? "low" : touchy ? "medium" : "high", autoQuality: true, blur: touchy ? 0.3 : 0.6, shake: 0.7, fov: 66, bloom: 0.55, feel: true, calm: typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  master: 0.85, music: 0.7, engine: 0.75, effects: 0.8, voice: 1, captions: true, chat: "some", units: "kmh", camera: "chase", line: true, hud: "full", textSize: 1,
   abs: 1, tc: 1, stability: 0.6, auto: true, pit: true, pad: {}, padStick: "left", rigStick: false, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, touch: "slide", reach: 1, autoGas: false, lefty: false, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, askLevel: true, damage: 1,
 });
 
@@ -44,7 +44,7 @@ export const newDriver = (): Driver => ({ name: "", pronoun: "they", num: 27, fa
 /** The first version knew six drawn figures; each becomes the closest hair style. */
 export function driverFrom(old: (Partial<Driver> & { figure?: number }) | undefined): Driver { const { figure, ...rest } = old ?? {}, d: Driver = { ...newDriver(), ...rest }; if (figure !== undefined && old!.style === undefined) d.style = [0, 13, 5, 9, 7, 14][figure] ?? 0; return d; }
 
-export interface NightResult { pos: number; points: number; best: number }
+export interface NightResult { pos: number; points: number; best: number; /** The car did not make it. */ out?: boolean }
 // --- What you put on the feed, and what came of it ---
 /** r: what you wrote back, b: what came back to that, h: you liked it. */
 export interface Comment { w: string; t: string; k: number; r?: string; b?: string; h?: boolean }
@@ -67,8 +67,9 @@ export interface Career {
   /** The seasons after the call. */ pro: Pro;
   /** The feed. */ social: Social; /** What is behind the icons on the phone: a name, or p: and a photo. */ wall: string; /** Your best at the five lights, in seconds; 0 for none. */ lights: number;
   /** The laptop: what the paper writes, your letters, vouchers from the league, and what they became in your room (or somebody gave you). */ paper: Item[]; mail: Letter[]; purse: number; things: string[];
+  /** The rig: what is mounted on it, and what has been delivered and still waits in its box. See game/kit.ts. */ kit: string[]; parcels: string[];
 }
-export const newCareer = (): Career => ({ begun: false, stage: 0, league: 1, round: 0, attempt: 1, points: [], nights: [], seed: Math.floor(Math.random() * 1e9), grid: 0, qualiTime: 0, last: false, cups: [], again: 0, done: false, ended: false, totalNights: 0, seen: [], hold: 0, chat: {}, inbox: [], fresh: [], mem: [], pro: newPro(Math.floor(Math.random() * 1e9)), social: newSocial(), wall: "stripes", lights: 0, paper: [], mail: [], purse: 30, things: [] });
+export const newCareer = (): Career => ({ begun: false, stage: 0, league: 1, round: 0, attempt: 1, points: [], nights: [], seed: Math.floor(Math.random() * 1e9), grid: 0, qualiTime: 0, last: false, cups: [], again: 0, done: false, ended: false, totalNights: 0, seen: [], hold: 0, chat: {}, inbox: [], fresh: [], mem: [], pro: newPro(Math.floor(Math.random() * 1e9)), social: newSocial(), wall: "stripes", lights: 0, paper: [], mail: [], purse: 30, things: [], kit: [], parcels: [] });
 
 export interface Stats { firstSeen: number; lastSeen: number; sessions: number; seconds: number; metres: number; races: number; wins: number; crashes: number; topSpeed: number; warnings: number; rescues: number; bests: Record<string, number>; /** Best lap in the kart, 0 for none. */ kart: number; /** Your best laps, place by place. */ laps: Record<string, Lap> }
 export const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {}, kart: 0, laps: {} });
@@ -76,7 +77,7 @@ export const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sess
 export interface KnownRank { tier: number; rating: number; races: number; placed: boolean }
 /** A career that waits while another one is played, with its own driver and numbers. See slots.ts. */
 export interface Parked { driver: Driver; career: Career; stats: Stats; /** When it was last played. */ at: number }
-export interface Save { v: 1; ranks: Record<string, KnownRank>; settings: Settings; driver: Driver; career: Career; stats: Stats; parked: Parked[]; tracks: TrackSpec[]; token: string; account: string; server: string }
+export interface Save { v: 1; ranks: Record<string, KnownRank>; settings: Settings; driver: Driver; career: Career; stats: Stats; parked: Parked[]; tracks: TrackSpec[]; /** Which wordings this browser has heard, the latest at the end, so that nobody says the same thing twice in a row. */ heard: string[]; token: string; account: string; server: string }
 
 const KEY = "srl.save";
 /** Older saves lack the newer actions. A new default never takes a key the driver already uses for something else. */
@@ -84,10 +85,10 @@ function keysFrom(old: Partial<Keys> = {}): Keys { const taken = new Set(Object.
 /** Older saves lack what is newer; every gap gets its default. */
 export function mend(p: { driver?: Partial<Driver> | undefined; career?: Partial<Career> | undefined; stats?: Partial<Stats> | undefined; at?: number | undefined }): Parked { const c = newCareer(); return { driver: driverFrom(p.driver), career: { ...c, ...p.career, pro: { ...c.pro, ...p.career?.pro }, social: { ...c.social, ...p.career?.social } }, stats: { ...newStats(), ...p.stats }, at: p.at ?? 0 }; }
 function read(): Save {
-  const fresh: Save = { v: 1, ranks: {}, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), parked: [], tracks: [], token: "", account: "", server: "" };
+  const fresh: Save = { v: 1, ranks: {}, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), parked: [], tracks: [], heard: [], token: "", account: "", server: "" };
   try {
     const raw = localStorage.getItem(KEY); if (!raw) return fresh; const s = JSON.parse(raw) as Partial<Save>;
-    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, ...(({ driver, career, stats }) => ({ driver, career, stats }))(mend(s)), parked: (Array.isArray(s.parked) ? s.parked : []).map(mend) };
+    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, ...(({ driver, career, stats }) => ({ driver, career, stats }))(mend(s)), parked: (Array.isArray(s.parked) ? s.parked : []).map(mend), heard: (Array.isArray(s.heard) ? s.heard : []).filter((x) => typeof x === "string") };
   } catch { return fresh; }
 }
 export const save = read();

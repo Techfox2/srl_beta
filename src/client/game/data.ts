@@ -4,13 +4,11 @@ import { getTrack } from "../../sim/catalog.ts";
 import { clamp, mod } from "../../sim/math.ts";
 import { type Bend, braking, compare, Example, type Lap, lapKey, SPOTS } from "../laps.ts";
 import { save } from "../store.ts";
-import { clear, el, signed, time } from "../ui/dom.ts";
+import { clear, el, signed, time, svg } from "../ui/dom.ts";
 import { button } from "../ui/kit.ts";
 import { allTracks, shortOf, specFor } from "./circuits.ts";
 import { CLASSES } from "./menu.ts";
 
-const NS = "http://www.w3.org/2000/svg";
-const svg = (tag: string, at: Record<string, string | number>, ...kids: SVGElement[]): SVGElement => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, String(v)); e.append(...kids); return e; };
 const unit = (): [k: number, name: string] => (save.settings.units === "mph" ? [0.621371, "mph"] : [1, "km/h"]);
 const mix = (a: number[], b: number[], k: number): string => `rgb(${a.map((v, i) => Math.round(v + (b[i]! - v) * k)).join(",")})`, GREY = [86, 91, 110], PINK = [211, 95, 170], TEAL = [92, 194, 176];
 /** Laps that were driven for you, for as long as the page is open. */

@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { type CabinLight, cabinLit } from "./cabin.ts";
 import { readBag, type Bag } from "./bag.ts";
-import { bytesOf, inflate, unpackMesh } from "./carfile.ts";
+import { bytesOf } from "../bytes.ts";
+import { inflate, unpackMesh } from "./carfile.ts";
 import { SHADE, VERT_IN, VERT_SET } from "./carmat.ts";
 import { CELL_W, decalAtlas, numberCell, type Look } from "./looks.ts";
 

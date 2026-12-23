@@ -18,6 +18,7 @@ import { phone, waiting } from "./phone.ts";
 import { told } from "./fame.ts";
 import { mapSvg, shortOf as short, specFor, whereOf } from "./circuits.ts";
 import { bestDevice, results, run } from "./play.ts";
+import { outThere } from "./tilda.ts";
 
 const P = (): Pro => save.career.pro, put = (p: Pro): void => { save.career.pro = p; persist(true); };
 const once = (k: string): boolean => { if (save.career.seen.includes(k)) return false; save.career.seen.push(k); return true; };
@@ -113,7 +114,7 @@ async function quali(): Promise<void> {
 }
 
 async function race(): Promise<void> {
-  const { p, r, F, times } = weekend(); times[0] = p.qualiTime || 1e9; const order = gridOrder(times), me = order.indexOf(0), none = times[0]! >= 1e8, intro: Line[] = [none ? "r_last" : "r_grid"]; if (r.stops && once("r_stop")) intro.push("e_stop");
+  const { p, r, F, times } = weekend(); times[0] = p.qualiTime || 1e9; const order = gridOrder(times), me = order.indexOf(0), none = times[0]! >= 1e8, intro: Line[] = none ? ["r_last"] : outThere(me + 1, save.heard); if (r.stops && once("r_stop")) intro.push("e_stop");
   const R = await run({ ...drive(`Race, ${r.laps} laps`), track: r.track, car: r.car, mode: "race", laps: r.laps, stops: r.stops, entrants: order.map((i) => F[i]!), players: [{ car: me, device: bestDevice(), look: proLook() }], wet: r.wet, time: r.time, intro, seed: p.seed + p.season * 101 + p.round * 13 }); if (R.how === "quit") { R.race.st[me]!.out = true; R.race.rank(); }
   await results(R, [me], { pts: (k) => pointsFor(k), next: "Continue", note: `${SERIES[p.series]!.name}, weekend ${p.round + 1} of ${ROUNDS}` });
   const fin = R.race.order.map((g) => order[g]!), out = new Set(R.race.st.flatMap((s, g) => (s.out ? [order[g]!] : []))), warned = R.race.events.filter((e) => e.type === "warning" && e.car === me).length, res = resultOf(R.race, me, me + 1, order, warned), S = settle(p, fin, out, res, R.best); put(S.pro); const c = save.career, cas = F.findIndex((f) => f.name.startsWith("Casimir")); c.totalNights++; keep(R.session.photograph(R.session.moments(me, order.map((i) => F[i]!.name))), c.totalNights); told({ pos: res.pos, out: res.out, best: R.best, bang: false, track: T(r.track) }, me + 1 - res.pos, cas > 0 ? fin.indexOf(cas) + 1 : 99); if (S.reports.some((q) => q.place === 0 && q.met) && once("r_goal")) void narrate("r_goal");

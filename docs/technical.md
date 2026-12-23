@@ -144,7 +144,16 @@ Cars collide as oriented boxes with real impulses. Each hit then does three thin
 
 ## Voices (`tools/voice.py`)
 
-All lines are in `src/client/audio/lines.json`, the recordings next to it. `id~2` and `id~3` are other wordings of the same line; the game picks one and never the same twice in a row. The script speaks each line several times with Supertonic 3, lets a speech recogniser listen, drops what it can't understand and keeps the liveliest of the rest. The voice stays as the model speaks it. Then every speaker gets a room: radio, loudspeaker, telephone, the other side of a door. A line without a recording shows its caption for as long as it would take to say.
+All lines are in `src/client/audio/lines.json`, the recordings next to it. `id~2`, `id~3` and so on are other wordings of the same line. `audio/said.ts` picks one that was never heard, or the one from longest ago; `save.heard` remembers that from one evening to the next. The script records them with VoxCPM2 on an ordinary processor.
+
+What Tilda says before a session and what she notices in a race is decided in `game/tilda.ts`, without the browser: `wayOut()`, `onTheGrid()` and the class `Watch`, which gets one look at the race per picture. `tests/tilda.test.ts` plays whole careers and checks that nothing returns within six nights.
+
+- **The cast.** Every person was invented once from a description in words, such as "a man in his fifties, British, warm and slightly hoarse, slow, amused by everything". The sample that won lies in `tools/voices`, and every line is spoken in that voice, so a line added next year still sounds like the same person. `--cast dad --seed 3` tries out others.
+- **The take.** Each line is spoken three or four times. A take is measured: does it stay near the voice, is the pace right for this person, does it stumble into long silences, does it break off? The best one is played to a speech recogniser and only counts if the words come out right. What fails is spoken again.
+- **The mood** is taken from the words. A few lines get a hint, for example that somebody is calling up the stairs.
+- **The room.** The voice stays as the model speaks it. Then every speaker gets a room: radio, loudspeaker, telephone, the other side of a door.
+
+A line without a recording shows its caption for as long as it would take to say. Radio lines get the click and hiss of a channel in the browser (`audio.channel`).
 
 ## The Steward's rules (`src/sim/race.ts`)
 
@@ -219,8 +228,10 @@ Rules that keep both healthy:
 - **Pins.** Objects in a 3D picture get real buttons that follow them on the screen (`src/client/ui/pins.ts`). So a mouse, a finger, the keyboard, a controller and a screen reader all work without extra code.
 - **The cans** (`gfx/cans.ts`) are rigid bodies with eight contact points and no drawing, so that `tests/fair.test.ts` can throw at them. A can sleeps until something hits it or what it stands on is gone.
 - **The room** (`game/around.ts`): four views and the marks in them, `lieDown()` for the bed, and `idle()`, which counts the seconds since anybody touched anything. The hand is made by `tools/people/palm.py`, open and closed round a ball, and goes from one to the other in the vertex shader.
+- **The rig** (`gfx/simrig.ts`): every part is modelled where it sits once it is mounted, and has a handle, a place on the floor and a way of lying there. `k` runs from the floor to the rig. `gfx/crate.ts` is the box whose walls fall open, `gfx/helm.ts` the helmet from inside, which hangs in front of the room's camera. The wheel is `wheelModel()` from `gfx/inside.ts`, the one from the cockpit. `src/client/kit.ts` has the manual, the later parts and what needs what, without the browser (`tests/kit.test.ts`); `game/rig.ts` the delivery, `board()` before every session and `wake()` after it. `career.kit` is what is mounted, `career.parcels` what waits in a box.
+- **What the rig does in a race** is in `Rig.feel` (`gfx/camera.ts`), `audio.fans`, `audio.shaker` and `Slot.shaker`. It only touches picture, sound and rumble, never the car. `Session` switches everything on when `real` is set.
 - **The road** is a track like any other (`src/sim/road.ts`), built by `buildWorld` with `lonely`: no stands, lamps or boards, and a function that shapes the land. `gfx/roadside.ts` has the lake, the hut, the street and the headlights, `game/road.ts` the drive.
-- **To look at them:** `/?dev=league&show=chore&id=searchDrawers` (or `plugCables sortBins throwCans`), `show=around&side=2`, `show=room&v=lie&ball=1.3&still`, `show=road&from=700`. `HOUR=23` before `node tools/shot.mjs` makes it night. `node tools/play.mjs <folder> chores`, `room` and `road` play them to the end.
+- **To look at them:** `/?dev=league&show=chore&id=searchDrawers` (or `plugCables sortBins throwCans`), `show=around&side=2`, `show=room&v=lie&ball=1.3&still`, `show=road&from=700`, `show=rig&do=delivery` (or `late board wake shaker wheel:gt`), `show=room&v=rig&kit=all&lamp`. `HOUR=23` before `node tools/shot.mjs` makes it night. `node tools/play.mjs <folder> chores`, `room`, `rig` and `road` play them to the end.
 
 ## Phones and tablets
 

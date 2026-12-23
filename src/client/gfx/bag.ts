@@ -1,5 +1,6 @@
 /** Reads the files written by tools/people/bag.py: named arrays, rounded to a step, stored as running differences. */
-import { bytesOf, inflate } from "./carfile.ts";
+import { bytesOf } from "../bytes.ts";
+import { inflate } from "./carfile.ts";
 
 type Row = [name: string, kind: "h" | "b" | "i", rows: number, perRow: number, step: number];
 export interface Bag<M> { meta: M; /** 16 bit numbers times their step. */ f(name: string): Float32Array<ArrayBuffer>; /** Bytes. */ b(name: string): Uint8Array<ArrayBuffer>; /** Triangle corners. */ i(name: string): Uint16Array<ArrayBuffer>; has(name: string): boolean }

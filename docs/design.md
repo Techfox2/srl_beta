@@ -37,10 +37,40 @@ Later the kart track is always open under Single player: any lesson, the board w
 - **The feed.** A phone in the dark, full of people whose summer is going better than yours. Real photographs, small jokes, one advert for office work. The clock shows the real time if it is night where you are. Notifications drop in: an application deadline, Mum, the battery. The last post is from Wren Halloway, who got seat 20 and later races against you.
 - **The advert.** Eight seconds of film, "shown to 1 person". 21 seats, 20 are taken, one is empty. The big button enters the draw.
 - **The draw.** Twenty names take their seats. A counter falls from four million entries to one while strangers flicker through seat 21. Then your name lands there.
-- **The ticket.** "You won a seat", with your face, your number and your first race: tonight.
-- **The light.** The world comes apart into colour, a beam draws the car as a hologram, and the car drives itself in while Tilda explains the target.
+- **The ticket.** "You won a seat", with your face, your number and your first race.
+- **The parcel.** The next evening a black box stands in your room, longer than your father. Seat 21 is not a figure of speech: it's a chair, and you put it together yourself, with a manual of seven pictures and an eighth that has been left blank. Whoever doesn't feel like building lets it build itself.
+- **The helmet.** The rig has no screens. You sit down, the helmet comes down from its tail over your eyes, it shuts, and three lines of light appear where others have a visor. That is how every race of the league begins, and how you come home.
+- **The light.** The lines open, the world comes apart into colour, a beam draws the car as a hologram, and the car drives itself in while Tilda explains the target.
 
 After each session you are back in your room, at the laptop. The window, the clock and the shelf change as you progress. The first time you make the grid, your phone buzzes: it is Mika, and Mika can't believe it either.
+
+## The rig
+
+It stands between the bed and the door for the whole career, and it grows with you.
+
+- **Built by hand.** A drum with three rings, a seat, something like a neck, pedals, eight vertebrae, a wheel, a helmet in your colours. You take a part and choose where it goes. Wrong places don't click, and some parts need others first. Whoever began before the rig existed gets it late, with an apology.
+- **A wheel for every series.** When you go up, the league sends the wheel of the new car. It's the same one you will hold in the cockpit. The old ones hang over your bed.
+- **Gus' shelf.** The tyre man builds parts at night and sells them on Attic for vouchers, some only from a later series on. You feel them in the views from inside:
+
+| Part | What you notice |
+| --- | --- |
+| Shaker | Kerbs, gravel and gear changes come through the seat, the picture and the controller |
+| Belts that pull | Under braking you are held, and the view tightens |
+| Two fans | The wind rises with your speed and drops when you sit behind another car |
+| Three legs | The view leans with the car and lifts over crests. In your room the rig stands up |
+
+- None of it makes the car faster. All of it can be switched off in one go (Comfort, "The rig moves"). In a real car you feel everything from the first metre: that's the difference.
+- Dad adds a cup holder one day. It isn't level.
+- Under the left armrest somebody has scratched something. Tilda knows what it is, when she is ready to talk about it.
+
+## Tilda
+
+She is in your ear for more than thirty evenings, so she must not sound like a recording.
+
+- **Before a session** she says what fits this evening: something about this circuit (another thing each time you come back), your place on the grid, how the season stands, how the last race went. Two remarks at most.
+- **In the race** she reacts to what happens: places won and lost, a run or a slump, somebody close behind, clean air, your best lap, Wren and Casimir by name. Then she leaves you in peace for a while. What matters (damage, pit stops, the safety car) always comes through. How much she talks is a setting: a lot, now and then, when it matters.
+- **She has a life.** One piece of it a night, in order: the cellar without windows, Gus who hums, a plant called Downforce, the woman with the start lights, and seat 21.
+- **Nothing comes twice** while there is a wording you haven't heard. After that it is the one from longest ago. The game remembers this from one evening to the next.
 
 ## The life around it
 
@@ -56,7 +86,7 @@ The career happens in a house with other people in it. **Mika** is the best frie
   - *The Apex.* A small paper that writes about each of your nights, with one of your photographs, and calls you what you chose on the driver page. It asks for an interview once and prints your answers word for word.
   - *Mail.* The application that Mum keeps asking about, which you can really fill in. A boy of nine with a question. A neighbour with a complaint, who later moves the chair closer to the wall. A formula car that you have won, and the ten windows that come with it.
   - *Live.* Another league is always racing. The cameras go where something is about to happen, and two people who have been awake for too long say something about it.
-  - *Attic.* Other people's things, for vouchers that the league pays after each race. They stand in your room from then on: a goldfish that does laps, a cactus that grows with your race nights, a neon number, a frame for one of your own photographs. Presents from friends stand there too. Nothing on Attic makes the car faster, and vouchers cannot be bought.
+  - *Attic.* Parts for the rig, and other people's things, for vouchers that the league pays after each race. They stand in your room from then on: a goldfish that does laps, a cactus that grows with your race nights, a neon number, a frame for one of your own photographs. Presents from friends stand there too. Nothing on Attic makes the car faster, and vouchers cannot be bought.
 - **The door.** Before some races somebody knocks, and what they want has to be done by hand while the race clock runs. Whoever is not back in time starts last.
   - *The microwave.* Chicken, lasagne, soup. You set the time yourself. Dad comes in for a glass of water and has six different things to say about it.
   - *The drawers.* Six of them, full of things that nobody will ever throw away. In one lies a small screwdriver with a yellow handle.

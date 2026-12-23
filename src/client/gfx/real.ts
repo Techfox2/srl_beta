@@ -2,7 +2,8 @@
  * Real places: ground heights, what covers the ground, building outlines and trees around the real circuits, as open maps
  * and surveys know them (see CREDITS.md). The files are made by tools/places and fetched when a circuit is opened.
  */
-import { bytesOf, inflate } from "./carfile.ts";
+import { bytesOf } from "../bytes.ts";
+import { inflate } from "./carfile.ts";
 import type { Mood } from "./env.ts";
 import { loadPictures } from "./pictures.ts";
 

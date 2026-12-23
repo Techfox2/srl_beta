@@ -12,7 +12,7 @@ Cars, race suits, helmets, the league's circuits, pit lanes, trees, tents and ev
 | Bodies, faces, hair and clothes of the people in the stands (`src/client/assets/scenery/crowd.webp`), posed and rendered small for this game, makers' marks removed | MakeHuman team; clothes and hair from the community packs by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront and wdg | https://static.makehumancommunity.org/assets/assetpacks.html, base data as above | CC0 1.0 |
 | Archivo (font) | The Archivo Project Authors, Omnibus-Type | https://github.com/Omnibus-Type/Archivo | SIL OFL 1.1 |
 | Martian Mono (font) | The Martian Mono Project Authors, Evil Martians | https://github.com/evilmartians/mono | SIL OFL 1.1 |
-| Spoken lines in `src/client/audio/voice/` | Machine-made for this game with the Supertonic 3 speech model by Supertone. No real person speaks | https://huggingface.co/Supertone/supertonic-3 | OpenRAIL-M (model, not part of this repository) |
+| Spoken lines in `src/client/audio/voice/`, and the samples of each voice in `tools/voices/` | Machine-made for this game with the VoxCPM2 speech model by OpenBMB, in voices invented from a description. No real person speaks | https://huggingface.co/openbmb/VoxCPM2 | Apache 2.0 (model, not part of this repository) |
 
 ## Real circuits and what stands around them
 

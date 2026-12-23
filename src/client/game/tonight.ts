@@ -1,6 +1,7 @@
 /** Where the league stands: who you race, when, and what is settled already. */
-import { chanceField, leagueField, nightOf, settled, STAGES } from "../../sim/career.ts";
+import { chanceField, leagueField, nightOf, settled, STAGES, standings } from "../../sim/career.ts";
 import { persist, save } from "../store.ts";
+import type { Tonight } from "./tilda.ts";
 
 export const C = () => save.career;
 /** True the first time only. */
@@ -11,3 +12,5 @@ export const field = () => { const c = C(); return c.last ? chanceField(c.seed, 
 export const round = () => nightOf(C().stage, C().round, C().last, C().attempt);
 /** Nobody can catch the player any more, and there are nights left. */
 export const safe = (): boolean => { const c = C(); return !c.last && settled(c.points, STAGES[c.stage]!.rounds.length - c.round); };
+/** What Tilda knows about this evening. */
+export const evening = (): Tonight => { const c = C(), b = c.nights.at(-1); return { track: round().track, nights: c.totalNights, stage: c.stage, round: c.round, rounds: STAGES[c.stage]!.rounds.length, last: c.last, place: c.points.length ? standings(c.points).find((x) => x.i === 0)!.pos : 0, before: b ? { pos: b.pos, out: !!b.out } : null }; };

@@ -8,13 +8,14 @@ import { engine } from "../engine.ts";
 import type { Session } from "../session.ts";
 import { save } from "../store.ts";
 import LINES from "./lines.json";
+import { bytesOf } from "../bytes.ts";
+import { freshest, type Line, remember, wordings } from "./said.ts";
 import { Music } from "./music.ts";
 import { airHorn, people, rotorLoop, airJack, crash, engineLoop, ENGINES, motorLoop, noise, space, SR, starterMotor, wheelGun } from "./synth.ts";
 
-export type Line = keyof typeof LINES;
-/** Some lines exist in several wordings: "e_win", "e_win~2" and so on. Never the same one twice in a row. */
-const last = new Map<Line, Line>();
-export function pick(id: Line): Line { const all = [id]; for (let i = 2; `${id}~${i}` in LINES; i++) all.push(`${id}~${i}` as Line); if (all.length < 2) return id; const left = all.filter((x) => x !== last.get(id)), one = last.has(id) ? left[Math.floor(Math.random() * left.length)]! : id; last.set(id, one); return one; }
+export type { Line };
+/** Some lines exist in several wordings. The one that comes is one you haven't heard, or not for a long time. */
+export function pick(id: Line): Line { const all = wordings(id), one = all.length < 2 ? id : freshest(all, save.heard); if (all.length > 1 || id.startsWith("z_")) remember(save.heard, one); return one; }
 export const line = (id: Line): { who: string; text: string } => ({ who: LINES[id][0]!, text: LINES[id][1]! });
 const files = import.meta.glob("./voice/*.mp3", { query: "?url", import: "default", eager: true }) as Record<string, string>;
 interface Bank { rpm: number[]; on: AudioBuffer[]; off: AudioBuffer[] }
@@ -23,7 +24,7 @@ const V = new THREE.Vector3(), F = new THREE.Vector3(), U = new THREE.Vector3();
 
 class Audio {
   ctx: AudioContext | null = null; music: Music | null = null; private master!: GainNode; private bEng!: GainNode; private bFx!: GainNode; private bVoice!: GainNode; private bMus!: GainNode; private bUi!: GainNode; private room!: ConvolverNode;
-  private banks = new Map<string, Bank>(); private me: EngineVoice[] = []; private others: EngineVoice[] = []; private loops: Record<string, { g: GainNode; f: BiquadFilterNode; s: AudioBufferSourceNode }> = {}; private hits: AudioBuffer[] = []; private scene = "off" as Parameters<Music["play"]>[0]; private car = "stock"; private voices = new Map<string, AudioBuffer>(); private talking: AudioBufferSourceNode | null = null; private lastHit = 0; private gear = 1; private race: Race | null = null; private players: number[] = []; private tension = 0; private excite = 0; private wn!: AudioBuffer; private crew: { up: AudioBuffer; down: AudioBuffer; off: AudioBuffer[]; on: AudioBuffer[] } | null = null; private work = new Map<number, number>();
+  private banks = new Map<string, Bank>(); private me: EngineVoice[] = []; private others: EngineVoice[] = []; private loops: Record<string, { g: GainNode; f: BiquadFilterNode; s: AudioBufferSourceNode }> = {}; private hits: AudioBuffer[] = []; private scene = "off" as Parameters<Music["play"]>[0]; private car = "stock"; private voices = new Map<string, AudioBuffer>(); private talking: AudioBufferSourceNode | null = null; private air: AudioBufferSourceNode | null = null; private lastHit = 0; private gear = 1; private race: Race | null = null; private players: number[] = []; private tension = 0; private excite = 0; private wn!: AudioBuffer; private crew: { up: AudioBuffer; down: AudioBuffer; off: AudioBuffer[]; on: AudioBuffer[] } | null = null; private work = new Map<number, number>();
 
   /** Call from a click or key press. */
   unlock(): void {
@@ -52,6 +53,7 @@ class Audio {
     if (!spatial && (ENGINES[id]?.whine ?? 0) > 0) { whine = c.createOscillator(); whine.type = "sine"; wg = c.createGain(); wg.gain.value = 0; whine.connect(wg).connect(out); whine.start(); } return { id, src, g, out, lp, pan, bank, whine, wg, car, rpm: 0, dist: 0 };
   }
   private kill(v: EngineVoice): void { const t = this.ctx!.currentTime; v.out.gain.setTargetAtTime(0, t, 0.06); for (const s of v.src) s.stop(t + 0.5); v.whine?.stop(t + 0.5); setTimeout(() => { v.out.disconnect(); v.pan?.disconnect(); }, 700); }
+  /** What the rig adds: fans beside the wheel, and a motor under the seat. */ fans = 0; shaker = false;
   enter(r: Race, me: number[]): void { this.race = r; this.players = me; this.gear = 1; this.tension = 0;  this.excite = 0; if (!this.ctx) return; for (const v of [...this.me, ...this.others]) this.kill(v); this.me = me.map((i) => this.voice(r.cfg.car, i, false)); this.others = Array.from({ length: Math.min(6, r.cars.length - me.length) }, () => this.voice(r.cfg.car, -1, true)); }
   leave(): void { this.race = null; if (!this.ctx) return; for (const v of [...this.me, ...this.others]) this.kill(v); this.me = []; this.others = []; const t = this.ctx.currentTime; for (const g of [...Object.values(this.loops).map((l) => l.g), ...(this.field ? [this.field.chat, this.field.roar] : []), ...(this.rotor ? [this.rotor.g] : [])]) g.gain.setTargetAtTime(0, t, 0.1); }
   private rev(v: EngineVoice, rpm: number, thr: number, level: number, t: number, spec: { redline: number }): void {
@@ -63,12 +65,12 @@ class Audio {
   }
   frame(s: Session, dt: number): void {
     const c = this.ctx; if (!c || c.state !== "running" || !this.race) return; const t = c.currentTime, r = s.race, i0 = this.players[0] ?? 0, me = s.car(s.watching >= 0 ? s.watching : i0), solid = s.arrive >= 1, off = s.paused ? 0 : 1;
-    this.me.forEach((v, k) => { const q = s.car(v.car); if (k === 0 && q.gear !== this.gear) { if (q.gear > this.gear)  this.gear = q.gear; this.click(q.gear > 1 ? 0.2 : 0.1); } const held = r.limited(v.car) && q.speed > 21.4 && s.race.st[v.car]!.pit.at !== SERVICE, cut = q.shift > 0 && q.spec.gears.length > 1 ? 0.35 : 1, stutter = held ? (Math.floor(t * 27) % 2 ? 1.05 : 0.22) : 1; this.rev(v, q.rpm, clamp01(q.throttle) * cut, (solid ? 0.8 : 0.8 * clamp01(s.arrive * 2 - 1)) * off * (s.players[k]?.rig.mode === "cockpit" ? 1.1 : 0.9) * (this.me.length > 1 ? 0.7 : 1) * (q.wreck ? 0 : 1) * stutter, t, q.spec); }); if (off) this.pits(s);
+    this.me.forEach((v, k) => { const q = s.car(v.car); if (k === 0 && q.gear !== this.gear) { if (q.gear > this.gear)  this.gear = q.gear; this.click(q.gear > 1 ? 0.2 : 0.1); if (this.shaker) this.blip(52, 0.09, "sine", 0.3, 34); } const held = r.limited(v.car) && q.speed > 21.4 && s.race.st[v.car]!.pit.at !== SERVICE, cut = q.shift > 0 && q.spec.gears.length > 1 ? 0.35 : 1, stutter = held ? (Math.floor(t * 27) % 2 ? 1.05 : 0.22) : 1; this.rev(v, q.rpm, clamp01(q.throttle) * cut, (solid ? 0.8 : 0.8 * clamp01(s.arrive * 2 - 1)) * off * (s.players[k]?.rig.mode === "cockpit" ? 1.1 : 0.9) * (this.me.length > 1 ? 0.7 : 1) * (q.wreck ? 0 : 1) * stutter, t, q.spec); }); if (off) this.pits(s);
     const cam = engine.eye; this.listen(s.watching >= 0 ? null : s.players[0]?.rig.cam ?? null, cam); const near = r.cars.map((q, i) => ({ i, d: Math.hypot(q.p.x - cam.x, q.p.z - cam.z) })).filter((x) => !this.players.includes(x.i) && !r.st[x.i]!.out).sort((a, b) => a.d - b.d).slice(0, this.others.length); const used = new Set(near.map((x) => x.i));
     for (const v of this.others) if (!used.has(v.car)) v.car = -1; for (const n of near) if (!this.others.some((v) => v.car === n.i)) { const v = this.others.find((x) => x.car < 0); if (v) { v.car = n.i; v.dist = n.d; } }
     for (const v of this.others) { if (v.car < 0) { v.out.gain.setTargetAtTime(0, t, 0.05); continue; } const q = s.car(v.car), d = Math.hypot(q.p.x - cam.x, q.p.z - cam.z), rate = dt > 0 ? (d - v.dist) / dt : 0; v.dist = d; const dop = clamp(340 / (340 + clamp(rate, -110, 110)), 0.74, 1.4); this.place(v.pan!, q.p.x, q.p.y, q.p.z, t); this.rev(v, q.rpm * dop, clamp01(q.throttle * 0.7 + 0.3), 0.75 * off * (solid ? 1 : 0), t, q.spec); }
     const L = this.loops, set = (k: string, v: number, f?: number) => { const l = L[k]!; l.g.gain.setTargetAtTime(v * off, t, 0.05); if (f) l.f.frequency.setTargetAtTime(f, t, 0.06); }, sp = me.speed / 90, slip = Math.max(...me.slip.map((x, i) => (me.load[i]! > 200 && me.surf[i]! !== 2 && me.surf[i]! !== 3 ? x : 0))), dirt = me.surf.filter((x) => x === 2 || x === 3).length / 4, kerb = me.surf.filter((x) => x === 1).length / 4, wet = r.cfg.wet ? 1 : 0;
-    set("wind", clamp01(sp * sp) * 0.34 * (1 - me.tow * 0.45), 300 + 1100 * sp); set("rush", clamp01(sp) * 0.55, 110 + 340 * sp); const sq = clamp01((slip - 0.92) * 1.5) * clamp01(me.speed / 9) * (1 - wet * 0.75); set("squeal", sq * 0.75, 760 + 260 * Math.min(2, slip) + me.speed * 3); set("scrub", clamp01(slip - 0.6) * clamp01(me.speed / 20) * 0.35, 340 + me.speed * 4); set("kerb", kerb * clamp01(me.speed / 20) * 1.3, 90 + me.speed * 2.6); set("dirt", dirt * clamp01(me.speed / 18) * 1.2, 260 + me.speed * 6); set("rain", wet * 0.16 + wet * sp * 0.2); L.scrape!.g.gain.setTargetAtTime(0, t, 0.07);
+    { /* With fans in front of your face you hear the hole in the air behind another car. */ const f = s.players[0]?.rig.mode === "cockpit" || s.players[0]?.rig.mode === "hood" ? this.fans : 0; set("wind", clamp01(sp * sp) * 0.34 * (1 + f * 0.9) * (1 - me.tow * (f ? 0.8 : 0.45)) * (1 + f * 0.14 * Math.sin(t * 7.3) * Math.sin(t * 2.9)), (300 + 1100 * sp) * (1 - f * me.tow * 0.35)); } set("rush", clamp01(sp) * 0.55, 110 + 340 * sp); const sq = clamp01((slip - 0.92) * 1.5) * clamp01(me.speed / 9) * (1 - wet * 0.75); set("squeal", sq * 0.75, 760 + 260 * Math.min(2, slip) + me.speed * 3); set("scrub", clamp01(slip - 0.6) * clamp01(me.speed / 20) * 0.35, 340 + me.speed * 4); set("kerb", kerb * clamp01(me.speed / 20) * (this.shaker ? 2 : 1.3), 90 + me.speed * 2.6); set("dirt", dirt * clamp01(me.speed / 18) * 1.2, 260 + me.speed * 6); set("rain", wet * 0.16 + wet * sp * 0.2); L.scrape!.g.gain.setTargetAtTime(0, t, 0.07);
     this.excite = Math.max(0, this.excite - dt * 0.25); this.outside(s, t, off); set("beam", s.arrive < 1 ? 0.5 * clamp01(s.arrive * 6) * clamp01((1 - s.arrive) * 3) : 0, 500 + 2600 * s.arrive); this.tighten(s, dt);
   }
   /** People, horns, the helicopter and rockets: loud where they are. */
@@ -142,16 +144,32 @@ class Audio {
   slide(open: boolean): void { const c = this.ctx; if (!c || c.state !== "running") return; const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.wn; s.loop = true; f.type = "bandpass"; f.Q.value = 1.4; f.frequency.setValueAtTime(open ? 340 : 520, t); f.frequency.linearRampToValueAtTime(open ? 560 : 300, t + 0.3); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.05); g.gain.setTargetAtTime(0.0001, t + 0.26, 0.05); s.connect(f).connect(g).connect(this.bFx); s.start(t); s.stop(t + 0.6); this.blip(open ? 190 : 130, 0.08, "sine", open ? 0.1 : 0.3, 70, this.bFx, open ? 0.02 : 0.27); }
   /** A tin can that has been hit, 0..1. */
   clank(v: number): void { const p = 0.86 + Math.random() * 0.3; for (const [f, d, g] of [[640, 0.16, 0.13], [1490, 0.11, 0.1], [2380, 0.08, 0.07], [3710, 0.05, 0.05]] as const) this.blip(f * p, d, "triangle", g * (0.3 + v), f * p * 0.97); this.blip(190, 0.05, "square", 0.07 * v, 90); }
+  /** The wall of a box falls on a wooden floor. */
+  thud(): void { this.blip(88, 0.2, "sine", 0.5, 44); this.blip(230, 0.06, "triangle", 0.2, 90); this.blip(1400, 0.02, "square", 0.03, 700); }
+  /** A small motor moves something for so many seconds and then it locks. */
+  servo(sec: number, up = false): void { const c = this.ctx; if (!c || c.state !== "running") return; const t = c.currentTime, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), o = c.createOscillator(), q = c.createGain(); n.buffer = this.wn; n.loop = true; f.type = "bandpass"; f.Q.value = 2.4; f.frequency.setValueAtTime(up ? 620 : 420, t); f.frequency.linearRampToValueAtTime(up ? 380 : 760, t + sec); o.type = "triangle"; o.frequency.setValueAtTime(up ? 148 : 96, t); o.frequency.linearRampToValueAtTime(up ? 92 : 152, t + sec); q.gain.value = 0.34; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 0.07); g.gain.setValueAtTime(0.13, t + Math.max(0.08, sec - 0.09)); g.gain.linearRampToValueAtTime(0.0001, t + sec); n.connect(f).connect(g); o.connect(q).connect(g); g.connect(this.bFx); n.start(t); o.start(t); n.stop(t + sec + 0.05); o.stop(t + sec + 0.05); this.blip(310, 0.05, "square", 0.07, 120, this.bFx, sec); this.blip(1900, 0.03, "triangle", 0.07, 1500, this.bFx, sec); }
+  /** The rig is awake: something large and patient, very far away. */
+  private low: { stop(): void } | null = null;
+  drone(on: boolean): void {
+    const c = this.ctx; if (!on || this.low) { if (!on) { this.low?.stop(); this.low = null; } return; } if (!c || c.state !== "running") return; const t = c.currentTime, g = c.createGain(), src: OscillatorNode[] = []; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.75, t + 2.6); g.connect(this.bFx); g.connect(this.room);
+    for (const [f, v, w] of [[55, 0.1, 0.11], [110.4, 0.045, 0.17], [165.2, 0.02, 0.23], [440.6, 0.0045, 0.31], [661, 0.003, 0.4]] as const) { const o = c.createOscillator(), q = c.createGain(), l = c.createOscillator(), m = c.createGain(); o.type = "sine"; o.frequency.setValueAtTime(f * 0.5, t); o.frequency.exponentialRampToValueAtTime(f, t + 2.2); q.gain.value = v; l.frequency.value = w; m.gain.value = v * 0.4; l.connect(m).connect(q.gain); o.connect(q).connect(g); o.start(t); l.start(t); src.push(o, l); }
+    this.low = { stop: () => { const e = c.currentTime; g.gain.cancelScheduledValues(e); g.gain.setTargetAtTime(0.0001, e, 0.35); for (const x of src) x.stop(e + 2.5); } };
+  }
   /** Two knocks on a bedroom door. */
   knock(): void { for (const t of [0, 0.19]) { this.blip(150, 0.09, "sine", 0.5, 62, this.bFx, t); this.blip(420, 0.03, "triangle", 0.16, 180, this.bFx, t); } }
   /** Loads a spoken line and plays it over ducked music. Resolves with its length, or an estimate when silent. */
   async speak(id: Line, clean = false): Promise<number> {
     const text = LINES[id][1]!, guess = 0.9 + text.length * 0.058, c = this.ctx; if (!c || c.state !== "running" || save.settings.voice <= 0) return guess;
     try {
-      let b = this.voices.get(id); if (!b) { const url = files[`./voice/${id}.mp3`]; if (!url) return guess; let raw: ArrayBuffer; if (url.startsWith("data:")) { const s = atob(url.slice(url.indexOf(",") + 1)); raw = Uint8Array.from(s, (x) => x.charCodeAt(0)).buffer; } else raw = await (await fetch(url)).arrayBuffer(); b = await c.decodeAudioData(raw); this.voices.set(id, b); }
-      this.hush(); const s = c.createBufferSource(); s.buffer = b; s.connect(this.bVoice); this.talking = s; const t = c.currentTime; if (!clean) { this.bMus.gain.setTargetAtTime(save.settings.music * 0.26, t, 0.12); this.bEng.gain.setTargetAtTime(save.settings.engine * 0.36, t, 0.12); } s.onended = () => { if (this.talking === s) { this.talking = null; this.volumes(); } }; s.start(); return b.duration;
+      let b = this.voices.get(id); if (!b) { const url = files[`./voice/${id}.mp3`]; if (!url) return guess; b = await c.decodeAudioData((await bytesOf(url)).buffer); /* Unpacked speech is large. The last few are enough. */ if (this.voices.size > 23) this.voices.delete(this.voices.keys().next().value!); this.voices.set(id, b); }
+      this.hush(); const s = c.createBufferSource(); s.buffer = b; s.connect(this.bVoice); this.talking = s; const t = c.currentTime, radio = this.race && ["eng", "rc"].includes(LINES[id][0]!), at = t + (radio ? 0.1 : 0); if (radio) this.channel(t, at + b.duration); if (!clean) { this.bMus.gain.setTargetAtTime(save.settings.music * 0.26, t, 0.12); this.bEng.gain.setTargetAtTime(save.settings.engine * 0.36, t, 0.12); } s.onended = () => { if (this.talking === s) { this.talking = null; this.volumes(); } }; s.start(at); return b.duration + at - t;
     } catch { return guess; }
   }
-  hush(): void { const s = this.talking; this.talking = null; if (s) { s.onended = null; try { s.stop(); } catch { /* already over */ } this.volumes(); } }
+  /** Somebody presses a button before they speak and lets go of it afterwards: a breath of static, a faint hiss, a shorter breath. Without it a voice in the ear sounds like a narrator. */
+  private channel(on: number, off: number): void {
+    const c = this.ctx!, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), k = g.gain; s.buffer = this.wn; s.loop = true; f.type = "bandpass"; f.frequency.value = 2100; f.Q.value = 0.7;
+    k.setValueAtTime(0, on); k.linearRampToValueAtTime(0.13, on + 0.008); k.setValueAtTime(0.13, on + 0.055); k.exponentialRampToValueAtTime(0.006, on + 0.1); k.setValueAtTime(0.006, off + 0.03); k.linearRampToValueAtTime(0.09, off + 0.038); k.setValueAtTime(0.09, off + 0.07); k.linearRampToValueAtTime(0, off + 0.09); s.connect(f).connect(g).connect(this.bVoice); s.start(on, Math.random() * 2); s.stop(off + 0.12); this.air = s;
+  }
+  hush(): void { const s = this.talking; this.talking = null; try { this.air?.stop(); } catch { /* already over */ } this.air = null; if (s) { s.onended = null; try { s.stop(); } catch { /* already over */ } this.volumes(); } }
 }
 export const audio = new Audio(); void SR;

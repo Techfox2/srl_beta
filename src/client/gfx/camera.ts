@@ -12,10 +12,12 @@ const tall = (fov: number, aspect: number): number => { const k = Math.min(1.5, 
 export interface Ride { p: THREE.Vector3; q: THREE.Quaternion; v: THREE.Vector3; ax: number; ay: number; speed: number; rough: number }
 
 export class Rig {
-  readonly cam: THREE.PerspectiveCamera; mode: Camera = "chase"; /** The driver looks back: what follows the car, and none of the car in the way. */ back = false; /** Films the car from ahead, for replays. */ front = false; /** A walk round the car while the crew works. side: 1 the garages are on the right. */ tour = { on: false, side: 1 }; private orbit = 0; private walked = 0; baseFov = 66; shake = 0.7;
+  readonly cam: THREE.PerspectiveCamera; mode: Camera = "chase"; /** The driver looks back: what follows the car, and none of the car in the way. */ back = false; /** Films the car from ahead, for replays. */ front = false; /** A walk round the car while the crew works. side: 1 the garages are on the right. */ tour = { on: false, side: 1 }; private orbit = 0; private walked = 0; baseFov = 66; shake = 0.7; /** What the rig in your room adds to the views from inside, 0..1 each: it leans, the belts hold you, the seat shakes. */ readonly feel = { lean: 0, belts: 0, shaker: 0 }; private heave = 0; private tug = 0; private shift = 0;
   private dir = new THREE.Vector3(0, 0, -1); private y = 0; private kick = 0; private g = new THREE.Vector2(); private fov = 66; private lean = 0; private fresh = true; private t = 0; private boost = 0;
   constructor(aspect: number) { this.cam = new THREE.PerspectiveCamera(66, aspect, 0.08, 4200); }
   snap(): void { this.fresh = true; }
+  /** The gearbox gives you a push in the back. */
+  gear(): void { this.shift = 1; }
   hit(dv: number): void { this.kick = Math.min(1.6, this.kick + dv * 0.07); }
   update(r: Ride, eye: THREE.Vector3, hood: THREE.Vector3, S: CarSpec, dt: number, boost = 0, close = 1): void {
     const c = this.cam, sp = clamp01(r.speed / (S.id === "kart" ? 42 : 90)); this.t += dt; this.kick *= Math.exp(-dt * 5); this.boost += (boost - this.boost) * Math.min(1, dt * 4);
@@ -41,10 +43,13 @@ export class Rig {
     } else {
       const cock = this.mode === "cockpit", x = cock ? eye.x : hood.x, y = cock ? eye.y : hood.y, z = cock ? eye.z : hood.z;
       // The head is on a neck: braking throws it forward, corners pull it out.
-      V.set(x + clamp(this.g.x * -0.0014, -0.03, 0.03), y - S.cg + clamp(-Math.abs(this.g.y) * 0.0006, -0.02, 0) + n(47) * amp, z + clamp(this.g.y * 0.0018, -0.045, 0.03)).applyQuaternion(r.q).add(r.p); c.position.copy(V);
-      Q.setFromEuler(new THREE.Euler((cock ? -0.085 : -0.03) + clamp(this.g.y * 0.0012, -0.03, 0.02) + n(59) * amp * 0.5, clamp(-this.g.x * 0.0035, -0.07, 0.07), clamp(this.g.x * 0.0012, -0.025, 0.025) + n(43) * amp * 0.6, "YXZ")); c.quaternion.copy(r.q).multiply(Q);
+      // What the rig adds: it leans with the car and lifts over crests, the belts stop you early and hum under load, the seat passes on every kerb and every gear.
+      const f = this.feel, k = Math.min(1, this.shake / 0.7), L = f.lean * k, slow = clamp01((-this.g.y - 5) / 14) * f.belts * k; this.tug += (slow - this.tug) * Math.min(1, dt * 12); this.heave += (clamp(r.v.y * 0.011, -0.035, 0.035) - this.heave) * Math.min(1, dt * 5); this.shift *= Math.exp(-dt * 17);
+      const buzz = f.shaker * k * (r.rough * 0.0042 * sp * n(97) + this.shift * 0.0045 * Math.sin(this.t * 120)) + this.tug * 0.0008 * n(131);
+      V.set(x + clamp(this.g.x * -0.0014, -0.03, 0.03), y - S.cg + clamp(-Math.abs(this.g.y) * 0.0006, -0.02, 0) + n(47) * amp + buzz - this.heave * L * 0.5, z + clamp(this.g.y * 0.0018, lerp(-0.045, -0.018, this.tug), 0.03)).applyQuaternion(r.q).add(r.p); c.position.copy(V);
+      Q.setFromEuler(new THREE.Euler((cock ? -0.085 : -0.03) + clamp(this.g.y * 0.0012, -0.03, 0.02) + clamp(this.g.y * 0.0016, -0.032, 0.02) * L - this.heave * L * 0.35 - this.tug * 0.009 + n(59) * amp * 0.5 + buzz * 0.8, clamp(-this.g.x * 0.0035, -0.07, 0.07), clamp(this.g.x * 0.0012, -0.025, 0.025) + clamp(this.g.x * 0.0021, -0.046, 0.046) * L + n(43) * amp * 0.6, "YXZ")); c.quaternion.copy(r.q).multiply(Q);
     }
-    const inside = this.mode === "cockpit" || this.mode === "hood", seat = this.mode === "cockpit", target = this.baseFov + (seat ? -1 : inside ? 4 : 0) + sp * sp * (seat ? 8 : inside ? 12 : 21) + this.boost * (seat ? 3 : 5); this.fov = this.fresh ? target : lerp(this.fov, target, Math.min(1, dt * 3)); c.fov = tall(this.fov, c.aspect); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.fresh = false;
+    const inside = this.mode === "cockpit" || this.mode === "hood", seat = this.mode === "cockpit", target = this.baseFov + (seat ? -1 : inside ? 4 : 0) + sp * sp * (seat ? 8 : inside ? 12 : 21) + this.boost * (seat ? 3 : 5) - (inside ? this.tug * 2.6 : 0); this.fov = this.fresh ? target : lerp(this.fov, target, Math.min(1, dt * 3)); c.fov = tall(this.fov, c.aspect); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.fresh = false;
   }
 }
 

@@ -1,4 +1,5 @@
 /** Car models. Made by tools/cars (python pack.py), stored as small binary files, unpacked here into geometry. */
+import { bytesOf } from "../bytes.ts";
 import * as THREE from "three";
 import { type CarSpec, specOf } from "../../sim/cars.ts";
 
@@ -39,11 +40,6 @@ export function loadCar(id: string): Promise<CarModel> {
 }
 export const loadCars = (ids: Iterable<string>): Promise<CarModel[]> => Promise.all([...new Set(ids)].map(loadCar));
 
-/** Works for real addresses and for data: addresses, which a strict page is not allowed to fetch. */
-export async function bytesOf(url: string): Promise<Uint8Array<ArrayBuffer>> {
-  if (url.startsWith("data:")) { const s = atob(url.slice(url.indexOf(",") + 1)), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
-  const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return new Uint8Array(await r.arrayBuffer());
-}
 export async function inflate(b: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()); }
 
 /** sRGB colour, livery slot, roughness, metalness, glow kind, part. */
