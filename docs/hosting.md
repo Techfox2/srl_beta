@@ -64,7 +64,7 @@ npm ci
 npm run deploy -- root@203.0.113.7 --domain race.example.org
 ```
 
-This builds the game, sends it over SSH and starts it. The first time it also fetches Node, measures how many cars the machine can carry, and installs Caddy, which gets the certificate for https by itself. Later, `npm run deploy -- root@203.0.113.7` is enough. If a new version doesn't start, the one from before goes back in on its own.
+This builds the game, sends it over SSH and starts it. The first time it also fetches Node, measures how many cars the machine can carry, and installs Caddy, which gets the certificate for https by itself. If you log in with a password instead of a key, SSH asks for it twice. Later, `npm run deploy -- root@203.0.113.7` is enough. If a new version doesn't start, the one from before goes back in on its own.
 
 | Add this | To do this |
 | --- | --- |
@@ -74,6 +74,8 @@ This builds the game, sends it over SSH and starts it. The first time it also fe
 | `--accounts file.sqlite` | Replace the accounts on the server with this file |
 | `--now` | Go ahead although races are running. Without it, the deploy stops, changes nothing and says how many races are on. |
 | `--port 2222`, `--key path` | Options for SSH |
+
+**npm kept an option for itself?** Older versions of npm lose the two dashes in Windows PowerShell. In quotes they arrive: `npm run deploy "--" root@203.0.113.7 --status`.
 
 **No domain yet?** Leave out `--domain`. The game then listens on the server only, and `ssh -L 8787:localhost:8787 root@203.0.113.7` brings it to http://localhost:8787 on your computer.
 
