@@ -1,0 +1,24 @@
+import { bindings, defineConfig, exports } from "cf/config";
+import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+
+/** The Worker's name. It becomes part of the address: https://srl.<your account>.workers.dev */
+const name = "srl";
+export default defineConfig({
+  worker: {
+    name, entrypoint, compatibilityDate: "2026-12-17", compatibilityFlags: ["nodejs_compat"],
+    // domains: ["race.example.org"],  // your own address, if its domain is in the same account
+    assets: { runWorkerFirst: ["/ws", "/api/*", "/assets/*.mp4"] },
+    env: {
+      ASSETS: bindings.assets(),
+      GAME: bindings.durableObject({ worker: name, exportName: "Game" }),
+      /** Where the game server is built when the first player ever arrives: weur, eeur, enam, wnam, sam, apac, oc, afr or me. It never moves after that. */
+      REGION: bindings.text("weur"),
+      /** Most cars driving at once, over all races. */
+      CARS: bindings.text("63"),
+      /** Other pages that may connect, separated by commas. */
+      ORIGINS: bindings.text(""),
+    },
+    exports: { Game: exports.durableObject({ storage: "sqlite" }) },
+    observability: { enabled: true, traces: { enabled: true } },
+  },
+});

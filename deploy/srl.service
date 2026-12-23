@@ -1,0 +1,40 @@
+[Unit]
+Description=SRL game server
+Documentation=file:/opt/srl/current/deploy/install.sh
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=srl
+Group=srl
+EnvironmentFile=/etc/srl.env
+WorkingDirectory=/opt/srl/current
+ExecStart=/opt/srl/node/bin/node --no-warnings server.mjs
+Restart=always
+RestartSec=2
+TimeoutStopSec=10
+# Steering that waits for another program is steering that comes too late.
+Nice=-5
+LimitNOFILE=8192
+
+# It may write to its own folder and nowhere else.
+StateDirectory=srl
+StateDirectoryMode=0750
+UMask=0027
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

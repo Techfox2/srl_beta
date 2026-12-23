@@ -1,12 +1,14 @@
 # Technical overview
 
-TypeScript, Three.js (WebGL 2), Vite. The server is Node with `ws` and the built-in SQLite. No game engine, no physics library.
+TypeScript, Three.js (WebGL 2), Vite. The server runs in Node with `ws` and the built-in SQLite, or in a Cloudflare Durable Object. No game engine, no physics library.
 
 ```
 src/sim/      Physics, AI, race rules, career, netcode. No browser code. Server and client run the same files.
 src/client/   gfx (cars, worlds, light), audio, ui, game (screens and flow)
-server/       main (HTTP and WebSocket), hub (people, lobbies, queues), room (one race), db
-tools/        bench, reference laps, real circuits from open maps, browser playthroughs, voices
+server/       hub (people, lobbies, queues), room (one race), db; main, files and sqlite for Node
+cloudflare/   The same hub inside a Worker with a Durable Object. Has its own package.json.
+deploy/       What `npm run deploy` puts on a server over SSH
+tools/        bench, reference laps, real circuits from open maps, browser playthroughs, voices, deploy
 tests/        Vitest
 ```
 
@@ -125,7 +127,32 @@ The lane is worked out from the shape of a circuit, so home-made tracks get one 
 - A report counts only if the Steward blamed that driver for a contact with you.
 - Tracks from players are checked and rebuilt before use (`cleanTrack`).
 
+### Two homes for the server
+
+`server/hub.ts`, `room.ts` and `db.ts` know neither files nor sockets. All they take from Node is its crypto module, which Workers have too. For each player they get a wire (`send`, `close`, the address), and for the accounts a small `Sql` interface. Two thin shells bring those:
+
+- **Node:** `server/main.ts` serves files, health and WebSockets, `sqlite.ts` opens the accounts file, `start.ts` reads the settings. `npm run build:server` packs all of it into one file that needs nothing but Node.
+- **Cloudflare:** `cloudflare/src/index.ts`. The Worker answers with files and passes `/ws` and `/api` on to one Durable Object, which holds the hub and its SQLite. The object runs only while someone is connected.
+
+Rules that keep both healthy:
+
+- One clock moves all races. In the object it stops when nobody is connected and no race is on, so an empty game costs nothing.
+- `hello.pace` tells a client how many groups of inputs to put into one message. Node asks for 1, Cloudflare for 2, because every message there is billed and takes processor time.
+- `cars` and `people` are hard limits. When a race doesn't fit, it waits, and `status.full` lets the game say why. `server/measure.ts` finds a number for a machine: it races twelve cars in real rhythm and leaves a good third of one core free.
+- Each connection may send only so many inputs, messages and chat lines. Sign-ins, new accounts and deletions are counted per address, so behind a proxy the server has to know the real one (`SRL_TRUST_PROXY`).
+- A track is built once and shared (`src/sim/catalog.ts` keeps the last 64). Building one takes a moment in which every race stands still, so Node does it for the public races right after the start, while nobody drives (`hub.warm()`).
+- On the way out the server says goodbye (`farewell()`), and clients come back by themselves.
+
+`npm run hostcheck -- <address>` drives a real race against any of the two with `tools/driver.ts`, a player without a screen.
+
 **Known gap:** the career runs on the player's device, so the server believes the stage a client claims when it joins a queue. Cheating there only opens a car class. It gives no rating, level or advantage.
+
+## What is kept where
+
+- **In the browser** (`src/client/store.ts`): settings, driver, career, own tracks and the sign-in, as one JSON text in the browser's storage. The storage belongs to the web address, so a new address starts empty.
+- **On the server** (`server/db.ts`): accounts, sign-ins, ratings, results, reports.
+- **A save to take along** (`src/client/pack.ts`): the browser's part without the sign-in, compressed into text. What comes back may be written by anybody, so every field is checked against its own rule and dropped if it doesn't fit; tracks go through `cleanTrack()`. A new field in the save needs a rule there too. `tests/save.test.ts` fails if one is forgotten.
+- After "Erase everything" or loading a save, nothing more is written until the page is loaded anew. Otherwise the page would put the old state back on its way out.
 
 ## Phones and tablets
 
@@ -140,6 +167,6 @@ The lane is worked out from the shape of a circuit, so home-made tracks get one 
 
 Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`.
 
-`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver first race pit builder copy split ending wet online smoke pad life pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race first night builder online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
+`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver first race pit builder copy split ending wet online smoke pad life pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race first night builder circuits data online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 
 `cssMinify` is off on purpose: the minifier writes `font-stretch` percentages into `font`, and browsers then drop the whole rule.

@@ -7,12 +7,15 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:single": "vite build --config vite.single.config.ts",
-    "server": "node --experimental-strip-types --no-warnings server/main.ts",
+    "build:server": "vite build --config vite.server.config.ts",
+    "server": "node --experimental-strip-types --no-warnings server/start.ts",
     "start": "npm run build && npm run server",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bench": "node --experimental-strip-types --no-warnings tools/bench.ts",
     "reflaps": "node --experimental-strip-types --no-warnings tools/ref.ts",
+    "deploy": "node --experimental-strip-types --no-warnings tools/deploy.ts",
+    "hostcheck": "node --experimental-strip-types --no-warnings tools/hostcheck.ts",
     "feel": "node --experimental-strip-types --no-warnings tools/feel.ts"
   },
   "dependencies": {

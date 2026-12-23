@@ -8,3 +8,8 @@ __pycache__/
 tools/places/cache
 tools/places/out
 tools/places/venv
+dist-server
+.cloudflare
+.wrangler
+.dev.vars*
+*.cpuprofile

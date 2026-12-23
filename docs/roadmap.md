@@ -10,10 +10,14 @@ These parts were built without the hardware to check them.
 - Controllers. The whole game was played with pretend ones; real sticks, triggers and vibration are still to be felt.
 - How the engines, music and voices sound on speakers and headphones. The voices were chosen by measurement and by a speech recogniser, not by ear.
 - Online races over the real internet, with a full grid of people
+- Hosting. The Worker ran in Cloudflare's own local runtime and the server script on a fresh Ubuntu 24.04. A real Cloudflare account, its free plan, building from GitHub, a rented server, Debian and ARM are still to come.
+- The real circuits as the people who know them see them. Layout and heights come from open map data, and nobody has driven them against a video yet.
 - Balance: how hard each series feels to a person
 
 ## Next
 
+- Mirrors in the cockpit that show what is behind you
+- Landmarks beside the real circuits that aren't houses, such as the big wheels in Singapore and Las Vegas
 - Clubs and seasons for ranked play, built on the existing rating
 - Career kept on the server, so progress follows the account
 - A browser for tracks other players share

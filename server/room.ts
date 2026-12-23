@@ -21,6 +21,7 @@ export class Room {
     for (const [i, q] of s.seats.entries()) q.send(this.brief(i)); for (const w of s.watchers) w.send(this.brief(-1));
   }
   private brief(you: number): RaceStart { return { ...this.pub, racers: this.racers, you }; }
+  /** Seconds this race has lost because the machine could not keep up. */ get behind(): number { return this.lag * DT; }
   has(id: string): boolean { return this.s.seats.some((q) => q.id === id); }
   /** A driver whose connection dropped gets the car back. */
   resume(q: Seat): void { const i = this.s.seats.findIndex((x) => x.id === q.id); if (i < 0) return; this.seats[i] = q; this.s.seats[i] = q; this.left.delete(q.id); if (!this.race.st[i]!.finished) this.race.ai[i] = null; this.inputs[i]!.clear(); q.send(this.brief(i)); }

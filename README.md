@@ -22,6 +22,8 @@ Then open http://localhost:8787. That one command builds the game and starts the
 | `npm run dev` | The game with live reload on port 5173. Run `npm run server` next to it for online play. |
 | `npm test` | All tests (about three minutes) |
 | `npm run build:single` | The whole game in one HTML file, `dist-single/index.html`, without online play |
+| `npm run deploy -- user@server` | Puts the game on your own Linux server over SSH, or updates it there |
+| `npm run hostcheck -- <address>` | Tries a running server from outside: page, files, accounts, one race |
 | `npm run reflaps` | Measures the reference laps again. Needed after any change to physics, cars or built-in circuits. |
 | `npm run bench` | Lap times, braking distances and race statistics for every car |
 | `npm run feel` | How calm every car is with a keyboard: spins, swing-back, line under power |
@@ -37,12 +39,13 @@ Then open http://localhost:8787. That one command builds the game and starts the
 - **Online:** private lobbies with a code, public races, events with spectators and a results export.
 - **Split screen** for two.
 - **Input:** keyboard, controllers, wheels with separate pedals and shifters. Settings has a guide that maps any wheel.
+- **A save you can take along** to another browser, device or address, as a file or as text.
 - **Phones and tablets:** steer with a thumb, by turning the phone or with arrows. Pedals with pressure, a layout for both ways of holding it, home-screen install, starts without a connection.
 
 ## Read more
 
 - [docs/design.md](docs/design.md): the story, the look, the rules of the career
 - [docs/technical.md](docs/technical.md): how the code is laid out, physics, crashes, online play
-- [docs/hosting.md](docs/hosting.md): putting the server on the internet, and running an event
+- [docs/hosting.md](docs/hosting.md): putting the game on Cloudflare or on your own server, and running an event
 - [docs/roadmap.md](docs/roadmap.md): what is missing and what comes next
 - [CREDITS.md](CREDITS.md): everything that was not made for this game

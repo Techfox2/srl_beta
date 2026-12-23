@@ -27,9 +27,9 @@ export function proRound(series: number, round: number): ProRound {
   const S = SERIES[series]!, [track, time, air] = S.dates[round]!, car = carAt(S.id, track), wet = time === "rain", laps = clamp(Math.round(370 / referenceLap(track, car, wet)), 3, 14);
   return { track, car, time, wet, air, laps, stops: S.id !== "stock" && S.id !== "cup" && getTrack(track).pit ? 1 : 0 };
 }
-/** Races for strangers who meet online: the league's nights in this car, and the weekends of the professional season. */
-export function meets(car: string): (Round & { time?: TimeOfDay })[] {
-  return [...STAGES.flatMap((s) => s.rounds.filter((r) => r.car === car)), ...SERIES.flatMap((s, i) => s.dates.flatMap((_, k) => { const r = proRound(i, k); return r.car === car ? [{ track: r.track, car, laps: r.laps, wet: r.wet, stops: r.stops, ...(r.wet ? {} : { time: r.time }) }] : []; }))];
+/** Races for strangers who meet online: the league's nights in this car, and the weekends of the professional season. Each is worked out only when somebody asks for it, because that builds the circuit. */
+export function meets(car: string): (() => Round & { time?: TimeOfDay })[] {
+  return [...STAGES.flatMap((s) => s.rounds.filter((r) => r.car === car).map((r) => () => r)), ...SERIES.flatMap((s, i) => s.dates.flatMap(([track], k) => (carAt(s.id, track) === car ? [() => { const r = proRound(i, k); return { track, car, laps: r.laps, wet: r.wet, stops: r.stops, ...(r.wet ? {} : { time: r.time }) }; }] : [])))];
 }
 export const ROUNDS = 6;
 /** Out here everybody got through the funnel, or something like it. */

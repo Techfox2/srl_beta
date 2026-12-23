@@ -1,23 +1,24 @@
-/** The game server: static files, health check and the live connection. `npm start` builds and runs everything on one port. */
-import { createServer, type Server } from "node:http";
-import { fileURLToPath } from "node:url";
+/** The game server as a library: static files, health check and the live connection on one port. `start.ts` is the command line for it. */
+import { createServer, type IncomingMessage, type Server } from "node:http";
 import { WebSocketServer } from "ws";
 import { Store } from "./db.ts";
 import { files } from "./files.ts";
-import { Hub } from "./hub.ts";
+import { Hub, welcome } from "./hub.ts";
+import { openFile } from "./sqlite.ts";
 
-export interface Options { port: number; db: string; dist: string; /** Browser origins allowed to connect, or empty for same-origin only. */ origins: string[]; trustProxy: boolean; patience?: number }
+export interface Options { port: number; /** Address to listen on: 127.0.0.1 behind a proxy. Left out, everybody who can reach the machine gets in. */ host?: string; db: string; dist: string; /** Browser origins allowed to connect, or empty for same-origin only. */ origins: string[]; trustProxy: boolean; patience?: number; /** Most cars driving at once, and most people connected. */ cars?: number; people?: number; /** Build the public circuits ahead of time. */ warm?: boolean }
+/** Behind a proxy the last address in the list is the one the proxy saw itself. Everything before it, the visitor could have made up. */
+const visitor = (q: IncomingMessage, trust: boolean): string => (trust ? String(q.headers["x-forwarded-for"] ?? "").split(",").at(-1)!.trim() : "") || q.socket.remoteAddress || "?";
 export function serve(o: Options): Promise<{ hub: Hub; server: Server; port: number; stop: () => Promise<void> }> {
-  const store = new Store(o.db), hub = new Hub(store), page = files(o.dist); if (o.patience !== undefined) hub.patience = o.patience;
+  const store = new Store(openFile(o.db)), hub = new Hub(store), page = files(o.dist); hub.patience = o.patience ?? hub.patience; hub.cars = o.cars ?? hub.cars; hub.people = o.people ?? hub.people;
   const server = createServer((q, r) => {
-    let path: string; try { path = decodeURIComponent((q.url ?? "/").split("?")[0]!); } catch { r.writeHead(400).end(); return; } r.setHeader("X-Content-Type-Options", "nosniff"); r.setHeader("Referrer-Policy", "no-referrer"); if (path === "/api/health") { r.setHeader("Content-Type", "application/json"); r.end(JSON.stringify({ ok: true, ...hub.status() })); return; } if (q.method !== "GET" && q.method !== "HEAD") { r.writeHead(405).end(); return; }
+    let path: string; try { path = decodeURIComponent((q.url ?? "/").split("?")[0]!); } catch { r.writeHead(400).end(); return; } r.setHeader("X-Content-Type-Options", "nosniff"); r.setHeader("Referrer-Policy", "no-referrer"); if (path === "/api/health") { r.setHeader("Content-Type", "application/json"); r.setHeader("Cache-Control", "no-store"); r.end(JSON.stringify({ ok: true, ...hub.status() })); return; } if (q.method !== "GET" && q.method !== "HEAD") { r.writeHead(405).end(); return; }
     page(q, r, path);
   });
-  const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 64 * 1024, perMessageDeflate: false, verifyClient: ({ origin, req }: { origin?: string; req: import("node:http").IncomingMessage }) => { if (!origin) return true; try { const h = new URL(origin).host; return h === req.headers.host || (o.trustProxy && h === req.headers["x-forwarded-host"]) || o.origins.includes(origin) || /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(h); } catch { return false; } } });
-  wss.on("connection", (ws, req) => { const fwd = o.trustProxy ? String(req.headers["x-forwarded-for"] ?? "").split(",")[0]!.trim() : "", h = hub.connect({ send: (m) => { if (ws.readyState === ws.OPEN && (ws.bufferedAmount < 1.5e6 || typeof m === "string")) ws.send(m); }, close: () => ws.close(), ip: fwd || req.socket.remoteAddress || "?" }); let alive = true; ws.on("pong", () => { alive = true; }); const beat = setInterval(() => { if (!alive) { ws.terminate(); return; } alive = false; ws.ping(); }, 15000); ws.on("message", (d, bin) => { const b = d as Buffer; h.message(bin ? new Uint8Array(b.buffer, b.byteOffset, b.byteLength) : b.toString("utf8")); }); ws.on("close", () => { clearInterval(beat); h.close(); }); ws.on("error", () => ws.terminate()); });
-  const loop = setInterval(() => hub.tick(performance.now()), 1000 / 90);
-  return new Promise((ok, no) => { server.once("error", no); server.listen(o.port, () => { const a = server.address(); ok({ hub, server, port: typeof a === "object" && a ? a.port : o.port, stop: async () => { clearInterval(loop); for (const w of wss.clients) w.terminate(); wss.close(); await new Promise((r) => server.close(r)); store.close(); } }); }); });
-}
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const E = process.env, s = await serve({ port: Number(E.PORT ?? 8787), db: E.SRL_DB ?? "data/srl.sqlite", dist: E.SRL_DIST ?? "dist", origins: (E.SRL_ORIGINS ?? "").split(",").filter(Boolean), trustProxy: E.SRL_TRUST_PROXY === "1", ...(E.SRL_PATIENCE ? { patience: Number(E.SRL_PATIENCE) } : {}) }); console.log(`SRL server on http://localhost:${s.port}`); for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => void s.stop().then(() => process.exit(0)));
+  const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 64 * 1024, perMessageDeflate: false, verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }) => welcome(origin, [req.headers.host, ...(o.trustProxy ? [req.headers["x-forwarded-host"]] : [])], o.origins) });
+  wss.on("connection", (ws, req) => { const h = hub.connect({ send: (m) => { if (ws.readyState === ws.OPEN && (ws.bufferedAmount < 1.5e6 || typeof m === "string")) ws.send(m); }, close: () => ws.close(), ip: visitor(req, o.trustProxy) }); let alive = true; ws.on("pong", () => { alive = true; }); const beat = setInterval(() => { if (!alive) { ws.terminate(); return; } alive = false; ws.ping(); }, 15000); ws.on("message", (d, bin) => { const b = d as Buffer; h.message(bin ? new Uint8Array(b.buffer, b.byteOffset, b.byteLength) : b.toString("utf8")); }); ws.on("close", () => { clearInterval(beat); h.close(); }); ws.on("error", () => ws.terminate()); });
+  // The step waits until everything that already arrived has been read, so that nobody's steering comes a step late because the timer was first.
+  let on = true; const beat = () => { if (on) hub.tick(performance.now()); }, loop = setInterval(() => setImmediate(beat), 1000 / 90), warm = o.warm ? setInterval(() => { if (!hub.warm()) clearInterval(warm); }, 250) : undefined;
+  const stop = async () => { hub.farewell(); for (const w of wss.clients) w.close(1012); for (let i = 0; i < 10 && wss.clients.size; i++) await new Promise((r) => setTimeout(r, 30)); on = false; clearInterval(loop); clearInterval(warm); for (const w of wss.clients) w.terminate(); wss.close(); const shut = new Promise((r) => server.close(r)); server.closeAllConnections(); await shut; store.close(); };
+  return new Promise((ok, no) => { server.once("error", no); server.listen(o.port, o.host, () => { const a = server.address(); ok({ hub, server, port: typeof a === "object" && a ? a.port : o.port, stop }); }); });
 }

@@ -1,0 +1,20 @@
+[Unit]
+Description=Copy of the SRL accounts
+
+[Service]
+Type=oneshot
+User=srl
+Group=srl
+EnvironmentFile=/etc/srl.env
+WorkingDirectory=/opt/srl/current
+ExecStart=/opt/srl/node/bin/node --no-warnings server.mjs backup /var/lib/srl/backup 14
+Nice=10
+StateDirectory=srl
+StateDirectoryMode=0750
+UMask=0027
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
