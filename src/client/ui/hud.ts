@@ -49,7 +49,7 @@ export class Hud {
   /** Big word in the middle for a moment. */
   shout(s: string, cls = "", sec = 1.6): void { this.flash.className = `h-flash on ${cls}`; text(this.flash, s); this.flash.style.animation = "none"; void this.flash.offsetWidth; this.flash.style.animation = ""; this.tq = sec; }
   /** The Steward speaks. */
-  watch(s: string, bad = false, sec = 5): void { clear(this.steward); this.steward.append(el("i", { class: "eye" }), el("span", {}, s)); this.steward.className = `h-steward on${bad ? " bad" : ""}`; this.sq = sec; }
+  watch(s: string, bad = false, sec = 5): void { const real = this.s.o.real; clear(this.steward); this.steward.append(real ? el("b", {}, "Race control") : el("i", { class: "eye" }), el("span", {}, s)); this.steward.className = `h-steward on${bad ? " bad" : ""}${real ? " real" : ""}`; this.sq = sec; }
   say(who: string, s: string, sec: number): void { if (!save.settings.captions) return; clear(this.radio); this.radio.append(el("b", {}, who), el("span", {}, s)); this.radio.className = "h-radio on"; this.rq = sec; }
 
   event(e: RaceEvent): void {
@@ -59,7 +59,8 @@ export class Hud {
     if (e.type === "lap") { if (e.valid && e.time < this.bestTime) { this.bestTime = e.time; this.bestTrace = this.trace.slice(); } if (this.s.race.cfg.mode === "race" && e.lap === this.s.race.cfg.laps - 1) this.shout("Final lap", "yellow"); else if (e.best) this.shout(time(e.time), "best"); }
     if (e.type === "pass" && e.pos <= 3) this.shout(`P${e.pos}`, "best", 1.2);
     if (e.type === "limits") this.watch(e.n ? `Track limits. ${e.n % 4 === 0 ? "That is four." : `${e.n % 4} of 4.`}` : "Lap deleted. Track limits.", true, 3);
-    if (e.type === "warning") this.watch(`${nm}. I saw that. One more and it costs you.`, true); if (e.type === "penalty") this.watch(`${nm}. ${e.sec} seconds for ${FAULT[e.why]}.`, true, 6); if (e.type === "dq") this.watch(`${nm}. You are removed from this session for ${FAULT[e.why]}.`, true, 9);
+    if (this.s.o.real) { const n = `Car ${this.s.race.entrants[this.car]!.num}`; if (e.type === "warning") this.watch(`${n}, warning for contact`, true); if (e.type === "penalty") this.watch(`${n}, ${e.sec} seconds for ${FAULT[e.why]}`, true, 6); }
+    else { if (e.type === "warning") this.watch(`${nm}. I saw that. One more and it costs you.`, true); if (e.type === "penalty") this.watch(`${nm}. ${e.sec} seconds for ${FAULT[e.why]}.`, true, 6); if (e.type === "dq") this.watch(`${nm}. You are removed from this session for ${FAULT[e.why]}.`, true, 9); }
     if (e.type === "finish") this.shout(`P${e.pos}`, e.pos <= 3 ? "best" : "", 4); if (e.type === "out") this.shout("Out", "bad", 4); if (e.type === "pit" && e.what === "box") this.fixing = fixTime(this.s.race.cars[this.car]!.dmg) > 0.3; if (e.type === "pit" && e.what === "go") this.shout("Go", "best", 0.8);
   }
   update(dt: number): void {

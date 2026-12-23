@@ -110,8 +110,34 @@ def mirrors(c, x, y, z, foot, mat="acc_b", s=(0.082, 0.043)):
     c.pair(move(m, (x, y, z), (0, 0.12, 0)), 3); c.pair(rbox((x - 0.004, y + 0.002, z + 0.047), (s[0] * 1.75, s[1] * 1.6, 0.004), 0.018, "mirror", (0, 0.12, 0)), 3); c.pair(tube([foot, ((foot[0] + x) / 2 + 0.01, (foot[1] + y) / 2 - 0.012, (foot[2] + z) / 2), (x - 0.03, y - 0.03, z + 0.005)], 0.009, "carbon", 8, ry=0.02), 3)
 
 
-def diffuser(c, z0, z1, w, y1, fins, y0=0.065, over=0.03):
-    """A rising floor with strakes."""
+def outline(m, top=9.0, low=-9.0):
+    """What a solid covers seen from above, between two heights, as an outline (x, z)."""
+    m = m.trim_by_plane((0, 1, 0), low).trim_by_plane((0, -1, 0), -top).rotate([90, 0, 0]); polys = [sg.Polygon(p) for p in m.project().to_polygons() if len(p) > 3]
+    from shapely.ops import unary_union
+    from shapely.affinity import scale
+    return scale(unary_union([p.buffer(0) for p in polys]), 1, -1, origin=(0, 0)).buffer(0.002).buffer(-0.002)
+
+
+def floor(c, hull, y, zone, wheels, hw=0.60, inset=0.035, high=0.32):
+    """The flat bottom and the dark apron under the bumpers. It runs from the splitter to the diffuser and reaches up to the body, so nothing below the car hangs in the air. wheels: (z, half gap) of each axle, where it narrows to hw."""
+    plan = outline(hull(inset), high).intersection(sg.box(-2, zone[0], 2, zone[1]))
+    for z, g in wheels: plan = plan.difference(sg.box(hw, z - g, 2, z + g)).difference(sg.box(-2, z - g, -hw, z + g))
+    c.add(prism(plan.simplify(0.002), y, high, "y", "carbon") - hull(0.012))
+
+
+def diffuser(c, hull, z0, z1, w, y1, fins, top, y0=0.065, over=0.03):
+    """A rising floor with strakes. Its side walls stand in the cut-out of the bumper (top: how high that goes), its edge follows the bumper."""
+    from shapely.affinity import translate
+    plan = outline(hull(0.004)); plan = plan.union(translate(plan, 0, over + 0.02)).intersection(sg.box(-2, z0 - 0.02, 2, z1 + over + 0.01)); keep = prism(plan.simplify(0.002), 0.0, 1.0, "y", "carbon")
+    zs = np.linspace(z0, z1, 12); u = (zs - z0) / (z1 - z0); ys = y0 + (y1 - y0) * u ** 1.6; pr = np.concatenate([np.stack([zs, ys], 1), np.stack([zs, ys + 0.014], 1)[::-1]]); c.add(prism(sg.Polygon(pr), -w, w, "x", "carbon") ^ keep)
+    for x in np.linspace(-w * 0.80, w * 0.80, fins - 2): c.add(prism(shape([(z0 + 0.06, y0 - 0.005), (z1 + over * 0.6, y0 + 0.04), (z1 + over, y1 + 0.01), (z0 + (z1 - z0) * 0.55, y0 + (y1 - y0) * 0.42)], 0.01), x - 0.004, x + 0.004, "x", "carbon", 0.0015) ^ keep)
+    side = shape([(z0 + 0.02, y0 - 0.005), (z1 + over * 0.6, y0 + 0.02), (z1 + over, y1), (z1 + over * 0.3, top + 0.03), (z0 + 0.02, top + 0.03)], 0.01); c.pair(prism(side, w - 0.010, w, "x", "carbon", 0.0015) ^ keep)
+    # Two hangers in the shadow of the cut-out carry it.
+    for x in (-w * 0.40, w * 0.40): c.add(prism(shape([(z1 - 0.30, y0 + (y1 - y0) * 0.45), (z1 - 0.10, y0 + (y1 - y0) * 0.75), (z1 - 0.12, top + 0.03), (z1 - 0.28, top + 0.03)], 0.01), x - 0.005, x + 0.005, "x", "carbon"))
+
+
+def ramp(c, z0, z1, w, y1, fins, y0=0.065, over=0.03):
+    """The open rising floor of a single-seater, strakes and all."""
     zs = np.linspace(z0, z1, 12); u = (zs - z0) / (z1 - z0); ys = y0 + (y1 - y0) * u ** 1.6; pr = np.concatenate([np.stack([zs, ys], 1), np.stack([zs, ys + 0.012], 1)[::-1]]); c.add(prism(sg.Polygon(pr), -w, w, "x", "carbon"))
     for x in np.linspace(-w * 0.94, w * 0.94, fins): c.add(prism(shape([(z0 + 0.06, y0 - 0.005), (z1 + over * 0.6, y0 + 0.03), (z1 + over, y1 + 0.01), (z0 + (z1 - z0) * 0.55, y0 + (y1 - y0) * 0.42)], 0.01), x - 0.004, x + 0.004, "x", "carbon", 0.0015))
 

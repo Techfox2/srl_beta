@@ -23,7 +23,7 @@ export interface World {
   /** Null where there is no pit lane. */ pits: PitView | null;
   dispose(): void;
 }
-export interface WorldOptions { mood?: Mood; detail: number; line?: Line; zones?: SpecialZones; shadows: number; /** Who stops in which box, in the order of the cars. */ teams?: Team[] }
+export interface WorldOptions { mood?: Mood; detail: number; line?: Line; zones?: SpecialZones; shadows: number; /** Who stops in which box, in the order of the cars. */ teams?: Team[]; /** A real place: the ground goes on to the horizon, and the gantry carries the circuit's own name. */ real?: boolean }
 
 const NOISE = /* glsl */ `
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -44,15 +44,16 @@ function grainTexture(): THREE.Texture {
 }
 let grain: THREE.Texture | null = null;
 
-function boardTexture(accent: string): THREE.CanvasTexture {
+/** In the league one board in sixteen is its own; out in the world a tyre maker has that place. */
+function boardTexture(accent: string, real: boolean): THREE.CanvasTexture {
   const c = document.createElement("canvas"); c.width = 4096; c.height = 512; const x = c.getContext("2d")!;
   const bg = [PAL.ink, "#e7e3da", PAL.ink, "#14303a", "#e7e3da", accent, PAL.ink, "#4a1040", PAL.yellow, PAL.ink, "#e7e3da", "#241b4e", PAL.ink, "#0f3f38", PAL.ink, "#e7e3da"];
   for (let i = 0; i < 16; i++) {
-    const X = (i % 8) * 512, Y = (i >> 3) * 256, b = bg[i]!, light = ["#e7e3da", PAL.yellow, PAL.cyan, PAL.pink, PAL.teal, PAL.peri].includes(b);
+    const X = (i % 8) * 512, Y = (i >> 3) * 256, own = BRANDS[i] === "SRL", name = own && real ? "Tarn Tyres" : BRANDS[i]!, b = bg[i]!, light = ["#e7e3da", PAL.yellow, PAL.cyan, PAL.pink, PAL.teal, PAL.peri].includes(b);
     x.fillStyle = b; x.fillRect(X, Y, 512, 256); x.fillStyle = light ? "#0b0c12" : "#f3f0ea"; x.textAlign = "center"; x.textBaseline = "middle";
-    let s = 150; do { x.font = `italic ${i % 2 ? 700 : 900} ${s--}px "Archivo Variable", sans-serif`; } while (x.measureText(BRANDS[i]!).width > 430);
-    x.fillText(BRANDS[i]!, X + 256, Y + 134);
-    if (BRANDS[i] === "SRL") SPLASH.slice(0, 3).forEach((q, k) => { x.fillStyle = q; x.fillRect(X + 20, Y + 200 + k * 14, 472, 8); });
+    let s = 150; do { x.font = `italic ${i % 2 ? 700 : 900} ${s--}px "Archivo Variable", sans-serif`; } while (x.measureText(name).width > 430);
+    x.fillText(name, X + 256, Y + 134);
+    if (own && !real) SPLASH.slice(0, 3).forEach((q, k) => { x.fillStyle = q; x.fillRect(X + 20, Y + 200 + k * 14, 472, 8); });
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
@@ -207,7 +208,7 @@ ${paint?.glow ?? ""}`);
   // --- Barriers and fences -------------------------------------------------------------------------
   const wallH = oval || street ? 1.05 : 0.95; let pitWall: THREE.Material | null = null;
   {
-    const boards = keep(boardTexture(accent));
+    const boards = keep(boardTexture(accent, !!o.real));
     for (const side of [-1, 1] as const) {
       const pos: number[] = [], uv: number[] = [], cl: number[] = [], idx: number[] = [], fp: number[] = [], fu: number[] = [], fi: number[] = [], W = side < 0 ? t.wallL : t.wallR;
       const step = Math.max(1, Math.round(4 / t.ds)); let q = 0;
@@ -273,7 +274,7 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", "#include <light
     const col = { forest: ["#1c2a12", "#39431c"], desert: ["#8a5a38", "#b98a5c"], coast: ["#3d4a26", "#7b7350"], city: ["#2a2c30", "#3b3d42"], plain: ["#273517", "#4e5426"], void: ["#101218", "#181b24"] }[setting];
     const m = std({ roughness: 0.95, envMapIntensity: 0.4 });
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uTime, uC1: { value: new THREE.Color(col[0]!) }, uC2: { value: new THREE.Color(col[1]!) }, uAcc: { value: new THREE.Color(accent) }, uAcc2: { value: new THREE.Color(accent2) }, uGrain: { value: grain }, uEdge: { value: setting === "void" ? 20 : 260 } });
+      Object.assign(s.uniforms, { uTime, uC1: { value: new THREE.Color(col[0]!) }, uC2: { value: new THREE.Color(col[1]!) }, uAcc: { value: new THREE.Color(accent) }, uAcc2: { value: new THREE.Color(accent2) }, uGrain: { value: grain }, uEdge: { value: o.real ? 1e6 : setting === "void" ? 20 : 260 } });
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aF; varying float vF; varying vec3 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvF=aF; vW=position;");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vF; varying vec3 vW; uniform vec3 uC1,uC2,uAcc,uAcc2; uniform float uTime,uEdge; uniform sampler2D uGrain;\n${NOISE}`)
         .replace("#include <color_fragment>", /* glsl */ `float n1=fb(vW.xz*.02), n2=fb(vW.xz*.31); diffuseColor.rgb=mix(uC1,uC2,smoothstep(.3,.7,n1))*(.5+.85*n2)*(.75+.4*texture2D(uGrain,vW.xz*.13).r);
@@ -348,7 +349,7 @@ float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diff
     const steel = keep(std({ color: 0x1c1e25, metalness: 0.6, roughness: 0.4 })), bx = (a: number, b: number, c: number, x: number, y: number, z: number, m: THREE.Material = steel) => { const q = new THREE.Mesh(keep(new THREE.BoxGeometry(a, b, c)), m); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q; };
     bx(0.7, 7.6, 0.9, -L, 3.8, 0); bx(0.7, 7.6, 0.9, R, 3.8, 0); bx(w + 0.7, 1.7, 0.9, off, 7.6, 0);
     const c = document.createElement("canvas"); c.width = 2048; c.height = 160; const x = c.getContext("2d")!; x.fillStyle = "#07080c"; x.fillRect(0, 0, 2048, 160); x.textBaseline = "middle";
-    SPLASH.slice(0, 3).forEach((q, i) => { x.fillStyle = q; x.fillRect(0, 36 + i * 34, 700, 18); x.fillRect(1348, 36 + i * 34, 700, 18); }); x.fillStyle = "#f3f0ea"; x.textAlign = "center"; x.font = `italic 900 150px "Archivo Variable", sans-serif`; x.fillText("SRL", 1024, 88);
+    SPLASH.slice(0, 3).forEach((q, i) => { x.fillStyle = q; x.fillRect(0, 36 + i * 34, 700, 18); x.fillRect(1348, 36 + i * 34, 700, 18); }); x.fillStyle = "#f3f0ea"; x.textAlign = "center"; x.font = `italic 900 150px "Archivo Variable", sans-serif`; x.fillText(o.real ? spec.name : "SRL", 1024, 88, 620);
     const tx = keep(new THREE.CanvasTexture(c)); tx.colorSpace = THREE.SRGBColorSpace; const face = new THREE.Mesh(keep(new THREE.PlaneGeometry(w - 1, 1.35)), keep(new THREE.MeshBasicMaterial({ map: tx, color: new THREE.Color(1.6, 1.6, 1.6) }))); face.position.set(off, 7.6, 0.47); g.add(face);
     const back = face.clone(); back.rotation.y = Math.PI; back.position.z = -0.47; g.add(back);
     bx(3.6, 1.0, 0.25, 0, 5.95, 0.2);
@@ -366,7 +367,7 @@ float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diff
   // The pits.
   let pits: PitView | null = null;
   if (pit && paint) {
-    const { lamp } = buildPits(t, boxes, { group, keep, std, accent, lights: mood.lights, shadows: o.shadows > 0, wall: pitWall!, wallH, crowd: cm }), G2 = paint.uniforms.uGuide!.value as THREE.Vector2[];
+    const { lamp } = buildPits(t, boxes, { group, keep, std, accent, lights: mood.lights, shadows: o.shadows > 0, wall: pitWall!, wallH, crowd: cm, place: o.real ? spec.name : null }), G2 = paint.uniforms.uGuide!.value as THREE.Vector2[];
     pits = { lamp, guide: (player, car, on) => { G2[player]?.set(car < 0 ? -1 : boxOf(car), car < 0 ? 0 : on); } };
   }
 
@@ -393,7 +394,7 @@ if(abs(vNn.y)<.5){ vec2 q=vec2(abs(vNn.x)>.5?vP.z:vP.x,vP.y)/vec2(2.6,3.3); vec2
   }
 
   // --- Sky and light -------------------------------------------------------------------------------
-  const skyM = keep(skyMaterial(mood)), sky = new THREE.Mesh(keep(new THREE.SphereGeometry(900, 48, 32)), skyM); sky.frustumCulled = false; sky.renderOrder = -10; group.add(sky);
+  const skyM = keep(skyMaterial(mood)); if (o.real) skyM.uniforms.uHolo!.value = 0; const sky = new THREE.Mesh(keep(new THREE.SphereGeometry(900, 48, 32)), skyM); sky.frustumCulled = false; sky.renderOrder = -10; group.add(sky);
   const sun = new THREE.DirectionalLight(mood.key, mood.keyI), dir = new THREE.Vector3(Math.sin(mood.keyAz) * Math.cos(mood.keyEl), Math.sin(mood.keyEl), -Math.cos(mood.keyAz) * Math.cos(mood.keyEl));
   if (o.shadows > 0) { sun.castShadow = true; sun.shadow.mapSize.set(o.shadows, o.shadows); const r = 42; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 260 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; }
   group.add(sun, sun.target); const hemi = new THREE.HemisphereLight(new THREE.Color(mood.horizon).lerp(new THREE.Color(mood.zenith), 0.4), new THREE.Color(mood.ground), mood.ambient * 1.2); group.add(hemi);

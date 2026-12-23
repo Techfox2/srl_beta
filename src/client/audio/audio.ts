@@ -11,6 +11,9 @@ import { Music } from "./music.ts";
 import { airJack, crash, engineLoop, ENGINES, motorLoop, noise, space, SR, wheelGun } from "./synth.ts";
 
 export type Line = keyof typeof LINES;
+/** Some lines exist in several wordings: "e_win", "e_win~2" and so on. Never the same one twice in a row. */
+const last = new Map<Line, Line>();
+export function pick(id: Line): Line { const all = [id]; for (let i = 2; `${id}~${i}` in LINES; i++) all.push(`${id}~${i}` as Line); if (all.length < 2) return id; const left = all.filter((x) => x !== last.get(id)), one = last.has(id) ? left[Math.floor(Math.random() * left.length)]! : id; last.set(id, one); return one; }
 export const line = (id: Line): { who: string; text: string } => ({ who: LINES[id][0]!, text: LINES[id][1]! });
 const files = import.meta.glob("./voice/*.mp3", { query: "?url", import: "default", eager: true }) as Record<string, string>;
 interface Bank { rpm: number[]; on: AudioBuffer[]; off: AudioBuffer[] }
@@ -93,6 +96,17 @@ class Audio {
     if (k === "move") this.blip(1250, 0.035, "sine", 0.1, 1500, this.bUi); if (k === "ok") { this.blip(660, 0.09, "triangle", 0.2, 990, this.bUi); this.blip(1320, 0.14, "sine", 0.1, 1320, this.bUi, 0.05); } if (k === "back") this.blip(520, 0.1, "triangle", 0.16, 330, this.bUi); if (k === "type") this.blip(1900 + Math.random() * 300, 0.018, "square", 0.025, 1700, this.bUi); if (k === "bad") this.blip(180, 0.25, "sawtooth", 0.12, 120, this.bUi);
     if (k === "beam" || k === "swoop") { const c = this.ctx; if (!c || c.state !== "running") return; const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), d = k === "beam" ? 2.6 : 0.9; s.buffer = this.wn; s.loop = true; f.type = "bandpass"; f.Q.value = 3; f.frequency.setValueAtTime(240, t); f.frequency.exponentialRampToValueAtTime(k === "beam" ? 7000 : 3000, t + d * 0.8); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(k === "beam" ? 0.9 : 0.4, t + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(f).connect(g).connect(this.bUi); g.connect(this.room); s.start(t); s.stop(t + d); if (k === "beam") for (let i = 0; i < 14; i++) this.blip(300 * 2 ** ((i * 5) / 12 % 3), 0.5, "sine", 0.06, 300 * 2 ** (((i * 5) / 12 % 3) + 0.5), this.bUi, i * 0.15); }
   }
+  /** The microwave: a transformer, a fan, and nothing else in the house. */
+  private hum: { stop(): void } | null = null;
+  oven(on: boolean): void {
+    this.hum?.stop(); this.hum = null; const c = this.ctx; if (!on || !c || c.state !== "running") return; const t = c.currentTime, g = c.createGain(), src: AudioScheduledSourceNode[] = []; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1, t + 0.15); g.connect(this.bFx);
+    for (const [f, v] of [[100, 0.09], [200, 0.045], [301, 0.022], [50, 0.05]] as const) { const o = c.createOscillator(), q = c.createGain(); o.type = "triangle"; o.frequency.value = f; q.gain.value = v; o.connect(q).connect(g); o.start(t); src.push(o); } const n = c.createBufferSource(), lp = c.createBiquadFilter(), ng = c.createGain(); n.buffer = this.wn; n.loop = true; lp.type = "lowpass"; lp.frequency.value = 620; ng.gain.value = 0.05; n.connect(lp).connect(ng).connect(g); n.start(t); src.push(n);
+    this.hum = { stop: () => { const e = c.currentTime; g.gain.cancelScheduledValues(e); g.gain.setTargetAtTime(0.0001, e, 0.05); for (const x of src) x.stop(e + 0.4); } };
+  }
+  /** It is done, and it wants the whole street to know. */
+  ding(times = 3): void { this.blip(140, 0.05, "square", 0.12); for (let i = 0; i < times; i++) this.blip(2050, 0.38, "sine", 0.17, 2045, this.bFx, 0.2 + i * 0.55); }
+  /** Two knocks on a bedroom door. */
+  knock(): void { for (const t of [0, 0.19]) { this.blip(150, 0.09, "sine", 0.5, 62, this.bFx, t); this.blip(420, 0.03, "triangle", 0.16, 180, this.bFx, t); } }
   /** Loads a spoken line and plays it over ducked music. Resolves with its length, or an estimate when silent. */
   async speak(id: Line, clean = false): Promise<number> {
     const text = LINES[id][1]!, guess = 0.9 + text.length * 0.058, c = this.ctx; if (!c || c.state !== "running" || save.settings.voice <= 0) return guess;

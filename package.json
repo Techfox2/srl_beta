@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "bench": "node --experimental-strip-types --no-warnings tools/bench.ts",
-    "reflaps": "node --experimental-strip-types --no-warnings tools/ref.ts"
+    "reflaps": "node --experimental-strip-types --no-warnings tools/ref.ts",
+    "feel": "node --experimental-strip-types --no-warnings tools/feel.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

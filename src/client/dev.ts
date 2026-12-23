@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { loadCars } from "./gfx/carfile.ts";
 import { Fleet, newPose } from "./gfx/fleet.ts";
 import { makeEnv, MOODS } from "./gfx/env.ts";
-import { aiLook } from "./gfx/looks.ts";
+import { adCell, aiLook } from "./gfx/looks.ts";
 import { preloadDrivers } from "./gfx/people.ts";
 const q = new URLSearchParams(location.search), n = (k: string, d: number) => Number(q.get(k) ?? d);
 await (document as Document).fonts.ready;
@@ -16,7 +16,7 @@ const fl = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStanda
 const ids = (q.get("car") ?? "gt").split(","); await Promise.all([loadCars(ids), preloadDrivers()]);
 ids.forEach((id, i) => {
   const look = aiLook(n("seed", 3) + i, n("num", 27)); if (q.get("pattern")) look.pattern = n("pattern", 1);
-  if (q.get("finish")) look.finish = n("finish", 0); if (q.get("a")) look.a = "#" + q.get("a"); if (q.get("b")) look.b = "#" + q.get("b"); if (q.get("c")) look.c = "#" + q.get("c");
+  if (q.get("ads")) look.ads = q.get("ads")!.split(",").map((m) => adCell(m)) as [number, number, number]; if (q.get("finish")) look.finish = n("finish", 0); if (q.get("a")) look.a = "#" + q.get("a"); if (q.get("b")) look.b = "#" + q.get("b"); if (q.get("c")) look.c = "#" + q.get("c");
   const f = new Fleet(id, [look]); s.add(f.root); const p = newPose(), S = f.shape.spec;
   p.p.set(i * 3.2 - (ids.length - 1) * 1.6, S.cg, 0); p.steer = n("steer", 0); p.comp = [0, 1, 2, 3].map((w) => 9.81 / (2 * Math.PI * (w < 2 ? S.freqF : S.freqR)) ** 2); p.om = Array(4).fill(n("om", 0)); p.brake = n("brake", 0); p.heat = n("heat", 0);
   f.views[0]!.U.uReveal!.value = n("reveal", 2);

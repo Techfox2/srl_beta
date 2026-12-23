@@ -27,15 +27,18 @@ const FIRST = "Wren Odile Tobin Juno Casimir Ines Rufus Marisol Bram Elio Saskia
 const LAST = "Halloway Brackett Marsh-Quayle Pettigrove Dunlevy Varnholt Kettleby Ashcombe Oakenfeld Brightwater Vell Trelawny Quillon Haskard Pennock Lindqvast Grenfield Castaigne Holloweth Vasquell Ashby-Rhee Waddelow Struthers Morrelly Fennimore Hartsell Drummand Ravenhall Castelow Prentisle Overby Tennant-Vale Okafor Szabo Marchetti Ibarra Nakahara Solheim Achterberg Farrow Delacroix Mbeki Tarrant Wolfram Petrescu Yilmaz Anand Kowal".split(" ");
 /** Two drivers who climb with you. They are in every league you are in. */
 export const RIVALS = [{ name: "Wren Halloway", num: 8 }, { name: "Casimir Dunlevy", num: 44 }];
+/** The three letters a driver has on the board. */
+const letters = (name: string): string => name.slice(name.lastIndexOf(" ") + 1).slice(0, 3);
 const cap = (v: number): number => clamp(v, 0.02, 1);
 
 /** Difficulty 0..1 shifts the whole field; it never touches grip or power. */
 export const fieldSkill = (stage: number, difficulty: number): number => STAGES[stage]!.skill + (difficulty - 0.5) * 0.5;
 export function leagueField(seed: number, stage: number, league: number, attempt: number, player: { name: string; num: number }, difficulty: number): Entrant[] {
-  const r = rng(seed ^ hashString(`${stage}/${league}/${attempt}`)), base = fieldSkill(stage, difficulty), used = new Set(RIVALS.map((q) => q.name)), nums = new Set([player.num, ...RIVALS.flatMap((q) => [q.num, q.num + 1])]), out: Entrant[] = [{ id: "me", name: player.name || "You", num: player.num, look: 0 }];
+  const r = rng(seed ^ hashString(`${stage}/${league}/${attempt}`)), base = fieldSkill(stage, difficulty), codes = new Set(RIVALS.map((q) => letters(q.name))), nums = new Set([player.num, ...RIVALS.flatMap((q) => [q.num, q.num + 1])]), out: Entrant[] = [{ id: "me", name: player.name || "You", num: player.num, look: 0 }];
   RIVALS.forEach((q, i) => out.push({ id: `r${i}`, name: q.name, num: q.num === player.num ? q.num + 1 : q.num, look: 501 + i, ai: { skill: cap(base + 0.17 - i * 0.03), nerve: 0.75 - i * 0.3, steady: 0.9 } }));
   while (out.length < GRID) {
-    const name = `${FIRST[Math.floor(r() * FIRST.length)]} ${LAST[Math.floor(r() * LAST.length)]}`; if (used.has(name) || RIVALS.some((q) => name.split(" ").some((w) => q.name.includes(w)))) continue; used.add(name); let num = 2 + Math.floor(r() * 97); while (nums.has(num)) num = 2 + Math.floor(r() * 97); nums.add(num); const k = (out.length - 3) / (GRID - 3);
+    // Nobody shares a surname or the three letters on the board: a taken name goes to the next one in the list.
+    const first = FIRST[Math.floor(r() * FIRST.length)]!; let at = Math.floor(r() * LAST.length); if (RIVALS.some((q) => q.name.includes(first) || q.name.includes(LAST[at]!))) continue; while (codes.has(letters(LAST[at]!))) at = (at + 1) % LAST.length; codes.add(letters(LAST[at]!)); const name = `${first} ${LAST[at]}`; let num = 2 + Math.floor(r() * 97); while (nums.has(num)) num = 2 + Math.floor(r() * 97); nums.add(num); const k = (out.length - 3) / (GRID - 3);
     out.push({ id: `a${out.length}`, name, num, look: Math.floor(r() * 1e6), ai: { skill: cap(base + 0.13 - k * 0.3 + (r() - 0.5) * 0.05), nerve: 0.25 + r() * 0.6, steady: 0.45 + r() * 0.5 } });
   }
   return out;

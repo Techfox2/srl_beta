@@ -14,7 +14,18 @@ An experience more than an arcade game. The league lives inside a simulation, an
 - **The ticket.** "You won a seat", with your face, your number and your first race: tonight.
 - **The light.** The world comes apart into colour, a beam draws the car as a hologram, and the car drives itself in while Tilda explains the target.
 
-After each session you are back in your room, at the laptop. The window, the clock and the shelf change as you progress.
+After each session you are back in your room, at the laptop. The window, the clock and the shelf change as you progress. The first time you make the grid, your phone buzzes: it is Mika, and Mika can't believe it either.
+
+## The life around it
+
+The career happens in a house with other people in it. **Mika** is the best friend, **Mum** and **Dad** are downstairs, **Gran** writes in capitals.
+
+- **The phone** lies next to the laptop. People write after a race, and what they write depends on how it went, how hard you hit something and what you answered last time. A lie about the application comes back later. Answers are remembered on your device and nowhere else.
+- **The door.** Before some races somebody knocks. Mum wants you to warm up the chicken while the grid is already forming: you set the microwave yourself, the race clock keeps running, and whoever is not back in time starts last. Later there are a lasagne, a soup, a missing screwdriver, Gran on the phone, and a router that gets switched off in the middle of a race. Mika watches one race from your bed and talks.
+- Every door can be turned down, except that the people behind it have an opinion about it.
+- None of this changes the car, the rivals or the points. The one thing you can lose is your place on the grid, and only by leaving the microwave running too long.
+
+Tilda and the Steward notice too. The Steward finds your father's way with routers unpleasant.
 
 ## The career
 
@@ -32,6 +43,34 @@ After each session you are back in your room, at the laptop. The window, the clo
 - Fourth or worse: a new league in the same series, with the same car.
 - Rivals gain skill with every stage. They never get more grip or power than you.
 - Two rivals, Wren Halloway and Casimir Dunlevy, climb with you.
+
+## Turning professional
+
+After the last race Ida Halden calls. From then on "Professional season" stands in the menu: real cars, real circuits, no simulation around them. The career ends there and every series is open. Until the call the menu does not mention it. Whoever wants to skip the league finds "Skip the career" under Settings, Data.
+
+- **A season** is one of six series, with six weekends. A weekend is a qualifying session against the others' times and one race. After the last one you choose again.
+- **Reality looks different.** No beams, no hologram, no Steward. A garage instead of the light stage, circuits sign their own walls, race control speaks over loudspeakers. A lost wheel stays lost until you are in the pits.
+- **Sponsors.** Twelve invented companies, three places on the car. Each one pays for every race and doubles it when its wish came true: finish, stay out of trouble, lead for two minutes, beat Wren Halloway. Some call on the first day, the big ones only when enough people follow you. Their names really are on the car, and you can drive in the colours of your main sponsor.
+- **Trust** goes up and down by one per race. At zero they leave and don't come back this season. Gran's Vests never leaves.
+- **Money** buys nothing that makes the car faster. It pays the electricity bill, a train ticket for Mika, and one day a new roof.
+
+## Ranked
+
+Ranked stands on the first page of the menu, with your best rank below it. Every series has its own rank with six tiers, from Street to Apex, after five placement races. A rank needs an account and a safety rating of 45 or more. Without a server the page still shows the ranks it last saw and says why there is no race. The number in the menu is only a copy; the server never reads it.
+
+## How hard it is to be thrown out
+
+One crash is an accident. The body folds first, wheels and engine come after it.
+
+| | Online | On your own device, split screen too |
+| --- | --- | --- |
+| Hard hits until the car is finished | about 4 | 9 or more |
+| Hits like the hardest wall in the game | 1 | 2 |
+| On the roof | out | put back on its wheels |
+| Lost wheel | one may be missing | bolted back on, crooked |
+| Contact you caused | warning, seconds, disqualification | warning and seconds, never thrown out |
+
+What Tilda says about the car comes from what is really broken. If she says it's fine, it is.
 
 ## Pit stops
 
@@ -57,6 +96,10 @@ The first night fits a phone better than any other device: you hold it upright a
 - **Buttons.** Pit stop, camera, look back and pause along the top. "Back on track" appears only when you are stuck.
 
 Every screen has a layout for both ways of holding the phone. Split screen is hidden on phones unless two controllers are connected.
+
+## Controllers
+
+Everything can be done with a controller, from the title to the track builder, and the game says so when one is plugged in. The hints show the letters of the pad in your hand. Settings, Controls has a page with a live picture of every button and stick, its own assignment, dead zone, steering curve, trigger range and a test for the vibration. Up to four people can share one screen.
 
 ## The look
 

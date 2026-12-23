@@ -22,23 +22,23 @@ export class Rig {
     F.set(0, 0, -1).applyQuaternion(r.q); U.set(0, 1, 0).applyQuaternion(r.q);
     this.g.x += (r.ay - this.g.x) * Math.min(1, dt * 5); this.g.y += (r.ax - this.g.y) * Math.min(1, dt * 5);
     const n = (k: number) => Math.sin(this.t * k) * 0.6 + Math.sin(this.t * k * 1.73 + 1.3) * 0.4;
-    const amp = this.shake * (0.0022 * sp * sp + r.rough * 0.012 * sp + this.kick * 0.09);
+    const amp = this.shake * (0.0016 * sp * sp + r.rough * 0.006 * sp + this.kick * 0.07);
     if (this.mode === "chase" || this.mode === "close") {
       const close2 = this.mode === "close", dist = (close2 ? 4.6 : 6.2) * close + (S.hz - 2.3) * 1.2, h = (close2 ? 1.25 : 1.75) * (0.6 + 0.4 * close);
       // Follow where the car is going, not where it points: slides become visible.
       W.copy(r.v); if (r.speed > 4) W.normalize().lerp(F, 0.45); else W.copy(F); if (this.back) W.negate(); W.y *= 0.5; W.normalize();
-      if (this.fresh) this.dir.copy(W); else this.dir.lerp(W, 1 - Math.exp(-dt * (5 + sp * 5))).normalize();
-      const pull = dist * (1 + clamp(this.g.y, -14, 14) * 0.007 + sp * 0.05);
+      if (this.fresh) this.dir.copy(W); else this.dir.lerp(W, 1 - Math.exp(-dt * (8 + sp * 7))).normalize();
+      const pull = dist * (1 + clamp(this.g.y, -14, 14) * 0.0035 + sp * 0.05);
       V.copy(r.p).addScaledVector(this.dir, -pull); const want = V.y + h; if (this.fresh) this.y = want; this.y += (want - this.y) * (1 - Math.exp(-dt * 16)); V.y = this.y;
-      V.x += n(41) * amp * 3; V.y += n(53) * amp * 3; c.position.copy(V); this.lean += (clamp(this.g.x * -0.0022, -0.04, 0.04) - this.lean) * Math.min(1, dt * 4);
+      V.x += n(41) * amp * 3; V.y += n(53) * amp * 3; c.position.copy(V); this.lean += (clamp(this.g.x * -0.0009, -0.018, 0.018) - this.lean) * Math.min(1, dt * 4);
       W.copy(r.p).addScaledVector(this.dir, 7 + sp * 9); W.y += close2 ? 0.75 : 0.85; this.orbit = clamp01(this.orbit + (this.tour.on ? dt / 0.8 : -dt / 0.5)); if (this.tour.on) this.walked += dt; else if (!this.orbit) this.walked = 0;
       if (this.orbit > 0) { const k = this.orbit * this.orbit * (3 - 2 * this.orbit), a = Math.min(2.2, 0.55 + this.walked * 0.24), sa = -this.tour.side * Math.sin(a), ca = Math.cos(a), R = 4.7 + (S.hz - 2.3) * 0.8, fx = F.x, fz = F.z; V.set(r.p.x + (-fx * ca - fz * sa) * R, r.p.y + 1.15 - 0.1 * Math.min(3, this.walked), r.p.z + (-fz * ca + fx * sa) * R); c.position.lerp(V, k); V.copy(r.p); V.y += 0.05; W.lerp(V, k); }
       M.lookAt(c.position, W, UP); c.quaternion.setFromRotationMatrix(M).multiply(Q.setFromAxisAngle(V.set(0, 0, 1), this.lean + n(37) * amp));
     } else {
       const cock = this.mode === "cockpit", x = cock ? eye.x : hood.x, y = cock ? eye.y : hood.y, z = cock ? eye.z : hood.z;
       // The head is on a neck: braking throws it forward, corners pull it out.
-      V.set(x + clamp(this.g.x * -0.0024, -0.05, 0.05), y - S.cg + clamp(-Math.abs(this.g.y) * 0.0006, -0.02, 0) + n(47) * amp, z + clamp(this.g.y * 0.0028, -0.07, 0.05)).applyQuaternion(r.q).add(r.p); c.position.copy(V);
-      Q.setFromEuler(new THREE.Euler((cock ? -0.085 : -0.03) + clamp(this.g.y * 0.0012, -0.03, 0.02) + n(59) * amp * 0.5, this.back ? Math.PI : clamp(-this.g.x * 0.0035, -0.07, 0.07), clamp(this.g.x * 0.0022, -0.05, 0.05) + n(43) * amp * 0.6, "YXZ")); c.quaternion.copy(r.q).multiply(Q);
+      V.set(x + clamp(this.g.x * -0.0014, -0.03, 0.03), y - S.cg + clamp(-Math.abs(this.g.y) * 0.0006, -0.02, 0) + n(47) * amp, z + clamp(this.g.y * 0.0018, -0.045, 0.03)).applyQuaternion(r.q).add(r.p); c.position.copy(V);
+      Q.setFromEuler(new THREE.Euler((cock ? -0.085 : -0.03) + clamp(this.g.y * 0.0012, -0.03, 0.02) + n(59) * amp * 0.5, this.back ? Math.PI : clamp(-this.g.x * 0.0035, -0.07, 0.07), clamp(this.g.x * 0.0012, -0.025, 0.025) + n(43) * amp * 0.6, "YXZ")); c.quaternion.copy(r.q).multiply(Q);
     }
     const inside = this.mode === "cockpit" || this.mode === "hood", target = this.baseFov + (inside ? 4 : 0) + sp * sp * (inside ? 12 : 21) + this.boost * 5; this.fov = this.fresh ? target : lerp(this.fov, target, Math.min(1, dt * 3)); c.fov = tall(this.fov, c.aspect); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.fresh = false;
   }

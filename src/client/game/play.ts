@@ -4,36 +4,57 @@ import { getTrack } from "../../sim/catalog.ts";
 import { fixTime, ROAD } from "../../sim/pit.ts";
 import type { Entrant, Race, RaceEvent } from "../../sim/race.ts";
 import type { TimeOfDay, TrackSpec } from "../../sim/track.ts";
-import { audio, line, type Line } from "../audio/audio.ts";
+import { condition, type Condition } from "../../sim/vehicle.ts";
+import { audio, line, pick, type Line } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
 import { loadCar } from "../gfx/carfile.ts";
 import { preloadDrivers } from "../gfx/people.ts";
-import { aiLook, type Look } from "../gfx/looks.ts";
+import { aiLook, type Look, teamAds } from "../gfx/looks.ts";
 import { playerLook } from "../gfx/showroom.ts";
-import { bestDevice, ffb, labelFor, mode, onNav, type Device } from "../input.ts";
+import { bestDevice, ffb, labelFor, mode, onNav, padButton, type Device } from "../input.ts";
 import { Session, type SessionOptions } from "../session.ts";
 import { persist, save } from "../store.ts";
 import { clear, el, ordinal, signed, text, time } from "../ui/dom.ts";
 import { SPECIAL } from "../ui/hud.ts";
+import { onPadLost } from "../ui/pad.ts";
 import { button, layer, type Layer } from "../ui/kit.ts";
-import { clearLens, cover, dev, leaveRooms, nameOf, seconds } from "./app.ts";
+import { clearLens, cover, dev, leaveRooms, nameOf, seconds, WHO } from "./app.ts";
 import { settings } from "./settings.ts";
 
+/** Out in the real world race control says what the Steward says in the league. */
+const REAL: Partial<Record<Line, Line>> = { w_warn: "r_warn", w_pen: "r_pen", w_dq: "r_dq" };
 /** Lines spoken in the car, one at a time. A line that matters more cuts in; others wait or are dropped. */
 export class Radio {
   private s: Session; private until = 0; private rank = 0; private said = new Map<Line, number>(); on = true;
   constructor(s: Session) { this.s = s; }
   get left(): number { return Math.max(0, this.until - performance.now()) / 1000; }
   say(id: Line, rank = 1, again = 1e9): boolean {
-    const now = performance.now(), t = this.said.get(id); if (!this.on || this.s.players.length !== 1 || (t !== undefined && now - t < again * 1000) || (now < this.until && rank <= this.rank)) return false; this.said.set(id, now); this.rank = rank; const l = line(id); this.until = now + 9000;
-    if (l.who === "stw") this.s.me.hud.watch(l.text, false, 7); else this.s.me.hud.say("Tilda, race engineer", l.text, 1.5 + l.text.length * 0.062); void audio.speak(id).then((d) => { this.until = performance.now() + (d * 1000 + 400) / dev.speed; }); return true;
+    const now = performance.now(), t = this.said.get(id); if (!this.on || this.s.players.length !== 1 || (t !== undefined && now - t < again * 1000) || (now < this.until && rank <= this.rank)) return false; this.said.set(id, now); this.rank = rank; const real = !!this.s.o.real, take = pick((real && REAL[id]) || id), l = line(take); this.until = now + 9000;
+    if (l.who === "stw") this.s.me.hud.watch(l.text, false, 7); else if (l.who !== "rc") this.s.me.hud.say(WHO[l.who] ?? l.who, l.text, 1.5 + l.text.length * 0.062); void audio.speak(take).then((d) => { this.until = performance.now() + (d * 1000 + 400) / dev.speed; }); return true;
   }
   async wait(): Promise<void> { while (this.left > 0) await new Promise((r) => setTimeout(r, 60)); }
 }
 
+const WORSE: Condition[] = ["fine", "scratched", "bent", "bad", "wheel", "dead"];
+/** After a knock the engineer looks at the car before she says anything, and then says what she sees. */
+export class Knocks {
+  private wait = 0; private worst = 0; private last = -1e9; private shaken = false;
+  hit(dv: number, real = false): void { if (dv > 7) { this.wait = 1; if (real && dv > 17) this.shaken = true; } }
+  tend(dt: number, s: Session, me: number, radio: Radio): void {
+    if (this.wait <= 0) return; this.wait -= dt; if (this.wait > 0) return; const r = s.race, c = r.cars[me]!, now = r.time, how = condition(c), k = WORSE.indexOf(how); if (r.st[me]!.out || how === "dead") return;
+    if (this.shaken) { this.shaken = false; if (radio.say("h_care", 7, 200)) { this.wait = 5; return; } } if (k <= this.worst && now - this.last < 40) return;
+    const pit = !!r.track.pit && r.cfg.mode === "race", race = r.cfg.mode === "race", id: Line = how === "wheel" ? (!race ? (s.o.real ? "h_garage" : "h_reset") : pit ? "h_wheel" : r.cfg.real || !r.cfg.gentle ? "h_wheelreal" : "h_wheelno") : how === "bad" ? (!race ? (s.o.real ? "h_garage" : "h_reset") : pit ? "h_bad" : "h_badno") : how === "bent" ? "h_bent" : "h_ok"; if (radio.say(id, 6, 6)) { this.worst = Math.max(k, k <= 1 ? 0 : k); this.last = now; }
+  }
+  /** The crew has put things right. */
+  mended(): void { this.worst = 0; }
+}
+
+/** Something from outside that reaches into the race. at: share of the distance. */
+export interface Scene { at: number; run: (s: Session, radio: Radio) => void }
 export interface RunOptions {
   track: TrackSpec | string; car: string; mode: "race" | "quali" | "practice"; laps?: number; stops?: number; entrants: Entrant[]; players: { car: number; device: Device; look?: Look }[]; target?: number; wet?: boolean; time?: TimeOfDay; seed?: number; damage?: number;
   /** Spoken before the lights or before the clock starts. */ intro?: Line[]; tutorial?: boolean; loading?: string; restart?: boolean; arrive?: number;
+  /** Racing in reality, with what the television writes under the first picture. */ real?: [string, string]; scenes?: Scene[]; /** Called now and then with the best lap so far, for a board of times. */ board?: (best: number, elapsed: number) => HTMLElement | null; /** Length of a qualifying session, seconds. */ length?: number; /** The player has hit something, metres per second. */ hit?: (dv: number, radio: Radio) => void;
 }
 /** What the engineer has to say about stopping while the car is on the road. */
 export function pitTalk(s: Session, me: number, radio: Radio): void {
@@ -47,21 +68,22 @@ export interface Run { how: "done" | "quit" | "restart"; session: Session; race:
 
 const lookOf = (e: Entrant): Look => aiLook(e.look, e.num);
 export async function run(o: RunOptions): Promise<Run> {
-  const t = getTrack(o.track), me = o.players[0]!.car, solo = o.players.length === 1; let menu: Layer | null = null, session!: Session, radio!: Radio, over = false, resolve!: (r: Run) => void, told = false, ending = false, wreckT = 0, started = false; const result = new Promise<Run>((r) => { resolve = r; });
+  const t = getTrack(o.track), me = o.players[0]!.car, solo = o.players.length === 1; const knocks = new Knocks(), scenes = (o.scenes ?? []).slice().sort((a, b) => a.at - b.at), LEN = o.length ?? 300; let boardT = 0; let menu: Layer | null = null, session!: Session, radio!: Radio, over = false, resolve!: (r: Run) => void, told = false, ending = false, wreckT = 0, started = false; const result = new Promise<Run>((r) => { resolve = r; });
   const finish = (how: Run["how"]) => { if (over) return; over = true; off(); menu?.close(); audio.muffle(false); mode.driving = false; ffb.rest(); hint?.remove(); const st = session.race.st[me]!; book(session, me); resolve({ how, session, race: session.race, best: st.best }); };
-  const pause = () => { if (over || menu || session.replaying || !started) return; session.paused = true; mode.driving = false; audio.muffle(true); audio.hush(); ffb.rest(); const back = () => { menu?.close(); menu = null; session.paused = false; mode.driving = true; audio.muffle(false); }; const inTime = o.mode === "quali" && session.race.st[me]!.best < (o.target ?? 0); menu = layer("pause", el("h2", {}, "Paused"), el("p", { class: "dim" }, `${t.spec.name}`), el("nav", { class: "list" }, button("Drive on", back, { class: "item", first: true }), inTime ? button("Take the time and stop", () => finish("done"), { class: "item" }) : null, o.restart ? button("Start again", () => finish("restart"), { class: "item" }) : null, button("Settings", () => void settings(), { class: "item" }), button(o.mode === "race" ? "Retire" : "Leave the car", () => finish("quit"), { class: "item" }))); menu.back = back; };
-  const off = onNav((n) => { if (n === "menu" && mode.driving) pause(); }); const blur = () => { if (document.hidden) pause(); }; document.addEventListener("visibilitychange", blur);
+  const pause = () => { if (over || menu || session.replaying || !started) return; session.paused = true; mode.driving = false; audio.muffle(true); audio.hush(); ffb.rest(); const back = () => { menu?.close(); menu = null; session.paused = false; mode.driving = true; audio.muffle(false); }; const inTime = o.mode === "quali" && session.race.st[me]!.best < (o.target ?? (o.board ? 1e9 : 0)); menu = layer("pause", el("h2", {}, "Paused"), el("p", { class: "dim" }, `${t.spec.name}`), el("nav", { class: "list" }, button("Drive on", back, { class: "item", first: true }), inTime ? button("Take the time and stop", () => finish("done"), { class: "item" }) : null, o.restart ? button("Start again", () => finish("restart"), { class: "item" }) : null, button("Settings", () => void settings(), { class: "item" }), button(o.mode === "race" ? "Retire" : "Leave the car", () => finish("quit"), { class: "item" }))); menu.back = back; };
+  const off = onNav((n) => { if (n === "menu" && mode.driving) pause(); }); const blur = () => { if (document.hidden) pause(); }; document.addEventListener("visibilitychange", blur); const lost = onPadLost(pause);
   const opts: SessionOptions = {
-    track: t, cfg: { car: o.car, laps: o.laps ?? 5, seed: o.seed ?? Math.floor(Math.random() * 1e9), mode: o.mode, ...(o.mode === "quali" ? { duration: 300 } : {}), damage: o.damage ?? save.settings.damage, wet: !!o.wet, rolling: t.spec.kind === "oval", steward: true, stops: o.stops ?? 0 }, entrants: o.entrants, looks: o.entrants.map((e, i) => { const p = o.players.find((x) => x.car === i); return p ? (p.look ?? playerLook()) : lookOf(e); }), players: o.players.map((p) => ({ car: p.car, device: p.device })), arrive: o.arrive ?? 4.4, ...(o.time ? { time: o.time } : {}), ...(o.target ? { target: o.target } : {}),
-    onCall: (n) => crewCall(n, radio), onPause: pause, onEvent: (e, s) => { if (solo) { coach(e, s); pitCall(e, me, radio); } if (e.type === "finish" && e.car === me && solo) void flag(s); if (e.type === "end" && !ending) finish("done"); if (e.type === "out" && e.car === me && solo && !ending) { ending = true; radio.say("e_out", 9); void seconds(5.5).then(() => finish("done")); } if (e.type === "dq" && e.car === me && solo) void audio.speak("w_dq"); },
+    track: t, cfg: { car: o.car, laps: o.laps ?? 5, seed: o.seed ?? Math.floor(Math.random() * 1e9), mode: o.mode, ...(o.mode === "quali" ? { duration: LEN } : {}), damage: o.damage ?? save.settings.damage, wet: !!o.wet, rolling: t.spec.kind === "oval", steward: true, gentle: true, real: !!o.real, stops: o.stops ?? 0 }, entrants: o.entrants, looks: o.entrants.map((e, i) => { const p = o.players.find((x) => x.car === i); return p ? (p.look ?? playerLook()) : o.real ? { ...lookOf(e), ads: teamAds(e.num) } : lookOf(e); }), players: o.players.map((p) => ({ car: p.car, device: p.device })), arrive: o.arrive ?? (o.real ? 5.6 : 4.4), real: !!o.real, ...(o.time ? { time: o.time } : {}), ...(o.target ? { target: o.target } : {}),
+    onCall: (n) => crewCall(n, radio), onPause: pause, onEvent: (e, s) => { if (solo) { coach(e, s); pitCall(e, me, radio); } if (e.type === "finish" && e.car === me && solo) void flag(s); if (e.type === "end" && !ending) finish("done"); if (e.type === "out" && e.car === me && solo && !ending) { ending = true; radio.say("e_out", 9); void seconds(5.5).then(() => finish("done")); } if (e.type === "dq" && e.car === me && solo) radio.say("w_dq", 10); if (e.type === "pit" && e.car === me && e.what === "go") knocks.mended(); },
     onFrame: (s, dt) => { if (dt > 0) follow(s, dt); },
   };
-  audio.score("off"); const build = async () => { await Promise.all([loadCar(opts.cfg.car), preloadDrivers()]); leaveRooms(); return new Session(opts); }; session = await cover(o.loading ?? t.spec.name, build); radio = new Radio(session); Object.assign(engine.post.state, { fade: 0, flash: save.settings.calm ? 0 : 0.6, splash: save.settings.calm ? 0 : 0.8 }); void clearLens(1.4); engine.frame = (dt) => session.frame(dt); session.slowmo = dev.speed; mode.driving = true; audio.score(o.mode === "race" ? "race" : "quali", o.car);
+  audio.score("off"); const build = async () => { await Promise.all([loadCar(opts.cfg.car), preloadDrivers()]); leaveRooms(); return new Session(opts); }; session = await cover(o.loading ?? t.spec.name, build); radio = new Radio(session); Object.assign(engine.post.state, { fade: 0, flash: save.settings.calm ? 0 : 0.6, splash: save.settings.calm || o.real ? 0 : 0.8 }); if (o.real) { engine.post.state.flash = 0; engine.post.state.fade = 1; } void clearLens(1.4); engine.frame = (dt) => session.frame(dt);
+  const cap = o.real ? el("div", { class: "tv-cap" }, el("b", {}, o.real[0]), el("span", {}, o.real[1])) : null; if (cap) { document.getElementById("ui")!.append(cap); for (const p of session.players) p.hud.show(false); } session.slowmo = dev.speed; mode.driving = true; audio.score(o.mode === "race" ? "race" : "quali", o.car);
   let hint: HTMLElement | null = null; const tip = (s: string, sec: number) => { hint?.remove(); const h = (hint = el("div", { class: "hint" }, s)); document.getElementById("ui")!.append(h); void seconds(sec).then(() => { h.classList.add("gone"); setTimeout(() => h.remove(), 400); }); };
   const d = o.players[0]!.device, keys = d === "touch" ? `Keep the gas down and push up: ${SPECIAL[session.race.sp[me]!.kind]!.name}` : `${labelFor("throttle", d)} accelerate   ${labelFor("brake", d)} brake   ${labelFor("steerL", d)} ${labelFor("steerR", d) === labelFor("steerL", d) ? "" : labelFor("steerR", d)} steer   ${labelFor("boost", d)} ${session.race.spec.special}   ${session.race.track.pit && o.mode !== "quali" ? `${labelFor("pit", d)} pit stop   ` : ""}${labelFor("rescue", d)} back on track   ${labelFor("camera", d)} camera`;
   void (async () => {
-    while (session.arrive < 1 && !over) await seconds(0.05); started = true; let skip = false; const sk = onNav((n) => { if (n === "ok") skip = true; }); const kd = (e: KeyboardEvent) => { if (e.code === "Enter") skip = true; }; addEventListener("keydown", kd);
-    const chip = o.intro?.length ? button("Skip", () => { skip = true; }, { class: "btn skip" }) : null; if (chip) { if (d !== "touch") chip.append(el("kbd", {}, d.startsWith("pad") ? "A" : "Enter")); document.getElementById("ui")!.append(chip); }
+    while (session.arrive < 1 && !over) await seconds(0.05); started = true; if (cap) { cap.classList.add("gone"); setTimeout(() => cap.remove(), 500); for (const p of session.players) p.hud.show(true); } let skip = false; const sk = onNav((n) => { if (n === "ok") skip = true; }); const kd = (e: KeyboardEvent) => { if (e.code === "Enter") skip = true; }; addEventListener("keydown", kd);
+    const chip = o.intro?.length ? button("Skip", () => { skip = true; }, { class: "btn skip" }) : null; if (chip) { if (d !== "touch") chip.append(el("kbd", {}, d.startsWith("pad") ? padButton(0) : "Enter")); document.getElementById("ui")!.append(chip); }
     for (const id of o.intro ?? []) { if (over || skip || session.paused && over) break; radio.say(id, 8, 0); await seconds(0.1); while (radio.left > 0 && !skip && !over && !(o.mode === "quali" && !session.me.auto)) await seconds(0.05); } sk(); removeEventListener("keydown", kd); chip?.remove(); if (over) return; if (skip) audio.hush();
     if (solo) tip(keys, 9);
     if (o.mode === "race") { while (session.paused) await seconds(0.1); session.race.start(); } else { session.release(); radio.say("e_go", 9, 0); }
@@ -72,20 +94,20 @@ export async function run(o: RunOptions): Promise<Run> {
     const r = s.race, c = r.cars[me]!, st = r.st[me]!;
     if (s.me?.auto && started) { const togo = r.track.length - c.loc.s; s.autoCap = Math.max(13, Math.min(60, (togo - 70) / (radio.left + 1.2))); if (togo < 60 || c.loc.s < 200) { s.release(); } }
     if (!solo || s.paused) return; const w = r.phase === "run";
-    if (o.mode !== "race" && c.wreck) { wreckT += dt; if (wreckT > 1.8) { wreckT = 0; r.repair(me); s.players[0]!.rig.snap(); st.finished = 0; r.rescue(me); engine.post.state.splash = save.settings.calm ? 0 : 0.7; void clearLens(0.8); s.me.hud.watch(`${nameOf()}. In here, I can put you back together.`, false, 4); } }
-    if (!w || s.me.auto) return; const el2 = r.elapsed;
-    if (o.mode === "quali") { if (o.tutorial) { if (el2 > 4) radio.say("e_brake"); if (el2 > 24) radio.say("e_exit"); if (el2 > 48) radio.say("e_weight"); } if (el2 > 238 && el2 < 250) radio.say("e_min", 3); if (el2 > 300 && st.lapStart > r.startAt + 300 && !ending) { ending = true; const ok = st.best < o.target!; if (!ok) radio.say("e_fail", 9); void seconds(ok ? 1 : 4.5).then(() => finish("done")); } if (st.best < o.target! && !told) { told = true; radio.say("e_in", 9); s.me.hud.shout("You're in", "best", 3.4); audio.three(0.2); tip(`Keep going for a better place on the grid, or pause and take the time.`, 9); } const gap = st.best < Infinity ? st.best - o.target! : NaN; clear(s.me.hud.extra); s.me.hud.extra.append(el("div", {}, "To beat"), el("b", {}, time(o.target!)), Number.isNaN(gap) ? "" : el("div", {}, signed(gap, 2))); }
+    if (o.mode !== "race" && c.wreck) { wreckT += dt; if (wreckT > 1.8) { wreckT = 0; r.repair(me); s.players[0]!.rig.snap(); st.finished = 0; r.rescue(me); engine.post.state.splash = save.settings.calm ? 0 : 0.7; void clearLens(0.8); if (!o.real) s.me.hud.watch(`${nameOf()}. In here, I can put you back together.`, false, 4); knocks.mended(); } }
+    if (!w || s.me.auto) return; const el2 = r.elapsed; knocks.tend(dt, s, me, radio); while (scenes.length && !st.finished && !st.out && st.prog > scenes[0]!.at * r.cfg.laps * r.track.length) scenes.shift()!.run(s, radio);
+    if (o.mode === "quali") { if (o.tutorial) { if (el2 > 4) radio.say("e_brake"); if (el2 > 24) radio.say("e_exit"); if (el2 > 48) radio.say("e_weight"); } if (el2 > LEN - 62 && el2 < LEN - 50) radio.say("e_min", 3); if (el2 > LEN && st.lapStart > r.startAt + LEN && !ending) { ending = true; const ok = st.best < (o.target ?? 1e9); if (!ok && !o.real) radio.say("e_fail", 9); void seconds(ok ? 1 : 4.5).then(() => finish("done")); } if (o.board) { boardT -= dt; if (boardT <= 0) { boardT = 0.5; clear(s.me.hud.extra); const b = o.board(st.best, el2); if (b) s.me.hud.extra.append(b); } return; } if (st.best < o.target! && !told) { told = true; radio.say("e_in", 9); s.me.hud.shout("You're in", "best", 3.4); audio.three(0.2); tip(`Keep going for a better place on the grid, or pause and take the time.`, 9); } const gap = st.best < Infinity ? st.best - o.target! : NaN; clear(s.me.hud.extra); s.me.hud.extra.append(el("div", {}, "To beat"), el("b", {}, time(o.target!)), Number.isNaN(gap) ? "" : el("div", {}, signed(gap, 2))); }
     if (o.mode === "race" && !st.finished && !st.out) { if (el2 > 22) { if (st.pos > 1 && r.gap(me, 1) < 0.9) radio.say("e_near", 1, 95); if (Math.max(c.temp[0]!, c.temp[1]!) > 124) radio.say("e_tyre", 2, 90); } if (c.dmg.front > 0.35 && !r.track.pit) radio.say("e_front", 3); pitTalk(s, me, radio); }
   }
   function coach(e: RaceEvent, s: Session): void {
     const r = s.race, st = r.st[me]!;
     if (e.type === "pass" && r.elapsed > 12) { if (e.car === me && e.pos === 1) radio.say("e_p1", 4, 60); else if (e.car === me && e.pos === 3) radio.say("e_p3", 3, 80); else if (e.other === me) radio.say("e_lost", 2, 45); }
     if (e.type === "lap" && e.car === me) { if (o.mode === "race") { if (e.lap === r.cfg.laps - 1) radio.say("e_final", 5); else if (e.lap === Math.ceil(r.cfg.laps / 2)) radio.say("e_half", 1); } else if (o.target && e.valid) { if (told && e.best && e.time < o.target) radio.say("e_faster", 3, 40); else if (e.time > o.target && e.time < o.target * 1.006) radio.say("e_close", 3, 40); } }
-    if (e.type === "limits" && e.car === me && !e.n) radio.say("e_limits", 3, 60); if (e.type === "hit" && e.car === me && e.dv > 7 && !st.out) radio.say("e_hit", 6, 40); if (e.type === "warning" && e.car === me) { save.stats.warnings++; radio.say("w_warn", 7, 30); } if (e.type === "penalty" && e.car === me && !["limits", "speeding", "no-stop"].includes(e.why)) radio.say("w_pen", 7, 20);
+    if (e.type === "limits" && e.car === me && !e.n) radio.say("e_limits", 3, 60); if (e.type === "hit" && e.car === me) { if (!st.out) knocks.hit(e.dv, !!o.real); o.hit?.(e.dv, radio); } if (e.type === "warning" && e.car === me) { save.stats.warnings++; radio.say("w_warn", 7, 30); } if (e.type === "penalty" && e.car === me && !["limits", "speeding", "no-stop"].includes(e.why)) radio.say("w_pen", 7, 20);
   }
   /** Across the line: the car looks after itself, the cameras take over. */
   async function flag(s: Session): Promise<void> { ending = true; const pos = s.race.st[me]!.pos; radio.say(pos === 1 ? "e_win" : pos <= 3 ? "e_pod" : pos <= 12 ? "e_ok" : "e_bad", 9); s.race.ai[me] = newAi(1, 0.4, 0.2, 1); audio.score(pos <= 3 ? "podium" : "quali"); await seconds(2.6); if (over) return; s.watching = me; engine.post.cut(); await seconds(3.4); while (session.paused) await seconds(0.2); finish("done"); }
-  const r = await result; document.removeEventListener("visibilitychange", blur); return r;
+  const r = await result; lost(); document.removeEventListener("visibilitychange", blur); return r;
 }
 /** Adds a finished drive to the driver's record. */
 function book(s: Session, me: number): void { const c = s.race.st[me]!, S = save.stats; S.seconds += s.race.elapsed; S.metres += Math.max(0, c.prog); S.topSpeed = Math.max(S.topSpeed, c.top); if (s.race.cfg.mode === "race") { S.races++; if (c.finished && c.pos === 1) S.wins++; if (c.out) S.crashes++; } if (c.best < Infinity) { const k = `${s.race.track.spec.id}/${s.race.cfg.car}`; if (!(S.bests[k]! < c.best)) S.bests[k] = c.best; } persist(); }

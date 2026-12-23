@@ -83,17 +83,19 @@ const CRUMPLED = /* glsl */ `{ float k=clamp(vCrush*9.,0.,1.); if(k>0.){ vec3 fn
 export function paintMaterial(U: CarUniforms, decals: Decal[], look: Look, side = 0): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.25, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.025, envMapIntensity: 1.15 });
   const dk = Array.from({ length: MAX_DECALS }, (_, i) => { const d = decals[i]; return d ? new THREE.Vector4(d[0], d[1], d[2], d[3]) : new THREE.Vector4(-1, 0, 0, 1); }), dw = Array.from({ length: MAX_DECALS }, (_, i) => decals[i]?.[4] ?? -2);
-  Object.assign(U, { uDecal: { value: decalAtlas().tex }, uDk: { value: dk }, uDw: { value: dw }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uPat: { value: 0 }, uNum: { value: 0 }, uBrand: { value: 0 }, uFinish: { value: 0 } });
+  Object.assign(U, { uDecal: { value: decalAtlas().tex }, uDk: { value: dk }, uDw: { value: dw }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uPat: { value: 0 }, uNum: { value: 0 }, uBrand: { value: 0 }, uAds: { value: new THREE.Vector3(-1, -1, -1) }, uFinish: { value: 0 } });
   setLook(U, look);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${VERT_IN}\n${VERT_HEAD}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERT_SET}\n${VERT_BODY}`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", /* glsl */ `#include <common>
-uniform sampler2D uDecal; uniform vec3 uA,uB,uC; uniform float uPat,uNum,uBrand,uFinish,uDirt; uniform vec4 uDk[${MAX_DECALS}]; uniform float uDw[${MAX_DECALS}]; varying vec4 vCol; varying vec4 vMat; varying float vShade;
+uniform sampler2D uDecal; uniform vec3 uA,uB,uC; uniform float uPat,uNum,uBrand,uFinish,uDirt; uniform vec3 uAds; uniform vec4 uDk[${MAX_DECALS}]; uniform float uDw[${MAX_DECALS}]; varying vec4 vCol; varying vec4 vMat; varying float vShade;
 ${HOLO_HEAD}
 // Distance to a decal's outline, in the atlas's own units: above .5 is ink. px = size of a pixel in cells.
 float ink(float id, vec2 uv, float px){ vec2 c=vec2(mod(id,8.),7.-floor(id/8.)); return textureLod(uDecal,(c+clamp(uv,.004,.996))/8.,max(0.,log2(px*${CELL_W}.)-1.)).r; }
 float edge(float d){ float w=fwidth(d)+1e-5; return smoothstep(-w,w,d); }
+// Which name goes on place k: the league's own, the team's boards, or whoever pays for it.
+float brand(float k){ if(k>11.5) return uAds.x<-.5?60.:uAds.x; if(uAds.x<-.5) return 48.+mod(uBrand+k,12.); return k<.5?uAds.x:k<1.5?uAds.y:k<2.5?uAds.z:k<3.5?uAds.y:k<4.5?uAds.x:k<5.5?uAds.z:k<6.5?uAds.y:uAds.z; }
 vec3 livery(vec3 p, vec3 n){
   float x=abs(p.x); vec3 c=uA; float l=p.z*.42;
   if(uPat<.5) return c;
@@ -112,7 +114,7 @@ vec3 oN = normalize(vObjN); vec3 col = vCol.a>3.5?livery(vObj, oN):vCol.a>2.5?uC
   for(int i=0;i<${MAX_DECALS};i++){ vec4 k=uDk[i]; int f=int(k.x+.5); if(k.x<-.5||!(f==face||(f==2&&face==1)||(f==3&&vObj.y>.9&&oN.z<-.25))||(f==0&&vObj.x*sign(oN.x)<${side.toFixed(2)})) continue;
     vec2 q = f==0?vec2((k.y-vObj.z)*(vObj.x>0.?1.:-1.),vObj.y-k.z) : f==1?vec2(vObj.x-k.y,k.z-vObj.z) : f==2?vec2(k.y-vObj.x,vObj.z-k.z) : f==3?vec2(k.y-vObj.x,vObj.y-k.z) : vec2(vObj.x-k.y,vObj.y-k.z);
     if(f==2) q.x=(vObj.x-k.y)*-1.; vec2 uv=q/vec2(k.w,k.w*.5)+.5; if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) continue;
-    vec3 at=f==0?vec3(vObj.x>0.?.95:-.95,k.z,k.y):f==1||f==2?vec3(k.y,.9,k.z):vec3(k.y,k.z,vObj.z); float num=step(uDw[i],-.5), px=pix/k.w, d=ink(num>.5?uNum:48.+(uDw[i]>11.5?12.:mod(uBrand+uDw[i],12.)),uv,px), w=clamp(px*${CELL_W}./50.,.004,.35);
+    vec3 at=f==0?vec3(vObj.x>0.?.95:-.95,k.z,k.y):f==1||f==2?vec3(k.y,.9,k.z):vec3(k.y,k.z,vObj.z); float num=step(uDw[i],-.5), px=pix/k.w, d=ink(num>.5?uNum:brand(uDw[i]),uv,px), w=clamp(px*${CELL_W}./50.,.004,.35);
     float lum=dot(f==3?col:livery(at,f==0?vec3(1.,0.,0.):vec3(0.,1.,0.)),vec3(.3,.6,.1)); bool light=lum>.24; vec3 mark=light?vec3(.008,.009,.014):vec3(.93,.92,.90);
     if(num>.5){ float o=smoothstep(.22-w,.22+w,d); col=mix(col,light?vec3(.93,.92,.90):vec3(.008,.009,.014),o); sticker=max(sticker,o); }
     float t=smoothstep(.5-w,.5+w,d); col=mix(col,mark,t); sticker=max(sticker,t); } }
@@ -131,12 +133,13 @@ material.clearcoat *= (uFinish>.5&&uFinish<1.5?.12:1.)*(1.-clamp(dirt*1.5+scr,0.
       .replace("#include <aomap_fragment>", SHADE)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${HOLO_TAIL}`);
   };
-  m.customProgramCacheKey = () => `srl-paint-5-${side}`;
+  m.customProgramCacheKey = () => `srl-paint-6-${side}`;
   return m;
 }
+const NO_ADS: [number, number, number] = [-1, -1, -1];
 export function setLook(U: CarUniforms, l: Look): void {
   (U.uA!.value as THREE.Color).set(l.a); (U.uB!.value as THREE.Color).set(l.b); (U.uC!.value as THREE.Color).set(l.c);
-  U.uPat!.value = l.pattern; U.uNum!.value = numberCell(l.num); U.uBrand!.value = (l.num * 7) % 16; U.uFinish!.value = l.finish;
+  U.uPat!.value = l.pattern; U.uNum!.value = numberCell(l.num); U.uBrand!.value = (l.num * 7) % 16; (U.uAds!.value as THREE.Vector3).set(...(l.ads ?? NO_ADS)); U.uFinish!.value = l.finish;
 }
 
 /** Everything that is not painted bodywork: carbon, rubber, metal, lamps, the cabin. Parts: 1 front wing or splitter, 2 rear wing, 3 mirrors, 4 moving flap, 5 steering wheel; on wheels 1 spokes, 2 their blur. */

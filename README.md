@@ -20,18 +20,21 @@ Then open http://localhost:8787. That one command builds the game and starts the
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | The game with live reload on port 5173. Run `npm run server` next to it for online play. |
-| `npm test` | All tests (about a minute) |
+| `npm test` | All tests (about three minutes) |
 | `npm run build:single` | The whole game in one HTML file, `dist-single/index.html`, without online play |
 | `npm run reflaps` | Measures the reference laps again. Needed after any change to physics, cars or built-in circuits. |
 | `npm run bench` | Lap times, braking distances and race statistics for every car |
+| `npm run feel` | How calm every car is with a keyboard: spins, swing-back, line under power |
 
 ## What is in it
 
-- **Career:** the first night, qualifying against a hologram, six series with eight leagues each. The top three of 21 go up. It has an ending.
+- **Career:** the first night, qualifying against a hologram, six series with eight leagues each. The top three of 21 go up. It has an ending, and a family downstairs that knows nothing about any of it.
+- **After the ending:** professional seasons in real cars, with sponsors you choose, their names on the car and their wishes to meet.
 - **Six series, seven cars**, each with its own trick: slingshot, push, redline, DRS, override, surge, hybrid.
 - **Nine circuits:** four ovals and five road and street circuits, plus the ones you build.
 - **Track builder** with height, banking, width, checks, test drives and share codes.
-- **Online:** private lobbies with a code, public races, ranked races, events with spectators and a results export.
+- **Ranked** on the first page of the menu: six tiers per series, five placement races.
+- **Online:** private lobbies with a code, public races, events with spectators and a results export.
 - **Split screen** for two.
 - **Input:** keyboard, controllers, wheels with separate pedals and shifters. Settings has a guide that maps any wheel.
 - **Phones and tablets:** steer with a thumb, by turning the phone or with arrows. Pedals with pressure, a layout for both ways of holding it, home-screen install, starts without a connection.

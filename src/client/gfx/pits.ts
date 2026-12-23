@@ -120,30 +120,30 @@ function hall(w: number, floors: number): THREE.BufferGeometry {
 
 const CW = 1024, CH = 96;
 /** One strip per box: number, name, a sponsor, in the driver's colours. */
-function stripes(teams: (Team | undefined)[]): THREE.CanvasTexture {
+function stripes(teams: (Team | undefined)[], place: string | null): THREE.CanvasTexture {
   const c = document.createElement("canvas"); c.width = CW * 2; c.height = CH * 11; const x = c.getContext("2d")!, lum = (h: string) => { const k = new THREE.Color(h); return 0.3 * k.r + 0.6 * k.g + 0.1 * k.b; }, on = (h: string) => (lum(h) > 0.2 ? "#0b0c12" : "#f3f0ea"); x.textBaseline = "middle";
   for (let b = 0; b < 22; b++) {
     const q = teams[b], X = (b % 2) * CW, Y = (b >> 1) * CH, a = q?.look.a ?? "#14161c", k = q ? (Math.abs(lum(q.look.b) - lum(a)) > 0.06 ? q.look.b : q.look.c) : "#f3f0ea"; x.save(); x.beginPath(); x.rect(X, Y, CW, CH); x.clip(); x.fillStyle = a; x.fillRect(X, Y, CW, CH); x.fillStyle = k; x.fillRect(X, Y, 192, CH); if (q) { x.beginPath(); x.moveTo(X + 192, Y); x.lineTo(X + 236, Y); x.lineTo(X + 192, Y + CH); x.fill(); x.fillStyle = q.look.c; x.fillRect(X, Y + CH - 8, CW, 8); }
-    x.textAlign = "center"; x.fillStyle = on(k); x.font = `italic 900 82px "Archivo Variable", sans-serif`; x.fillText(q ? String(q.look.num) : "SRL", X + 94, Y + 47, 172); x.textAlign = "left"; x.fillStyle = on(a); let s = 58; const name = (q?.name ?? "").toUpperCase(); do { x.font = `italic 800 ${s--}px "Archivo Variable", sans-serif`; } while (s > 22 && x.measureText(name).width > 500); x.fillText(name, X + 256, Y + 47);
+    x.textAlign = "center"; x.fillStyle = on(k); x.font = `italic 900 82px "Archivo Variable", sans-serif`; x.fillText(q ? String(q.look.num) : place ? "" : "SRL", X + 94, Y + 47, 172); x.textAlign = "left"; x.fillStyle = on(a); let s = 58; const name = (q?.name ?? "").toUpperCase(); do { x.font = `italic 800 ${s--}px "Archivo Variable", sans-serif`; } while (s > 22 && x.measureText(name).width > 500); x.fillText(name, X + 256, Y + 47);
     x.textAlign = "right"; x.globalAlpha = 0.8; x.font = `italic 700 34px "Archivo Variable", sans-serif`; x.fillText(q ? BRANDS[(q.look.num * 7) % 16]! : "", X + CW - 26, Y + 47, 200); x.restore();
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-/** The league's colours across a whole wall. */
-function poster(): THREE.CanvasTexture {
+/** The league's colours across a whole wall, or the name of the place. */
+function poster(place: string | null): THREE.CanvasTexture {
   const c = document.createElement("canvas"); c.width = 768; c.height = 560; const x = c.getContext("2d")!; x.fillStyle = "#101218"; x.fillRect(0, 0, 768, 560); x.save(); x.translate(384, 300); x.rotate(-0.42); [PAL.yellow, PAL.cyan, PAL.pink].forEach((q, i) => { x.fillStyle = q; x.fillRect(-700, 96 + i * 62, 1400, 34); }); x.restore();
-  x.fillStyle = "#f3f0ea"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = `italic 900 300px "Archivo Variable", sans-serif`; x.fillText("SRL", 366, 190); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  x.fillStyle = "#f3f0ea"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = `italic 900 ${place ? 150 : 300}px "Archivo Variable", sans-serif`; if (place) place.split(" ").forEach((w, i) => x.fillText(w, 384, 120 + i * 150, 700)); else x.fillText("SRL", 366, 190); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-function signs(): THREE.CanvasTexture {
+function signs(place: string | null): THREE.CanvasTexture {
   const c = document.createElement("canvas"); c.width = 1024; c.height = 256; const x = c.getContext("2d")!; x.textAlign = "center"; x.textBaseline = "middle"; const text = (s: string, X: number, y: number, q: number, col = "#f3f0ea") => { x.fillStyle = col; x.font = `italic 900 ${q}px "Archivo Variable", sans-serif`; x.fillText(s, X, y); };
   for (let i = 0; i < 4; i++) { x.fillStyle = "#07080c"; x.fillRect(i * 256, 0, 256, 256); } text("PIT", 128, 92, 120); x.fillStyle = PAL.yellow; for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(52 + i * 56, 168); x.lineTo(84 + i * 56, 168); x.lineTo(112 + i * 56, 200); x.lineTo(84 + i * 56, 232); x.lineTo(52 + i * 56, 232); x.lineTo(80 + i * 56, 200); x.fill(); }
   for (const k of [1, 2]) { const X = k * 256 + 128; x.fillStyle = "#f3f0ea"; x.beginPath(); x.arc(X, 128, 116, 0, 7); x.fill(); x.lineWidth = 22; x.strokeStyle = k === 1 ? "#d3281c" : "#5a5f69"; x.beginPath(); x.arc(X, 128, 104, 0, 7); x.stroke(); text("80", X - 4, 134, 116, "#0b0c12"); if (k === 2) { x.lineWidth = 16; x.beginPath(); x.moveTo(X - 74, 202); x.lineTo(X + 74, 54); x.stroke(); } }
-  text("SRL", 896, 134, 116); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  text(place ? "BOX" : "SRL", 896, 134, 116); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 export interface PitTools {
   group: THREE.Group; keep: <T extends { dispose(): void }>(x: T) => T; std: (o: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial; accent: string; lights: number; shadows: boolean;
-  /** The barrier's own material, for a wall that matches. */ wall: THREE.Material; wallH: number; /** People, for the terrace. */ crowd: THREE.Material;
+  /** The barrier's own material, for a wall that matches. */ wall: THREE.Material; wallH: number; /** People, for the terrace. */ crowd: THREE.Material; /** Out in the world the circuit signs its own walls, not the league. */ place: string | null;
 }
 /** Puts everything beside the lane. teams: by box. */
 export function buildPits(t: Track, teams: (Team | undefined)[], o: PitTools): Pick<PitView, "lamp"> {
@@ -169,7 +169,7 @@ else totalEmissiveRadiance+=vC*vE;${inside ? `\nif(vL.y<3.95&&vL.y>-.05&&vL.z>.3
   const cell = (g: THREE.BufferGeometry, part: number) => { const u = g.attributes.uv!; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) * part); return g; }, x = side * 3.7, face = (w: number, h: number) => new THREE.PlaneGeometry(w, h), boards = [cell(face(1, 0.5), 0.1875).rotateY(Math.PI / 2).translate(x + 0.04, 2.98, -3.2), cell(face(1, 0.5), 0.1875).rotateY(-Math.PI / 2).translate(x - 0.04, 2.98, -3.2)];
   if (oval) boards.push(face(4.5, 0.42).rotateY(Math.PI).translate(0, 3.6, 0.92)); else boards.push(face(8.6, 0.806).rotateY(Math.PI).translate(0, 3.76, -0.06), cell(face(3.4, 1.7), 0.1875).rotateY(Math.PI).translate(-0.2, 2.25, GARAGE - 0.24));
   const bg = mergeGeometries(boards)!, iu = new Float32Array(BOXES * 2); for (let b = 0; b < BOXES; b++) { iu[b * 2] = (b % 2) / 2; iu[b * 2 + 1] = 1 - ((b >> 1) + 1) / 11; } bg.setAttribute("iU", new THREE.InstancedBufferAttribute(iu, 2));
-  const bm = std({ roughness: 0.45, envMapIntensity: 0.6 }), tex = keep(stripes(by)); bm.onBeforeCompile = (s) => { s.uniforms.uT = { value: tex }; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 iU; varying vec2 vB;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvB=iU+(uv*vec2(.998,.96)+vec2(.001,.02))*vec2(.5,1./11.);"); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uT; varying vec2 vB;").replace("#include <color_fragment>", "diffuseColor.rgb=texture2D(uT,vB).rgb;").replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*${(0.12 + 0.5 * o.lights).toFixed(2)};`); }; place(bg, bm, boxes, false);
+  const bm = std({ roughness: 0.45, envMapIntensity: 0.6 }), tex = keep(stripes(by, o.place)); bm.onBeforeCompile = (s) => { s.uniforms.uT = { value: tex }; s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 iU; varying vec2 vB;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvB=iU+(uv*vec2(.998,.96)+vec2(.001,.02))*vec2(.5,1./11.);"); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uT; varying vec2 vB;").replace("#include <color_fragment>", "diffuseColor.rgb=texture2D(uT,vB).rgb;").replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*${(0.12 + 0.5 * o.lights).toFixed(2)};`); }; place(bg, bm, boxes, false);
 
   // The wall between lane and road.
   {
@@ -188,12 +188,12 @@ else totalEmissiveRadiance+=vC*vE;${inside ? `\nif(vL.y<3.95&&vL.y>-.05&&vL.z>.3
   }
   if (!oval) { const w0 = 13, w1 = 17, a = hall(w0, 2), b = hall(w1, 4); for (const [g, u] of [[a, P.first - BOX_GAP / 2 - w0 / 2], [b, P.first + (BOXES - 0.5) * BOX_GAP + w1 / 2]] as const) { dress(g, [undefined]); place(g, shell(0.6, 0), [spot(u, P.front)], true); }
     // The end wall is the first thing a driver sees on the way in.
-    const m = keep(std({ map: keep(poster()), roughness: 0.7, emissive: 0xffffff, emissiveIntensity: 0.06 + 0.3 * o.lights })); m.emissiveMap = m.map; const q = new THREE.Mesh(keep(new THREE.PlaneGeometry(GARAGE - 0.4, 7)), m), at0 = spot(P.first - BOX_GAP / 2 - w0 - 0.03, P.front + GARAGE / 2 + 0.05, 3.55); q.position.set(at0.x, at0.y, at0.z); q.rotation.y = at0.r + (side > 0 ? -Math.PI / 2 : Math.PI / 2); group.add(q);
+    const m = keep(std({ map: keep(poster(o.place)), roughness: 0.7, emissive: 0xffffff, emissiveIntensity: 0.06 + 0.3 * o.lights })); m.emissiveMap = m.map; const q = new THREE.Mesh(keep(new THREE.PlaneGeometry(GARAGE - 0.4, 7)), m), at0 = spot(P.first - BOX_GAP / 2 - w0 - 0.03, P.front + GARAGE / 2 + 0.05, 3.55); q.position.set(at0.x, at0.y, at0.z); q.rotation.y = at0.r + (side > 0 ? -Math.PI / 2 : Math.PI / 2); group.add(q);
   }
 
   // Gantries at the two speed limit lines, and a sign where the lane begins.
   {
-    const steel = keep(std({ color: 0x1c1e25, metalness: 0.6, roughness: 0.4 })), tx = keep(signs()), sign = (w: number, k: number) => { const g = new THREE.PlaneGeometry(w, w), u = g.attributes.uv!; for (let i = 0; i < 4; i++) u.setX(i, (u.getX(i) + k) / 4); const m = new THREE.Mesh(keep(g), face1); return m; }, face1 = keep(new THREE.MeshBasicMaterial({ map: tx, color: new THREE.Color(1, 1, 1).multiplyScalar(0.75 + 0.75 * o.lights), side: THREE.DoubleSide }));
+    const steel = keep(std({ color: 0x1c1e25, metalness: 0.6, roughness: 0.4 })), tx = keep(signs(o.place)), sign = (w: number, k: number) => { const g = new THREE.PlaneGeometry(w, w), u = g.attributes.uv!; for (let i = 0; i < 4; i++) u.setX(i, (u.getX(i) + k) / 4); const m = new THREE.Mesh(keep(g), face1); return m; }, face1 = keep(new THREE.MeshBasicMaterial({ map: tx, color: new THREE.Color(1, 1, 1).multiplyScalar(0.75 + 0.75 * o.lights), side: THREE.DoubleSide }));
     const stand = (u: number, off: number) => { at(t, P.s0 + u, side * (hw(u) + off), G); const g = new THREE.Group(); g.position.set(G.x, G.y, G.z); g.rotation.y = Math.atan2(-G.tx, -G.tz); group.add(g); return g; }, bar = (g: THREE.Group, w: number, h: number, d: number, x2: number, y: number, z: number) => { const m = new THREE.Mesh(keep(new THREE.BoxGeometry(w, h, d)), steel); m.position.set(x2, y, z); m.castShadow = o.shadows; g.add(m); };
     const mid = (P.wall + P.front) / 2, wide = P.front - P.wall - 0.3; for (const [u, k] of [[P.a, 1], [P.c, 2]] as const) { const g = stand(u, mid); bar(g, 0.3, 4.6, 0.3, -wide / 2, 2.3, 0); bar(g, 0.3, 4.6, 0.3, wide / 2, 2.3, 0); bar(g, wide + 0.3, 0.35, 0.35, 0, 4.6, 0); const s = sign(1.35, k); s.position.set(side * (P.lane - mid), 4.6, 0.24); g.add(s); bar(g, 1.5, 1.5, 0.3, side * (P.lane - mid), 4.6, 0.05); for (const q of [-1, 1]) { const m = new THREE.Mesh(keep(new THREE.BoxGeometry(0.2, 0.2, 0.06)), keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(k === 1 ? 0xffa21a : 0x2dff6a).multiplyScalar(2.2) }))); m.position.set(side * (P.lane - mid) + q * 1.05, 4.6, 0.22); g.add(m); } }
     const g = stand(14, Math.max(3.4, pathO(P, 14) + 4)); bar(g, 0.1, 1.7, 0.1, 0, 0.85, 0); const s = sign(1.2, 0); s.position.set(0, 2.1, 0.06); g.add(s); bar(g, 1.26, 1.26, 0.08, 0, 2.1, 0);

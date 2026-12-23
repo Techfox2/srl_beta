@@ -28,6 +28,12 @@ export interface Damage {
   engine: number;
   wingF: boolean; wingR: boolean;
 }
+/** What a crew would call the state of a car, from best to worst. */
+export type Condition = "fine" | "scratched" | "bent" | "bad" | "wheel" | "dead";
+export function condition(c: { dmg: Damage; wreck: boolean }): Condition {
+  const d = c.dmg, S = Math.max(...d.susp), body = Math.max(d.front, d.rear, d.left, d.right); if (c.wreck) return "dead"; if (S >= 1) return "wheel";
+  if (S > 0.5 || d.engine > 0.55 || (d.wingF && d.front > 0.8) || d.wingR) return "bad"; return S > 0.14 || d.wingF || body > 0.35 || d.engine > 0.2 ? "bent" : body > 0.03 ? "scratched" : "fine";
+}
 export const noDamage = (): Damage => ({ front: 0, rear: 0, left: 0, right: 0, susp: [0, 0, 0, 0], engine: 0, wingF: false, wingR: false });
 
 /** Grip, rolling drag (N per N load) by surface: road, kerb, grass, gravel, tarmac run-off. */
@@ -43,11 +49,11 @@ export interface Vehicle {
   /** Set by the race: wake of cars ahead. */ tow: number; dirty: number;
   /** 1 on dry road, lower in the wet. */ grip: number;
   /** Index into TYRES, and how fast the league's rubber goes off tonight. */ tyre: number; wearMul: number;
-  dmg: Damage; damageScale: number;
+  dmg: Damage; damageScale: number; /** How much more than usual the car can take, 1 is normal. */ tough: number; /** Wheels it may lose and still count as driving. */ spare: number;
   loc: Loc;
   // --- derived each step, for drawing, sound and the HUD ---
   speed: number; vx: number; vy: number; onGround: number; load: number[]; slip: number[]; surf: number[]; spinK: number[];
-  ax: number; ay: number; ffb: number; impacts: Impact[]; wreck: boolean;
+  ax: number; ay: number; ffb: number; impacts: Impact[]; wreck: boolean; /** Lying on its roof. */ roof: boolean;
 }
 
 export function createVehicle(spec: CarSpec): Vehicle {
@@ -55,9 +61,9 @@ export function createVehicle(spec: CarSpec): Vehicle {
     spec, p: v3(), v: v3(), w: v3(), q: { x: 0, y: 0, z: 0, w: 1 },
     om: [0, 0, 0, 0], comp: [0, 0, 0, 0], sa: [0, 0, 0, 0], temp: [82, 82, 82, 82], wear: [0, 0, 0, 0],
     steer: 0, gear: 1, rpm: spec.idle, shift: 0, throttle: 0, brake: 0, powerMul: 1, dragMul: 1, dfMul: 1, extraF: 0, tow: 0, dirty: 0, grip: 1, tyre: 0, wearMul: 1,
-    dmg: noDamage(), damageScale: 1, loc: newLoc(),
+    dmg: noDamage(), damageScale: 1, tough: 1, spare: 1, loc: newLoc(),
     speed: 0, vx: 0, vy: 0, onGround: 0, load: [0, 0, 0, 0], slip: [0, 0, 0, 0], surf: [0, 0, 0, 0], spinK: [0, 0, 0, 0],
-    ax: 0, ay: 0, ffb: 0, impacts: [], wreck: false,
+    ax: 0, ay: 0, ffb: 0, impacts: [], wreck: false, roof: false,
   };
 }
 
@@ -75,7 +81,7 @@ export function place(c: Vehicle, t: Track, s: number, d: number, speed = 0): vo
   c.p.x = tmpAt.x + nx * c.spec.cg; c.p.y = tmpAt.y + ny * c.spec.cg; c.p.z = tmpAt.z + nz * c.spec.cg;
   c.v = v3(f.x * speed, f.y * speed, f.z * speed); c.w = v3();
   c.om = [speed / c.spec.rf, speed / c.spec.rf, speed / c.spec.rr, speed / c.spec.rr];
-  c.comp = [0, 0, 0, 0]; c.sa = [0, 0, 0, 0]; c.steer = 0; c.shift = 0; c.wreck = false; c.speed = speed; c.vx = speed; c.vy = 0;
+  c.comp = [0, 0, 0, 0]; c.sa = [0, 0, 0, 0]; c.steer = 0; c.shift = 0; c.wreck = c.roof = false; c.speed = speed; c.vx = speed; c.vy = 0;
   c.gear = 1;
   while (c.gear < c.spec.gears.length && rpmAt(c, c.gear, speed) > c.spec.redline * 0.88) c.gear++;
 }
@@ -98,6 +104,8 @@ export function invMass(c: Vehicle, rx: number, ry: number, rz: number, nx: numb
   return 1 / m + (L.x * L.x) / (m * g[0] * g[0]) + (L.y * L.y) / (m * g[1] * g[1]) + (L.z * L.z) / (m * g[2] * g[2]);
 }
 
+/** How quickly a swinging tail comes to rest, 1/s. */
+const SETTLE = 20;
 /** Grip against combined slip (1 = peak): rises, peaks, then falls to a plateau so slides can be caught. */
 const tyre = (s: number, slide: number): number => (s < 1 ? s * (1.5 - 0.5 * s * s) : slide + ((1 - slide) * 2 * s) / (1 + s * s));
 
@@ -114,7 +122,9 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
 
   // --- Controls. The rack and pedals move at human speed. ---
   c.steer = approach(c.steer, clamp(u.steer, -1, 1), 9 * dt);
-  c.throttle = approach(c.throttle, clamp01(u.throttle), 14 * dt);
+  // Fronts at their limit with the gas on the floor would only push the car wide. After a moment the drive eases off, holds the arc, and comes back as the wheel opens.
+  const wide = as.tc > 0 && c.gear > 0 && vF > 6 && u.throttle > 0.3 ? smooth(0.9, 1.07, Math.abs(c.sa[0]! + c.sa[1]!) / (2 * S.peakA)) * as.tc : 0, gas = Math.min(clamp01(u.throttle), 1 - 0.75 * wide);
+  c.throttle = approach(c.throttle, gas, (wide > 0 && gas < c.throttle && u.throttle >= c.throttle ? 2.4 : 14) * dt);
   c.brake = approach(c.brake, clamp01(u.brake), 12 * dt);
   const reverse = c.gear < 0;
 
@@ -174,8 +184,9 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   const lockF = clamp((c.om[0]! - c.om[1]!) * S.lock, -900, 900), lockR = clamp((c.om[2]! - c.om[3]!) * S.lock, -1400, 1400);
   let tcMul = 1;
   if (as.tc > 0 && pedal > 0) {
-    const k = Math.max(c.spinK[2]!, c.spinK[3]!, S.driveF > 0 ? Math.max(c.spinK[0]!, c.spinK[1]!) : 0) / S.peakK;
-    tcMul = 1 - 0.92 * clamp01((k - lerp(1.8, 0.95, as.tc)) * 1.4) * as.tc;
+    // Grip goes to the side first and to the drive second: the engine gets what cornering leaves over.
+    let s = 0; for (let i = S.driveF > 0 ? 0 : 2; i < 4; i++) if (c.spinK[i]! > 0) s = Math.max(s, Math.hypot(c.spinK[i]! / S.peakK, c.sa[i]! / S.peakA));
+    tcMul = 1 - 0.94 * clamp01((s - lerp(1.8, 0.94, as.tc)) * 2.2) * as.tc;
   }
   // extraF is the prototype's front hybrid motor (a force at the tyres).
   const frontT = axle * S.driveF * tcMul + c.extraF * S.rf, rearT = axle * (1 - S.driveF) * tcMul;
@@ -231,7 +242,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     const rx = H.x, ry = wl.h - c.p.y, rz = H.z;
     P.x = c.v.x + c.w.y * rz - c.w.z * ry; P.y = c.v.y + c.w.z * rx - c.w.x * rz; P.z = c.v.z + c.w.x * ry - c.w.y * rx;
     // Bent suspension points the wheel the wrong way.
-    const toe = d.susp[i]! > 0.05 && !lost ? side * 0.07 * d.susp[i]! * (i === 0 || i === 3 ? 1 : -0.6) : 0;
+    const toe = d.susp[i]! > 0.05 && !lost ? side * 0.045 * d.susp[i]! * (i === 0 || i === 3 ? 1 : -0.6) : 0;
     const ang = (front ? steerA : 0) + toe, cs = Math.cos(ang), sn = Math.sin(ang);
     let wx = F.x * cs + R.x * sn, wy = F.y * cs + R.y * sn, wz = F.z * cs + R.z * sn;
     const wn = wx * wl.nx + wy * wl.ny + wz * wl.nz;
@@ -243,7 +254,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     const ref = Math.max(Math.abs(vl), 3.5);
     // Tyre carcass takes a moment (a relaxation length) to build side force.
     const target = Math.atan2(vs, ref);
-    c.sa[i] = c.sa[i]! + (target - c.sa[i]!) * Math.min(1, (Math.max(Math.abs(vl), 6) * dt) / 0.32);
+    c.sa[i] = c.sa[i]! + (target - c.sa[i]!) * Math.min(1, (Math.max(Math.abs(vl), 6) * dt) / 0.24);
     const surf = wl.surface, wet = c.grip;
     const tk = (c.temp[i]! - 92) / 62, heat = 1 - 0.13 * Math.min(1.6, tk * tk);
     const loadS = 1 - 0.055 * (Fz / fzNom - 1);
@@ -288,11 +299,18 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   c.onGround = ground;
   c.ffb = clamp(align / (m * 9), -1.4, 1.4);
 
-  // --- Stability assist: a gentle yaw moment against a spin. ---
-  if (as.stability > 0 && ground >= 3 && Math.abs(vF) > 8) {
-    const beta = Math.atan2(vR, Math.abs(vF));
-    const excess = Math.sign(beta) * Math.max(0, Math.abs(beta) - 0.07);
-    const M = -(excess * 5.2 + yaw * 0.32 * Math.min(1, Math.abs(excess) * 12)) * as.stability * m * S.gyr[1] * S.gyr[1];
+  // --- The nose and the path should turn together. Whatever the body swings more or less than the car's track bends is damped, in every car and without any help switched on. ---
+  if (ground >= 3 && Math.abs(vF) > 6) {
+    const path = ((fx * R.x + fy * R.y + fz * R.z) / m - G * R.y) / vF, M = clamp((-yaw - path) * SETTLE, -14, 14) * smooth(6, 16, Math.abs(vF)) * m * S.gyr[1] * S.gyr[1];
+    Tq.x += U.x * M; Tq.y += U.y * M; Tq.z += U.z * M;
+  }
+  // --- Stability assist: the body turns as fast as the front tyres can bend the path, no faster, and the tail stays behind. ---
+  if (as.stability > 0 && ground >= 3 && vF > 6) {
+    const right = -yaw, ask = (steerA - Math.atan2(vR + right * S.a, vF)) / S.peakA, load = (m * G * c.loc.ny + dfF + dfR) / m;
+    // What the fronts are asked for, as a yaw rate the tyres can sustain.
+    const hold = S.muF * GRIP[c.loc.surface]! * c.grip * load * 0.94 * Math.sign(ask) * tyre(Math.min(1, Math.abs(ask)), 1), want = (hold - G * R.y) / vF;
+    const tail = (vR - right * S.b) / vF / S.peakA, over = Math.sign(tail) * Math.max(0, Math.abs(tail) - 0.95);
+    const turn = clamp((want - right) * 9 + over * S.peakA * 60, -9, 9) * smooth(6, 14, vF) * as.stability, M = -turn * m * S.gyr[1] * S.gyr[1];
     Tq.x += U.x * M; Tq.y += U.y * M; Tq.z += U.z * M;
   }
 
@@ -313,7 +331,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   qNormalize(Q);
 
   bodyContacts(c, t, ground);
-  c.wreck = d.engine >= 1 || d.susp.filter((x) => x >= 1).length >= 1 || (U.y < 0.1 && c.speed < 2);
+  c.wreck = d.engine >= 1 || d.susp.filter((x) => x >= 1).length > c.spare; c.roof = U.y < 0.1 && c.speed < 2;
 }
 
 const cl = newLoc(), cr = v3(), cv = v3();
@@ -404,17 +422,19 @@ const ln = v3();
 export function report(c: Vehicle, other: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, dv: number, slide: number): void {
   qUnrotate(c.q, nx, ny, nz, ln);
   if (c.impacts.length < 12) c.impacts.push({ other, x, y, z, nx: ln.x, ny: ln.y, nz: ln.z, dv, slide });
-  const sev = Math.max(0, dv - 2.2) * 0.052 * c.damageScale;
+  const sev = (Math.max(0, dv - 2.5) * 0.04 * c.damageScale) / (0.5 + 0.5 * c.tough);
   if (sev <= 0) return;
   const S = c.spec, d = c.dmg, fz = clamp(-(z - S.boxZ) / S.hz, -1, 1), sx = clamp(x / S.hx, -1, 1);
   const lon = Math.abs(ln.z), lat = Math.abs(ln.x);
   if (fz > 0.2) d.front = Math.min(1, d.front + sev * (0.4 + lon)); if (fz < -0.2) d.rear = Math.min(1, d.rear + sev * (0.4 + lon));
   if (sx > 0) d.right = Math.min(1, d.right + sev * (0.25 + lat)); else d.left = Math.min(1, d.left + sev * (0.25 + lat));
-  if (d.front > 0.55) d.wingF = true;
-  if (d.rear > 0.6) d.wingR = true;
+  if (d.front > 0.62) d.wingF = true;
+  if (d.rear > 0.68) d.wingR = true;
   const w = (fz > 0 ? 0 : 2) + (sx > 0 ? 1 : 0), near = smooth(0.25, 0.85, Math.abs(fz));
-  if (dv > 5) d.susp[w] = Math.min(1, d.susp[w]! + sev * 0.75 * near * (S.openWheel ? 1.05 : 0.8));
-  if (dv > 9) d.engine = Math.min(1, d.engine + sev * 0.3 * (fz > 0 && !S.openWheel ? lon : 0.5));
+  // Bodywork folds so that the parts behind it don't have to: a wheel takes a proper crash to come off, the engine several.
+  const deep = c.damageScale / c.tough;
+  if (dv > 8) d.susp[w] = Math.min(1, d.susp[w]! + (dv - 8) * 0.036 * deep * near * (S.openWheel ? 1.15 : 0.9));
+  if (dv > 16) d.engine = Math.min(1, d.engine + (dv - 16) * 0.017 * deep * (fz > 0 && !S.openWheel ? lon : 0.6));
 }
 
 /**
@@ -429,7 +449,7 @@ export function assistedRack(c: Vehicle, dir: number, help: number): number {
   const yaw = -(c.w.x * U.x + c.w.y * U.y + c.w.z * U.z);
   // Direction of travel at the front axle, positive to the right.
   const beta = Math.atan2(c.vy + yaw * S.a, Math.max(c.vx, 5));
-  const maxSlip = S.peakA * 1.12, free = smooth(22, 6, c.vx);
+  const maxSlip = S.peakA * 1.03, free = smooth(22, 6, c.vx);
   const want = beta * lerp(0.55, 1, help) + dir * lerp(maxSlip, S.steerMax, free);
   const raw = dir * S.steerMax;
   return clamp(lerp(raw, want, help * (1 - free * 0.5)) / S.steerMax, -1, 1);

@@ -2,17 +2,19 @@
  * Every way to hold a steering wheel: keyboard, gamepad, wheel with pedals (also when they are separate USB devices), and fingers on glass.
  * A slot is one local player. Menus are driven by the same devices through `onNav`.
  */
-import { approach, clamp, clamp01 } from "../sim/math.ts";
-import { assistedRack, type Controls, type Vehicle } from "../sim/vehicle.ts";
+import { clamp, clamp01 } from "../sim/math.ts";
+import type { Controls, Vehicle } from "../sim/vehicle.ts";
 import { awake, sideways, touchy } from "./device.ts";
+import { Hands } from "./hands.ts";
+import { buttonName, isWheel, padName, PB, stateOf, stick, trigger, type PadState } from "./pads.ts";
 import { tilt } from "./tilt.ts";
 import { KEYS_L, KEYS_R, save, type Action, type Keys, type Rig, type Source } from "./store.ts";
 
 export type Device = "keys" | "keysL" | "keysR" | "wheel" | "touch" | `pad${number}`;
 export type Nav = "up" | "down" | "left" | "right" | "ok" | "back" | "menu" | "alt" | "prev" | "next";
-const WHEEL = /wheel|g25|g27|g29|g920|g923|pro racing|driving force|t150|t248|t300|t500|tmx|t-gt|ts-pc|ts-xw|thrustmaster|fanatec|csl|clubsport|podium|moza|simagic|simucube|cammus|asetek|pedal|heusinkveld/i;
-/** Standard gamepad buttons. */
-const PAD: Partial<Record<Action, number[]>> = { hand: [1], boost: [0], up: [5, 2], down: [4], look: [11], camera: [3], rescue: [8], pause: [9], pit: [12] };
+/** What a controller's buttons do until the driver changes it. */
+export const PAD1: Partial<Record<Action, number[]>> = { throttle: [PB.rt], brake: [PB.lt], boost: [PB.south], hand: [PB.east], up: [PB.rb, PB.west], down: [PB.lb], look: [PB.r3], camera: [PB.north], rescue: [PB.view], pause: [PB.menu], pit: [PB.up] };
+const padKeys = (a: Action): number[] => save.settings.pad[a] ?? PAD1[a] ?? [];
 
 const down = new Set<string>(); const hits = new Set<string>();
 let listening: ((code: string) => void) | null = null;
@@ -44,8 +46,14 @@ window.addEventListener("blur", () => down.clear());
 /** The back gesture of a phone means "back" in a menu and "pause" in a race. One spare entry in the history catches it. */
 if (touchy) { let armed = false; const arm = () => { if (armed) return; try { history.pushState({ srl: 1 }, ""); armed = true; } catch { /* some frames don't allow it */ } }; addEventListener("click", arm, true); addEventListener("popstate", () => { if (!armed) return; armed = false; nav(mode.driving ? "menu" : "back", "keys"); }); }
 
+/** Set when the page around the game keeps controllers to itself. */
+export const padsBlocked = (): boolean => { try { navigator.getGamepads?.(); } catch { return true; } const p = document as unknown as { permissionsPolicy?: { allowsFeature(f: string): boolean }; featurePolicy?: { allowsFeature(f: string): boolean; features?(): string[] } }, q = p.permissionsPolicy ?? p.featurePolicy; try { return !!q && q.allowsFeature("gamepad") === false && !!p.featurePolicy?.features?.().includes("gamepad"); } catch { return false; } };
 export const pads = (): Gamepad[] => { try { return [...(navigator.getGamepads?.() ?? [])].filter((g): g is Gamepad => !!g && g.connected); } catch { return []; } };
-export const isWheel = (g: Gamepad): boolean => WHEEL.test(g.id) || (g.mapping !== "standard" && g.axes.length > 0 && g.buttons.length < 60 && !/xbox|dualshock|dualsense|wireless controller|joy-con|8bitdo|stadia|pro controller|gamepad/i.test(g.id));
+export { isWheel };
+/** The controllers among them. */
+export const thumbPads = (): Gamepad[] => pads().filter((g) => !isWheel(g));
+/** The controller in use: the one that moved last. */
+let padAt = -1; export const activePad = (): Gamepad | undefined => { const p = thumbPads(); return p.find((g) => g.index === padAt) ?? p[0]; };
 export const devKey = (g: Gamepad): string => g.id;
 export function readSource(s: Source | null): number {
   if (!s) return 0; const g = pads().find((p) => p.id === s.dev); if (!g) return 0;
@@ -55,7 +63,7 @@ export function readSource(s: Source | null): number {
 /** Finds the control that has moved furthest from a snapshot: the calibration wizard's ear. */
 export type Snapshot = Map<string, { axes: number[]; buttons: number[] }>;
 /** A stick of any ordinary controller, for looking around in menus. */
-export const padAxis = (i: number): number => { for (const g of pads()) { const v = g.mapping === "standard" ? (g.axes[i] ?? 0) : 0; if (Math.abs(v) > 0.16) return v; } return 0; };
+export const padAxis = (i: number): number => { for (const g of thumbPads()) { const v = stateOf(g).axes[i] ?? 0; if (Math.abs(v) > 0.16) return v; } return 0; };
 export const snapshot = (): Snapshot => new Map(pads().map((g) => [g.id, { axes: [...g.axes], buttons: g.buttons.map((b) => b.value) }]));
 export function moved(a: Snapshot, least = 0.35): Source | null {
   let best: Source | null = null, bd = least;
@@ -67,15 +75,15 @@ export const rigReady = (r: Rig = save.settings.rig): boolean => !!r.steerL && !
 export function devices(): { id: Device; name: string }[] {
   const out: { id: Device; name: string }[] = [{ id: "keys", name: "Keyboard" }];
   if (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) { const t = { id: "touch" as const, name: "Touchscreen" }; if (touchy) out.unshift(t); else out.push(t); }
-  if (rigReady()) out.push({ id: "wheel", name: "Wheel and pedals" });
-  for (const g of pads()) if (!isWheel(g) || g.mapping === "standard") out.push({ id: `pad${g.index}`, name: g.id.replace(/\s*\(.*$/, "").slice(0, 28) || "Controller" });
+  if (rigReady()) out.push({ id: "wheel", name: save.settings.rigStick ? "Your own set-up" : "Wheel and pedals" });
+  for (const g of pads()) if (!isWheel(g) || g.mapping === "standard") out.push({ id: `pad${g.index}`, name: padName(g.id) });
   return out;
 }
 /** What the player is most likely holding. */
-export const bestDevice = (): Device => { const d = devices(), w = d.find((x) => x.id === "wheel"); if (w) return "wheel"; if (lastDevice === "pad") return d.find((x) => x.id.startsWith("pad"))?.id ?? (touchy ? "touch" : "keys"); return lastDevice === "touch" ? "touch" : "keys"; };
+export const bestDevice = (): Device => { const d = devices(), w = d.find((x) => x.id === "wheel"); if (w) return "wheel"; if (lastDevice === "pad") return d.find((x) => x.id === `pad${padAt}`)?.id ?? d.find((x) => x.id.startsWith("pad"))?.id ?? (touchy ? "touch" : "keys"); return lastDevice === "touch" ? "touch" : "keys"; };
 
 export class Slot {
-  device: Device; private steer = 0; private thr = 0; private brk = 0; private prev = new Set<Action>(); private now = new Set<Action>(); rumbleAt = 0; /** What the crew has been told: 0 nothing, otherwise tyre + 1. */ order = 0;
+  device: Device; private hands = new Hands(); private seen: PadState | null = null; private prev = new Set<Action>(); private now = new Set<Action>(); rumbleAt = 0; /** What the crew has been told: 0 nothing, otherwise tyre + 1. */ order = 0;
   constructor(device: Device) { this.device = device; }
   private keys(): Keys { return this.device === "keysL" ? KEYS_L : this.device === "keysR" ? KEYS_R : save.settings.keys; }
   private pad(): Gamepad | undefined { return this.device.startsWith("pad") ? pads().find((g) => g.index === Number(this.device.slice(3))) : undefined; }
@@ -84,29 +92,21 @@ export class Slot {
     if (this.device.startsWith("keys")) return this.keys()[a].some((k) => down.has(k)) ? 1 : 0;
     if (this.device === "wheel") return readSource(save.settings.rig[a]);
     if (this.device === "touch") { const S = save.settings, x = S.touch === "tilt" && tilt.live ? tilt.steer(S.reach) : finger.steer; return a === "steerL" ? clamp01(-x) : a === "steerR" ? clamp01(x) : a === "throttle" ? finger.throttle : a === "brake" ? finger.brake : finger.on.has(a) || finger.tap.has(a) ? 1 : 0; }
-    const g = this.pad(); if (!g) return 0;
-    if (a === "throttle") return g.buttons[7]?.value ?? 0; if (a === "brake") return g.buttons[6]?.value ?? 0;
-    if (a === "steerL" || a === "steerR") { const dz = save.settings.deadzone, x = g.axes[0] ?? 0, m = clamp01((Math.abs(x) - dz) / (1 - dz)) ** save.settings.curve, v = Math.sign(x) * m + ((g.buttons[15]?.value ?? 0) - (g.buttons[14]?.value ?? 0)); return clamp01(a === "steerL" ? -v : v); }
-    return (PAD[a] ?? []).some((i) => g.buttons[i]?.pressed) ? 1 : 0;
+    const g = this.seen; if (!g) return 0; const top = Math.max(0, ...padKeys(a).map((i) => g.b[i] ?? 0));
+    if (a === "throttle" || a === "brake") return trigger(top);
+    if (a === "steerL" || a === "steerR") { const S = save.settings, v = stick(g.axes[S.padStick === "right" ? 2 : 0] ?? 0, S.deadzone, S.curve) + ((g.b[PB.right] ?? 0) - (g.b[PB.left] ?? 0)); return clamp01(a === "steerL" ? -v : v); }
+    return top > 0.5 ? 1 : 0;
   }
   /** Edge-triggered: true once per press. */
   pressed(a: Action): boolean { return this.now.has(a) && !this.prev.has(a); }
   held(a: Action): boolean { return this.now.has(a); }
   /** Call once per frame. Turns device state into car controls. */
   read(v: Vehicle, dt: number, out: Controls): void {
-    this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause", "pit"] as const) if (this.raw(a) > 0.5) this.now.add(a); if (this.device === "touch") finger.tap.clear();
-    const S = save.settings, arrows = this.device === "touch" && S.touch === "arrows", dir = this.raw("steerR") - this.raw("steerL"), t = this.raw("throttle"), b = this.raw("brake");
-    if (this.device === "wheel") { out.steer = clamp(dir * (S.wheelRange / 540) ** -1 * 1, -1, 1); this.thr = t; this.brk = b; }
-    else if (this.device.startsWith("keys") || arrows) {
-      // A key is all or nothing: ease in, snap back. Slower at speed, so a tap is a nudge.
-      const quick = 5.2 - 2.4 * clamp01(v.speed / 75), same = dir === 0 || Math.sign(dir) === Math.sign(this.steer) || this.steer === 0; this.steer = approach(this.steer, dir, dt * (dir === 0 ? 7 : same ? quick : 11));
-      this.thr = approach(this.thr, t, dt * (t > this.thr ? 7 : 14)); this.brk = approach(this.brk, b, dt * (b > this.brk ? 6 : 16)); out.steer = assistedRack(v, this.steer, Math.max(0.6, S.help));
-    } else if (this.device === "touch") {
-      // A thumb lands on the pedal all at once. The foot it stands for would take a moment.
-      this.steer += (dir - this.steer) * Math.min(1, dt * 18); this.thr = approach(this.thr, t, dt * (t > this.thr ? 8 : 14)); this.brk = approach(this.brk, b, dt * (b > this.brk ? 7 : 16)); out.steer = assistedRack(v, this.steer, Math.max(0.4, S.help));
-    } else { this.steer += (dir - this.steer) * Math.min(1, dt * 16); this.thr = t; this.brk = b; out.steer = assistedRack(v, this.steer, S.help); }
-    out.throttle = this.thr; out.brake = this.brk; out.hand = this.raw("hand"); out.boost = this.now.has("boost"); out.up = this.now.has("up"); out.down = this.now.has("down"); out.pit = this.order;
-    if (this.device.startsWith("pad") && (t > 0.3 || Math.abs(dir) > 0.3)) lastDevice = "pad";
+    const pad = this.pad(); this.seen = pad ? stateOf(pad) : null; this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause", "pit"] as const) if (this.raw(a) > 0.5) this.now.add(a); if (this.device === "touch") finger.tap.clear();
+    const S = save.settings, arrows = this.device === "touch" && S.touch === "arrows", dir = this.raw("steerR") - this.raw("steerL"), t = this.raw("throttle"), b = this.raw("brake"), H = this.hands;
+    if (this.device === "wheel" && !S.rigStick) { out.steer = clamp(dir * (S.wheelRange / 540) ** -1 * 1, -1, 1); H.thr = t; H.brk = b; }
+    else out.steer = H.move(v, this.device.startsWith("keys") || arrows ? "keys" : this.device === "touch" ? "thumb" : "stick", this.device === "wheel" ? stick(dir, S.deadzone, S.curve) : dir, t, b, S.help, dt);
+    out.throttle = H.thr; out.brake = H.brk; out.hand = this.raw("hand"); out.boost = this.now.has("boost"); out.up = this.now.has("up"); out.down = this.now.has("down"); out.pit = this.order;
   }
   /** Feel: the pad's two motors, or the wheel's force feedback. */
   feel(v: Vehicle, dt: number, hit: number): void {
@@ -115,19 +115,26 @@ export class Slot {
     if (this.device === "touch") { this.rumbleAt -= dt; if (this.rumbleAt > 0 || S.rumble <= 0 || !navigator.vibrate) return; const sp = clamp01(v.speed / 30), ms = hit > 2 ? Math.min(90, 14 + hit * 7) : sp > 0.2 && v.surf.some((x) => x === 1) ? 9 : sp > 0.2 && v.surf.some((x) => x === 2 || x === 3) ? 12 : 0; if (ms) { navigator.vibrate(Math.round(ms * S.rumble)); this.rumbleAt = 0.07 + ms / 1000; } return; }
     this.rumbleAt -= dt; if (this.rumbleAt > 0 || S.rumble <= 0) return; const g = this.pad(), m = g?.vibrationActuator; if (!m) return; this.rumbleAt = 0.045;
     const slip = Math.max(...v.slip), kerb = v.surf.some((x) => x === 1) ? 0.45 : 0, off = v.surf.some((x) => x === 2 || x === 3) ? 0.4 : 0, sp = clamp01(v.speed / 30);
+    // Newer controllers can shake each trigger: the brakes when the tyres are about to lock, the gas when they spin.
+    if ((m as { effects?: readonly string[] }).effects?.includes("trigger-rumble")) { const lock = clamp01((Math.max(...v.spinK.map((k) => -k)) / v.spec.peakK - 0.8) * 1.2) * v.brake, spin = clamp01((Math.max(...v.spinK) / v.spec.peakK - 0.8) * 1.2) * v.throttle; if (lock + spin > 0.05 && v.speed > 4) { void m.playEffect("trigger-rumble" as GamepadHapticEffectType, { duration: 70, leftTrigger: lock * S.rumble * 0.7, rightTrigger: spin * S.rumble * 0.6, strongMagnitude: clamp01(hit * 0.09 + off * sp) * S.rumble, weakMagnitude: kerb * sp * S.rumble } as GamepadEffectParameters).catch(() => undefined); return; } }
     const strong = clamp01(hit * 0.09 + off * sp), weak = clamp01(kerb * sp + clamp01((slip - 1) * 0.5) * 0.5 * sp + (v.rpm > v.spec.redline * 0.97 ? 0.12 : 0));
     if (strong + weak > 0.02) m.playEffect?.("dual-rumble", { duration: 70, strongMagnitude: strong * S.rumble, weakMagnitude: weak * S.rumble })?.catch?.(() => undefined);
   }
-  reset(): void { this.steer = this.thr = this.brk = 0; finger.tap.clear(); }
+  reset(): void { this.hands.rest(); finger.tap.clear(); }
 }
 
 // --- Pads in menus ---------------------------------------------------------------------------------
 const held = new Map<string, number>();
+/** Next controller button pressed goes to the callback instead of the game (rebinding). Waits until everything is let go first. */
+let catcher: { f: (i: number) => void; free: boolean } | null = null; export const capturePad = (f: ((i: number) => void) | null): void => { catcher = f ? { f, free: false } : null; };
 export function pollMenus(now: number): void {
   for (const g of pads()) {
-    if (g.mapping !== "standard") continue; const x = g.axes[0] ?? 0, y = g.axes[1] ?? 0, b = (i: number) => g.buttons[i]?.pressed ?? false;
+    if (isWheel(g) && g.mapping !== "standard") continue; const q = stateOf(g), x = q.axes[0] ?? 0, y = q.axes[1] ?? 0, b = (i: number) => (q.b[i] ?? 0) > 0.5;
+    // Whatever moves is what the driver is holding: a button, a trigger, a stick.
+    const live = q.b.findIndex((z) => z > 0.5); if (live >= 0 || Math.hypot(x, y) > 0.5) { lastDevice = "pad"; padAt = g.index; }
+    if (catcher) { if (live < 0) catcher.free = true; else if (catcher.free) { const f = catcher.f; catcher = null; for (const n of ["up", "down", "left", "right", "ok", "back", "menu", "alt", "prev", "next"]) held.set(`${g.index}${n}`, now + 600); f(live); } continue; }
     const st: [Nav, boolean][] = [["up", b(12) || y < -0.6], ["down", b(13) || y > 0.6], ["left", b(14) || x < -0.6], ["right", b(15) || x > 0.6], ["ok", b(0)], ["back", b(1)], ["menu", b(9)], ["alt", b(3)], ["prev", b(4)], ["next", b(5)]];
-    for (const [n, on] of st) { const k = `${g.index}${n}`, t = held.get(k); if (!on) { held.delete(k); continue; } const rep = ["up", "down", "left", "right"].includes(n); if (t === undefined) { held.set(k, now + 380); lastDevice = "pad"; if (!mode.driving || n === "menu") nav(n, "pad"); } else if (rep && now > t && !mode.driving) { held.set(k, now + 110); nav(n, "pad"); } }
+    for (const [n, on] of st) { const k = `${g.index}${n}`, t = held.get(k); if (!on) { held.delete(k); continue; } const rep = ["up", "down", "left", "right"].includes(n); if (t === undefined) { held.set(k, now + 380); if (!mode.driving || n === "menu") nav(n, "pad"); } else if (rep && now > t && !mode.driving) { held.set(k, now + 110); nav(n, "pad"); } }
   }
   hits.clear();
 }
@@ -150,6 +157,8 @@ class ForceFeedback {
 export const ffb = new ForceFeedback();
 const NAMES: Record<string, string> = { Space: "Space", ShiftLeft: "Left Shift", ShiftRight: "Right Shift", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Escape: "Esc", Enter: "Enter", Period: ".", Comma: ",", Slash: "/", Backspace: "Backspace", ControlLeft: "Left Ctrl" };
 export const keyName = (c: string): string => NAMES[c] ?? c.replace(/^Key|^Digit/, "");
-const PADNAME: Partial<Record<Action, string>> = { hand: "B", boost: "A", up: "RB", down: "LB", camera: "Y", rescue: "View", pause: "Menu", throttle: "RT", brake: "LT", steerL: "Left stick", steerR: "Left stick", look: "R3", pit: "D-pad ↑" };
+const padLabel = (a: Action, d: Device): string => { if (a === "steerL" || a === "steerR") return save.settings.padStick === "right" ? "Right stick" : "Left stick"; const g = pads().find((p) => p.index === Number(d.slice(3))), i = padKeys(a)[0]; return i === undefined ? "–" : buttonName(g?.id ?? "", i); };
+/** Name of a button on the controller in hand. */
+export const padButton = (i: number): string => buttonName(activePad()?.id ?? "", i);
 /** The label to show for an action on the device in hand. */
-export const labelFor = (a: Action, d: Device): string => (d.startsWith("pad") ? (PADNAME[a] ?? "?") : d === "wheel" ? "wheel button" : d === "touch" ? (a === "pit" ? "The button" : "Tap") : keyName((d === "keysL" ? KEYS_L : d === "keysR" ? KEYS_R : save.settings.keys)[a][0] ?? "?"));
+export const labelFor = (a: Action, d: Device): string => (d.startsWith("pad") ? padLabel(a, d) : d === "wheel" ? "wheel button" : d === "touch" ? (a === "pit" ? "The button" : "Tap") : keyName((d === "keysL" ? KEYS_L : d === "keysR" ? KEYS_R : save.settings.keys)[a][0] ?? "?"));

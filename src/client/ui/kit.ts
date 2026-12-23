@@ -21,9 +21,12 @@ function move(r: HTMLElement, n: "up" | "down" | "left" | "right"): boolean {
   for (const e of all) { if (e === cur) continue; const b = e.getBoundingClientRect(), dx = b.left + b.width / 2 - ax, dy = b.top + b.height / 2 - ay, horiz = n === "left" || n === "right", main = n === "left" ? a.left - b.right : n === "right" ? b.left - a.right : n === "up" ? a.top - b.bottom : b.top - a.bottom; if (main < -Math.min(horiz ? Math.min(a.width, b.width) : Math.min(a.height, b.height), 24) * 0.5 - 2 || (horiz ? Math.sign(dx) !== (n === "left" ? -1 : 1) : Math.sign(dy) !== (n === "up" ? -1 : 1))) continue; const over = horiz ? Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom)) : Math.max(0, Math.max(a.left, b.left) - Math.min(a.right, b.right)); const d = Math.max(0, main) + over * 3 + Math.abs(horiz ? dy : b.left - a.left) * 0.12; if (d < bd) { bd = d; best = e; } }
   if (!best) return false; best.focus(); best.scrollIntoView({ block: "nearest", behavior: "smooth" }); return true;
 }
+/** Text fields picked with a controller need letters on the screen; ui/pad.ts brings them. */
+let padType: ((f: HTMLInputElement) => void) | null = null; export const onPadType = (f: (i: HTMLInputElement) => void): void => { padType = f; };
+const typed = (e: Element | null): e is HTMLInputElement => e instanceof HTMLInputElement && ["text", "password", "number", "search"].includes(e.type);
 onNav((n, from) => {
   const l = top(); if (!l) return; if (l.nav?.(n)) return; if (n === "back") { if (l.back) { audio.ui("back"); l.back(); } return; }
-  if (n === "ok") { const e = document.activeElement as HTMLElement | null; if (from === "pad" && e && l.root.contains(e)) e.click(); else if (e?.tagName === "INPUT") move(l.root, "down"); return; } if (n === "up" || n === "down" || n === "left" || n === "right") { if (move(l.root, n)) audio.ui("move"); }
+  if (n === "ok") { const e = document.activeElement as HTMLElement | null; if (from === "pad" && e && l.root.contains(e)) { if (typed(e) && padType) padType(e); else e.click(); } else if (e?.tagName === "INPUT") move(l.root, "down"); return; } if (n === "up" || n === "down" || n === "left" || n === "right") { if (move(l.root, n)) audio.ui("move"); }
 });
 document.addEventListener("click", (e) => { audio.unlock(); if (save.settings.touch === "tilt" && !tilt.live) void tilt.start(); const b = (e.target as HTMLElement).closest?.("button, a"); if (b && !(b as HTMLButtonElement).disabled) audio.ui(b.classList.contains("back") ? "back" : "ok"); }, true); document.addEventListener("keydown", () => audio.unlock(), true);
 

@@ -11,7 +11,7 @@ Cars, race suits, helmets, circuits, pit lanes, engines, sound effects and music
 | Hair styles Crop, Messy, Bun, Bob and Fringe | culturalibre, RehmanPolanski, Margaret Toigo (MakeHuman community asset packs) | https://static.makehumancommunity.org/assets/assetpacks.html | CC0 1.0 |
 | Archivo (font) | The Archivo Project Authors, Omnibus-Type | https://github.com/Omnibus-Type/Archivo | SIL OFL 1.1 |
 | Martian Mono (font) | The Martian Mono Project Authors, Evil Martians | https://github.com/evilmartians/mono | SIL OFL 1.1 |
-| Spoken lines in `src/client/audio/voice/` | Made for this game with the Kokoro-82M speech model by hexgrad | https://github.com/hexgrad/kokoro | Apache 2.0 (model) |
+| Spoken lines in `src/client/audio/voice/` | Machine-made for this game with the Supertonic 3 speech model by Supertone. No real person speaks | https://huggingface.co/Supertone/supertonic-3 | OpenRAIL-M (model, not part of this repository) |
 
 ## Photos in the phone feed
 

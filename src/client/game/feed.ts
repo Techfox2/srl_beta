@@ -9,11 +9,11 @@ import { nameOf, narrate, seconds, tween } from "./app.ts";
 import { portrait } from "./driver.ts";
 
 const FILES = import.meta.glob<string>("../assets/feed/*", { eager: true, query: "?url", import: "default" });
-const pic = (n: string): string => FILES[`../assets/feed/${n}`] ?? "";
+export const pic = (n: string): string => FILES[`../assets/feed/${n}`] ?? "";
 
 interface Post { who: string; av?: string; sub: string; img: string; ratio: string; text: string; likes: string; talk?: [string, string][]; ago?: string; draft?: string; ad?: [string, string]; alt: string; off?: boolean }
 /** The phone shows the real time if it is night where you are. Otherwise it is night anyway, to the real minute. */
-const at = (min: number): string => { const n = new Date(), night = n.getHours() >= 21 || n.getHours() < 5; if (!night) n.setHours(1); const d = new Date(+n - min * 6e4); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
+export const at = (min: number): string => { const n = new Date(), night = n.getHours() >= 21 || n.getHours() < 5; if (!night) n.setHours(1); const d = new Date(+n - min * 6e4); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const posts = (): Post[] => [
   { who: "mika.loud", av: "a-light", sub: "Winter fair, main hall", img: "fair", ratio: "3/2", alt: "A swing carousel and a big wheel, lit up at night", text: "you said you'd come. we kept you a seat for like an hour", likes: "jo.nah and 46 others", talk: [["jo.nah", "the wheel got stuck with us in it. best part"], ["mika.loud", "next time. for real this time"]], ago: "2 hours ago", draft: "sorry, i was" },
   { who: "pigeon.report", av: "a-gull", sub: "Balcony", img: "pigeons", ratio: "5/4", alt: "Two pigeons on a ledge, side by side", text: "Day 9. He came back. He brought a colleague.", likes: "8,412 people", talk: [["lenn_o", "the small one is the accountant"], ["pigeon.report", "they have started reading the lease"]], ago: "5 hours ago" },
@@ -28,9 +28,9 @@ const posts = (): Post[] => [
 /** Things that drop in from the top while you scroll, after the post with this number. */
 const NOTES: Record<number, [string, string]> = { 1: ["Calendar", "Tomorrow, 23:59: application deadline"], 4: ["Mum", "Are you still awake? I can see the light"], 7: ["Battery", "5 % left"] };
 
-const ICON = { heart: "M12 20.5S3.5 15.6 3.5 9.3A4.6 4.6 0 0 1 12 6.9a4.6 4.6 0 0 1 8.5 2.4c0 6.3-8.5 11.2-8.5 11.2Z", talk: "M4 5h16v11H11l-5 4v-4H4Z", send: "M3.5 11 20.5 4 14 20.5l-2.6-7Z", keep: "M6 4h12v16.5l-6-4.6-6 4.6Z", home: "M4 11 12 4l8 7v9h-5.5v-6h-5v6H4Z", find: "M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13Zm4.8 11.3L20.5 20.5", plus: "M12 5v14M5 12h14", bell: "M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15ZM10 21h4" };
-function icon(k: keyof typeof ICON): SVGSVGElement { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(s.namespaceURI, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", ICON[k]); s.append(p); return s as SVGSVGElement; }
-const face = (p: { who: string; av?: string }): HTMLElement => p.av && pic(`${p.av}.webp`) ? el("img", { class: "av", src: pic(`${p.av}.webp`), alt: "" }) : el("span", { class: "av", "aria-hidden": "true" }, p.who[0]!);
+const ICON = { back: "M15 5l-7 7 7 7", heart: "M12 20.5S3.5 15.6 3.5 9.3A4.6 4.6 0 0 1 12 6.9a4.6 4.6 0 0 1 8.5 2.4c0 6.3-8.5 11.2-8.5 11.2Z", talk: "M4 5h16v11H11l-5 4v-4H4Z", send: "M3.5 11 20.5 4 14 20.5l-2.6-7Z", keep: "M6 4h12v16.5l-6-4.6-6 4.6Z", home: "M4 11 12 4l8 7v9h-5.5v-6h-5v6H4Z", find: "M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13Zm4.8 11.3L20.5 20.5", plus: "M12 5v14M5 12h14", bell: "M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15ZM10 21h4" };
+export function icon(k: keyof typeof ICON): SVGSVGElement { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(s.namespaceURI, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", ICON[k]); s.append(p); return s as SVGSVGElement; }
+export const face = (p: { who: string; av?: string }): HTMLElement => p.av && pic(`${p.av}.webp`) ? el("img", { class: "av", src: pic(`${p.av}.webp`), alt: "" }) : el("span", { class: "av", "aria-hidden": "true" }, p.who[0]!);
 
 function card(p: Post): HTMLElement {
   const like = el("button", { type: "button", "aria-label": "Like", "aria-pressed": "false" }, icon("heart")), photo = el("div", { class: "photo", style: { aspectRatio: p.ratio } }, el("img", { src: pic(`${p.img}.webp`), alt: p.alt, draggable: "false" }), p.ad ? el("strong", {}, p.ad[0]) : null), tap = (on?: boolean) => { const v = on ?? like.getAttribute("aria-pressed") !== "true"; like.setAttribute("aria-pressed", String(v)); if (v) { photo.classList.remove("hit"); void photo.offsetWidth; photo.classList.add("hit"); audio.ui("ok"); } };

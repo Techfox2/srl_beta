@@ -30,8 +30,9 @@ function gear(): { gun: THREE.BufferGeometry; jack: THREE.BufferGeometry; mat: T
 
 class Crew {
   readonly root = new THREE.Group(); car = -1; show = 0; private U = lookUniforms(LOOK, ""); private hands: Hand[] = []; private solid = false;
-  constructor(level: number) {
-    const G = gear(), H = loadHelmet();
+  private real: boolean;
+  constructor(level: number, real: boolean) {
+    this.real = real; const G = gear(), H = loadHelmet();
     for (let i = 0; i < 5; i++) {
       const kind = i < 4 ? "wheel" : "jack", root = new THREE.Group(), tool = new THREE.Mesh(kind === "wheel" ? G.gun : G.jack, G.mat), h: Hand = { root, tool, body: null, kind, wheel: i, phase: i * 1.7 }; if (kind === "wheel") { tool.position.set(0.008, 0.425, -0.54); tool.rotation.x = -0.17; } tool.castShadow = true; root.add(tool); this.root.add(root); this.hands.push(h);
       void Promise.all([makeBody(kind === "wheel" ? "crew-kneel" : "crew-brace", level, this.U), H]).then(([b, helmet]) => { h.body = b; b.mesh.frustumCulled = true; wearHelmet(b, helmet, this.U, level === 1 ? 1 : 2); root.add(b.group); }).catch((e) => { console.warn("Crew model", e); });
@@ -40,7 +41,7 @@ class Crew {
   }
   take(j: Job): void { this.car = j.car; dress(this.U, j.look, ""); this.show = 0; }
   update(j: Job | null, S: CarSpec, dt: number, time: number): void {
-    const want = !j || j.gone ? 0 : j.done < 0 ? 0.86 : 2; if (j && j.done >= 0 && !this.solid) { this.solid = true; this.show = Math.min(this.show, 0.9); } if (!j || j.done < 0) this.solid = false;
+    const want = !j || (j.gone && !this.real) ? 0 : j.done < 0 && !this.real ? 0.86 : 2; if (this.real && j) { this.show = 2; this.solid = true; } if (j && j.done >= 0 && !this.solid) { this.solid = true; this.show = Math.min(this.show, 0.9); } if (!j || j.done < 0) this.solid = false;
     this.show += Math.max(-dt * 5.5, Math.min(dt * (want > 1 ? 4.6 : 1.6), want - this.show)); this.U.uShow!.value = this.show; this.U.uClock!.value = time; this.root.visible = this.show > 0.02; if (!this.root.visible) { if (!j) this.car = -1; return; } if (!j) return;
     this.root.position.copy(j.p); this.root.rotation.y = j.yaw; const on = gunning(j.done, j.total), off = wheelsOn(j.done, j.total) < 0.5 && j.done > 0;
     for (const h of this.hands) {
@@ -55,10 +56,10 @@ const LOOK: Look = { a: "#101219", b: "#75e8f1", c: "#fcf551", pattern: 1, num: 
 
 /** A few crews for the cars that matter most: the player's first, then whoever is closest. */
 export class Crews {
-  readonly root = new THREE.Group(); private list: Crew[] = []; private n: number; private level: number;
-  constructor(n: number, level: number) { this.n = n; this.level = level; }
+  readonly root = new THREE.Group(); private list: Crew[] = []; private n: number; private level: number; private real: boolean;
+  constructor(n: number, level: number, real = false) { this.n = n; this.level = level; this.real = real; }
   update(jobs: Job[], S: CarSpec, eye: THREE.Vector3, dt: number, time: number): void {
-    if (jobs.length && !this.list.length) for (let i = 0; i < this.n; i++) { const c = new Crew(this.level); this.list.push(c); this.root.add(c.root); }
+    if (jobs.length && !this.list.length) for (let i = 0; i < this.n; i++) { const c = new Crew(this.level, this.real); this.list.push(c); this.root.add(c.root); }
     jobs.sort((a, b) => Number(b.mine) - Number(a.mine) || a.p.distanceToSquared(eye) - b.p.distanceToSquared(eye)); const want = jobs.filter((j) => j.mine || j.p.distanceToSquared(eye) < 130 * 130).slice(0, this.n);
     for (const c of this.list) { const j = want.find((q) => q.car === c.car) ?? null; c.update(j, S, dt, time); }
     for (const j of want) if (!j.gone && !this.list.some((c) => c.car === j.car)) { const c = this.list.find((q) => q.car < 0); if (c) c.take(j); }

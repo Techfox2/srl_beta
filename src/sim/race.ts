@@ -26,6 +26,8 @@ export interface RaceConfig {
   /** Rolling start (ovals) or standing start with lights. */ rolling: boolean;
   /** Cars pass through each other. */ noContact?: boolean;
   /** Referee on: contact is judged and punished. */ steward: boolean;
+  /** Single player: people's cars take more, a rolled one is put back on its wheels, and nobody is thrown out for contact. */ gentle?: boolean;
+  /** Racing in reality: a lost wheel stays lost until the pits. */ real?: boolean;
   /** Pit stops every driver has to make. */ stops?: number;
 }
 /** What a missing stop costs, s. More than any stop takes. */
@@ -56,7 +58,7 @@ export interface Status {
   offs: number; offT: number; wrongT: number; penalty: number;
   /** The Steward's ledger: rises with fault, fades with clean metres. */ blame: number; faults: number; clean: number;
   ghostUntil: number; stuckT: number; touchedT: number; top: number;
-  pit: PitStatus;
+  pit: PitStatus; /** Seconds in the lead, and places gained on the last lap. */ led: number; late: number;
 }
 
 const MARK = 25;
@@ -85,13 +87,13 @@ export class Race {
     this.raceEnergy = cfg.car === "volt" ? Math.max(40, this.line.time * cfg.laps * 0.62) : 0;
     entrants.forEach((e, i) => {
       const c = createVehicle(this.spec);
-      c.grip = cfg.wet ? 0.8 : 1; c.damageScale = cfg.damage; c.tyre = cfg.wet ? WET : 0; c.wearMul = wearFor(cfg.car, (cfg.laps * track.length) / 1000, this.stops);
+      c.grip = cfg.wet ? 0.8 : 1; c.damageScale = cfg.damage; c.tough = cfg.gentle && !e.ai ? 1.8 : 1; c.spare = e.ai || cfg.mode !== "race" ? 0 : cfg.gentle ? 2 : 1; c.tyre = cfg.wet ? WET : 0; c.wearMul = wearFor(cfg.car, (cfg.laps * track.length) / 1000, this.stops);
       this.cars.push(c); this.ctl.push(noControls()); this.sp.push(newSpecial(this.spec.special)); this.assists.push({ ...FULL_ASSISTS });
       this.ai.push(e.ai ? newAi(cfg.seed ^ hashString(e.id), e.ai.skill, e.ai.nerve, e.ai.steady) : null);
       this.ghost.push(!!cfg.noContact); this.marks.push(new Float64Array(this.nMarks).fill(-1));
       this.st.push({
         prog: 0, lastS: 0, lap: 0, lapStart: 0, last: 0, best: Infinity, valid: true, bestAt: 0, sectors: [], sector: 0, bestSectors: [Infinity, Infinity, Infinity],
-        finished: 0, out: false, dq: false, pos: i + 1, startPos: i + 1, offs: 0, offT: 0, wrongT: 0, penalty: 0, blame: 0, faults: 0, clean: 0, ghostUntil: 0, stuckT: 0, touchedT: -9, top: 0, pit: newPit(),
+        finished: 0, out: false, dq: false, pos: i + 1, startPos: i + 1, offs: 0, offT: 0, wrongT: 0, penalty: 0, blame: 0, faults: 0, clean: 0, ghostUntil: 0, stuckT: 0, touchedT: -9, top: 0, pit: newPit(), led: 0, late: 0,
       });
       const h = rng(cfg.seed ^ hashString(`${e.id}/stops`)); this.plan.push(Array.from({ length: this.stops }, (_, q) => clamp(Math.ceil((cfg.laps * (q + 0.35 + 0.4 * h())) / this.stops), 1, cfg.laps - 1)));
       this.order.push(i);
@@ -139,6 +141,10 @@ export class Race {
     const t = this.track, s = c.loc.s, dmg = c.dmg, wear = c.wear, temp = c.temp, lane = st.pit.at !== ROAD && t.pit ? t.pit.side * (t.hw[c.loc.i]! + pathO(t.pit, pitU(t, s))) : null;
     place(c, t, s, lane ?? sample(t, this.line.d, s), lane === null ? Math.min(16, sample(t, this.line.v, s) * 0.5) : 8);
     c.dmg = dmg; c.wear = wear; c.temp = temp;
+    // Whoever plays alone gets lost wheels bolted back on, crooked. The way back to full speed still leads through the pits.
+    if (this.cfg.gentle && !this.cfg.real && !this.ai[i]) dmg.susp.forEach((x, w) => { dmg.susp[w] = Math.min(x, 0.6); });
+    // Outside a race there is nothing to lose but the lap: the reset comes with a sound car.
+    if (this.cfg.mode !== "race" && !this.ai[i]) c.dmg = noDamage();
     st.ghostUntil = this.time + 3; st.valid = false; st.stuckT = 0;
     const a = this.ai[i]; if (a) { a.off = 0; a.want = 0; }
   }
@@ -219,6 +225,7 @@ export class Race {
       stepVehicle(c, t, u, this.assists[i]!);
       if (!running) continue;
       const crossed = this.progress(i, before); if (t.pit && !st.out) this.pitStep(i);
+      if (st.pos === 1 && !st.finished && !st.out) st.led += DT;
       if (!st.finished && !st.out) stepSpecial(this.sp[i]!, c, this.zones, u.boost, st.pos > 1 ? this.gap(i, 1) : Infinity, crossed, cfg.mode === "race" ? st.lap > 1 && !cfg.wet : true, this.raceEnergy, DT);
       else { c.powerMul = 1; c.dragMul = 1; c.dfMul = 1; c.extraF = 0; }
       if (cfg.steward && !a) this.watch(i);
@@ -278,7 +285,9 @@ export class Race {
     // The simulation lets go of a wreck: solid while it matters, then only light.
     if (st.out) { this.ghost[i] = this.ghost[i]! || this.time - st.touchedT > 1.2; return; }
     for (const im of c.impacts) if (im.other < 0 && im.dv > 1.5) { st.touchedT = this.time; this.events.push({ t: this.time, type: "hit", car: i, other: im.other, dv: im.dv }); }
-    if (c.wreck && this.cfg.mode === "race" && !st.finished) { st.out = true; this.events.push({ t: this.time, type: "out", car: i }); return; }
+    const kind = this.cfg.gentle && !this.ai[i];
+    if (c.roof && kind && !c.wreck) { st.stuckT += DT; if (st.stuckT > 1.4 && !this.remote) this.rescue(i); } else if (!this.ai[i]) st.stuckT = 0;
+    if ((c.wreck || (c.roof && !kind)) && this.cfg.mode === "race" && !st.finished) { st.out = true; this.events.push({ t: this.time, type: "out", car: i }); return; }
     if (this.ai[i] && !st.finished) {
       st.stuckT = c.speed < 3 && this.elapsed > 4 && (st.pit.at === ROAD || st.pit.at === LANE_IN) ? st.stuckT + DT : 0;
       const facing = c.v.x * c.loc.tx + c.v.z * c.loc.tz < -2;
@@ -327,17 +336,19 @@ export class Race {
       const f = faultShare(a, b, this.track.length);
       for (const [k, s, share] of [[i, A, f], [j, B, 1 - f]] as const) {
         if (this.ai[k] || share < 0.62 || now - s.touchedT < 0.8) continue;
-        const add = dv * dv * 0.55 * share * (share > 0.85 ? 1.3 : 1);
-        if (add < 3) continue;
+        // One crash is an accident, however hard. It takes several to be thrown out, and never one touch in a tight field.
+        const ram = dv > 14 && share > 0.85, add = Math.min(this.cfg.gentle ? 26 : ram ? 70 : 45, dv * dv * (this.cfg.gentle ? 0.16 : 0.4) * share * (share > 0.85 ? 1.3 : 1));
+        if (add < (this.cfg.gentle ? 5 : 4)) continue;
         s.blame += add; s.faults++;
-        this.judge(k, dv > 14 && share > 0.85 ? "ramming" : "contact");
+        this.judge(k, ram ? "ramming" : "contact");
       }
     }
     A.touchedT = now; B.touchedT = now;
   }
   private judge(i: number, why: Fault): void {
     const s = this.st[i]!;
-    if (s.blame > 95) { s.dq = true; s.out = true; this.events.push({ t: this.time, type: "dq", car: i, why }); }
+    if (this.cfg.gentle) { if (s.blame > 44) { this.punish(i, 5, why); s.blame *= 0.35; } else if (s.blame > 12) this.events.push({ t: this.time, type: "warning", car: i, why }); return; }
+    if (s.blame > 100) { s.dq = true; s.out = true; this.events.push({ t: this.time, type: "dq", car: i, why }); }
     else if (s.blame > 38) { this.punish(i, s.blame > 65 ? 10 : 5, why); s.blame *= 0.92; }
     else if (s.blame > 9) this.events.push({ t: this.time, type: "warning", car: i, why });
   }
@@ -363,7 +374,7 @@ export class Race {
       const s = S[c]!;
       if (race && this.elapsed > 6 && p + 1 < s.pos && !s.finished && before.indexOf(c) > p) {
         const lost = before[p]!;
-        if (lost !== c && !S[lost]!.out) this.events.push({ t: this.time, type: "pass", car: c, other: lost, pos: p + 1 });
+        if (lost !== c && !S[lost]!.out) this.events.push({ t: this.time, type: "pass", car: c, other: lost, pos: p + 1 }); if (s.lap >= this.cfg.laps) s.late++;
       }
       s.pos = p + 1;
     });

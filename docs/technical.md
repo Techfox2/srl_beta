@@ -14,6 +14,16 @@ tests/        Vitest
 
 240 steps a second. A rigid body on four sprung wheels, a slip-based tyre model with load sensitivity, temperature and wear, plus downforce, drag, wake and tow, gears and brakes. The weight you feel is real load transfer: brake, and the front tyres gain grip. The same start and the same inputs always give the same race on the same machine.
 
+How the car is kept calm, in this order:
+
+- The slip angle of a tyre follows the wheel over 24 cm of road. That is real, and it takes the twitch out.
+- The nose and the path have to turn together. Swinging that has nothing to do with the bend is damped in every car, with or without help.
+- The stability help asks how fast the front tyres could bend the path and lets the body turn exactly that fast. The tail stays behind the nose.
+- Traction control looks at both directions of a tyre together. Grip goes sideways first and the engine gets the rest, so full gas in a bend holds the line instead of pushing the car wide.
+- `src/client/hands.ts` turns keys into a wheel. Full lock on a key means "as far as the front tyres can use right now", and letting go straightens at once.
+
+`npm run feel` measures all this with a pretend keyboard driver: how often a car spins, how far it swings back, and how wide it runs under power.
+
 Units are metres, seconds and kilograms. `x` is east, `y` up, `z` south. A car looks along `-z`.
 
 ## Car models (`tools/cars/`)
@@ -51,6 +61,18 @@ People are built once, in Python, and stored as small files in `src/client/asset
 ## Crashes
 
 Cars collide as oriented boxes with real impulses. Each hit then does three things: it bends the body mesh around the contact point, it damages the parts behind it (suspension, wings, engine), and it can tear wheels and wings off. Damage changes how the car drives.
+
+`tough` and `spare` on a vehicle say how much more it takes than usual and how many wheels it may lose. `RaceConfig.gentle` sets them for races on your own device and softens the Steward; the server never sets it. `RaceConfig.real` keeps a lost wheel lost until the pits. `condition()` is the one place that puts a word on the state of a car, and everything that talks about damage asks it.
+
+## Career, home and the professional season
+
+- `src/client/game/life.ts` holds the people, their messages and the knocks on the door. Each message is a small script with answers. An answer can set a flag, and later scripts ask for it.
+- `src/client/gfx/kitchen.ts` is the kitchen, `src/client/gfx/garage.ts` the garage. In development: `/?dev=kitchen&meal=soup&on=1` and `/?dev=title&menu=gt&real=1`.
+- `src/sim/pro.ts` has the rules of the professional season: dates, sponsors, wishes, trust, money. Pure functions without storage. `src/client/game/pro.ts` is the garage around it.
+
+## Voices (`tools/voice.py`)
+
+All lines are in `src/client/audio/lines.json`, the recordings next to it. `id~2` and `id~3` are other wordings of the same line; the game picks one and never the same twice in a row. The script speaks each line several times with Supertonic 3, lets a speech recogniser listen, drops what it can't understand and keeps the liveliest of the rest. Then every speaker gets a room: radio, loudspeaker, telephone, the other side of a door. A line without a recording shows its caption for as long as it would take to say.
 
 ## The Steward's rules (`src/sim/race.ts`)
 
@@ -91,6 +113,6 @@ The lane is worked out from the shape of a circuit, so home-made tracks get one 
 
 Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`.
 
-`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus driver first race pit builder split ending wet online smoke`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race first night builder online`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
+`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus driver first race pit builder split ending wet online smoke pad life pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race first night builder online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 
 `cssMinify` is off on purpose: the minifier writes `font-stretch` percentages into `font`, and browsers then drop the whole rule.

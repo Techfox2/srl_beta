@@ -20,7 +20,7 @@ export class Net {
   /** The line dropped: the server holds the seat, so try to get it back. */
   private async redial(): Promise<void> { if (/somewhere else|out of date/.test(this.why)) { this.end(); return; } for (let i = 0; i < 8 && !this.closed; i++) { await new Promise((r) => setTimeout(r, 400 + i * 500)); if (this.closed) return; const you = this.you; this.you = undefined as unknown as Profile; try { await this.dial(); return; } catch { this.you = you; } } this.end(); }
   private end(): void { this.closed = true; this.lobby = null; for (const f of [...this.subs]) f({ type: "error", text: this.why || "The connection to the server is gone." }); }
-  private keep(token?: string): void { if (token) save.token = token; save.account = this.you.guest ? "" : this.you.name; persist(); }
+  private keep(token?: string): void { if (token) save.token = token; save.account = this.you.guest ? "" : this.you.name; if (!this.you.guest) save.ranks = Object.fromEntries(Object.entries(this.you.ratings).map(([c, r]) => [c, { tier: r.tier, rating: r.rating, races: r.races, placed: r.placed }])); persist(); }
   private raw(m: ClientMsg): void { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
   say(m: ClientMsg): void { this.raw(m); }
   bytes(b: Uint8Array<ArrayBuffer>): void { if (this.ws.readyState === WebSocket.OPEN) this.ws.send(b); }

@@ -20,13 +20,13 @@ def seat(x, y, z, back=0.32, h=0.74):
 
 def harness(x, y, z):
     """Six straps over the chest, sized for the seated driver."""
-    f = lambda s: sweep([(-0.024, -0.002), (0.024, -0.002), (0.024, 0.002), (-0.024, 0.002)], resample([(s * 0.10, 0.60, 0.20), (s * 0.095, 0.575, 0.09), (s * 0.085, 0.42, -0.015), (s * 0.03, 0.27, -0.06)], 14), "belt")
+    f = lambda s: sweep([(-0.024, -0.002), (0.024, -0.002), (0.024, 0.002), (-0.024, 0.002)], resample([(s * 0.10, 0.60, 0.225), (s * 0.095, 0.575, 0.09), (s * 0.085, 0.42, -0.015), (s * 0.03, 0.27, -0.06)], 14), "belt")
     return move(f(1) + f(-1), (x, y, z))
 
 
 def cabin(c, x, z, y, roof, dash, belt, hw, hood_top, back, central=False):
     """x, z: where the driver sits. y: floor height. dash: z of the dash top. hw: half width at the belt."""
-    add = lambda m: c.add(m, 6); add(seat(x, y, z)); c.add(steering(y + 0.56, z - 0.47, x, 0.30), 5); c.wheel = (x, y + 0.56, z - 0.47, 0.30)
+    add = lambda m: c.add(m, 6); add(seat(x, y, z)); add(both(rbox((0.17, y - 0.012, z - 0.06), (0.03, 0.06, 0.34), 0.004, "metal")).translate([x, 0, 0])); c.add(steering(y + 0.56, z - 0.47, x, 0.30), 5); c.wheel = (x, y + 0.56, z - 0.47, 0.30)
     d = shape([(dash - 0.42, belt - 0.02), (dash, belt - 0.01), (dash + 0.03, belt - 0.05), (dash + 0.02, belt - 0.16), (dash - 0.15, belt - 0.30), (dash - 0.42, belt - 0.30)], 0.02); add(prism(d, -hw + 0.03, hw - 0.03, "x", "cabin", 0.01))
     add(rbox((x, belt + 0.005, dash - 0.02), (0.20, 0.10, 0.02), 0.01, "gloss", (0.25, 0, 0))); add(rbox((x, belt + 0.005, dash - 0.008), (0.17, 0.075, 0.004), 0.004, "screen", (0.25, 0, 0)))
     add(rbox((x + 0.33 * (1 if x < 0 else -1), belt - 0.07, dash + 0.035), (0.20, 0.13, 0.02), 0.01, "gloss", (0.1, 0, 0)))
@@ -40,6 +40,6 @@ def cabin(c, x, z, y, roof, dash, belt, hw, hood_top, back, central=False):
         t((s * (hw - 0.05), y, dash - 0.02), (s * (hw - 0.05), belt - 0.02, dash - 0.08), (s * (rw - 0.02), ry - 0.02, dash + 0.40), (s * (rw - 0.02), ry - 0.02, hz))
         t((s * (rw - 0.1), ry, hz), (s * (rw - 0.05), belt - 0.05, hz + 0.62))
         for a in (0.18, 0.33, 0.48): t((s * (hw - 0.03), y + a, dash), (s * (hw - 0.01), y + a, z), (s * (hw - 0.03), y + a, hz), q=0.016)
-    t((-rw + 0.05, ry - 0.01, dash + 0.42), (rw - 0.05, ry - 0.01, dash + 0.42)); t((-hw + 0.05, y + 0.1, hz), (rw - 0.08, ry - 0.01, hz)); t((-hw + 0.03, belt - 0.12, hz), (hw - 0.03, belt - 0.12, hz))
+    t((-rw + 0.02, ry - 0.02, dash + 0.42), (rw - 0.02, ry - 0.02, dash + 0.42)); t((-hw + 0.05, y + 0.1, hz), (rw - 0.08, ry - 0.01, hz)); t((-hw + 0.03, belt - 0.12, hz), (hw - 0.03, belt - 0.12, hz))
     c.driver = (x, y, z)
     add(harness(x, y, z))

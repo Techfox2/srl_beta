@@ -37,7 +37,8 @@ type Uniforms = Record<string, THREE.IUniform>;
 const NOISE = /* glsl */ `
 float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
 float n31(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
-const INK = /* glsl */ `uniform sampler2D uDecal; uniform sampler2D uName; uniform vec3 uA,uB,uC,uH,uH2; uniform float uPat,uNum,uBrand,uNamed,uDesign,uFinish;
+const INK = /* glsl */ `uniform sampler2D uDecal; uniform sampler2D uName; uniform vec3 uA,uB,uC,uH,uH2; uniform float uPat,uNum,uBrand,uNamed,uDesign,uFinish; uniform vec3 uAds;
+float brand(float k){ return uAds.x<-.5?48.+mod(uBrand+k,12.):k<.5?uAds.x:k<1.5?uAds.y:k<2.5?uAds.z:k<3.5?uAds.y:uAds.z; }
 float ink(float id, vec2 uv, float px){ if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) return 0.; vec2 c=vec2(mod(id,8.),7.-floor(id/8.)); return textureLod(uDecal,(c+clamp(uv,.004,.996))/8.,max(0.,log2(px*${CELL_W}.)-1.)).r; }
 float edge(float d){ float w=fwidth(d)+1e-5; return smoothstep(-w,w,d); }
 float lum(vec3 c){ return dot(c,vec3(.3,.6,.1)); }
@@ -61,10 +62,10 @@ function nameTexture(name: string): THREE.Texture {
   x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(s, 384, 52); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; if (names.size > 24) { const k = names.keys().next().value!; names.get(k)!.dispose(); names.delete(k); } names.set(s, t); return t;
 }
 function lookUniforms(l: Look, name: string): Uniforms {
-  const U: Uniforms = { uDecal: { value: decalAtlas().tex }, uName: { value: noName() }, uNamed: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uH: { value: new THREE.Color() }, uH2: { value: new THREE.Color() }, uPat: { value: 0 }, uNum: { value: 0 }, uBrand: { value: 0 }, uDesign: { value: 0 }, uFinish: { value: 0 }, uLit: { value: 1 }, uShow: { value: 2 }, uClock: { value: 0 }, uInside: { value: 0 }, uVisor: { value: new THREE.Vector3(0.16, 0.10, 0.30) } }; dress(U, l, name); return U;
+  const U: Uniforms = { uDecal: { value: decalAtlas().tex }, uName: { value: noName() }, uNamed: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uH: { value: new THREE.Color() }, uH2: { value: new THREE.Color() }, uPat: { value: 0 }, uNum: { value: 0 }, uBrand: { value: 0 }, uAds: { value: new THREE.Vector3(-1, -1, -1) }, uDesign: { value: 0 }, uFinish: { value: 0 }, uLit: { value: 1 }, uShow: { value: 2 }, uClock: { value: 0 }, uInside: { value: 0 }, uVisor: { value: new THREE.Vector3(0.16, 0.10, 0.30) } }; dress(U, l, name); return U;
 }
 export function dress(U: Uniforms, l: Look, name: string): void {
-  (U.uA!.value as THREE.Color).set(l.a); (U.uB!.value as THREE.Color).set(l.b); (U.uC!.value as THREE.Color).set(l.c); (U.uH!.value as THREE.Color).set(l.helmet); (U.uH2!.value as THREE.Color).set(l.helmet2); (U.uVisor!.value as THREE.Vector3).fromArray(VISOR[l.visor ?? l.num % 5] ?? VISOR[0]!); U.uPat!.value = l.pattern; U.uNum!.value = numberCell(l.num); U.uBrand!.value = (l.num * 7) % 16; U.uDesign!.value = l.design ?? 1 + (l.num % 7); U.uFinish!.value = l.finish; U.uNamed!.value = name.trim() ? 1 : 0; U.uName!.value = name.trim() ? nameTexture(name) : noName();
+  (U.uA!.value as THREE.Color).set(l.a); (U.uB!.value as THREE.Color).set(l.b); (U.uC!.value as THREE.Color).set(l.c); (U.uH!.value as THREE.Color).set(l.helmet); (U.uH2!.value as THREE.Color).set(l.helmet2); (U.uVisor!.value as THREE.Vector3).fromArray(VISOR[l.visor ?? l.num % 5] ?? VISOR[0]!); U.uPat!.value = l.pattern; U.uNum!.value = numberCell(l.num); U.uBrand!.value = (l.num * 7) % 16; if (l.ads) (U.uAds!.value as THREE.Vector3).set(...l.ads); else (U.uAds!.value as THREE.Vector3).setScalar(-1); U.uDesign!.value = l.design ?? 1 + (l.num % 7); U.uFinish!.value = l.finish; U.uNamed!.value = name.trim() ? 1 : 0; U.uName!.value = name.trim() ? nameTexture(name) : noName();
 }
 
 // --- Materials --------------------------------------------------------------------------------------------
@@ -103,10 +104,10 @@ if(kind==0||kind==4){
   float pl=px;
   if(!arm){
     vec2 f=vec2(front?-vR.x:vR.x,y);
-    if(front&&y>.02){ col=mark(col,60.,(f-vec2(.085,neck-.155))/vec2(.095,.0475)+.5,pl/.095,false); col=mark(col,48.+mod(uBrand+1.,12.),(f-vec2(-.085,neck-.155))/vec2(.105,.0525)+.5,pl/.105,false); col=mark(col,48.+mod(uBrand,12.),(f-vec2(0.,neck-.285))/vec2(.235,.1175)+.5,pl/.235,false); }
+    if(front&&y>.02){ col=mark(col,60.,(f-vec2(.085,neck-.155))/vec2(.095,.0475)+.5,pl/.095,false); col=mark(col,brand(1.),(f-vec2(-.085,neck-.155))/vec2(.105,.0525)+.5,pl/.105,false); col=mark(col,brand(0.),(f-vec2(0.,neck-.285))/vec2(.235,.1175)+.5,pl/.235,false); }
     if(!front&&y>.02){ col=mark(col,uNum,(f-vec2(0.,neck-.30))/vec2(.30,.15)+.5,pl/.30,true); if(uNamed>.5){ vec2 nv=(f-vec2(0.,neck-.175))/vec2(.29,.03625)+.5; if(nv.x>0.&&nv.x<1.&&nv.y>0.&&nv.y<1.) col=mix(col,lum(col)>.24?vec3(.01):vec3(.93),texture2D(uName,nv).a); } }
-    if(front&&y<-.30&&y>-.48) col=mark(col,48.+mod(uBrand+(vR.x>0.?3.:5.),12.),(vec2(f.x-(vR.x>0.?-.098:.098),y+.36))/vec2(.115,.0575)+.5,pl/.115,false);
-  } else if(up<.95){ vec2 f=vec2((vR.x>0.?-1.:1.)*(vR.z-uJ[2].z-.01),(.36-up)*.29); col=mark(col,uNum,f/vec2(.125,.0625)+.5,px/.125,true); col=mark(col,48.+mod(uBrand+2.,12.),(f+vec2(0.,.085))/vec2(.11,.055)+.5,px/.11,false); }
+    if(front&&y<-.30&&y>-.48) col=mark(col,brand(vR.x>0.?3.:5.),(vec2(f.x-(vR.x>0.?-.098:.098),y+.36))/vec2(.115,.0575)+.5,pl/.115,false);
+  } else if(up<.95){ vec2 f=vec2((vR.x>0.?-1.:1.)*(vR.z-uJ[2].z-.01),(.36-up)*.29); col=mark(col,uNum,f/vec2(.125,.0625)+.5,px/.125,true); col=mark(col,brand(2.),(f+vec2(0.,.085))/vec2(.11,.055)+.5,px/.11,false); }
   if(kind==4){ col*=.86; float z=abs(vR.x); if(z<.0035){ col=mix(vec3(.45),vec3(.10),step(.5,fract(vR.y*260.))*step(z,.0028)); rough=.35; } seam=min(seam,abs(z-.0105)); }
   float st=smoothstep(.0011+px*.6,.0002,seam)*clamp(.0022/px,0.,1.); col*=1.-.42*st; float dash=smoothstep(.0009+px*.6,.0,abs(seam-.0035))*step(.35,fract((vR.x+vR.y+vR.z)*190.)); col=mix(col,col*.6+.05,dash*.55*clamp(.0016/px-.6,0.,1.));
 } else if(kind==1){ col=uB; if(uPat<.5) col=uC; col*=1.-.12*step(.5,fract((vR.x*.7+vR.z)*170.))*clamp(.003/px,0.,1.); rough=.9; }
@@ -122,7 +123,7 @@ diffuseColor.rgb=col;`)
 if(kind<2||kind==5||kind==7){ float fz=length(vViewPosition), k=(1.-smoothstep(1.,6.,fz)); vec3 np=vR*vec3(38.,30.,38.); float e=n31(np)*.6+n31(np*2.7)*.4+n31(vR*420.)*.10*(1.-smoothstep(.6,2.2,fz)); vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition); vec3 r1=cross(dy,normal),r2=cross(normal,dx); float det=dot(dx,r1); vec3 g=sign(det)*(dFdx(e)*r1+dFdy(e)*r2)*.0042*k; vec3 qn=abs(det)*normal+g; if(dot(qn,qn)>1e-24) normal=normalize(qn); }`)
       .replace("#include <aomap_fragment>", "{ float sh=clamp(vAo,0.,1.); reflectedLight.indirectDiffuse*=sh; reflectedLight.directDiffuse*=mix(.35,1.,smoothstep(.0,.6,sh)); reflectedLight.indirectSpecular*=sh*sh; reflectedLight.directSpecular*=smoothstep(.1,.5,sh); }")
       .replace("#include <opaque_fragment>", `outgoingLight*=uLit;\n#include <opaque_fragment>\n${HOLO("vR")}\ngl_FragColor.a=0.;`);
-  }; m.customProgramCacheKey = () => "srl-suit-2"; return m;
+  }; m.customProgramCacheKey = () => "srl-suit-3"; return m;
 }
 const BUMP = /* glsl */ `vec3 bumped(vec3 n, float dhx, float dhy){ vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition); vec3 r1=cross(dy,n),r2=cross(n,dx); float det=dot(dx,r1); vec3 q=abs(det)*n+sign(det)*(dhx*r1+dhy*r2); float l=dot(q,q); return l>1e-24?q/sqrt(l):n; }`;
 function skinMaterial(U: Uniforms, map: THREE.Texture): THREE.MeshPhysicalMaterial {
@@ -201,7 +202,7 @@ function clothMaterial(U: Uniforms, cap: boolean): THREE.MeshPhysicalMaterial {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aFace; attribute vec2 aUv; varying vec3 vP; varying vec2 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP=aFace; vW=aUv;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP; varying vec2 vW; uniform float uLit;\n${NOISE}\n${INK}\n${BUMP}`).replace("#include <map_fragment>", cap ? /* glsl */ `
-{ float u=atan(vP.x,-(vP.z-.085))/6.2832; float px=length(fwidth(vP))*.72; vec3 c=uA; float seam=9.; if(vW.y<1.5){ float pn=abs(fract(u*6.+.5)-.5)/6.; seam=min(pn*.55*(1.-vW.y*.85),abs(vW.y-.06)*.11); if(vW.y>.975) c=uC; else { c=mix(c,uC,edge(.010-abs(vW.y-.028))*step(.17,abs(u))); vec2 q=vec2(-vP.x,vP.y-.094); if(abs(u)<.17) c=mark(c,60.,q/vec2(.092,.046)+.5,px/.092,false); vec2 qs=vec2((vP.x>0.?-1.:1.)*(vP.z-.075),vP.y-.066); if(abs(u)>.17&&abs(u)<.33) c=mark(c,uNum,qs/vec2(.070,.035)+.5,px/.070,true); vec2 qb=vec2(vP.x,vP.y-.050); if(abs(u)>.40) c=mark(c,48.+mod(uBrand,12.),qb/vec2(.070,.035)+.5,px/.070,false); } if(!gl_FrontFacing) c=uA*.35; } else if(vW.y<3.){ float r=vW.y-2.; vec3 pk=dot(abs(uB-uA),vec3(1.))<.08?uC:uB; c=mix(pk,uC,edge(r-.93)); seam=abs(fract(r*6.)-.5)*.0117; } else c=uA*.55; c*=1.-.35*smoothstep(.0008+px*.5,.0,seam)*clamp(.002/px,0.,1.); diffuseColor.rgb=c*(.94+.12*n31(vP*900.)); }` : /* glsl */ `
+{ float u=atan(vP.x,-(vP.z-.085))/6.2832; float px=length(fwidth(vP))*.72; vec3 c=uA; float seam=9.; if(vW.y<1.5){ float pn=abs(fract(u*6.+.5)-.5)/6.; seam=min(pn*.55*(1.-vW.y*.85),abs(vW.y-.06)*.11); if(vW.y>.975) c=uC; else { c=mix(c,uC,edge(.010-abs(vW.y-.028))*step(.17,abs(u))); vec2 q=vec2(-vP.x,vP.y-.094); if(abs(u)<.17) c=mark(c,60.,q/vec2(.092,.046)+.5,px/.092,false); vec2 qs=vec2((vP.x>0.?-1.:1.)*(vP.z-.075),vP.y-.066); if(abs(u)>.17&&abs(u)<.33) c=mark(c,uNum,qs/vec2(.070,.035)+.5,px/.070,true); vec2 qb=vec2(vP.x,vP.y-.050); if(abs(u)>.40) c=mark(c,brand(0.),qb/vec2(.070,.035)+.5,px/.070,false); } if(!gl_FrontFacing) c=uA*.35; } else if(vW.y<3.){ float r=vW.y-2.; vec3 pk=dot(abs(uB-uA),vec3(1.))<.08?uC:uB; c=mix(pk,uC,edge(r-.93)); seam=abs(fract(r*6.)-.5)*.0117; } else c=uA*.55; c*=1.-.35*smoothstep(.0008+px*.5,.0,seam)*clamp(.002/px,0.,1.); diffuseColor.rgb=c*(.94+.12*n31(vP*900.)); }` : /* glsl */ `
 { vec3 c=mix(uB,vec3(lum(uB)),.25); vec2 e=vec2(vP.x/.0615,(vP.y+.024)/(vP.y>-.024?.083:.0885)); float px=length(fwidth(vP))*.72; c*=1.-.3*smoothstep(.0008+px*.5,0.,abs(length(e)-1.145)*.068)*step(vP.z,.07)*clamp(.002/px,0.,1.); c*=.90+.14*n31(vP*vec3(800.)); diffuseColor.rgb=c; }`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ float k=1.-smoothstep(.6,3.,length(vViewPosition)); float h=n31(vP*620.)*.0003; normal=bumped(normal,dFdx(h)*k,dFdy(h)*k); }")
       .replace("#include <opaque_fragment>", "outgoingLight*=uLit;\n#include <opaque_fragment>\ngl_FragColor.a=0.;");
@@ -227,14 +228,14 @@ vec3 design(vec3 p){
 }`)
       .replace("#include <color_fragment>", shell ? /* glsl */ `
 { vec3 c=vCol.a>3.5?design(vP):vCol.a>2.5?uC:vCol.a>1.5?uH2:vCol.rgb; float px=length(fwidth(vP))*.72;
-  if(vCol.a>3.5){ vec3 n=normalize(vN0); if(abs(n.x)>.5&&vP.z>.0){ vec2 q=vec2((.074-vP.z)*(vP.x>0.?1.:-1.),vP.y-.018); c=mark(c,uNum,q/vec2(.105,.0525)+.5,px/.105,true); } if(n.y>.55){ vec2 q=vec2(vP.x,.042-vP.z); c=mark(c,uNum,q/vec2(.085,.0425)+.5,px/.085,true); } if(n.z>.35&&vP.y<.02){ vec2 q=vec2(vP.x,vP.y+.042); c=mark(c,60.,q/vec2(.085,.0425)+.5,px/.085,false); } if(n.z<-.2&&vP.y<-.05){ vec2 q=vec2(-vP.x,vP.y+.083); c=mark(c,48.+mod(uBrand,12.),q/vec2(.072,.036)+.5,px/.072,false); } }
+  if(vCol.a>3.5){ vec3 n=normalize(vN0); if(abs(n.x)>.5&&vP.z>.0){ vec2 q=vec2((.074-vP.z)*(vP.x>0.?1.:-1.),vP.y-.018); c=mark(c,uNum,q/vec2(.105,.0525)+.5,px/.105,true); } if(n.y>.55){ vec2 q=vec2(vP.x,.042-vP.z); c=mark(c,uNum,q/vec2(.085,.0425)+.5,px/.085,true); } if(n.z>.35&&vP.y<.02){ vec2 q=vec2(vP.x,vP.y+.042); c=mark(c,60.,q/vec2(.085,.0425)+.5,px/.085,false); } if(n.z<-.2&&vP.y<-.05){ vec2 q=vec2(-vP.x,vP.y+.083); c=mark(c,brand(0.),q/vec2(.072,.036)+.5,px/.072,false); } }
   diffuseColor.rgb=c; }` : /* glsl */ `
-{ vec3 c=vCol.a>3.5?uH:vCol.a>2.5?uC:vCol.a>1.5?uH2:vCol.rgb; float px=length(fwidth(vP))*.72; if(vCol.a>1.5&&vCol.a<2.5){ c=uH2; vec2 q=vec2(-vP.x,vP.y-.040); c=mark(c,60.,q/vec2(.050,.025)+.5,px/.050,false); c=mark(c,48.+mod(uBrand+1.,12.),(q-vec2(sign(-vP.x)*.052,.0))/vec2(.044,.022)+.5,px/.044,false); } if(vMat.z>.5&&vMat.z<1.5) c=vec3(.004,.005,.008); diffuseColor.rgb=c; }`)
+{ vec3 c=vCol.a>3.5?uH:vCol.a>2.5?uC:vCol.a>1.5?uH2:vCol.rgb; float px=length(fwidth(vP))*.72; if(vCol.a>1.5&&vCol.a<2.5){ c=uH2; vec2 q=vec2(-vP.x,vP.y-.040); c=mark(c,60.,q/vec2(.050,.025)+.5,px/.050,false); c=mark(c,brand(1.),(q-vec2(sign(-vP.x)*.052,.0))/vec2(.044,.022)+.5,px/.044,false); } if(vMat.z>.5&&vMat.z<1.5) c=vec3(.004,.005,.008); diffuseColor.rgb=c; }`)
       .replace("#include <roughnessmap_fragment>", shell ? "float roughnessFactor=uFinish>.5&&uFinish<1.5?.6:uFinish>1.5?.25:.34;" : "float roughnessFactor=vMat.x; if(vMat.z>.5&&vMat.z<1.5) roughnessFactor=.07;")
       .replace("#include <metalnessmap_fragment>", shell ? "float metalnessFactor=uFinish>1.5?.75:0.;" : "float metalnessFactor=vMat.y;")
       .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>\n${shell ? "material.clearcoat*=uFinish>.5&&uFinish<1.5?.12:1.;" : "if(vMat.z<.5) material.clearcoat*=vMat.x<.3?1.:0.; else { float nv=saturate(dot(normal,normalize(vViewPosition))); material.specularColor=mix(vec3(.05),uVisor+uVisor.brg*1.1*pow(1.-nv,1.5),.85); }"}`)
       .replace("#include <aomap_fragment>", SHADE).replace("#include <opaque_fragment>", `outgoingLight*=uLit;\n#include <opaque_fragment>\n${HOLO("vP+vec3(0.,1.6,0.)")}\ngl_FragColor.a=0.;`);
-  }; m.customProgramCacheKey = () => `srl-helmet-3-${shell}`; return m;
+  }; m.customProgramCacheKey = () => `srl-helmet-4-${shell}`; return m;
 }
 export function makeHelmet(H: HelmetShape, U: Uniforms, level: 0 | 1 | 2): THREE.Group {
   const g = new THREE.Group(), q = level === 0 ? H.near : level === 1 ? H.mid : H.far; q.forEach((geo, i) => { if (geo) { const o = new THREE.Mesh(geo, helmetMaterial(U, i === 0)); o.castShadow = o.receiveShadow = true; g.add(o); } }); return g;

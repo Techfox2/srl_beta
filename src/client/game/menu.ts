@@ -2,6 +2,9 @@
 import { phone } from "../device.ts";
 import { fieldSkill, leagueField, STAGES } from "../../sim/career.ts";
 import { getTrack } from "../../sim/catalog.ts";
+import { TIERS } from "../../sim/net.ts";
+import { ROUNDS, seasonOver, SERIES } from "../../sim/pro.ts";
+import { PLACEMENTS } from "../../sim/rating.ts";
 import { clamp } from "../../sim/math.ts";
 import type { Entrant } from "../../sim/race.ts";
 import type { TrackSpec } from "../../sim/track.ts";
@@ -16,6 +19,7 @@ import { accountBox, pressStart } from "../ui/title.ts";
 import { clearLens, nameOf, showroom } from "./app.ts";
 import { driver } from "./driver.ts";
 import { bestDevice, results, run, type RunOptions } from "./play.ts";
+import { pro } from "./pro.ts";
 import { settings } from "./settings.ts";
 import { career, firstNight, restartCareer } from "./story.ts";
 import { confirm } from "./settings.ts";
@@ -27,7 +31,10 @@ export const CLASSES: [string, string][] = [["stock", "Stock"], ["cup", "Cup"], 
 /** Series the player has reached; the career's end opens everything. */
 export const unlocked = (car: string): boolean => { const i = STAGES.findIndex((s) => s.rounds.some((r) => r.car === car)); return save.career.done || i <= (save.career.begun ? save.career.stage : 0); };
 
-type Go = "career" | "quick" | "practice" | "split" | "online" | "builder" | "settings" | "driver" | "again" | "story";
+/** Your best rank, as the server last told it. */
+const rankLine = (): string => { const all = Object.entries(save.ranks), best = all.filter(([, r]) => r.placed).sort((a, b) => b[1].rating - a[1].rating)[0], n = (c: string) => CLASSES.find((x) => x[0] === c)?.[1] ?? c; if (best) return `${n(best[0])}: ${TIERS[best[1].tier]}, ${best[1].rating}`; const some = all.sort((a, b) => b[1].races - a[1].races)[0]; return some ? `${n(some[0])}: placement race ${Math.min(PLACEMENTS, some[1].races + 1)} of ${PLACEMENTS}` : `${PLACEMENTS} placement races to your first rank`; };
+const proLine = (): string => { const p = save.career.pro; return p.signed && !seasonOver(p) ? `${SERIES[p.series]!.name}, weekend ${p.round + 1} of ${ROUNDS}` : "Real cars, real sponsors, six weekends"; };
+type Go = "pro" | "ranked" | "career" | "quick" | "practice" | "split" | "online" | "builder" | "settings" | "driver" | "again" | "story";
 export async function title(): Promise<void> { const s = showroom(); s.restart(); audio.score("title"); await pressStart(() => { s.toLogo(); s.toMenu(); }, awayFor ? `You came back${save.driver.name ? `, ${nameOf()}` : ""}.` : "I have kept a place for you."); void audio.speak(awayFor ? "w_back" : "w_new"); }
 export async function mainMenu(): Promise<void> {
   let sub = "";
@@ -35,11 +42,11 @@ export async function mainMenu(): Promise<void> {
     const s = showroom(); s.toMenu(); s.side = 1; s.setCar(STAGES[Math.min(5, save.career.stage)]!.rounds[Math.min(save.career.round, 2)]!.car); s.relook(); if (engine.post.state.fade + engine.post.state.flash + engine.post.state.splash > 0.2) void clearLens(1); audio.score("title");
     const go = await ask<Go>((done) => {
       const list = el("nav", { class: "list big" }), head = el("h1", { class: "crumb" }), c = save.career, st = STAGES[c.stage]!; const item = (n: string, f: () => void, note = "", first = false) => list.append(button(n, f, { class: "item", note, first }));
-      const paint = (m: string) => { sub = m; clear(list); head.textContent = m === "single" ? "Single player" : m === "multi" ? "Multiplayer" : ""; if (m === "single") { item(c.begun ? "Continue career" : "Start career", () => done("career"), c.ended ? "Finished. Your room is still there" : c.begun ? `${st.name}, league ${c.league}, night ${c.round + 1}` : "One night, one advert, one seat", true); item("Quick race", () => done("quick"), "Any circuit, any car"); item("Practice", () => done("practice"), "Empty track, no clock"); if (c.begun) { item("Replay the first night", () => done("story")); item("Start a new career", () => done("again")); } item("Back", () => paint("")); } else if (m === "multi") { item("Online", () => done("online"), "Private lobbies, public races, ranked", true); if (!phone || pads().length > 1) item("Split screen", () => done("split"), "Two drivers, one sofa"); item("Back", () => paint("")); } else { item("Single player", () => paint("single"), c.begun && !c.ended ? `${st.name}, night ${c.round + 1}` : "", true); item("Multiplayer", () => paint("multi")); item("Track builder", () => done("builder")); item("Settings", () => done("settings")); } l.back = m ? () => paint("") : null; requestAnimationFrame(() => (list.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true })); };
+      const paint = (m: string) => { sub = m; clear(list); head.textContent = m === "single" ? "Single player" : m === "multi" ? "Multiplayer" : ""; if (m === "single") { if (c.ended) item("Professional season", () => done("pro"), proLine(), true); item(c.ended ? "Your old room" : c.begun ? "Continue career" : "Start career", () => done("career"), c.ended ? "The league still runs at night" : c.begun ? `${st.name}, league ${c.league}, night ${c.round + 1}` : "One night, one advert, one seat", !c.ended); item("Quick race", () => done("quick"), "Any circuit, any car"); item("Practice", () => done("practice"), "Empty track, no clock"); if (c.begun) { item("Replay the first night", () => done("story")); item("Start a new career", () => done("again")); } item("Back", () => paint("")); } else if (m === "multi") { item("Online", () => done("online"), "Private lobbies, public races, events", true); if (!phone || pads().length > 1) item("Split screen", () => done("split"), "Two drivers, one sofa"); item("Back", () => paint("")); } else { item("Single player", () => paint("single"), c.ended ? proLine() : c.begun ? `${st.name}, night ${c.round + 1}` : "", true); item("Ranked", () => done("ranked"), rankLine()); item("Multiplayer", () => paint("multi"), "Private lobbies, public races, split screen"); item("Track builder", () => done("builder")); item("Settings", () => done("settings")); } l.back = m ? () => paint("") : null; requestAnimationFrame(() => (list.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true })); };
       const l = layer("menu", el("div", { class: "menu-left" }, el("div", { class: "mini-logo" }, "SRL"), head, list), accountBox(() => done("driver"))); paint(sub); return l;
     });
-    if (go === "career") { if (save.career.ended) save.career.done = true; await career(); } if (go === "quick") await quick("race"); if (go === "practice") await quick("practice"); if (go === "split") await split(); if (go === "settings") await settings(); if (go === "driver") await driver(); if (go === "story") await firstNight(true); if (go === "again" && (await confirm("Start again from the first night? Your current career is lost.", "Start again"))) { restartCareer(); await career(); }
-    if (go === "builder") await (await import("./builder.ts")).builder(); if (go === "online") await (await import("./online.ts")).online();
+    if (go === "career") { if (save.career.ended) save.career.done = true; await career(); } if (go === "pro") await pro(); if (go === "quick") await quick("race"); if (go === "practice") await quick("practice"); if (go === "split") await split(); if (go === "settings") await settings(); if (go === "driver") await driver(); if (go === "story") await firstNight(true); if (go === "again" && (await confirm("Start again from the first night? Your current career is lost.", "Start again"))) { restartCareer(); await career(); }
+    if (go === "builder") await (await import("./builder.ts")).builder(); if (go === "online" || go === "ranked") await (await import("./online.ts")).online(go === "ranked" ? "ranked" : "hub");
   }
 }
 

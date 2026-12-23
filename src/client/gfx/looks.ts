@@ -6,7 +6,7 @@ export const PAL = { ink: "#0b0c12", panel: "#272931", red: "#671109", yellow: "
 export const SPLASH = [PAL.yellow, PAL.cyan, PAL.pink, PAL.teal, PAL.peri, PAL.purple];
 
 /** pattern: car and suit. design: helmet. finish: 0 gloss, 1 matt, 2 metallic. */
-export interface Look { a: string; b: string; c: string; pattern: number; num: number; helmet: string; helmet2: string; finish: number; design?: number; visor?: number }
+export interface Look { a: string; b: string; c: string; pattern: number; num: number; helmet: string; helmet2: string; finish: number; design?: number; visor?: number; /** Paid names instead of the team's own boards: atlas cells for the three places on the car. */ ads?: [number, number, number] }
 export const PATTERNS = ["Plain", "Sweep", "Three lines", "Split", "Chevron", "Halftone", "Shards", "Hoops"];
 export const DESIGNS = ["Plain", "Stripes", "Flash", "Halo", "Halves", "Arrows", "Splash", "Wings"]; export const FINISHES = ["Gloss", "Matt", "Metallic"]; export const VISORS = ["Smoke", "Blue", "Gold", "Ruby", "Green"];
 /** Paints that hold up under floodlights: deep bases, one bright partner. */
@@ -21,14 +21,20 @@ export function aiLook(seed: number, num: number): Look {
 }
 
 export const BRANDS = ["HALDEN", "Kestrel Oil", "VANTRY", "Quillon", "OSTVALD", "Pell & Marsh", "NORRLYS", "Brennvik", "ILVANE", "Tarn Tyres", "MERIDIAN", "Copperbeck", "SRL", "Fennimore", "AUREL", "CFT RACING"];
+/** Names that only ever appear on a car, for the drivers they pay. */
+const PAID = ["HALFTIME", "FUTUREPATH", "PIGEON POST", "GRAN'S VESTS", "LUMBRA", "DINGLEY"], NUMBERS = 41;
+/** Atlas cell for a sponsor's name; without one, a cell that stays empty. */
+/** Who pays for a rival out in the world, where no league stands on the windscreen. */
+export const teamAds = (num: number): [number, number, number] => [48 + (num * 7) % 12, 48 + (num * 7 + 5) % 12, 48 + (num * 7 + 10) % 12];
+export const adCell = (mark?: string): number => { const p = mark ? PAID.indexOf(mark) : -1, b = mark ? BRANDS.indexOf(mark) : -1; return p >= 0 ? NUMBERS + 1 + p : b >= 0 ? 48 + b : NUMBERS; };
 export const CELL_W = 256, CELL_H = 128; const REACH = 14;
 let atlas: { tex: THREE.DataTexture; data: Uint8Array; pen: CanvasRenderingContext2D } | null = null;
-/** 8 x 8 cells holding distances to the outline of each word, so that edges stay sharp however close you get. 0-47 numbers, 48-63 brands. */
+/** 8 x 8 cells holding distances to the outline of each word, so that edges stay sharp however close you get. 0-40 numbers, 41 stays empty, 42-47 paid names, 48-63 brands. */
 export function decalAtlas(): NonNullable<typeof atlas> {
   if (atlas) return atlas;
   const c = document.createElement("canvas"); c.width = CELL_W; c.height = CELL_H; const pen = c.getContext("2d", { willReadFrequently: true })!, data = new Uint8Array(CELL_W * CELL_H * 64);
   const tex = new THREE.DataTexture(data, CELL_W * 8, CELL_H * 8, THREE.RedFormat); tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.unpackAlignment = 1; atlas = { tex, data, pen };
-  BRANDS.forEach((b, i) => stamp(48 + i, b, i % 2 ? 700 : 900, 82)); return atlas;
+  BRANDS.forEach((b, i) => stamp(48 + i, b, i % 2 ? 700 : 900, 82)); PAID.forEach((b, i) => stamp(NUMBERS + 1 + i, b, 900, 82)); return atlas;
 }
 function stamp(cell: number, text: string, weight: number, size: number): void {
   const { pen: x, data, tex } = atlas!; x.clearRect(0, 0, CELL_W, CELL_H); x.textAlign = "center"; x.textBaseline = "alphabetic"; x.fillStyle = "#fff"; let s = size;
@@ -52,9 +58,10 @@ function edt(g: Float64Array, w: number, h: number): void {
   };
   for (let x = 0; x < w; x++) line(x, w, h); for (let y = 0; y < h; y++) line(y * w, 1, w);
 }
-const cells = new Map<number, number>(); let nextCell = 0;
+const cells = new Map<number, number>();
+/** The number nobody has asked for the longest makes room for a new one, so a car on the grid never loses its own. */
 export function numberCell(num: number): number {
-  const known = cells.get(num); if (known !== undefined) return known;
-  decalAtlas(); const i = nextCell++ % 48; for (const [k, v] of cells) if (v === i) cells.delete(k);
+  const known = cells.get(num); if (known !== undefined) { cells.delete(num); cells.set(num, known); return known; }
+  decalAtlas(); let i = cells.size; if (i >= NUMBERS) { const [old, cell] = cells.entries().next().value!; cells.delete(old); i = cell; }
   cells.set(num, i); stamp(i, String(num), 900, 130); return i;
 }
