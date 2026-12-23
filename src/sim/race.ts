@@ -2,12 +2,13 @@
  * A session: practice, qualifying or a race. Owns the cars, the clock, the running order, the rules
  * and the Steward (who caused what, and what it costs). Runs the same on the client and the server.
  */
-import { trimFor, type CarSpec } from "./cars.ts";
+import { SAFETY, trimFor, type CarSpec } from "./cars.ts";
 import { collide, wakes } from "./collide.ts";
 import { driveAi, drivePit, newAi, pitting, type AiDriver, type AiView } from "./ai.ts";
 import { makeLine, type Line } from "./line.ts";
 import { clamp, hashString, loopDiff, mod, rng } from "./math.ts";
 import { boxU, inLane, LANE_IN, LEAVING, newPit, orders, pathO, PIT_LIMIT, pitO, pitU, ROAD, SERVICE, stopTime, VOLT_CHARGE, wearFor, WET, type PitStatus } from "./pit.ts";
+import { CALLED, capFor, drivePace, findGate, GREEN, HOME, inFile, LEADING, newPace, ownSpeed, rail, type Pace } from "./pace.ts";
 import { findZones, lapEnergy, newSpecial, stepSpecial, type Special, type SpecialZones } from "./special.ts";
 import { KERB_WIDTH, sample, type Track } from "./track.ts";
 import { createVehicle, DT, FULL_ASSISTS, noControls, noDamage, place, stepVehicle, type Assists, type Controls, type Vehicle } from "./vehicle.ts";
@@ -29,6 +30,7 @@ export interface RaceConfig {
   /** Single player: people's cars take more, a rolled one is put back on its wheels, and nobody is thrown out for contact. */ gentle?: boolean;
   /** Racing in reality: a lost wheel stays lost until the pits. */ real?: boolean;
   /** Pit stops every driver has to make. */ stops?: number;
+  /** A safety car stands by. */ safety?: boolean;
 }
 /** What a missing stop costs, s. More than any stop takes. */
 export const NO_STOP = 40;
@@ -46,6 +48,8 @@ export type RaceEvent =
   | { t: number; type: "fastest"; car: number; time: number }
   | { t: number; type: "special"; car: number }
   | { t: number; type: "pit"; car: number; what: "in" | "box" | "go" | "out"; /** Length of the work. */ sec: number; /** Tyres going on. */ tyre: number }
+  /** The safety car goes out, starts for home, or is gone. `at`: where the accident is, or where the race starts again. */
+  | { t: number; type: "safety"; what: "out" | "in" | "green"; at: number }
   | { t: number; type: "end" };
 export type Fault = "contact" | "limits" | "wrong-way" | "ramming" | "jump" | "speeding" | "no-stop";
 
@@ -74,6 +78,7 @@ export class Race {
   /** A client's copy of a race the server runs: no lights, no verdicts, no ending of its own. */ remote = false;
   private lights = 0; private marks: Float64Array[] = []; private nMarks: number; private lightTimes: number[]; private readonly raceEnergy: number;
   /** Whoever brings a person's car home after the flag. The race is run, so nobody steers any more. */ private readonly pilot: (AiDriver | null)[] = [];
+  /** The safety car's state, and the car itself where the race has one. */ readonly pace: Pace = newPace(); readonly safety: Vehicle | null; /** What each car may drive while it is out, m/s. */ readonly caps: number[]; private mess = 0; private readonly dice: () => number; /** Metres the leader has done when the race starts again. */ private gateAt = 0; /** Whose car will not last, how far it gets, and what breaks. Never a person's. */ readonly fate: { car: number; at: number; engine: boolean } | null;
   readonly view: AiView; /** The lap each AI driver comes in on, per stop. */ readonly plan: number[][] = []; /** Seconds a stop costs against staying out, without repairs. */ readonly pitLoss: number;
 
   constructor(track: Track, cfg: RaceConfig, entrants: Entrant[], line?: Line) {
@@ -99,6 +104,7 @@ export class Race {
       const h = rng(cfg.seed ^ hashString(`${e.id}/stops`)); this.plan.push(Array.from({ length: this.stops }, (_, q) => clamp(Math.ceil((cfg.laps * (q + 0.35 + 0.4 * h())) / this.stops), 1, cfg.laps - 1)));
       this.order.push(i);
     });
+    this.safety = cfg.safety && cfg.mode === "race" && !cfg.noContact ? createVehicle(SAFETY) : null; this.caps = entrants.map(() => Infinity); this.dice = rng(cfg.seed ^ 0x5afec4); this.fate = this.doom();
     this.pitLoss = track.pit ? this.lossOf() : 0;
     this.view = { track, line: this.line, cars: this.cars, sp: this.sp, zones: this.zones, ghost: this.ghost, pit: this.st.map((s) => s.pit), time: 0, lapsLeft: cfg.laps, racing: false, laps: cfg.laps, wet: cfg.wet };
     this.grid();
@@ -161,7 +167,7 @@ export class Race {
   /** The AI's race: the planned stop, or an extra one when the car is too broken to be worth driving. */
   private strategy(i: number): void {
     const st = this.st[i]!, q = st.pit, c = this.cars[i]!, left = this.cfg.laps - st.lap; if (q.at !== ROAD || q.want || this.cfg.mode !== "race" || st.lap < 1 || left < 1) return;
-    const due = q.stops < this.stops && st.lap >= this.plan[i]![q.stops]!, D = c.dmg, slow = this.line.time * (0.1 * D.front + 0.05 * D.rear + 0.03 * (D.left + D.right) + (D.wingF ? 0.03 : 0) + (D.wingR ? 0.04 : 0) + 0.05 * D.susp.reduce((a, x) => a + x, 0));
+    const slowly = this.pace.phase === CALLED || this.pace.phase === LEADING, due = q.stops < this.stops && (slowly || st.lap >= this.plan[i]![q.stops]!), D = c.dmg, slow = this.line.time * (0.1 * D.front + 0.05 * D.rear + 0.03 * (D.left + D.right) + (D.wingF ? 0.03 : 0) + (D.wingR ? 0.04 : 0) + 0.05 * D.susp.reduce((a, x) => a + x, 0));
     if (!due && slow * left < this.pitLoss + 12) return;
     // Soft tyres as long as they will last to the flag or the next stop.
     const until = q.stops + 1 < this.stops ? this.plan[i]![q.stops + 1]! - st.lap : left, used = Math.max(Math.max(...c.wear) / Math.max(1, st.lap - 0.5), (0.31 * (this.stops + 1)) / this.cfg.laps); q.want = this.cfg.wet ? WET + 1 : until * used < 0.28 && this.cfg.car !== "volt" ? 2 : 1;
@@ -215,7 +221,9 @@ export class Race {
     const running = this.phase === "run" || this.phase === "done";
     const V = this.view; V.time = this.time; V.racing = running; V.lapsLeft = cfg.laps - (this.st[this.order[0]!]?.lap ?? 0); if (this.raceEnergy > 0 && this.tick % 4 === 0) { V.left = this.st.map((_, i) => this.left(i)); V.lap = this.st.map((q) => q.lap); }
     if (this.tick % 8 === 0) wakes(this.cars);
-    const think = this.tick % 4 === 0;
+    const think = this.tick % 4 === 0; if (this.safety && running) this.caution(); const slow = this.pace.phase !== GREEN;
+    if (slow && think) for (let i = 0, first = this.leader(); i < n; i++) this.caps[i] = capFor(this.pace, i, first, t, this.line, this.cars, V.pit, this.gone);
+    V.hold = slow ? this.caps : undefined;
     for (let i = 0; i < n; i++) {
       const c = this.cars[i]!, st = this.st[i]!, a = this.ai[i], home = !a && st.finished > 0 && !st.out, p = home ? (this.pilot[i] ??= newAi(cfg.seed + i, 0.35, 0.2, 1)) : a;
       if (p && think) { if (a && t.pit) this.strategy(i); const out = pitting(i, V) ? drivePit(i, V, p.out) : driveAi(p, i, V, DT * 4); if (a) this.ctl[i] = out; }
@@ -224,14 +232,16 @@ export class Race {
       if (!running || st.out || q.at === SERVICE) u = HOLD;
       else if (q.at !== ROAD && this.limited(i) && c.vx > PIT_LIMIT - 0.4) u = { ...u, throttle: 0, brake: Math.max(u.brake, c.vx > PIT_LIMIT + 0.5 ? 0.3 : 0) };
       else if (st.finished && p) { u.throttle = Math.min(u.throttle, 0.35); }
+      else if (slow && q.at === ROAD && !st.finished) u = rein(u, c, this.caps[i]!);
       if (c.dmg.engine >= 1) u = { ...u, throttle: 0 };
       const before = st.lastS;
       c.impacts.length = 0;
       stepVehicle(c, t, u, home ? FULL_ASSISTS : this.assists[i]!);
       if (!running) continue;
       const crossed = this.progress(i, before); if (t.pit && !st.out) this.pitStep(i);
+      if (a && !st.finished && !st.out) this.fail(i);
       if (st.pos === 1 && !st.finished && !st.out) st.led += DT;
-      if (!st.finished && !st.out) stepSpecial(this.sp[i]!, c, this.zones, u.boost, st.pos > 1 ? this.gap(i, 1) : Infinity, crossed, cfg.mode === "race" ? st.lap > 1 && !cfg.wet : true, this.raceEnergy, DT);
+      if (!st.finished && !st.out) stepSpecial(this.sp[i]!, c, this.zones, u.boost, st.pos > 1 ? this.gap(i, 1) : Infinity, crossed, !slow && (cfg.mode === "race" ? st.lap > 1 && !cfg.wet : true), this.raceEnergy, DT);
       else { c.powerMul = 1; c.dragMul = 1; c.dfMul = 1; c.extraF = 0; }
       if (cfg.steward && !a) this.watch(i);
       this.health(i);
@@ -241,8 +251,45 @@ export class Race {
       const dv = collide(this.cars[i]!, this.cars[j]!, i, j);
       if (dv > 0.8) this.contact(i, j, dv);
     }
+    if (slow && (this.pace.phase === LEADING || (this.pace.phase === HOME && this.pace.t < 3))) for (let i = 0; i < n; i++) if (!this.ghost[i] && !this.st[i]!.out) collide(this.safety!, this.cars[i]!, -1, i);
     if (this.tick % 12 === 0 && running) this.rank();
     if (this.phase === "run" && !this.remote) this.finishCheck();
+  }
+
+  /** In one race out of three somebody's machine gives up: an engine, or a wheel. */
+  private doom(): Race["fate"] { const d = this.dice, AI = this.entrants.flatMap((e, i) => (e.ai ? [i] : [])), L = this.cfg.laps * this.track.length, a = d(), b = d(), c = d(), w = d(); return this.safety && AI.length > 5 && a < 0.35 && L > 9000 ? { car: AI[Math.floor(b * AI.length)]!, at: Math.max(2500, L * (0.15 + 0.5 * c)), engine: w < 0.45 } : null; }
+  private fail(i: number): void {
+    const F = this.fate; if (!F || F.car !== i || this.remote || this.st[i]!.prog < F.at || this.st[i]!.pit.at !== ROAD || this.pace.phase !== GREEN) return; const c = this.cars[i]!, D = c.dmg;
+    if (F.engine) { D.engine = 1; if (c.vx < 11) { this.st[i]!.out = true; this.events.push({ t: this.time, type: "out", car: i }); this.incident(i); } } else if (c.vx > 30) D.susp[c.loc.d > 0 ? 1 : 0] = 1;
+  }
+  private readonly gone = (i: number): boolean => this.st[i]!.out || this.ghost[i]!;
+  /** The first car of the race that is out on the road. */
+  private leader(): number { for (const i of this.order) if (!this.st[i]!.finished && inFile(this.cars[i]!, this.st[i]!.pit, this.st[i]!.out)) return i; return -1; }
+  /** Metres the leader still has to go. */
+  private get togo(): number { return this.cfg.laps * this.track.length - (this.st[this.order[0]!]?.prog ?? 0); }
+  /** Something happened that race control has to look at. */
+  private incident(i: number): void {
+    const p = this.pace, L = this.track.length * this.cfg.laps; if (!this.safety || this.remote || p.phase !== GREEN || p.due >= 0 || this.winnerAt || this.elapsed < 14 || this.time - p.since < 40 || p.calls >= (L > 45000 ? 3 : 2) || this.togo < Math.max(6000, this.track.length * 0.35)) return;
+    if (this.dice() < 0.85) { p.due = 2.2; p.at = this.cars[i]!.loc.s; }
+  }
+  /** One tick of the safety car: out, in front, home. Everything about when is the server's to say. */
+  private caution(): void {
+    const p = this.pace, t = this.track, now = this.time, cfg = this.cfg; this.mess = Math.max(0, this.mess - DT * 0.35);
+    if (p.phase === GREEN) {
+      if (this.remote || p.due < 0 || (p.due -= DT) > 0) return; const i = this.leader(); p.due = -1; if (i < 0 || this.togo < 5000) return; const c = this.cars[i]!;
+      p.phase = CALLED; p.t = 0; p.calls++; p.gate = -1; p.s = mod(c.loc.s + clamp(c.vx * (cfg.real ? 4.5 : 3.2), cfg.real ? 240 : 130, cfg.real ? 340 : 290), t.length); p.v = ownSpeed(t, this.line, p.s); this.events.push({ t: now, type: "safety", what: "out", at: p.at }); rail(this.safety!, t, this.line, p); return;
+    }
+    const i = this.leader(), ahead = i < 0 ? 0 : mod(p.s - this.cars[i]!.loc.s, t.length); drivePace(p, t, this.line, ahead > t.length * 0.6 ? 0 : ahead, DT); rail(this.safety!, t, this.line, p); if (this.remote) return;
+    if (i < 0) { this.restart(); return; }
+    if (p.phase === CALLED && (ahead < 65 || p.t > 15)) { p.phase = LEADING; p.t = 0; }
+    else if (p.phase === LEADING && this.tick % 48 === 0 && p.t > 11 && (p.t > 36 || this.togo < 3600 || this.together())) { p.phase = HOME; p.t = 0; p.gate = findGate(t, this.cars[i]!.loc.s + 270); this.gateAt = this.st[i]!.prog + mod(p.gate - this.cars[i]!.loc.s, t.length); this.events.push({ t: now, type: "safety", what: "in", at: p.gate }); }
+    else if (p.phase === HOME && (p.t > 45 || this.st[i]!.prog >= this.gateAt)) this.restart();
+  }
+  private restart(): void { const p = this.pace; p.phase = GREEN; p.t = 0; p.since = this.time; this.mess = 0; this.events.push({ t: this.time, type: "safety", what: "green", at: Math.max(0, p.gate) }); p.gate = -1; }
+  /** Is the field a queue yet? Everybody with hands on a wheel, and seven in ten of all who are not half a lap away. */
+  private together(): boolean {
+    const L = this.track.length, back = this.cars.map((c, i) => ({ i, b: mod(this.pace.s - c.loc.s, L) })).filter((x) => x.b < L * 0.55 && !this.st[x.i]!.finished && inFile(this.cars[x.i]!, this.st[x.i]!.pit, this.st[x.i]!.out)).sort((a, b) => a.b - b.b); let last = 0, n = 0; for (const x of back) { if (x.b - last > 50) break; last = x.b; n++; }
+    return n >= back.length * 0.7 && back.slice(n).every((x) => this.ai[x.i]);
   }
 
   private progress(i: number, prev: number): boolean {
@@ -289,10 +336,10 @@ export class Race {
     const c = this.cars[i]!, st = this.st[i]!;
     // The simulation lets go of a wreck: solid while it matters, then only light.
     if (st.out) { this.ghost[i] = this.ghost[i]! || this.time - st.touchedT > 1.2; return; }
-    for (const im of c.impacts) if (im.other < 0 && im.dv > 1.5) { st.touchedT = this.time; this.events.push({ t: this.time, type: "hit", car: i, other: im.other, dv: im.dv }); }
+    for (const im of c.impacts) if (im.other < 0 && im.dv > 1.5) { st.touchedT = this.time; this.events.push({ t: this.time, type: "hit", car: i, other: im.other, dv: im.dv }); this.shaken(i, im.dv); }
     const kind = this.cfg.gentle && !this.ai[i];
     if (c.roof && kind && !c.wreck) { st.stuckT += DT; if (st.stuckT > 1.4 && !this.remote) this.rescue(i); } else if (!this.ai[i]) st.stuckT = 0;
-    if ((c.wreck || (c.roof && !kind)) && this.cfg.mode === "race" && !st.finished) { st.out = true; this.events.push({ t: this.time, type: "out", car: i }); return; }
+    if ((c.wreck || (c.roof && !kind)) && this.cfg.mode === "race" && !st.finished) { st.out = true; this.events.push({ t: this.time, type: "out", car: i }); if (Math.abs(c.loc.d) < this.track.hw[c.loc.i]! + 14) this.incident(i); return; }
     if (this.ai[i] && !st.finished) {
       st.stuckT = c.speed < 3 && this.elapsed > 4 && (st.pit.at === ROAD || st.pit.at === LANE_IN) ? st.stuckT + DT : 0;
       const facing = c.v.x * c.loc.tx + c.v.z * c.loc.tz < -2;
@@ -300,6 +347,8 @@ export class Race {
     }
     this.ghost[i] = !!this.cfg.noContact || this.time < st.ghostUntil || this.pitGhost(i) || (this.ghost[i]! && this.overlapping(i));
   }
+  /** Adds up what has just been hit: a pile-up calls the safety car even if everybody drives on. */
+  private shaken(i: number, dv: number): void { if (dv > 5) { this.mess += Math.min(1.1, dv / 13); if (this.mess > 2.3) { this.mess = 0; this.incident(i); } } }
   /** Nobody can park in somebody's way: cars pass through each other in the lane. */
   private pitGhost(i: number): boolean { const t = this.track, P = t.pit, c = this.cars[i]!; if (!P) return false; if (inLane(t, c.loc.s, c.loc.i, c.loc.d)) return true; if (this.st[i]!.pit.at === ROAD) return false; const u = pitU(t, c.loc.s); return u > P.a - 30 && u < P.c + 60 && pitO(t, c.loc.i, c.loc.d) > 0; }
   private overlapping(i: number): boolean {
@@ -336,7 +385,7 @@ export class Race {
   private contact(i: number, j: number, dv: number): void {
     const a = this.cars[i]!, b = this.cars[j]!, now = this.time;
     const A = this.st[i]!, B = this.st[j]!;
-    if (now - A.touchedT > 0.5 || now - B.touchedT > 0.5) this.events.push({ t: now, type: "hit", car: i, other: j, dv });
+    if (now - A.touchedT > 0.5 || now - B.touchedT > 0.5) this.events.push({ t: now, type: "hit", car: i, other: j, dv }); this.shaken(i, dv);
     if (this.cfg.steward && this.cfg.mode === "race") {
       const f = faultShare(a, b, this.track.length);
       for (const [k, s, share] of [[i, A, f], [j, B, 1 - f]] as const) {
@@ -396,6 +445,8 @@ export class Race {
   end(): void { if (this.phase === "done") return; this.rank(); this.phase = "done"; this.events.push({ t: this.time, type: "end" }); }
 }
 const HOLD: Controls = { ...noControls(), brake: 1, hand: 1 };
+/** Behind the safety car every car minds its own speed, whoever drives it: less gas near the limit, a little brake above it. */
+const rein = (u: Controls, c: Vehicle, cap: number): Controls => { const over = c.vx - cap; return { ...u, boost: false, throttle: over > 0.4 ? 0 : Math.min(u.throttle, clamp(0.24 - over * 0.5, 0, 1)), brake: over > 0.7 ? Math.max(u.brake, clamp(over * 0.055, 0.06, 0.5)) : u.brake }; };
 
 /** Share of the blame (0..1) that belongs to car a for a touch with car b. */
 export function faultShare(a: Vehicle, b: Vehicle, len: number): number {

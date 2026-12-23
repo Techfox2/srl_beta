@@ -83,6 +83,16 @@ Five levels, the same in the career, quick races, split screen, private lobbies 
 
 After a race that was none, the game asks. Win by far and it offers faster rivals; finish near the back, far behind, and it offers slower ones. The answer is one button, and the question can be switched off.
 
+## The safety car
+
+A wreck on the road or a pile-up brings it out. It takes the lead, everybody closes up behind it, nobody overtakes, and when the field is together it drives off. The race starts again at two boards of light on the next straight, amber until the leader gets there, then green. From the crash to the green light it takes 40 to 60 seconds.
+
+- **Nothing to get wrong.** Behind it every car minds its own speed and distance, the player's too. Hold the gas down and steer. There are no penalties to collect.
+- **A cheap stop.** Pits stay open. The engineer says so when a stop is owed or the car is hurt, and rivals think of it as well.
+- **When:** at most twice in a race, three times in a long one, and never when less than six kilometres are left. In about one race out of three a rival's engine or wheel gives up. That never happens to a person.
+- In the league light draws it onto the road, yellow and black, and takes it away again. Out in the world it is white and orange and simply there.
+- Quick races, split screen and private lobbies can switch it off. Public and ranked races have it.
+
 ## The Volt
 
 The electric car follows the fourth generation of the real ones: its photographs for the shape, its data sheet for the numbers. 450 kW in a race, 600 with a surge and in every other session, up to 700 back under braking, four driven wheels whose split follows the weight on them, 954 kg without a driver, 5.54 by 1.79 metres on a wheelbase of 3.08. With the 600 kW it needs 1.8 seconds to 100 km/h and 4.4 to 200, and reaches 336 km/h. On paper it is 1.8, 4.4 and more than 335. A test drives these numbers, so they stay true.

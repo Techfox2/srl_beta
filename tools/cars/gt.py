@@ -1,11 +1,11 @@
-"""SRL GT: long bonnet, cabin set back, open wing tops, a mouth the width of the car."""
+"""SRL GT: long bonnet, cabin set back, open wing tops, a mouth the width of the car. `road` leaves the racing parts off: that is where the safety car starts."""
 from parts import *
 from cabin import cabin
 
 ZF, ZR, RF, RR = -1.36, 1.32, 0.345, 0.355
 
 
-def build():
+def build(road=False):
     c = Car(); c.closed = True; O = [0] * 11
     def warp(p):
         p = p.copy(); w = ss(-1.75, -2.36, p[:, 2]); u = np.abs(p[:, 0]) / 0.98
@@ -55,9 +55,11 @@ def build():
     for s in (1, -1):
         for y, x0 in ((0.765, 0.36), (0.722, 0.62)):
             b = shape([(s * x0, y - 0.006), (s * 0.875, y - 0.002), (s * 0.875, y + 0.020), (s * (x0 + 0.02), y + 0.016)], 0.004); c.recess(prism(b.buffer(0.006), 2.0, 2.8, "z", "gloss"), 0.03, "gloss"); c.add((hull(0.006, "tail") - hull(0.029, "tail")) ^ prism(b, 2.0, 2.8, "z", "tail"))
-    c.recess(prism(shape([(-0.86, 0.09), (0.86, 0.09), (0.80, 0.42), (-0.80, 0.42)], 0.05), 2.0, 2.8, "z", "black"), 0.32, "black"); diffuser(c, hull, 1.72, 2.36, 0.855, 0.255, 9, 0.42, 0.06, 0.05); floor(c, hull, 0.06, (-2.45, 1.74), ((ZF, 0.43), (ZR, 0.44)), high=0.22); c.add(rbox((0, 0.35, 2.27), (0.05, 0.13, 0.03), 0.008, "rain")); c.add(rbox((0, 0.35, 2.15), (0.014, 0.10, 0.24), 0.004, "carbon"))
-    for x in (0.075, -0.075): c.pair(lathe([(0.74, 0.030), (0.985, 0.030), (0.985, 0.036), (0.74, 0.036)], "titan", 28, "x", (0, 0.155, 0.80 + x * 0.7)));
-    c.cut(both(prism(shape([(0.70, 0.108), (0.90, 0.108), (0.90, 0.205), (0.70, 0.205)], 0.03), 0.80, 1.2, "x", "black")))
+    c.recess(prism(shape([(-0.86, 0.09), (0.86, 0.09), (0.80, 0.42), (-0.80, 0.42)], 0.05), 2.0, 2.8, "z", "black"), 0.32, "black"); diffuser(c, hull, 1.72, 2.36, 0.855, 0.255, *((4, 0.42, 0.125, -0.03) if road else (9, 0.42, 0.06, 0.05))); floor(c, hull, 0.06, (-2.45, 1.74), ((ZF, 0.43), (ZR, 0.44)), high=0.22); c.add(rbox((0, 0.35, 2.27), (0.05, 0.13, 0.03), 0.008, "rain")); c.add(rbox((0, 0.35, 2.15), (0.014, 0.10, 0.24), 0.004, "carbon"))
+    if not road:
+        for x in (0.075, -0.075): c.pair(lathe([(0.74, 0.030), (0.985, 0.030), (0.985, 0.036), (0.74, 0.036)], "titan", 28, "x", (0, 0.155, 0.80 + x * 0.7)));
+        c.cut(both(prism(shape([(0.70, 0.108), (0.90, 0.108), (0.90, 0.205), (0.70, 0.205)], 0.03), 0.80, 1.2, "x", "black")))
+    if road: return finish(c)
     # Aero: splitter with end fences, dive planes, skirts, a swan-neck wing.
     c.add(prism(shape([(-0.50, -2.50), (0.50, -2.50), (0.86, -2.36), (0.985, -2.14), (1.0, -1.78), (-1.0, -1.78), (-0.985, -2.14), (-0.86, -2.36)], 0.05), 0.058, 0.076, "y", "carbon", 0.003), 1)
     c.pair(prism(shape([(-2.24, 0.076), (-1.80, 0.076), (-1.80, 0.20), (-2.06, 0.17)], 0.02), 0.975, 0.985, "x", "carbon", 0.002), 1)
@@ -65,8 +67,13 @@ def build():
     c.pair(prism(shape([(-0.90, 0.056), (0.86, 0.056), (0.86, 0.125), (-0.90, 0.125)], 0.01), 0.935, 0.985, "x", "carbon", 0.004))
     c.pair(prism(shape([(0.50, 0.056), (0.86, 0.056), (0.86, 0.24), (0.74, 0.20)], 0.01), 0.978, 0.986, "x", "carbon", 0.002))
     rearwing(c, 0.92, 1.175, 2.02, 0.32, 0.16, [(0.33, [(1.72, 0.90), (1.93, 0.90), (1.985, 1.10), (2.05, 1.225), (2.21, 1.245), (2.21, 1.278), (2.03, 1.268), (1.93, 1.20)])], [(1.93, 1.05), (2.36, 1.05), (2.40, 1.31), (2.24, 1.31), (1.96, 1.235)])
-    mirrors(c, 0.905, 0.985, -0.22, (0.765, 0.868, -0.17)); c.add(rbox((0, 1.218, 0.36), (0.30, 0.045, 0.30), 0.02, "acc_b", (0.03, 0, 0))); c.add(rbox((0, 1.222, 0.215), (0.26, 0.026, 0.02), 0.006, "black")); c.add(tube([(0.16, 1.215, 0.66), (0.16, 1.35, 0.70)], 0.0022, "black", 5, smooth=False))
-    c.add(tube([(-0.02, 0.884, -0.545), (0.02, 1.04, -0.20)], 0.007, "black", 6)); cabin(c, x=-0.33, z=0.52, y=0.155, roof=1.195, dash=-0.17, belt=0.855, hw=0.70, hood_top=1.2, back=1.2)
+    c.add(rbox((0, 1.218, 0.36), (0.30, 0.045, 0.30), 0.02, "acc_b", (0.03, 0, 0))); c.add(rbox((0, 1.222, 0.215), (0.26, 0.026, 0.02), 0.006, "black")); c.add(tube([(0.16, 1.215, 0.66), (0.16, 1.35, 0.70)], 0.0022, "black", 5, smooth=False))
+    return finish(c)
+
+
+def finish(c):
+    """What the racing car and the road car share: mirrors, wiper, everything behind the glass."""
+    mirrors(c, 0.905, 0.985, -0.22, (0.765, 0.868, -0.17)); c.add(tube([(-0.02, 0.884, -0.545), (0.02, 1.04, -0.20)], 0.007, "black", 6)); cabin(c, x=-0.33, z=0.52, y=0.155, roof=1.195, dash=-0.17, belt=0.855, hw=0.70, hood_top=1.2, back=1.2)
     return c
 
 

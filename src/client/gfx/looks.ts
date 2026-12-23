@@ -22,6 +22,8 @@ export function aiLook(seed: number, num: number): Look {
 
 export const BRANDS = ["HALDEN", "Kestrel Oil", "VANTRY", "Quillon", "OSTVALD", "Pell & Marsh", "NORRLYS", "Brennvik", "ILVANE", "Tarn Tyres", "MERIDIAN", "Copperbeck", "SRL", "Fennimore", "AUREL", "CFT RACING"];
 /** Names that only ever appear on a car, for the drivers they pay. */
+/** The last of the number cells belongs to one car alone. */
+export const SAFETY_CELL = 40;
 const PAID = ["HALFTIME", "FUTUREPATH", "PIGEON POST", "GRAN'S VESTS", "LUMBRA", "DINGLEY"], NUMBERS = 41;
 /** Atlas cell for a sponsor's name; without one, a cell that stays empty. */
 /** Who pays for a rival out in the world, where no league stands on the windscreen. */
@@ -29,12 +31,12 @@ export const teamAds = (num: number): [number, number, number] => [48 + (num * 7
 export const adCell = (mark?: string): number => { const p = mark ? PAID.indexOf(mark) : -1, b = mark ? BRANDS.indexOf(mark) : -1; return p >= 0 ? NUMBERS + 1 + p : b >= 0 ? 48 + b : NUMBERS; };
 export const CELL_W = 256, CELL_H = 128; const REACH = 14;
 let atlas: { tex: THREE.DataTexture; data: Uint8Array; pen: CanvasRenderingContext2D } | null = null;
-/** 8 x 8 cells holding distances to the outline of each word, so that edges stay sharp however close you get. 0-40 numbers, 41 stays empty, 42-47 paid names, 48-63 brands. */
+/** 8 x 8 cells holding distances to the outline of each word, so that edges stay sharp however close you get. 0-39 numbers, 40 the safety car, 41 stays empty, 42-47 paid names, 48-63 brands. */
 export function decalAtlas(): NonNullable<typeof atlas> {
   if (atlas) return atlas;
   const c = document.createElement("canvas"); c.width = CELL_W; c.height = CELL_H; const pen = c.getContext("2d", { willReadFrequently: true })!, data = new Uint8Array(CELL_W * CELL_H * 64);
   const tex = new THREE.DataTexture(data, CELL_W * 8, CELL_H * 8, THREE.RedFormat); tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.unpackAlignment = 1; atlas = { tex, data, pen };
-  BRANDS.forEach((b, i) => stamp(48 + i, b, i % 2 ? 700 : 900, 82)); PAID.forEach((b, i) => stamp(NUMBERS + 1 + i, b, 900, 82)); return atlas;
+  BRANDS.forEach((b, i) => stamp(48 + i, b, i % 2 ? 700 : 900, 82)); PAID.forEach((b, i) => stamp(NUMBERS + 1 + i, b, 900, 82)); stamp(SAFETY_CELL, "SAFETY CAR", 900, 82); return atlas;
 }
 function stamp(cell: number, text: string, weight: number, size: number): void {
   const { pen: x, data, tex } = atlas!; x.clearRect(0, 0, CELL_W, CELL_H); x.textAlign = "center"; x.textBaseline = "alphabetic"; x.fillStyle = "#fff"; let s = size;
@@ -62,6 +64,6 @@ const cells = new Map<number, number>();
 /** The number nobody has asked for the longest makes room for a new one, so a car on the grid never loses its own. */
 export function numberCell(num: number): number {
   const known = cells.get(num); if (known !== undefined) { cells.delete(num); cells.set(num, known); return known; }
-  decalAtlas(); let i = cells.size; if (i >= NUMBERS) { const [old, cell] = cells.entries().next().value!; cells.delete(old); i = cell; }
+  decalAtlas(); let i = cells.size; if (i >= SAFETY_CELL) { const [old, cell] = cells.entries().next().value!; cells.delete(old); i = cell; }
   cells.set(num, i); stamp(i, String(num), 900, 130); return i;
 }

@@ -69,6 +69,12 @@ What other people see through the glass is a rough cabin. Whoever sits in it get
 
 `PY=… tools/cars/all.sh` builds the cars, `python tools/cars/inside.py gt src/client/assets/inside` one cockpit.
 
+## The safety car
+
+`src/sim/pace.ts` holds the rules, `Race.caution()` runs them, and only the server (or the single-player race) decides when. The car runs on rails: its place on the racing line and its speed are all there is to know, so eighteen bytes at the end of a snapshot carry it, and nothing can push it off. `capFor()` says how fast each car may drive, `rein()` keeps it there, and `AiView.hold` tells the AI, which stops overtaking and weaves to keep its tyres warm. `Race.fate` is the breakdown that some races have, drawn from the seed.
+
+`src/client/gfx/pacecar.ts` draws car and gate. The model is `tools/cars/safety.py`, the GT without its racing parts. In development `/?dev=race&car=gt&track=fernhallow-park&n=12&skip=45&sc=2&film=1&az=150` breaks a car and puts a camera beside the safety car, `sc=in` waits until it goes home.
+
 ## The opening
 
 `src/client/gfx/showroom.ts` is the title and the floor of the menus. `restart()` puts three cars into the dark, `fire()` turns the key, `act(i)` says what each engine does from then on, and `audio.perform()` plays it, with every loop an engine has, a place in space and the Doppler shift. In development: `/?dev=title&key=1.2` shows the picture 1.2 seconds after the key, `/?dev=title&t=3` three seconds after the start.

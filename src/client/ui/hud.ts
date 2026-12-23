@@ -2,6 +2,7 @@
 import { clamp, clamp01, loopDiff, mod, smooth } from "../../sim/math.ts";
 import { boxOf, boxU, fixTime, LANE_IN, PIT_LIMIT, pitU, ROAD, SERVICE, tyreName } from "../../sim/pit.ts";
 import type { RaceEvent } from "../../sim/race.ts";
+import { CALLED, HOME, LEADING } from "../../sim/pace.ts";
 import { flow, VOLT } from "../../sim/special.ts";
 import type { Track } from "../../sim/track.ts";
 import { labelFor } from "../input.ts";
@@ -47,7 +48,7 @@ export class Hud {
   private drawMap(t: Track): void { const b = t.bounds, w = Math.max(b.maxX - b.minX, b.maxZ - b.minZ), k = 360 / w; this.mt = { k, x: 210 - ((b.minX + b.maxX) / 2) * k, z: 210 - ((b.minZ + b.maxZ) / 2) * k }; const p = new Path2D(); for (let i = 0; i <= t.n; i += 2) { const j = i % t.n; p.lineTo(t.px[j]! * k + this.mt.x, t.pz[j]! * k + this.mt.z); } p.closePath(); this.mapPath = p; if (t.pit) { const P = t.pit, l = (this.lane = new Path2D()), o = 11 / k; for (let u = P.a - 60; u <= P.c + 60; u += 10) { const i = mod(Math.round((P.s0 + u) / t.ds), t.n), d = P.side * o * smooth(P.a - 60, P.a - 10, u) * (1 - smooth(P.c + 10, P.c + 60, u)); l.lineTo((t.px[i]! - t.tz[i]! * d) * k + this.mt.x, (t.pz[i]! + t.tx[i]! * d) * k + this.mt.z); } } }
   private paintMap(): void {
     const c = this.map.getContext("2d")!, R = this.s.race; c.clearRect(0, 0, 420, 420); c.lineJoin = "round"; c.strokeStyle = "rgba(8,9,14,.75)"; c.lineWidth = 15; c.stroke(this.mapPath!); c.strokeStyle = "#e9e6df"; c.lineWidth = 5; c.stroke(this.mapPath!); if (this.lane) { c.lineWidth = 2.5; c.strokeStyle = R.st[this.car]!.pit.want ? "#fcf551" : "#9aa0b4"; c.stroke(this.lane); } const t = R.track; c.fillStyle = "#fcf551"; c.fillRect(t.px[0]! * this.mt.k + this.mt.x - 3, t.pz[0]! * this.mt.k + this.mt.z - 9, 6, 18);
-    for (let q = R.order.length - 1; q >= 0; q--) { const i = R.order[q]!; if (R.st[i]!.out || i === this.car) continue; const v = R.cars[i]!; c.beginPath(); c.arc(v.p.x * this.mt.k + this.mt.x, v.p.z * this.mt.k + this.mt.z, 8, 0, 7); c.fillStyle = q === 0 ? "#fcf551" : R.entrants[i]!.ai ? "#9aa0b4" : "#75e8f1"; c.fill(); } const v = R.cars[this.car]!; c.beginPath(); c.arc(v.p.x * this.mt.k + this.mt.x, v.p.z * this.mt.k + this.mt.z, 13, 0, 7); c.fillStyle = "#d35faa"; c.fill(); c.lineWidth = 4; c.strokeStyle = "#fff"; c.stroke();
+    for (let q = R.order.length - 1; q >= 0; q--) { const i = R.order[q]!; if (R.st[i]!.out || i === this.car) continue; const v = R.cars[i]!; c.beginPath(); c.arc(v.p.x * this.mt.k + this.mt.x, v.p.z * this.mt.k + this.mt.z, 8, 0, 7); c.fillStyle = q === 0 ? "#fcf551" : R.entrants[i]!.ai ? "#9aa0b4" : "#75e8f1"; c.fill(); } if (R.pace.phase && R.safety) { const q = R.safety.p; c.beginPath(); c.arc(q.x * this.mt.k + this.mt.x, q.z * this.mt.k + this.mt.z, 11, 0, 7); c.fillStyle = "#ff9a1f"; c.fill(); c.lineWidth = 3; c.strokeStyle = "#101219"; c.stroke(); } const v = R.cars[this.car]!; c.beginPath(); c.arc(v.p.x * this.mt.k + this.mt.x, v.p.z * this.mt.k + this.mt.z, 13, 0, 7); c.fillStyle = "#d35faa"; c.fill(); c.lineWidth = 4; c.strokeStyle = "#fff"; c.stroke();
   }
   /** From the seat the car's own displays say how fast it is, and the picture stays free. */
   aboard(on: boolean): void { this.root.classList.toggle("aboard", on); }
@@ -62,6 +63,7 @@ export class Hud {
 
   event(e: RaceEvent): void {
     if (e.type === "lights") { this.lights.hidden = false; [...this.lights.children].forEach((x, i) => x.classList.toggle("on", i < e.n)); }
+    if (e.type === "safety" && e.what === "green" && !this.s.race.st[this.car]!.out) this.shout("Green", "go", 1.8);
     if (e.type === "go") { this.lights.classList.add("go"); setTimeout(() => { this.lights.hidden = true; this.lights.classList.remove("go"); }, 900); }
     if (!("car" in e) || e.car !== this.car) return; const nm = save.driver.name || "Driver";
     if (e.type === "lap") { if (e.valid && e.time < this.bestTime) { this.bestTime = e.time; this.bestTrace = this.trace.slice(); } if (this.s.race.cfg.mode === "race" && e.lap === this.s.race.cfg.laps - 1) this.shout("Final lap", "yellow"); else if (e.best) this.shout(time(e.time), "best"); }
@@ -101,7 +103,9 @@ export class Hud {
       else if (q.want && u > 0 && u < P.a) { cls = "lane"; head = `${Math.round(PIT_LIMIT * (save.settings.units === "mph" ? 2.23694 : 3.6))} at the line`; sub = `${m(P.a - u)} to go`; bar = clamp01(u / P.a); }
       else if (q.want) { const d = u < 0 ? -u : t.length - u; cls = d < 420 ? "near" : "call"; head = d < 420 ? `Pit entry ${side}` : c.loc.s > P.s0 ? "Box next lap" : "Box this lap"; sub = d < 420 ? m(d) : `${rubber} tyres, about ${Math.round(R.pitLoss + fixTime(c.dmg))} s${this.thumbs ? "" : `. ${R.cfg.wet ? `${key} cancels` : `${key} changes it`}`}`; if (d < 420) bar = 1 - d / 420; }
     }
-    this.pit.className = `h-pit ${cls ? "on" : ""} ${cls}`; this.root.classList.toggle("pitting", !!cls); if (!cls) return; text(this.pitH, head); text(this.pitS, sub); this.pitB.parentElement!.style.visibility = bar < 0 ? "hidden" : ""; this.pitB.style.transform = `scaleX(${clamp01(bar).toFixed(3)})`;
+    // The safety car talks in the same place, unless the pits have something to say.
+    const C = R.pace, slow = C.phase >= CALLED && !cls && !st.out && !st.finished; if (slow) { cls = "safety"; if (C.phase === HOME) { const i = R.order.find((q2) => !R.st[q2]!.out && R.st[q2]!.pit.at === ROAD) ?? this.car, d = mod(C.gate - R.cars[i]!.loc.s, t.length); head = "Safety car in"; sub = d > t.length * 0.9 ? "Now" : `Green in ${m(d)}`; bar = 1 - d / 900; } else { head = "Safety car"; sub = C.phase === LEADING ? "Stay in line. The car keeps its distance" : "Slow down. Nobody overtakes"; } }
+    this.pit.className = `h-pit ${cls ? "on" : ""} ${cls}`; this.root.classList.toggle("pitting", !!cls && !slow); if (!cls) return; text(this.pitH, head); text(this.pitS, sub); this.pitB.parentElement!.style.visibility = bar < 0 ? "hidden" : ""; this.pitB.style.transform = `scaleX(${clamp01(bar).toFixed(3)})`;
   }
   private fits = 0; private fitAt = 0;
   /** How many rows of the board there is room for, down to the map or the thumbs. */

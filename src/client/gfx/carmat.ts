@@ -69,7 +69,7 @@ const PASSING_HEAD = "uniform vec4 uLampA,uLampB; uniform vec3 uLampC;";
 export function sharedUniforms(row: number, crush: CrushTexture): CarUniforms {
   return {
     uCrush: { value: crush.tex }, uRow: { value: row }, uCrushed: { value: 0 }, /** Lost wings and mirrors, and the steering wheel. */ uHide: { value: new THREE.Vector4(0, 0, 0, 0) }, uDrop: { value: 0 }, uReveal: { value: 2 }, uTime: { value: 0 }, uCarLit: { value: 1 },
-    uBrake: { value: 0 }, uHead: { value: 1 }, uDirt: { value: 0.12 }, uRain: { value: 0 }, uFlap: { value: 0 }, uDash: { value: idleScreen() }, uSteer: { value: 0 }, uWheelAt: { value: new THREE.Vector4() }, /** The driver sits in it: the cockpit is another model then. */ uSeat: { value: 0 }, /** The lamps over the road, behind and ahead: place in the world and power. */ uLampA: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampB: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampC: { value: new THREE.Color(1, 1, 1) },
+    uBrake: { value: 0 }, uHead: { value: 1 }, uDirt: { value: 0.12 }, uRain: { value: 0 }, /** The amber lamps of a safety car. */ uBeacon: { value: 0 }, uFlap: { value: 0 }, uDash: { value: idleScreen() }, uSteer: { value: 0 }, uWheelAt: { value: new THREE.Vector4() }, /** The driver sits in it: the cockpit is another model then. */ uSeat: { value: 0 }, /** The lamps over the road, behind and ahead: place in the world and power. */ uLampA: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampB: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampC: { value: new THREE.Color(1, 1, 1) },
     uMir: { value: null }, uMirOn: { value: 0 }, uMirAt: { value: [new THREE.Vector4(0, 0, 1, 1), new THREE.Vector4(0, 0, 1, 1)] }, uMirTo: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   };
 }
@@ -123,7 +123,7 @@ vec3 oN = normalize(vObjN); vec3 col = vCol.a>3.5?livery(vObj, oN):vCol.a>2.5?uC
     vec2 q = f==0?vec2((k.y-vObj.z)*(vObj.x>0.?1.:-1.),vObj.y-k.z) : f==1?vec2(vObj.x-k.y,k.z-vObj.z) : f==2?vec2(k.y-vObj.x,vObj.z-k.z) : f==3?vec2(k.y-vObj.x,vObj.y-k.z) : vec2(vObj.x-k.y,vObj.y-k.z);
     if(f==2) q.x=(vObj.x-k.y)*-1.; vec2 uv=q/vec2(k.w,k.w*.5)+.5; if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) continue;
     vec3 at=f==0?vec3(vObj.x>0.?.95:-.95,k.z,k.y):f==1||f==2?vec3(k.y,.9,k.z):vec3(k.y,k.z,vObj.z); float num=step(uDw[i],-.5), px=pix/k.w, d=ink(num>.5?uNum:brand(uDw[i]),uv,px), w=clamp(px*${CELL_W}./50.,.004,.35);
-    float lum=dot(f==3?col:livery(at,f==0?vec3(1.,0.,0.):vec3(0.,1.,0.)),vec3(.3,.6,.1)); bool light=lum>.24; vec3 mark=light?vec3(.008,.009,.014):vec3(.93,.92,.90);
+    float lum=dot(f==3||abs(uAds.x-40.)<.5?col:livery(at,f==0?vec3(1.,0.,0.):vec3(0.,1.,0.)),vec3(.3,.6,.1)); bool light=lum>.24; vec3 mark=light?vec3(.008,.009,.014):vec3(.93,.92,.90);
     if(num>.5){ float o=smoothstep(.22-w,.22+w,d); col=mix(col,light?vec3(.93,.92,.90):vec3(.008,.009,.014),o); sticker=max(sticker,o); }
     float t=smoothstep(.5-w,.5+w,d); col=mix(col,mark,t); sticker=max(sticker,t); } }
 float scr = clamp(vCrush*3.4-.32,0.,1.); float sn=vnoise(vObj*vec3(40.,70.,9.))*.6+vnoise(vObj*vec3(120.,160.,30.))*.4;
@@ -142,7 +142,7 @@ material.clearcoat *= (uFinish>.5&&uFinish<1.5?.12:1.)*(1.-clamp(dirt*1.5+scr,0.
       .replace("#include <aomap_fragment>", SHADE)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${HOLO_TAIL}`);
   };
-  m.customProgramCacheKey = () => `srl-paint-7-${side}`;
+  m.customProgramCacheKey = () => `srl-paint-8-${side}`;
   return m;
 }
 const NO_ADS: [number, number, number] = [-1, -1, -1];
@@ -162,7 +162,7 @@ ${instanced ? "if((vMat.w>.5&&vMat.w<1.5&&aInst.z>.55)||(vMat.w>1.5&&aInst.z<.35
 int part=int(vMat.w+.5); if((part==1&&uHide.x>.5)||(part==2&&uHide.y>.5)||(part==3&&uHide.z>.5)||(part==4&&uHide.y>.5)||(part==5&&uHide.w>.5)||(uSeat>.5&&(part==5||part==6))) transformed=vec3(0.,-50.,0.);
 if(part==4) transformed.y+=uFlap>0.?uFlap*.06*step(0.,transformed.z):uFlap*.055*smoothstep(2.3,2.48,transformed.z);
 if(part==5){ vec3 q=transformed-uWheelAt.xyz; float c=cos(uWheelAt.w),s=-sin(uWheelAt.w),a=cos(uSteer),b=sin(uSteer); q=vec3(q.x,q.y*c+q.z*s,q.z*c-q.y*s); q=vec3(q.x*a-q.y*b,q.x*b+q.y*a,q.z); transformed=vec3(q.x,q.y*c-q.z*s,q.y*s+q.z*c)+uWheelAt.xyz; }`}`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vCol; varying vec4 vMat; varying float vShade; ${instanced ? "varying vec4 vInst; varying vec3 vTint;" : ""} uniform float uBrake,uHead,uRain; ${PASSING_HEAD} ${instanced ? "" : "uniform vec3 uA,uB,uC; uniform sampler2D uDash,uMir; uniform float uMirOn; uniform vec4 uMirAt[2],uMirTo[2];"}\n${HOLO_HEAD}`)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vCol; varying vec4 vMat; varying float vShade; ${instanced ? "varying vec4 vInst; varying vec3 vTint;" : ""} uniform float uBrake,uHead,uRain,uBeacon; ${PASSING_HEAD} ${instanced ? "" : "uniform vec3 uA,uB,uC; uniform sampler2D uDash,uMir; uniform float uMirOn; uniform vec4 uMirAt[2],uMirTo[2];"}\n${HOLO_HEAD}`)
       .replace("#include <color_fragment>", `diffuseColor.rgb=vCol.rgb; ${instanced ? "if(vCol.a>.5) diffuseColor.rgb=vTint;" : "if(vCol.a>.5) diffuseColor.rgb=vCol.a>3.5?uA:vCol.a>2.5?uC:vCol.a>1.5?uB:uA;"} ${instanced ? "if(vCol.b<.06&&vCol.r>.7&&vCol.g>.4) diffuseColor.rgb=vInst.w<.5?vec3(.80,.79,.75):vInst.w<1.5?vCol.rgb:vec3(.03,.36,.92); if(vMat.w>1.5){ float r=length(vObj.yz); diffuseColor.rgb*=.75+.25*sin(r*60.); if(fract(gl_FragCoord.x*.5+floor(gl_FragCoord.y)*.5)<.25&&vMat.w<2.5) discard; }" : ""}`)
       .replace("#include <roughnessmap_fragment>", "bool screen=int(vMat.z+.5)==4; if(screen) diffuseColor.rgb=vec3(.004); float roughnessFactor=screen?.22:vMat.x;").replace("#include <metalnessmap_fragment>", "float metalnessFactor=screen?0.:vMat.y;")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${CRUMPLED}`)
@@ -170,11 +170,11 @@ if(part==5){ vec3 q=transformed-uWheelAt.xyz; float c=cos(uWheelAt.w),s=-sin(uWh
       .replace("#include <aomap_fragment>", SHADE)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
 int kind=int(vMat.z+.5);
-if(kind==1) totalEmissiveRadiance+=vec3(1.,.012,.006)*(.5+uBrake*2.8); else if(kind==2) totalEmissiveRadiance+=vec3(1.,.97,.9)*uHead*16.; else if(kind==3) totalEmissiveRadiance+=vec3(1.,.01,.01)*uRain*5.*step(.5,fract(uTime*4.)); ${instanced ? "" : "else if(kind==4) totalEmissiveRadiance+=texture2D(uDash,vMat.xy).rgb*1.15;"} else if(kind==6) totalEmissiveRadiance+=vec3(.93,.97,1.)*(.4+uHead*7.);
+if(kind==1) totalEmissiveRadiance+=vec3(1.,.012,.006)*(.5+uBrake*2.8); else if(kind==2) totalEmissiveRadiance+=vec3(1.,.97,.9)*uHead*16.; else if(kind==3) totalEmissiveRadiance+=vec3(1.,.01,.01)*uRain*5.*step(.5,fract(uTime*4.)); ${instanced ? "" : "else if(kind==4) totalEmissiveRadiance+=texture2D(uDash,vMat.xy).rgb*1.15;"} else if(kind==6) totalEmissiveRadiance+=vec3(.93,.97,1.)*(.4+uHead*7.); else if(kind==8){ float f=fract(uTime*1.3+(vObj.x>0.?0.:.5)); totalEmissiveRadiance+=vec3(1.,.34,.02)*uBeacon*(.12+11.*step(f,.48)*step(.24,fract(f*4.1))); }
 ${instanced ? "if(kind==5) totalEmissiveRadiance+=vec3(1.,.18,.02)*vInst.y*vInst.y*7.;" : ""}`)
       .replace("#include <opaque_fragment>", `${instanced ? "" : "if(int(vMat.z+.5)==7&&uMirOn>.5){ vec4 k=vObj.x<0.?uMirAt[0]:uMirAt[1], to=vObj.x<0.?uMirTo[0]:uMirTo[1]; vec2 q=clamp((vObj.xy-k.xy)/k.zw,0.,1.); vec2 e=min(q,1.-q); outgoingLight=texture2D(uMir,to.xy+vec2(1.-q.x,q.y)*to.zw).rgb*vec3(.83,.86,.88)*smoothstep(-.01,.05,min(e.x*1.8,e.y))+reflectedLight.directSpecular*.1; }"}\n#include <opaque_fragment>\n${instanced ? HOLO_TAIL.replace(/uReveal/g, "vInst.x").replace("float cut = vObj.z", "float cut = (length(vObj.yz)-.18)*1.4") : HOLO_TAIL}`);
   };
-  m.customProgramCacheKey = () => `srl-trim-10-${instanced}`;
+  m.customProgramCacheKey = () => `srl-trim-12-${instanced}`;
   return m;
 }
 

@@ -25,7 +25,7 @@ export const paceOf = (skill: number): number => 0.85 + 0.15 * skill;
 
 const F = v3(), U = v3();
 
-export interface AiView { track: Track; line: Line; cars: readonly Vehicle[]; sp: readonly Special[]; zones: SpecialZones; ghost: readonly boolean[]; pit: readonly PitStatus[]; time: number; lapsLeft: number; racing: boolean; /** Laps in the race, the lap each car is on, and rain: for the surge. */ laps?: number; lap?: number[]; wet?: boolean; /** Share of the race each car still has ahead of it, where there is a battery to plan. */ left?: number[] }
+export interface AiView { track: Track; line: Line; cars: readonly Vehicle[]; sp: readonly Special[]; zones: SpecialZones; ghost: readonly boolean[]; pit: readonly PitStatus[]; time: number; lapsLeft: number; racing: boolean; /** Laps in the race, the lap each car is on, and rain: for the surge. */ laps?: number; lap?: number[]; wet?: boolean; /** Share of the race each car still has ahead of it, where there is a battery to plan. */ left?: number[]; /** While the safety car is out: the most each car may drive. Nobody overtakes then. */ hold?: readonly number[] | undefined }
 
 /** Rack position that takes the car through a point ahead, leaning on the tyres no further than their peak. Leaves the slide angle in `drift`. */
 let drift = 0;
@@ -91,6 +91,8 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
   }
   if (lo > hi) { const m = (lo + hi) / 2; lo = m; hi = m; }
 
+  // Behind the safety car the field stays in line, except round somebody who stands there.
+  const calm = w.hold; if (calm) { cap = Math.min(cap, calm[me]!); if (block >= 0 && w.cars[block]!.vx > 5) block = -1; }
   ai.hold -= dt;
   if (block >= 0) {
     const o = w.cars[block]!, need = half + o.spec.hx + 0.65, od = o.loc.d, ovx = o.v.x * o.loc.tx + o.v.z * o.loc.tz;
@@ -111,7 +113,7 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
 
   // The Volt's extra power waits off the line, at the outside of a corner. Every driver picks their own laps for it.
   const x = w.sp[me]!; let zone = NaN;
-  if (x.kind === "surge" && w.lap && w.racing && !w.wet) {
+  if (x.kind === "surge" && w.lap && w.racing && !w.wet && !calm) {
     const z = w.zones.surge, far = mod(z.s0 - s, t.length), lap = w.lap[me]!;
     if (far > 60 && far < 300 && ai.lap !== lap) { ai.lap = lap; ai.go = lap > 1 && ai.rand() < x.count / Math.max(1, (w.laps ?? lap) - lap + 1); }
     if (ai.go && x.count > 0 && !x.active && (far < 130 || inZone(s, z.s0, z.s1))) { const to = clamp(z.d0 > 0 ? z.d0 + 0.8 : z.d1 - 0.8, lo, hi); if (to > z.d0 + 0.1 && to < z.d1 - 0.1) zone = to; }
@@ -130,6 +132,8 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
   const look = 5 + v * 0.3;
   const qs = s + look, ld = sample(t, L.d, qs); let qd = ld + ai.off;
   if (zone === zone) { qd = clamp(zone, d - look * 0.16, d + look * 0.16); ai.off = ai.want = qd - ld; }
+  // Weaving keeps the tyres warm.
+  if (calm && v > 22 && Math.abs(k0) < 0.002 && Math.abs(ai.off) < 1.5) qd += Math.sin(w.time * 1.9 + me * 1.7) * 1.3;
   const hwq = sample(t, t.hw, qs) - half - 0.15;
   const q = spotAt(t, qs, clamp(qd, -hwq, hwq));
   u.steer = aim(c, q.x, q.z, v);
@@ -154,7 +158,7 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
   // Also on the way out, where the bend is nearly over but the car still slides towards the wall.
   if ((corner || Math.abs(c.vy) > 1.5) && Math.max(c.slip[0]!, c.slip[1]!) > 1.06) target = Math.min(target, v - 0.2);
   const err = target - v;
-  if (err < -0.4) { u.throttle = 0; u.brake = cap < vs ? clamp01(-err * 0.5) : Math.min(clamp01(-err * 0.28), most); }
+  if (err < -0.4) { u.throttle = 0; u.brake = cap < vs ? (calm && cap >= calm[me]! ? clamp(-err * 0.09, 0, 0.5) : clamp01(-err * 0.5)) : Math.min(clamp01(-err * 0.28), most); }
   else { u.brake = 0; u.throttle = clamp01(0.35 + err * 0.6); }
   const slide = Math.abs(beta) > 0.14;
   if (slide && v > 8) u.throttle *= 0.4;

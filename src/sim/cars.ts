@@ -2,7 +2,7 @@
  * Car classes. One entry per SRL series; every car on a grid uses the same numbers, AI included.
  * Units: SI (kg, m, N, rad). Local axes: +x right, +y up, -z forward. z offsets are from the centre of mass.
  */
-export type SeriesId = "stock" | "cup" | "gt" | "formula" | "volt" | "proto" | "kart";
+export type SeriesId = "stock" | "cup" | "gt" | "formula" | "volt" | "proto" | "kart" | "safety";
 /** The one trick each series is known for (see special.ts). */
 export type SpecialKind = "slingshot" | "push" | "redline" | "drs" | "override" | "surge" | "hybrid" | "none";
 
@@ -123,8 +123,10 @@ export const KART: CarSpec = {
   driveF: 0, lock: 5, brake: 440, bias: 0.42, cdA: 0.62, clF: 0, clR: 0, tow: 0.12, dirty: 0,
   special: "none", openWheel: true, aiGrip: 0.95, spin: 0.085, clutch: true,
 };
-/** The numbers of a car by its name, the kart included. */
-export const specOf = (id: string): CarSpec | undefined => CARS[id] ?? (id === "kart" ? KART : undefined);
+/** The safety car: a road car from the GT's makers with a bar of lamps on the roof. It runs on rails (pace.ts) and is far too heavy to be pushed about. */
+export const SAFETY: CarSpec = { ...CARS.gt!, id: "safety", series: "safety", special: "none", mass: 90000 };
+/** The numbers of a car by its name, the kart and the safety car included. */
+export const specOf = (id: string): CarSpec | undefined => CARS[id] ?? (id === "kart" ? KART : id === "safety" ? SAFETY : undefined);
 
 const trims = new Map<string, CarSpec>();
 /** A car the way it is bolted together for a session. */
