@@ -1,6 +1,6 @@
 /** The race display. One per local player. Reads the race; never changes it. */
 import { clamp, clamp01, loopDiff, mod, smooth } from "../../sim/math.ts";
-import { boxOf, boxU, fixTime, LANE_IN, PIT_LIMIT, pitU, ROAD, SERVICE, tyreName } from "../../sim/pit.ts";
+import { boxU, fixTime, LANE_IN, PIT_LIMIT, pitU, ROAD, SERVICE, tyreName } from "../../sim/pit.ts";
 import type { RaceEvent } from "../../sim/race.ts";
 import { CALLED, HOME, LEADING } from "../../sim/pace.ts";
 import { flow, VOLT } from "../../sim/special.ts";

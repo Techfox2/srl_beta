@@ -4,7 +4,7 @@ import { getTrack } from "../../sim/catalog.ts";
 import { clamp, mod } from "../../sim/math.ts";
 import { type Bend, braking, compare, Example, type Lap, lapKey, SPOTS } from "../laps.ts";
 import { save } from "../store.ts";
-import { clear, el, signed, text, time } from "../ui/dom.ts";
+import { clear, el, signed, time } from "../ui/dom.ts";
 import { button } from "../ui/kit.ts";
 import { allTracks, shortOf, specFor } from "./circuits.ts";
 import { CLASSES } from "./menu.ts";

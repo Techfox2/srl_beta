@@ -1,7 +1,7 @@
 /** What stands along the road behind the last stand: a lake with a boat, a kart track that is closed, a street, and a house with one light on. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { clamp, lerp, mod, rng, smooth } from "../../sim/math.ts";
+import { lerp, mod, rng, smooth } from "../../sim/math.ts";
 import { LAKE, PLACES } from "../../sim/road.ts";
 import { at, type Track } from "../../sim/track.ts";
 import { save } from "../store.ts";

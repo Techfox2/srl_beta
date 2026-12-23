@@ -6,11 +6,11 @@ import { engine } from "../engine.ts";
 import type { Room } from "../gfx/room.ts";
 import { lapKey } from "../laps.ts";
 import { photo, photos } from "../photos.ts";
-import { type Letter, persist, save } from "../store.ts";
+import { type Letter, persist } from "../store.ts";
 import { clear, el, ordinal, text } from "../ui/dom.ts";
 import { ask, button, layer, top } from "../ui/kit.ts";
 import { seconds } from "./app.ts";
-import { BORED, idle } from "./around.ts";
+import { BORED, idle, touch } from "./around.ts";
 import { ATTIC, GIFTS } from "./attic.ts";
 import { dataPage, type Page } from "./data.ts";
 import { at, face, icon } from "./feed.ts";
@@ -34,7 +34,7 @@ let last: Tab = "tonight";
 /** Laid over the 3D screen, so it sits on the glass. */
 export async function laptop(room: Room, open?: Tab): Promise<Act> {
   room.draw((x) => { x.fillStyle = "#0b0c12"; x.fillRect(0, 0, 1280, 800); ["#fcf551", "#75e8f1", "#d35faa"].forEach((q, i) => { x.strokeStyle = q; x.lineWidth = 26; x.beginPath(); x.moveTo(-20, 160 + i * 40); x.bezierCurveTo(500, 170 + i * 40, 600, 470 + i * 40, 1320, 480 + i * 40); x.stroke(); }); x.fillStyle = "#f3f0ea"; x.font = 'italic 900 260px "Archivo Variable"'; x.fillText("SRL", 380, 460); });
-  if (!C().mail.length) deliver(); await room.dive(); let track!: () => void, page: Page | null = null;
+  if (!C().mail.length) deliver(); await room.dive(); touch(); let track!: () => void, page: Page | null = null;
   const act = await ask<Act>((done) => {
     const c = C(), S = STAGES[c.stage]!, r = round(), F = field(), T = trackSpec(r.track), glass = el("div", { class: "glass" }), table = standings(c.points.length ? c.points : F.map(() => 0)), started = c.points.length > 0, mine = table.find((x) => x.i === 0)!; let tab: Tab = open ?? (once("how") ? "how" : "tonight"), tour = tab === "how", letter: Letter | null = null, issue = 0;
     const how = howItWorks(c.stage, c.league), talk = button("Phone", () => void phone().then(badges), { class: "g-small talk" }), main = el("div", { class: "g-main" }), clock = el("span", { class: "g-clock" }, at(0)), tabs = el("div", { class: "g-tabs", role: "tablist" }), first = (): void => { (main.querySelector<HTMLElement>("[data-first]") ?? main.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true }); };

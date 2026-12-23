@@ -41,11 +41,11 @@ export const levelOf = (difficulty: number): number => { let b = 0; LEVELS.forEa
 function shiftOf(d: number): number { let i = 0; while (i < LEVELS.length - 2 && d > LEVELS[i + 1]!.at) i++; const a = LEVELS[i]!, b = LEVELS[i + 1]!; return a.shift + ((d - a.at) / (b.at - a.at)) * (b.shift - a.shift); }
 export const fieldSkill = (stage: number, difficulty: number): number => Math.min(0.95, STAGES[stage]!.skill + shiftOf(difficulty));
 export function leagueField(seed: number, stage: number, league: number, attempt: number, player: { name: string; num: number }, difficulty: number): Entrant[] {
-  const r = rng(seed ^ hashString(`${stage}/${league}/${attempt}`)), base = fieldSkill(stage, difficulty), codes = new Set(RIVALS.map((q) => letters(q.name))), nums = new Set([player.num, ...RIVALS.flatMap((q) => [q.num, q.num + 1])]), out: Entrant[] = [{ id: "me", name: player.name || "You", num: player.num, look: 0 }];
+  const r = rng(seed ^ hashString(`${stage}/${league}/${attempt}`)), base = fieldSkill(stage, difficulty), codes = new Set(RIVALS.map((q) => letters(q.name))), firsts = new Set(RIVALS.map((q) => q.name.split(" ")[0]!)), nums = new Set([player.num, ...RIVALS.flatMap((q) => [q.num, q.num + 1])]), out: Entrant[] = [{ id: "me", name: player.name || "You", num: player.num, look: 0 }];
   RIVALS.forEach((q, i) => out.push({ id: `r${i}`, name: q.name, num: q.num === player.num ? q.num + 1 : q.num, look: 501 + i, ai: { skill: cap(base + 0.17 - i * 0.03), nerve: 0.75 - i * 0.3, steady: 0.9 } }));
   while (out.length < GRID) {
-    // Nobody shares a surname or the three letters on the board: a taken name goes to the next one in the list.
-    const first = FIRST[Math.floor(r() * FIRST.length)]!; let at = Math.floor(r() * LAST.length); if (RIVALS.some((q) => q.name.includes(first) || q.name.includes(LAST[at]!))) continue; while (codes.has(letters(LAST[at]!))) at = (at + 1) % LAST.length; codes.add(letters(LAST[at]!)); const name = `${first} ${LAST[at]}`; let num = 2 + Math.floor(r() * 97); while (nums.has(num)) num = 2 + Math.floor(r() * 97); nums.add(num); const k = (out.length - 3) / (GRID - 3);
+    // Nobody shares a name or the three letters on the board: a taken one goes to the next in the list.
+    let one = Math.floor(r() * FIRST.length), at = Math.floor(r() * LAST.length); if (RIVALS.some((q) => q.name.includes(FIRST[one]!) || q.name.includes(LAST[at]!))) continue; while (codes.has(letters(LAST[at]!))) at = (at + 1) % LAST.length; codes.add(letters(LAST[at]!)); while (firsts.has(FIRST[one]!)) one = (one + 1) % FIRST.length; firsts.add(FIRST[one]!); const name = `${FIRST[one]} ${LAST[at]}`; let num = 2 + Math.floor(r() * 97); while (nums.has(num)) num = 2 + Math.floor(r() * 97); nums.add(num); const k = (out.length - 3) / (GRID - 3);
     out.push({ id: `a${out.length}`, name, num, look: Math.floor(r() * 1e6), ai: { skill: cap(base + 0.13 - k * 0.3 + (r() - 0.5) * 0.05), nerve: 0.25 + r() * 0.6, steady: 0.45 + r() * 0.5 } });
   }
   return out;
@@ -92,4 +92,6 @@ export function chanceField(seed: number, stage: number, league: number, attempt
   return out;
 }
 /** The other seven leagues of a stage, for the league board: three names each that went through. */
+/** People who are not in this league, for a list that runs past. */
+export function strangers(field: readonly { name: string }[], n: number): string[] { const used = new Set(field.flatMap((f) => f.name.split(" "))), a = FIRST.filter((x) => !used.has(x)), b = LAST.filter((x) => !used.has(x)); return Array.from({ length: n }, (_, i) => `${a[(i + 2) % a.length]} ${b[(i * 5 + 3 + Math.floor(i / a.length)) % b.length]}`); }
 export function otherLeagues(seed: number, stage: number, league: number, attempt: number): { league: number; names: string[] }[] { return Array.from({ length: LEAGUES }, (_, i) => i + 1).filter((l) => l !== league).map((l) => { const r = rng(seed ^ hashString(`${stage}:${l}:${attempt}:o`)); return { league: l, names: Array.from({ length: THROUGH }, () => `${FIRST[Math.floor(r() * FIRST.length)]![0]}. ${LAST[Math.floor(r() * LAST.length)]}`) }; }); }

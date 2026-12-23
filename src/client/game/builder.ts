@@ -5,7 +5,6 @@ import { clamp } from "../../sim/math.ts";
 import { GARAGE, pathO } from "../../sim/pit.ts";
 import { cleanTrack, decodeTrack, encodeTrack } from "../../sim/share.ts";
 import { buildTrack, trackProblems, type Track, type TrackNode, type TrackSpec } from "../../sim/track.ts";
-import { BUILT_IN } from "../../sim/tracks.data.ts";
 import { audio } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
 import { persist, save } from "../store.ts";

@@ -33,7 +33,7 @@ export function buildKartPark(t: Track, o: ParkOptions): Park {
   const inst = (g: THREE.BufferGeometry, m: THREE.Material, list: { x: number; y: number; z: number; r: number; c?: THREE.Color; s?: number }[], cast: boolean): void => { for (let i = 0; i < list.length; i += 90) { const part = list.slice(i, i + 90), im = new THREE.InstancedMesh(g, m, part.length); part.forEach((p, k) => { im.setMatrixAt(k, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.r), S.setScalar(p.s ?? 1))); if (p.c) im.setColorAt(k, p.c); }); im.computeBoundingSphere(); im.castShadow = cast; im.receiveShadow = true; put(im); } };
 
   // --- The edge of the track -----------------------------------------------------------------------
-  const blocks: { x: number; y: number; z: number; r: number; c: THREE.Color }[] = [], tyres: { x: number; y: number; z: number; r: number; c: THREE.Color }[] = [], red = new THREE.Color("#b3170f"), white = new THREE.Color("#dcd8ce"), black = new THREE.Color("#1d1d20"), blue = new THREE.Color("#1f4f9e");
+  const blocks: { x: number; y: number; z: number; r: number; c: THREE.Color }[] = [], tyres: { x: number; y: number; z: number; r: number; c: THREE.Color }[] = [], red = new THREE.Color("#b3170f"), white = new THREE.Color("#dcd8ce"), black = new THREE.Color("#1d1d20");
   for (const side of [-1, 1] as const) {
     const W = side < 0 ? t.wallL : t.wallR, pt: [number, number, number, number][] = []; for (let i = 0; i <= t.n * 4; i++) { const s = (i / 4) * t.ds, j = Math.floor(s / t.ds) % t.n, f = s / t.ds - Math.floor(s / t.ds); at(t, s, side * (W[j]! * (1 - f) + W[(j + 1) % t.n]! * f + 0.2), P); pt.push([P.x, P.y, P.z, j]); }
     // Outside of a bend: tyres. Elsewhere: plastic.

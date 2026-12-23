@@ -244,7 +244,7 @@ export class Session {
   // --- Replays -------------------------------------------------------------------------------------
   /** Plays clips through trackside cameras; `cap` gets each clip's title. */
   play(clips: Clip[], cap: (c: Clip | null) => void, done: () => void): void {
-    if (!clips.length) { done(); return; } for (let i = 0; i < this.rec.n; i++) { this.fleet.repair(i); this.fleet.views[i]!.U.uReveal!.value = 2; this.fleet.setInside(i, false); } this.fx.clear(); this.pacecar?.hide(); this.playing = { clips, i: 0, t: clips[0]!.from, done, cap, speed: 1 }; this.paused = false; this.hitAt = 0; if (this.line) this.line.visible = false; for (const p of this.players) p.hud.show(false); cap(clips[0]!); engine.post.cut(); engine.post.state.speed = 0;
+    if (!clips.length) { done(); return; } for (let i = 0; i < this.rec.n; i++) { this.fleet.repair(i); this.fleet.views[i]!.U.uReveal!.value = 2; this.fleet.setInside(i, false); } this.fx.clear(); this.pacecar?.hide(); this.playing = { clips, i: 0, t: clips[0]!.from, done, cap, speed: 1 }; this.paused = false;  if (this.line) this.line.visible = false; for (const p of this.players) p.hud.show(false); cap(clips[0]!); engine.post.cut(); engine.post.state.speed = 0;
   }
   /** The race once more, as somebody with a long lens at the fence saw it. The car is sharp, the world behind it runs. */
   photograph(list: readonly { t: number; car: number; title: string }[]): { title: string; src: string }[] {
@@ -265,7 +265,7 @@ export class Session {
   skipClip(): void { const p = this.playing; if (p) p.t = p.clips[p.i]!.to + 1; }
   stopReplay(): void { const p = this.playing; if (!p) return; this.playing = null; p.cap(null); p.done(); }
   get replaying(): boolean { return !!this.playing; }
-  private hitAt = 0; private rcam = new Rig(1);
+  private rcam = new Rig(1);
   private replayFrame(dt: number): void {
     const p = this.playing!; let c = p.clips[p.i]!; const mid = (c.from + c.to) / 2, slow = c.score > 6 && Math.abs(p.t - mid) < 0.55 ? 0.35 : 1, prev = p.t; p.speed += (slow - p.speed) * Math.min(1, dt * 7); const d = dt * p.speed; p.t += d;
     if (p.t > c.to) { p.i++; if (p.i >= p.clips.length) { this.stopReplay(); return; } c = p.clips[p.i]!; p.t = c.from; p.cap(c); engine.post.cut(); this.fx.clear(); this.rcam.snap(); }

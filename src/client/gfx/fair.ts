@@ -9,7 +9,7 @@ import { MAKE } from "./things.ts";
 
 const G = 9.81, A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), Q = new THREE.Quaternion();
 export class Fair extends Stage {
-  readonly game = new Pyramid(); readonly aim = new THREE.Vector2(0, 0.1); balls = 3; private ballMesh: THREE.Mesh; private ring: THREE.Mesh; private rack: THREE.Mesh[] = []; private bulbs: THREE.InstancedMesh; private wheel = new THREE.Group(); private birds: THREE.Object3D[] = []; private hand = 0; aiming = false; /** Gerald, on his way into your arms. */ won = -1; private prize: THREE.Object3D;
+  readonly game = new Pyramid(); readonly aim = new THREE.Vector2(0, 0.1); balls = 3; private ballMesh: THREE.Mesh; private ring: THREE.Mesh; private rack: THREE.Mesh[] = []; private bulbs: THREE.InstancedMesh; private wheel = new THREE.Group(); private birds: THREE.Object3D[] = []; aiming = false; /** Gerald, on his way into your arms. */ won = -1; private prize: THREE.Object3D;
   constructor(seed = 3) {
     super({ p: [0, 1.5, 1.25], l: [0, 1.3, -1.62], fov: 35, wide: 1.1 }); this.exposure = 1.5; this.sway = 0.5; const s = this.scene, r = rng(seed); s.background = new THREE.Color(0x080a1c);
     const cloth = drawn(512, 512, (c) => { c.fillStyle = "#1a1f4a"; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 26; i++) { const x = r() * 512, y = r() * 512, k = 7 + r() * 15; c.fillStyle = i % 3 ? "#e9c25a" : "#d35faa"; c.beginPath(); for (let j = 0; j < 10; j++) { const a = (j / 10) * 6.283, d = j % 2 ? k * 0.42 : k; c.lineTo(x + Math.sin(a) * d, y - Math.cos(a) * d); } c.fill(); } }); { const q = new THREE.PlaneGeometry(3.4, 2, 120, 1), p = q.attributes.position!; for (let i = 0; i < p.count; i++) p.setZ(i, 0.03 * Math.sin(p.getX(i) * 15) + 0.012 * Math.sin(p.getX(i) * 37)); q.computeVertexNormals(); into(s, q, std(0xffffff, 0.95, { map: cloth }), 0, 1.4, -2.24); }
@@ -32,7 +32,7 @@ export class Fair extends Stage {
   /** Where a place in the window lies on the plane of the cans. */
   ray(x: number, y: number): THREE.Vector3 | null { const c = this.cam, d = new THREE.Vector3(x * 2 - 1, 1 - y * 2, 0.5).unproject(c).sub(c.position), k = (SZ + R - c.position.z) / d.z; return k > 0 ? d.multiplyScalar(k).add(c.position) : null; }
   /** False while one is still in the air or none is left. */
-  toss(heavy = 1): boolean { if (!this.balls || this.game.ball.live) return false; this.balls--; this.game.ball.m = 0.16 * heavy; this.game.toss(new THREE.Vector3(0.16, 1.3, 0.95), this.target(), 0.34); this.hand = 1; return true; }
+  toss(heavy = 1): boolean { if (!this.balls || this.game.ball.live) return false; this.balls--; this.game.ball.m = 0.16 * heavy; this.game.toss(new THREE.Vector3(0.16, 1.3, 0.95), this.target(), 0.34);  return true; }
   refill(): void { this.balls = 3; this.game.reset(); }
   protected step(dt: number): void {
     this.game.step(Math.min(dt, 0.05)); for (const c of this.game.cans) { c.mesh.position.copy(c.p); c.mesh.quaternion.copy(c.q); if (c.gone && c.p.y > -1) { c.v.y -= G * dt; c.p.addScaledVector(c.v, dt); c.q.premultiply(Q.setFromAxisAngle(D.copy(c.w).normalize(), c.w.length() * dt)); if (!Number.isFinite(c.q.x)) c.q.identity(); } } const b = this.game.ball; this.ballMesh.visible = b.live; this.ballMesh.position.copy(b.p); this.ballMesh.rotation.x -= dt * 11; this.rack.forEach((q, i) => { q.visible = i < this.balls; });

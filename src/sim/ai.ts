@@ -159,7 +159,7 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
   if ((corner || Math.abs(c.vy) > 1.5) && Math.max(c.slip[0]!, c.slip[1]!) > 1.06) target = Math.min(target, v - 0.2);
   const err = target - v;
   if (err < -0.4) { u.throttle = 0; u.brake = cap < vs ? (calm && cap >= calm[me]! ? clamp(-err * 0.09, 0, 0.5) : clamp01(-err * 0.5)) : Math.min(clamp01(-err * 0.28), most); }
-  else { u.brake = 0; u.throttle = clamp01(0.35 + err * 0.6); }
+  else { u.brake = 0; u.throttle = clamp01(0.35 + err * 0.6); } stand(u, v);
   const slide = Math.abs(beta) > 0.14;
   if (slide && v > 8) u.throttle *= 0.4;
   u.up = u.down = false; u.hand = 0;
@@ -194,6 +194,8 @@ export function pitting(me: number, w: AiView): boolean {
 }
 /** Way through the lane for one car: past the boxes, or into its own and out again. */
 const wayO = (P: PitLane, u: number, box: number, stop: boolean, away: boolean): number => { const o = pathO(P, u); return u <= box ? (stop ? lerp(o, P.box, smooth(box - 25, box - 9, u)) : o) : stop || away ? lerp(P.box, o, smooth(box + 6, box + 20, u)) : o; };
+/** A foot hard on the brake of a car that stands asks for reverse, and nobody here ever wants that. */
+const stand = (u: Controls, v: number): void => { if (v < 2.5) u.brake = Math.min(u.brake, 0.5); };
 /**
  * Drives a car from the approach to the pits until it is back on the road: for the AI, and for players who
  * leave the pit lane to the car. Looks only at the state of the race, so client and server agree on it.
@@ -224,5 +226,5 @@ export function drivePit(me: number, w: AiView, u: Controls): Controls {
   if (q.at === LEAVING && left > -1.5 && v < 1 && q.t < 2.6) for (let j = 0; j < w.cars.length; j++) { const e = w.cars[j]!, p = w.pit[j]!; if (j === me || p.at === ROAD || p.at === SERVICE || e.vx < 3) continue; const gap = loopDiff(e.loc.s, s, t.length); if (gap > -26 && gap < 8 && Math.abs(pitO(t, e.loc.i, e.loc.d) - P.lane) < 2.4) hold = 1; }
   const err = target - v; u.throttle = 0; u.brake = 0; if (hold > 0.02) u.brake = hold; else if (err < -0.4) u.brake = clamp01(-err * 0.3); else u.throttle = clamp01((v < PIT_LIMIT + 2 ? 0.22 : 0.35) + err * (v < PIT_LIMIT + 2 ? 0.3 : 0.6));
   if (Math.abs(drift) > 0.14 && v > 8) u.throttle *= 0.4;
-  u.boost = u.up = u.down = false; u.hand = 0; return u;
+  u.boost = u.up = u.down = false; u.hand = 0; stand(u, v); return u;
 }

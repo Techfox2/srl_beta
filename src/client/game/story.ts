@@ -4,13 +4,12 @@ import { cutTime, gridOrder, addNight, LEAGUES, pointsFor, qualiTimes, reference
 import { trackSpec } from "../../sim/catalog.ts";
 import { audio, type Line } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
-import type { Room } from "../gfx/room.ts";
 import { keep, photos } from "../photos.ts";
 import { other } from "../slots.ts";
 import { awayFor, persist, save } from "../store.ts";
-import { clear, el, ordinal, time } from "../ui/dom.ts";
-import { ask, button, layer, onNavOnce, typeOut, type Layer } from "../ui/kit.ts";
-import { bedroom, clearLens, cover, dissolve, leaveRooms, nameOf, narrate, seconds, showroom, tween } from "./app.ts";
+import { el, ordinal, time } from "../ui/dom.ts";
+import { ask, button, layer, onNavOnce, type Layer } from "../ui/kit.ts";
+import { bedroom, clearLens, cover, dissolve, leaveRooms, nameOf, narrate, seconds, showroom } from "./app.ts";
 import { driver } from "./driver.ts";
 import { draw, scroll, ticket } from "./feed.ts";
 import { afterRace, beforeRace, drop, stewardOn, unread, type Door } from "./life.ts";

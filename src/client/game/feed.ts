@@ -1,5 +1,5 @@
 /** The phone in bed: other people's lives, one advert, and the draw it leads to. */
-import { leagueField } from "../../sim/career.ts";
+import { leagueField, strangers } from "../../sim/career.ts";
 import { audio } from "../audio/audio.ts";
 import { aiLook } from "../gfx/looks.ts";
 import { save } from "../store.ts";
@@ -79,8 +79,8 @@ export async function draw(): Promise<void> {
   const seat = (n: number) => el("li", {}, el("small", {}, String(n)), el("i", { class: "lid" }), el("b", {}, "")), seats = Array.from({ length: 21 }, (_, i) => seat(i + 1)), last = seats[20]!, count = el("div", { class: "count" }, "4 000 000"), line = el("p", { class: "d-line" }, "Entries left in the draw"), l = layer("draw", el("header", {}, el("div", { class: "mini-logo" }, "SRL"), el("div", {}, count, line)), el("ol", {}, ...seats)); last.classList.add("yours");
   const put = (li: HTMLElement, name: string, a: string, b: string) => { const lid = li.children[1] as HTMLElement; lid.style.setProperty("--a", a); lid.style.setProperty("--b", b); text(li.children[2] as HTMLElement, name); li.classList.add("in"); };
   audio.score("beam"); void narrate("w_lottery"); void (async () => { for (let i = 0; i < 20; i++) { const f = rest[i]!, q = aiLook(f.look, f.num); put(seats[i]!, f.name, q.helmet, q.helmet2); audio.ui("type"); await seconds(0.085); } })();
-  let shown = -1; const strangers = rest.map((f) => f.name.split(" ")).map(([a], i, A) => `${a} ${A[(i * 7 + 3) % A.length]![1]}`);
-  await tween(5.4, (u) => { text(count, thousands(Math.max(1, Math.round(4e6 * (1 - u) ** 5)))); if (u > 0.33) { const v = (u - 0.33) / 0.67, k = Math.floor(34 * (1 - (1 - v) ** 2.2)); if (k !== shown) { shown = k; put(last, strangers[(k * 5) % strangers.length]!, "#2a2d3a", "#3a3e4e"); audio.ui("type"); } } });
+  let shown = -1; const others = strangers(F, 34);
+  await tween(5.4, (u) => { text(count, thousands(Math.max(1, Math.round(4e6 * (1 - u) ** 5)))); if (u > 0.33) { const v = (u - 0.33) / 0.67, k = Math.floor(34 * (1 - (1 - v) ** 2.2)); if (k !== shown) { shown = k; put(last, others[(k * 5) % others.length]!, "#2a2d3a", "#3a3e4e"); audio.ui("type"); } } });
   await seconds(0.55); const d = save.driver; last.classList.add("won"); put(last, nameOf(), d.helmet, d.helmet2); text(count, "1"); text(line, "Winner"); l.root.classList.add("won"); audio.three(0.24); await seconds(1.9); l.close();
 }
 /** The proof: your seat, on paper, filled in by somebody else. */

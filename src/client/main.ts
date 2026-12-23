@@ -24,6 +24,6 @@ else if (import.meta.env.DEV && q.get("dev") === "sunday") { const { dev } = awa
 else if (import.meta.env.DEV && q.get("dev") === "league") await (await import("./devscene.ts")).devScene(q);
 else {
   const { dev } = await import("./game/app.ts"), { title, mainMenu } = await import("./game/menu.ts");
-  if (import.meta.env.DEV) { dev.bot = q.has("bot"); dev.speed = Number(q.get("speed") ?? 1); dev.lesson = Number(q.get("lesson") ?? 0); const g = window as unknown as Record<string, unknown>; g.save = (await import("./store.ts")).save; }
+  if (import.meta.env.DEV) { dev.bot = q.has("bot"); dev.speed = Number(q.get("speed") ?? 1); dev.lesson = Number(q.get("lesson") ?? 0); const g = window as unknown as Record<string, unknown>; g.save = (await import("./store.ts")).save; g.dev = dev; }
   (await import("./ui/pad.ts")).watchPads(); keepCopies(); if (!q.has("menu")) await title(); await mainMenu();
 }

@@ -15,7 +15,7 @@ function felt(): THREE.CanvasTexture {
 }
 export type Bounce = "ceiling" | "hand" | "face" | "lamp";
 export class BallGame {
-  readonly root = new THREE.Group(); private ball: THREE.Mesh; private hand: THREE.Mesh | null = null; private blob: THREE.Mesh; private open = 0; private want = 0; private at: "held" | "windup" | "up" | "down" | "lost" = "held"; private t = 0; private p = HOME.clone(); private v = new THREE.Vector3(); private spin = new THREE.Vector3(); private lift = 0; private reach = new THREE.Vector3(); private aim = new THREE.Vector3(); private r = rng(31); private gone = false; private onLamp = false;
+  readonly root = new THREE.Group(); private ball: THREE.Mesh; private hand: THREE.Mesh | null = null; private blob: THREE.Mesh; private open = 0; private want = 0; private at: "held" | "windup" | "up" | "down" | "lost" = "held"; private t = 0; private p = HOME.clone(); private v = new THREE.Vector3(); private spin = new THREE.Vector3(); private lift = 0; private reach = new THREE.Vector3(); private aim = new THREE.Vector3(); private r = rng(31); private gone = false;
   /** Catches without a miss, now and at best since you lay down. */ row = 0; best = 0; throws = 0; /** Plays by itself; otherwise it waits for you. */ auto = true; readonly on: (b: Bounce) => void; private rest = 0.9; private lamp: THREE.Object3D;
   constructor(skin: string, sleeve: string, lamp: THREE.Object3D, on: (b: Bounce) => void) {
     this.on = on; this.lamp = lamp; const g = this.root, fuzz = std(0xffffff, 1, { map: felt() }); fuzz.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float rim=pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.2); diffuseColor.rgb*=1.+rim*1.3; }"); }; this.ball = into(g, new THREE.SphereGeometry(R, 40, 28), fuzz);
@@ -37,7 +37,7 @@ export class BallGame {
   /** You throw, or you grab. Nothing happens in between. */
   press(): "throw" | "catch" | "miss" | null { if (this.at === "held") { this.fling(); return "throw"; } if (this.at === "down" && !this.fumbled) { const over = this.p.y - HOME.y; if (over > 1.05) return null; if (over < 0.52 && over > -0.05) { this.grab(); return "catch"; } /* Too early: the hand is shut when it gets there. */ this.fumbled = true; return "miss"; } return null; }
   private fumbled = false;
-  private fling(): void { this.fumbled = false; this.at = "windup"; this.t = 0; this.throws++; this.aim.set((this.r() - 0.5) * 0.1, 0, (this.r() - 0.5) * 0.1); this.onLamp = false; }
+  private fling(): void { this.fumbled = false; this.at = "windup"; this.t = 0; this.throws++; this.aim.set((this.r() - 0.5) * 0.1, 0, (this.r() - 0.5) * 0.1);  }
   private grab(): void { this.at = "held"; this.t = 0; this.want = 0; this.row++; this.best = Math.max(this.best, this.row); this.lift = -0.055; this.rest = 0.75 + this.r() * 0.9; this.on("hand"); }
   step(dt: number): void {
     dt = Math.min(dt, 0.05); this.t += dt; const h = this.reach;

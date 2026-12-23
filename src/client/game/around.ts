@@ -9,13 +9,13 @@ import { el, text } from "../ui/dom.ts";
 import { ask, button, layer } from "../ui/kit.ts";
 import { type Pin, pins } from "../ui/pins.ts";
 import { dev, narrate, seconds } from "./app.ts";
-import { ATTIC, GIFTS, thing } from "./attic.ts";
+import { thing } from "./attic.ts";
 import { icon } from "./feed.ts";
 import { phone, waiting } from "./phone.ts";
 import { owns } from "./post.ts";
 
 const C = () => save.career, seen = (k: string): boolean => C().seen.includes(k), first = (k: string): boolean => { if (seen(k)) return false; C().seen.push(k); persist(); return true; };
-let last = performance.now(); const touch = (): void => { last = performance.now(); };
+let last = performance.now(); /** Somebody is here. The time at the wheel is not idling either, so coming home counts as well. */ export const touch = (): void => { last = performance.now(); };
 for (const e of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(e, touch, { passive: true, capture: true }); onNav(touch);
 /** Seconds since anybody has touched anything. */
 export const idle = (): number => ((performance.now() - last) / 1000) * (dev.speed > 1 ? dev.speed * 4 : 1);
@@ -54,7 +54,7 @@ const said = new Map<string, number>(), night = (): boolean => { const h = new D
 const DOWNSTAIRS = ["Downstairs the television is on. It's your last race. The sound is off, and Dad is doing the engines himself.", "Mum is on the phone. You hear: \"No, sitting down. The whole time. Yes, that is a sport.\"", "Somebody is singing in the kitchen. It's the tyre advert.", "Nothing. Then a drawer. Then another drawer.", "The dishwasher. It has the same rhythm as the third gear at Dustvale."];
 /** Four ways to stand in this room, and what there is to see each time. */
 export async function around(room: Room): Promise<Go> {
-  const own = (...ids: string[]): Record<string, Spot> => Object.fromEntries(ids.filter(owns).map((id) => [id, { at: [0, 0, 0] as [number, number, number], name: thing(id)!.name, go: () => lookAt(room, id, "Back") }]));
+  touch(); const own = (...ids: string[]): Record<string, Spot> => Object.fromEntries(ids.filter(owns).map((id) => [id, { at: [0, 0, 0] as [number, number, number], name: thing(id)!.name, go: () => lookAt(room, id, "Back") }]));
   const SIDES: { v: View; spots: Record<string, Spot> }[] = [
     { v: "sit", spots: { laptop: { at: [0.95, 0.93, -1.86], name: "The laptop", go: async () => "desk" }, shelf: { at: [0.6, 1.47, -2.05], name: "The shelf", say: () => [C().stage ? "One for every series you've reached. The first one has fingerprints on it." : "One model car. There's room for five more. You've measured.", "They're the right size if you hold them close to your eye."] }, fern: { at: [1.78, 1.72, -0.75], name: "Fernhallow Park", say: () => ["Fernhallow Park. Four thousand and fifty-six metres. You've driven more of them than you've walked."] }, clothes: { at: [0.05, 0.14, -0.4], name: "Something purple", say: () => ["It's been lying there since the weekend. It has a shape by now.", "Somewhere in there is the other sock."] }, mug: { at: [0.55, 0.88, -1.7], name: "Your mug", say: () => (C().mem.includes("mug") ? ["It's empty. You're sure you'd filled it.", "Yellow. You close the curtain a little."] : ["Yellow. There's a chip in it from the day you learned to throw.", "Cold. It was hot when the race started."]) }, ...own("lava", "helmet", "neon", "start", "bus", "frame", "drawing", "glove", "jumper", "seat") } },
     { v: "window", spots: { window: { at: [-0.95, 1.62, -2.2], name: "The window", say: () => [...(seen("wren3") && night() ? ["There's a car across the street with its lights off. When you look again, it's gone."] : []), night() ? "Rain on the glass, and a few windows that are still lit. Everybody there has a reason." : "Rain. The neighbour's car. A pigeon that looks as if it's waiting for somebody.", "If you listen for long enough, the rain has corners."] }, clock: { at: [-0.55, 0.99, -2.08], name: "The clock", say: () => ["It has never been wrong. It has never been sorry about it either.", "You know this clock. It gets slower before a race."] }, ...own("cactus", "gerald", "fish", "fairy") } },
@@ -73,4 +73,3 @@ export async function around(room: Room): Promise<Go> {
     l.back = () => done("leave"); l.nav = (n) => { if (busy) return true; if (n === "prev" || n === "next") { void turn(n === "next" ? 1 : -1); return true; } return false; }; return l;
   }); room.light = false; return out;
 }
-export const EVERYTHING = [...ATTIC, ...GIFTS].map((t) => t.id);
