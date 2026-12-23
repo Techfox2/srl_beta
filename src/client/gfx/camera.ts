@@ -44,7 +44,7 @@ export class Rig {
       V.set(x + clamp(this.g.x * -0.0014, -0.03, 0.03), y - S.cg + clamp(-Math.abs(this.g.y) * 0.0006, -0.02, 0) + n(47) * amp, z + clamp(this.g.y * 0.0018, -0.045, 0.03)).applyQuaternion(r.q).add(r.p); c.position.copy(V);
       Q.setFromEuler(new THREE.Euler((cock ? -0.085 : -0.03) + clamp(this.g.y * 0.0012, -0.03, 0.02) + n(59) * amp * 0.5, clamp(-this.g.x * 0.0035, -0.07, 0.07), clamp(this.g.x * 0.0012, -0.025, 0.025) + n(43) * amp * 0.6, "YXZ")); c.quaternion.copy(r.q).multiply(Q);
     }
-    const inside = this.mode === "cockpit" || this.mode === "hood", target = this.baseFov + (inside ? 4 : 0) + sp * sp * (inside ? 12 : 21) + this.boost * 5; this.fov = this.fresh ? target : lerp(this.fov, target, Math.min(1, dt * 3)); c.fov = tall(this.fov, c.aspect); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.fresh = false;
+    const inside = this.mode === "cockpit" || this.mode === "hood", seat = this.mode === "cockpit", target = this.baseFov + (seat ? -1 : inside ? 4 : 0) + sp * sp * (seat ? 8 : inside ? 12 : 21) + this.boost * (seat ? 3 : 5); this.fov = this.fresh ? target : lerp(this.fov, target, Math.min(1, dt * 3)); c.fov = tall(this.fov, c.aspect); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.fresh = false;
   }
 }
 

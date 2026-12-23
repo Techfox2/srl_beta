@@ -47,6 +47,8 @@ export class Hud {
     const c = this.map.getContext("2d")!, R = this.s.race; c.clearRect(0, 0, 420, 420); c.lineJoin = "round"; c.strokeStyle = "rgba(8,9,14,.75)"; c.lineWidth = 15; c.stroke(this.mapPath!); c.strokeStyle = "#e9e6df"; c.lineWidth = 5; c.stroke(this.mapPath!); if (this.lane) { c.lineWidth = 2.5; c.strokeStyle = R.st[this.car]!.pit.want ? "#fcf551" : "#9aa0b4"; c.stroke(this.lane); } const t = R.track; c.fillStyle = "#fcf551"; c.fillRect(t.px[0]! * this.mt.k + this.mt.x - 3, t.pz[0]! * this.mt.k + this.mt.z - 9, 6, 18);
     for (let q = R.order.length - 1; q >= 0; q--) { const i = R.order[q]!; if (R.st[i]!.out || i === this.car) continue; const v = R.cars[i]!; c.beginPath(); c.arc(v.p.x * this.mt.k + this.mt.x, v.p.z * this.mt.k + this.mt.z, 8, 0, 7); c.fillStyle = q === 0 ? "#fcf551" : R.entrants[i]!.ai ? "#9aa0b4" : "#75e8f1"; c.fill(); } const v = R.cars[this.car]!; c.beginPath(); c.arc(v.p.x * this.mt.k + this.mt.x, v.p.z * this.mt.k + this.mt.z, 13, 0, 7); c.fillStyle = "#d35faa"; c.fill(); c.lineWidth = 4; c.strokeStyle = "#fff"; c.stroke();
   }
+  /** From the seat the car's own displays say how fast it is, and the picture stays free. */
+  aboard(on: boolean): void { this.root.classList.toggle("aboard", on); }
   /** The driver looks over the shoulder. */
   behind(on: boolean): void { this.root.classList.toggle("looking", on); if (on) this.follower(); }
   private follower(): void { const R = this.s.race, st = R.st[this.car]!, o = R.cfg.mode === "race" ? R.order[st.pos] : undefined; const there = o !== undefined && !R.st[o]!.out; text(this.rearN, there ? R.entrants[o]!.name : "Nobody behind you"); text(this.rearG, there && R.phase === "run" ? `+${Math.min(99, R.gap(this.car, -1)).toFixed(1)}` : ""); }

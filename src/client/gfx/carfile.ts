@@ -8,7 +8,8 @@ export interface CarLod { paint: THREE.BufferGeometry; trim: THREE.BufferGeometr
 export type Decal = [face: number, u: number, v: number, width: number, what: number];
 export interface CarModel {
   spec: CarSpec; lods: CarLod[]; wheelF: THREE.BufferGeometry[]; wheelR: THREE.BufferGeometry[]; decals: Decal[];
-  /** Steering wheel: x, y, z and tilt. */ steer: THREE.Vector4; /** Where the driver sits: floor of the seat. */ seat: THREE.Vector3;
+  /** Glass of the left and right side mirror: corner and size, seen from behind. */ mirrors: [THREE.Vector4, THREE.Vector4] | null; /** A depth for each of them, m. */ mirrorZ: number;
+  /** Steering wheel: x, y, z and how far its top leans away. */ steer: THREE.Vector4; /** Where the driver sits: floor of the seat. */ seat: THREE.Vector3;
   /** Driver's eye, and the bonnet camera. */ eye: THREE.Vector3; hood: THREE.Vector3;
   /** Tail lamps and headlamps, for glows and beams. */ lamps: THREE.Vector3[]; heads: THREE.Vector3[]; exhaust: THREE.Vector3[];
 }
@@ -72,11 +73,16 @@ export function unpackMesh(d: Uint8Array, o: number, nv: number, ni: number, mat
 export function screens(g: THREE.BufferGeometry, wheel: number): void {
   const P = g.attributes.position!.array, M = g.attributes.aMat!.array, n = P.length / 3;
   for (const on of [true, false]) {
-    const t = on ? wheel : 0.25, c = Math.cos(t), s = Math.sin(t), list: [number, number, number][] = [];
+    const t = on ? -wheel : 0.25, c = Math.cos(t), s = Math.sin(t), list: [number, number, number][] = [];
     for (let i = 0; i < n; i++) { const k = M[i * 4 + 2]!; if (k >> 4 === 4 && ((k & 15) === 5) === on) list.push([i, P[i * 3]!, P[i * 3 + 1]! * c + P[i * 3 + 2]! * s]); }
     if (!list.length) continue; const x0 = Math.min(...list.map((q) => q[1])), x1 = Math.max(...list.map((q) => q[1])), y0 = Math.min(...list.map((q) => q[2])), y1 = Math.max(...list.map((q) => q[2]));
     for (const [i, x, y] of list) { M[i * 4] = Math.round(((x - x0) / (x1 - x0)) * 255); M[i * 4 + 1] = Math.round((on ? 0.5 : 0) * 255 + ((y - y0) / (y1 - y0)) * 127); }
   }
+}
+/** Finds the glass of the two side mirrors. */
+function mirrorsOf(g: THREE.BufferGeometry): [CarModel["mirrors"], number] {
+  const P = g.attributes.position!.array, M = g.attributes.aMat!.array, B = [[9, 9, -9, -9], [9, 9, -9, -9]]; let z = 0, n = 0; for (let i = 0; i < P.length / 3; i++) { if (M[i * 4 + 2]! >> 4 !== 7) continue; const b = B[P[i * 3]! < 0 ? 0 : 1]!; b[0] = Math.min(b[0]!, P[i * 3]!); b[1] = Math.min(b[1]!, P[i * 3 + 1]!); b[2] = Math.max(b[2]!, P[i * 3]!); b[3] = Math.max(b[3]!, P[i * 3 + 1]!); z += P[i * 3 + 2]!; n++; }
+  return n ? [B.map((b) => new THREE.Vector4(b[0], b[1], b[2]! - b[0]!, b[3]! - b[1]!)) as [THREE.Vector4, THREE.Vector4], z / n] : [null, 0];
 }
 async function read(id: string): Promise<CarModel> {
   const url = files[`../assets/cars/${id}.bin`]; if (!url) throw new Error(`No model for car "${id}"`);
@@ -86,7 +92,7 @@ async function read(id: string): Promise<CarModel> {
     const w = mid[0] === "w", r = unpackMesh(d, o, nv, ni, w ? h.wheel : h.mats); o = r.next;
     if (w) (mid === "wf" ? wheelF : wheelR)[k] = r.g; else lods[mid === "body" ? 0 : k + 1]![cls === 0 ? "paint" : cls === 1 ? "trim" : "glass"] = r.g;
   }
-  for (const L of lods) if (L.trim) screens(L.trim, h.wheelAt[3]);
+  for (const L of lods) if (L.trim) screens(L.trim, h.wheelAt[3]); const [mirrors, mirrorZ] = mirrorsOf(lods[0]!.trim);
   const E = EXTRA[id]!, v3 = (p: P3) => new THREE.Vector3(...p);
-  return { spec: CARS[id]!, lods, wheelF, wheelR, decals: E.decals, steer: new THREE.Vector4(...h.wheelAt), seat: v3(h.driver), eye: v3(E.eye), hood: v3(E.hood), lamps: E.lamps.map(v3), heads: E.heads.map(v3), exhaust: E.exhaust.map(v3) };
+  return { spec: CARS[id]!, lods, wheelF, wheelR, mirrors, mirrorZ, decals: E.decals, steer: new THREE.Vector4(...h.wheelAt), seat: v3(h.driver), eye: v3(E.eye), hood: v3(E.hood), lamps: E.lamps.map(v3), heads: E.heads.map(v3), exhaust: E.exhaust.map(v3) };
 }

@@ -49,11 +49,23 @@ Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on)
 - Soft shading in corners and gaps is baked into the model.
 - Numbers and brands are stored as distances to their outline, so they stay sharp at any size.
 - `preview.py` renders a car without the game.
-- The screens in the cockpit work. `gfx/dash.ts` draws gear, speed, charge, place and lap times ten times a second, for the car you sit in. Everyone else's show the league's name.
+- Everyone else's screens show the league's name.
 
 Numbers and sponsor names are drawn by the paint shader from the lists in `src/client/gfx/carfile.ts`. On closed cars the marks for the flanks only land on surfaces at least 0.55 m out from the middle, so that fins and wing mounts don't pick up slices of a number.
 
 The wet road reflects the same surroundings as the cars, with the bright lamps turned down. Floodlights have a glow but no light cone: over a road a cone reads as a stray beam.
+
+## The view from the seat (`tools/cars/inside.py`)
+
+What other people see through the glass is a rough cabin. Whoever sits in it gets another model, about 100 to 290 KB per series: wheel, switches, gauges, cage, cables. `/?dev=race&car=gt&cam=cockpit&skip=24` shows it.
+
+- `gfx/inside.ts` puts it together. Carbon, suede, rubber and brushed metal are drawn by the shader from where a point lies on the part, so no pictures are needed. Labels are printed onto one sheet when the car is loaded.
+- **Light** (`gfx/cabin.ts`): the file knows how much open sky every point sees through the windows, plus what the lit parts around it throw back. The sun gets a small shadow picture of its own that covers only the car, so patches of light move across the dashboard and the hands in a bend.
+- **Hands** (`tools/people/grip.py`, `gfx/hands.ts`): the MakeHuman hand closes round the grip joint by joint until it touches. The cuff bends after the arm, and shoulder and elbow are solved every frame.
+- **Display** (`gfx/dash.ts`): a page of its own for every series, twenty times a second: revs, speed, gear, lap times, the gap to the best lap at a hundred points of the circuit, tyre temperatures, and what the series needs, from boost to battery. While it is on, the race display hides its own speed and gear.
+- **Mirrors** (`gfx/rear.ts`): the scene behind the car is drawn small, one mirror per frame. It costs about a third more triangles, less on the lower quality levels.
+
+`PY=… tools/cars/all.sh` builds the cars, `python tools/cars/inside.py gt src/client/assets/inside` one cockpit.
 
 ## Circuits (`src/sim/track.ts`)
 
@@ -78,7 +90,7 @@ People are built once, in Python, and stored as small files in `src/client/asset
 - **Suits:** our own sewing pattern, dropped on a body by a cloth simulation. That is where the folds come from. Three builds standing, two seating positions with belts and neck brace.
 - **Colours:** drawn by the shader from where a point lay on the flat pattern. Stripes, numbers and names stay in place in any pose, and changing a colour costs nothing.
 - **Levels of detail:** 36,000 triangles in the menu, 9,500 in the cockpit, 700 in the pack.
-- In a car the hands hold the wheel: shoulder, elbow and wrist are solved each frame (`gfx/driver3d.ts`).
+- In a car the hands hold the wheel: shoulder, elbow and wrist are solved each frame (`gfx/driver3d.ts`). The driver you are yourself has five times the detail of the others.
 - `gfx/portrait.ts` photographs the same model for the account box, the league app and the face picker.
 - `tools/people/all.sh` rebuilds everything. `/dev.html?person=1` shows a driver on their own (options in `src/client/devperson.ts`).
 

@@ -5,6 +5,7 @@ import "./ui/style.css";
 import { engine } from "./engine.ts";
 import { keepCopies } from "./offline.ts";
 import { loadCar, loadCars } from "./gfx/carfile.ts";
+import { loadInside } from "./gfx/inside.ts";
 import { loadPlace } from "./gfx/real.ts";
 await Promise.all([document.fonts.load('italic 900 40px "Archivo Variable"'), document.fonts.load('700 40px "Archivo Variable"'), document.fonts.load('500 20px "Martian Mono Variable"')]).catch(() => undefined);
 engine.start(document.getElementById("view") as HTMLCanvasElement);
@@ -15,7 +16,7 @@ const first = loadCars(["stock", "formula", "gt"]);
 try { await first; } catch (e) { console.error(e); if (boot) boot.dataset.failed = "The cars could not be downloaded. Check your connection and reload the page."; throw e; }
 void loadCars(["cup", "volt", "proto", "formula-oval"]).catch((e) => console.error("cars", e));
 boot?.remove();
-if (q.get("dev") === "race") { await Promise.all([loadCar(q.get("car") ?? "gt"), loadPlace(q.get("track") ?? "")]); (await import("./devrace.ts")).devRace(q); }
+if (q.get("dev") === "race") { await Promise.all([loadCar(q.get("car") ?? "gt"), loadInside(q.get("car") ?? "gt"), loadPlace(q.get("track") ?? "")]); (await import("./devrace.ts")).devRace(q); }
 else if (q.get("dev") === "title") { const { Showroom } = await import("./gfx/showroom.ts"); const s = new Showroom(); if (q.get("menu")) await loadCar(q.get("menu")!); const T = Number(q.get("t") ?? 6.5), M = q.get("menu"); s.frame(0.01); if (M) { s.setCar(M); s.toMenu(); if (q.get("real")) { s.real(true, ["Vantry", "Lumbra", "Dingley"]); s.side = 1.55; s.zoom = 1.22; } for (let i = 0; i < 16; i++) s.frame(0.25); } else for (let i = 0; i < T * 5; i++) s.frame(0.2); (window as unknown as { ready: boolean }).ready = true; }
 else if (q.get("dev") === "room") { const { Room } = await import("./gfx/room.ts"); const r = new Room(); void r.go((q.get("v") ?? "sit") as "sit", 0); for (let i = 0; i < 3; i++) r.frame(0.05); (window as unknown as { ready: boolean }).ready = true; }
 else if (q.get("dev") === "kitchen") { const { Kitchen } = await import("./gfx/kitchen.ts"); const r = new Kitchen((q.get("meal") ?? "chicken") as "chicken"); r.on = !!q.get("on"); r.open = !!q.get("open"); r.heat = Number(q.get("heat") ?? 0); r.show = q.get("show") ?? "1:30"; for (let i = 0; i < 30; i++) r.frame(0.2); (window as unknown as { ready: boolean }).ready = true; }

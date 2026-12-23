@@ -66,6 +66,10 @@ The electric car follows the fourth generation of the real ones: its photographs
 - **Two trims.** High downforce for qualifying, low drag for the race. The rear flap shows which.
 - Rivals have the same two surges and the same battery, and they have to plan with them too.
 
+## The seat
+
+From the cockpit camera the car itself tells you what you need to know. Every series has its own wheel and its own display: a tachometer and three round gauges in the stock car, a page of coloured boxes in the GT, the battery first in the Volt. The mirrors show who is behind you. Tilda has left a note next to the switches.
+
 ## The circuits
 
 The league's nine circuits exist only inside the simulation, and the career stays on them. Everything outside it happens on real ground.

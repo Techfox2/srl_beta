@@ -9,8 +9,9 @@ const corners = (i: Uint16Array, points: number) => { let top = 0; for (const x 
 
 describe.each(["suit-slim", "suit-medium", "suit-broad", "seat-sit", "seat-lie"])("the %s model", (id) => {
   let b: Bag<Record<string, unknown>>; beforeAll(async () => { b = await open(`${id}.bin`); });
-  it("has three levels, each at least three times lighter, with sound triangles", () => { let last = Infinity; for (const m of ["m0", "m1", "m2"]) { const p = b.f(`${m}.p`), i = b.i(`${m}.i`); corners(i, p.length / 3); expect(i.length).toBeLessThan(last / 2.5); last = i.length; } expect(last / 3).toBeLessThan(1500); });
-  it("hangs every point on its bones", () => { for (const m of ["m0", "m1", "m2"]) { const i = b.b(`${m}.bi`), w = b.b(`${m}.bw`); for (let q = 0; q < w.length; q += 4) { const s = w[q]! + w[q + 1]! + w[q + 2]! + w[q + 3]!; expect(s).toBeGreaterThan(240); expect(Math.max(i[q]!, i[q + 1]!, i[q + 2]!, i[q + 3]!)).toBeLessThan(19); } } });
+  const levels = id.startsWith("seat") ? ["m0", "m1", "m2", "m3"] : ["m0", "m1", "m2"];
+  it("gets at least two and a half times lighter from level to level, with sound triangles", () => { let last = Infinity; for (const m of levels) { const p = b.f(`${m}.p`), i = b.i(`${m}.i`); corners(i, p.length / 3); expect(i.length).toBeLessThan(last / 2.5); last = i.length; } expect(last / 3).toBeLessThan(1500); });
+  it("hangs every point on its bones", () => { for (const m of levels) { const i = b.b(`${m}.bi`), w = b.b(`${m}.bw`); for (let q = 0; q < w.length; q += 4) { const s = w[q]! + w[q + 1]! + w[q + 2]! + w[q + 3]!; expect(s).toBeGreaterThan(240); expect(Math.max(i[q]!, i[q + 1]!, i[q + 2]!, i[q + 3]!)).toBeLessThan(19); } } });
   it("is the size of a person", () => { const [lo, hi] = span(b.f("m0.p"), 1); if (id.startsWith("suit")) { expect(lo).toBeGreaterThan(-0.03); expect(lo).toBeLessThan(0.03); expect(hi).toBeGreaterThan(1.4); expect(hi).toBeLessThan(1.65); } else expect(hi - lo).toBeLessThan(1.3); });
 });
 describe("the heads", () => {

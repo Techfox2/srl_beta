@@ -3,12 +3,12 @@ from parts import *
 
 
 def steering(y, z, x=0.0, tilt=0.35, square=True, mat="black"):
-    """A racing wheel facing +z, with grips, a screen and buttons."""
+    """A racing wheel facing +z, its top leaning away from the driver, with grips, a screen and buttons."""
     o = shape([(-0.135, -0.045), (-0.125, 0.075), (0.125, 0.075), (0.135, -0.045), (0.085, -0.085), (-0.085, -0.085)], 0.035); i = shape([(-0.098, -0.03), (-0.092, 0.045), (-0.055, 0.045), (-0.055, -0.055), (-0.075, -0.055)], 0.015); i2 = sg.Polygon([(-a, b) for a, b in i.exterior.coords])
     w = prism(o.difference(i).difference(i2), -0.012, 0.012, "z", mat, 0.005) + rbox((0, 0.012, 0.014), (0.085, 0.05, 0.008), 0.004, "screen")
     for a, b, m in ((-0.066, 0.06, "red"), (0.066, 0.06, "yellow"), (-0.04, -0.045, "white"), (0.04, -0.045, "acc_c"), (0, -0.05, "metal"), (0.066, 0.03, "white"), (-0.066, 0.03, "white")): w += lathe([(0, 0), (0.02, 0), (0.02, 0.0075), (0, 0.0075)], m, 12, "z", (a, b, 0))
     w += lathe([(-0.30, 0), (-0.005, 0), (-0.005, 0.02), (-0.30, 0.02)], "metal", 12, "z")
-    return move(w, (x, y, z), (tilt, 0, 0))
+    return move(w, (x, y, z), (-tilt, 0, 0))
 
 
 def seat(x, y, z, back=0.32, h=0.74):

@@ -16,7 +16,6 @@ These parts were built without the hardware to check them.
 
 ## Next
 
-- Mirrors in the cockpit that show what is behind you
 - Landmarks beside the real circuits that aren't houses, such as the big wheels in Singapore and Las Vegas
 - Clubs and seasons for ranked play, built on the existing rating
 - Career kept on the server, so progress follows the account

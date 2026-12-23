@@ -1,5 +1,6 @@
 /** People: faces, hair, race suits and helmets. Made by tools/people, dressed in the colours of a Look. */
 import * as THREE from "three";
+import { type CabinLight, cabinLit } from "./cabin.ts";
 import { readBag, type Bag } from "./bag.ts";
 import { bytesOf, inflate, unpackMesh } from "./carfile.ts";
 import { SHADE, VERT_IN, VERT_SET } from "./carmat.ts";
@@ -70,10 +71,10 @@ export function dress(U: Uniforms, l: Look, name: string): void {
 
 // --- Materials --------------------------------------------------------------------------------------------
 /** Suit, gloves, boots, belts. aRest is where a point sits on the pattern, so the print follows the cloth. */
-function suitMaterial(U: Uniforms): THREE.MeshPhysicalMaterial {
+function suitMaterial(U: Uniforms, cabin?: { L: CabinLight; M: { value: THREE.Matrix4 } }): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.8, sheen: 0.35, sheenRoughness: 0.55, sheenColor: new THREE.Color(0x9fb0c8), envMapIntensity: 0.9 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U);
+    Object.assign(s.uniforms, U); if (cabin) cabinLit(s, cabin.L, cabin.M, "vAo*.9", true);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aRest; attribute vec2 aKind; varying vec3 vR; varying float vKind; varying float vAo;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvR=aRest; vKind=aKind.x; vAo=aKind.y/63.;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", /* glsl */ `#include <common>
 varying vec3 vR; varying float vKind; varying float vAo; uniform vec3 uJ[8]; uniform float uLit,uInside,uShow,uClock;
@@ -96,6 +97,7 @@ vec3 cut(vec3 p, bool arm, float t, float neck){
       .replace("#include <color_fragment>", /* glsl */ `
 int kind=int(vKind+.5); vec3 q=vec3(abs(vR.x),vR.yz); vec3 SE=uJ[3]-uJ[2]; float up=dot(q-uJ[2],SE)/dot(SE,SE); float da=length(q-uJ[2]-SE*clamp(up,0.,1.)); { vec3 EW=uJ[4]-uJ[3]; float t2=dot(q-uJ[3],EW)/dot(EW,EW), db=length(q-uJ[3]-EW*clamp(t2,0.,1.3)); if(db<da&&t2>0.){ da=db; up=1.+t2*length(EW)/length(SE); } } float neck=uJ[0].y-uJ[1].y; float hole=min(up-.02,(.118-da)*4.); bool arm=hole>0.&&(vR.y>uJ[1].y-.05||q.x>.29); { vec3 ad=normalize(SE), a1=normalize(cross(ad,vec3(0.,0.,1.))), rv=q-uJ[2]-SE*up; gRound=atan(dot(rv,vec3(0.,0.,1.)),dot(rv,a1))*.056; } vec3 fn=normalize(cross(dFdx(vR),dFdy(vR))); bool front=fn.z<0.;  float px=length(fwidth(vR))*.72; vec3 col=uA; float rough=.8, seam=9.; float y=vR.y-uJ[1].y;
 if(uInside>.5&&(kind==1&&y>.2||kind==8||kind==3||!arm&&y>neck-.24)) discard;
+if(uInside>1.5&&(kind==5||arm&&up>1.05&&dot(q-uJ[4],normalize(uJ[4]-uJ[3]))>-.035)) discard;
 if(kind==0||kind==4){
   col=cut(vR,arm,up,neck);
   // Yoke, side panels and piping, as on every made-to-measure suit.
@@ -123,7 +125,7 @@ diffuseColor.rgb=col;`)
 if(kind<2||kind==5||kind==7){ float fz=length(vViewPosition), k=(1.-smoothstep(1.,6.,fz)); vec3 np=vR*vec3(38.,30.,38.); float e=n31(np)*.6+n31(np*2.7)*.4+n31(vR*420.)*.10*(1.-smoothstep(.6,2.2,fz)); vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition); vec3 r1=cross(dy,normal),r2=cross(normal,dx); float det=dot(dx,r1); vec3 g=sign(det)*(dFdx(e)*r1+dFdy(e)*r2)*.0042*k; vec3 qn=abs(det)*normal+g; if(dot(qn,qn)>1e-24) normal=normalize(qn); }`)
       .replace("#include <aomap_fragment>", "{ float sh=clamp(vAo,0.,1.); reflectedLight.indirectDiffuse*=sh; reflectedLight.directDiffuse*=mix(.35,1.,smoothstep(.0,.6,sh)); reflectedLight.indirectSpecular*=sh*sh; reflectedLight.directSpecular*=smoothstep(.1,.5,sh); }")
       .replace("#include <opaque_fragment>", `outgoingLight*=uLit;\n#include <opaque_fragment>\n${HOLO("vR")}\ngl_FragColor.a=0.;`);
-  }; m.customProgramCacheKey = () => "srl-suit-3"; return m;
+  }; m.customProgramCacheKey = () => (cabin ? "srl-suit-3-in" : "srl-suit-3"); return m;
 }
 const BUMP = /* glsl */ `vec3 bumped(vec3 n, float dhx, float dhy){ vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition); vec3 r1=cross(dy,n),r2=cross(n,dx); float det=dot(dx,r1); vec3 q=abs(det)*n+sign(det)*(dhx*r1+dhy*r2); float l=dot(q,q); return l>1e-24?q/sqrt(l):n; }`;
 function skinMaterial(U: Uniforms, map: THREE.Texture): THREE.MeshPhysicalMaterial {
@@ -319,9 +321,9 @@ function suitGeometry(B: Bag<SuitMeta>, name: string, level: number): THREE.Buff
   g.setAttribute("position", buf(B.f(`${k}.p`), 3)); g.setAttribute("normal", new THREE.BufferAttribute(N, 4, true)); g.setAttribute("aRest", buf(B.f(`${k}.r`), 3)); g.setAttribute("aKind", buf(K, 2)); g.setAttribute("skinIndex", buf(B.b(`${k}.bi`), 4)); g.setAttribute("skinWeight", buf(B.b(`${k}.bw`), 4, true)); g.setIndex(buf(B.i(`${k}.i`), 1)); g.computeBoundingSphere(); suitGeo.set(id, g); return g;
 }
 export interface Body { group: THREE.Group; mesh: THREE.SkinnedMesh; bones: THREE.Bone[]; skeleton: THREE.Skeleton; meta: SuitMeta; U: Uniforms }
-export async function makeBody(file: string, level: number, U: Uniforms): Promise<Body> {
+export async function makeBody(file: string, level: number, U: Uniforms, cabin?: { L: CabinLight; M: { value: THREE.Matrix4 } }): Promise<Body> {
   const B = await suit(file), S = B.meta, list = S.joints.map(() => new THREE.Bone()); S.joints.forEach((p, i) => { const q = PARENT[i]!; if (q < 0) list[i]!.position.set(...p); else { const o = S.joints[q]!; list[i]!.position.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]); list[q]!.add(list[i]!); } });
-  const V: Uniforms = { ...U, uJ: { value: S.rest.map((p) => new THREE.Vector3(Math.abs(p[0]), p[1], p[2])) } }, mesh = new THREE.SkinnedMesh(suitGeometry(B, file, level), suitMaterial(V)), group = new THREE.Group(); group.add(list[0]!, mesh); group.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(list); mesh.bind(skeleton, new THREE.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; return { group, mesh, bones: list, skeleton, meta: S, U: V };
+  const V: Uniforms = { ...U, uJ: { value: S.rest.map((p) => new THREE.Vector3(Math.abs(p[0]), p[1], p[2])) } }, mesh = new THREE.SkinnedMesh(suitGeometry(B, file, level), suitMaterial(V, cabin)), group = new THREE.Group(); group.add(list[0]!, mesh); group.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(list); mesh.bind(skeleton, new THREE.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; return { group, mesh, bones: list, skeleton, meta: S, U: V };
 }
 
 /** Middle of the helmet, seen from the joint under the skull. */
