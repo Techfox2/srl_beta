@@ -44,6 +44,15 @@ export const newDriver = (): Driver => ({ name: "", pronoun: "they", num: 27, fa
 export function driverFrom(old: (Partial<Driver> & { figure?: number }) | undefined): Driver { const { figure, ...rest } = old ?? {}, d: Driver = { ...newDriver(), ...rest }; if (figure !== undefined && old!.style === undefined) d.style = [0, 13, 5, 9, 7, 14][figure] ?? 0; return d; }
 
 export interface NightResult { pos: number; points: number; best: number }
+// --- What you put on the feed, and what came of it ---
+/** r: what you wrote back, b: what came back to that, h: you liked it. */
+export interface Comment { w: string; t: string; k: number; r?: string; b?: string; h?: boolean }
+export interface MyPost { n: number; pic: string; t: string; tone: number; how: "win" | "pod" | "ok" | "bad" | "out"; likes: number; com: Comment[] }
+export interface Social {
+  fans: number; posts: MyPost[]; /** Posts of others you like. */ hearts: string[]; blocked: string[]; /** Post of somebody else → which of your answers is under it. */ said: Record<string, number>; /** Things you haven't seen yet. */ news: number;
+  /** How far two people have come: the one who can't stand you, and the one who pretends not to know you. */ apex: number; bins: number; /** The race people are waiting to hear about. */ last: { n: number; how: "win" | "pod" | "ok" | "bad" | "out"; pos: number; track: string; gained: number } | null;
+}
+export const newSocial = (): Social => ({ fans: 63, posts: [], hearts: [], blocked: [], said: {}, news: 0, apex: 0, bins: 0, last: null });
 export interface Career {
   begun: boolean; /** 0..5 */ stage: number; /** 1..8 */ league: number; round: number; attempt: number;
   /** Points per entrant index; 0 is the player. */ points: number[]; nights: NightResult[]; seed: number;
@@ -52,8 +61,9 @@ export interface Career {
   done: boolean; ended: boolean; totalNights: number; seen: string[]; hold: number;
   /** The phone: conversations, chats that have not been opened (id and its details), people with something new, and what was said that still matters. */ chat: Record<string, [me: 0 | 1, text: string][]>; inbox: string[][]; fresh: string[]; mem: string[];
   /** The seasons after the call. */ pro: Pro;
+  /** The feed. */ social: Social; /** What is behind the icons on the phone: a name, or p: and a photo. */ wall: string; /** Your best at the five lights, in seconds; 0 for none. */ lights: number;
 }
-export const newCareer = (): Career => ({ begun: false, stage: 0, league: 1, round: 0, attempt: 1, points: [], nights: [], seed: Math.floor(Math.random() * 1e9), grid: 0, qualiTime: 0, last: false, cups: [], again: 0, done: false, ended: false, totalNights: 0, seen: [], hold: 0, chat: {}, inbox: [], fresh: [], mem: [], pro: newPro(Math.floor(Math.random() * 1e9)) });
+export const newCareer = (): Career => ({ begun: false, stage: 0, league: 1, round: 0, attempt: 1, points: [], nights: [], seed: Math.floor(Math.random() * 1e9), grid: 0, qualiTime: 0, last: false, cups: [], again: 0, done: false, ended: false, totalNights: 0, seen: [], hold: 0, chat: {}, inbox: [], fresh: [], mem: [], pro: newPro(Math.floor(Math.random() * 1e9)), social: newSocial(), wall: "stripes", lights: 0 });
 
 export interface Stats { firstSeen: number; lastSeen: number; sessions: number; seconds: number; metres: number; races: number; wins: number; crashes: number; topSpeed: number; warnings: number; rescues: number; bests: Record<string, number>; /** Best lap in the kart, 0 for none. */ kart: number }
 const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {}, kart: 0 });
@@ -68,7 +78,7 @@ function read(): Save {
   const fresh: Save = { v: 1, ranks: {}, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), tracks: [], token: "", account: "", server: "" };
   try {
     const raw = localStorage.getItem(KEY); if (!raw) return fresh; const s = JSON.parse(raw) as Partial<Save>;
-    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, driver: driverFrom(s.driver), career: { ...fresh.career, ...s.career, pro: { ...fresh.career.pro, ...s.career?.pro } }, stats: { ...fresh.stats, ...s.stats } };
+    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, driver: driverFrom(s.driver), career: { ...fresh.career, ...s.career, pro: { ...fresh.career.pro, ...s.career?.pro }, social: { ...fresh.career.social, ...s.career?.social } }, stats: { ...fresh.stats, ...s.stats } };
   } catch { return fresh; }
 }
 export const save = read();

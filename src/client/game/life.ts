@@ -1,22 +1,24 @@
 /** Everything outside the league: the phone, the family behind the door, a plate of chicken. The race does not wait for any of it. */
-import { GRID } from "../../sim/career.ts";
 import { audio, type Line } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
 import type { Meal } from "../gfx/kitchen.ts";
 import type { Room } from "../gfx/room.ts";
 import { persist, save } from "../store.ts";
 import { clear, el, ordinal, text, time } from "../ui/dom.ts";
-import { ask, button, layer, type Layer } from "../ui/kit.ts";
+import { ask, button, layer } from "../ui/kit.ts";
 import { bedroom, clearLens, cover, dev, kitchen, narrate, seconds, tween } from "./app.ts";
-import { at, face, icon, pic } from "./feed.ts";
+import { face, pic } from "./feed.ts";
+import type { Ui } from "./phone.ts";
 import type { Scene } from "./play.ts";
 
 const C = () => save.career;
 const knows = (k: string): boolean => C().mem.includes(k), note = (k: string): void => { if (!knows(k)) C().mem.push(k); };
-export type Who = "mika" | "mum" | "dad" | "gran" | "wren" | "tilda";
+export type Who = "mika" | "mum" | "dad" | "gran" | "wren" | "tilda" | "jonah" | "arno" | "tom" | "annika" | "casimir" | "apex";
 export const PEOPLE: Record<Who, { name: string; av?: string; tint: string; sub: string }> = {
   mika: { name: "Mika", av: "a-light", tint: "#8a5a2c", sub: "mika.loud" }, mum: { name: "Mum", tint: "#8c3f5c", sub: "Downstairs" }, dad: { name: "Dad", tint: "#2f5d50", sub: "Looking for something" },
   gran: { name: "Gran", tint: "#6b4a8c", sub: "Caps lock is on" }, wren: { name: "Wren Halloway", av: "a-wren", tint: "#23304c", sub: "Unknown number" }, tilda: { name: "Tilda", tint: "#9a4a22", sub: "Race engineer" },
+  jonah: { name: "Jonah", av: "a-dog", tint: "#7a5a2c", sub: "jo.nah" }, arno: { name: "Arno", tint: "#7a4a1c", sub: "Birch Lane Karting" }, tom: { name: "Tom", av: "a-lamp", tint: "#4a5a2c", sub: "Third floor, no lift" }, annika: { name: "Annika", av: "a-wing", tint: "#2c5a7a", sub: "Last seen on a mountain" },
+  casimir: { name: "Casimir Dunlevy", av: "cup", tint: "#5a5a62", sub: "Number 44" }, apex: { name: "apex.police", av: "a-stop", tint: "#8a2018", sub: "Joined this year" },
 };
 
 // --- What they write ----------------------------------------------------------------------------------
@@ -45,6 +47,29 @@ export const CHATS = {
   proud: S("tilda", () => ["You're awake too, aren't you", "I've gone through the data from the last ten races", "You brake later when it's going well and earlier when you're thinking about something", "What are you thinking about?", { pick: [{ say: "What happens after this", then: ["Same", "Nobody told me what's after the last series either", "Whatever it is, I'm coming"] }, { say: "Chicken, mostly", then: ["I KNEW that was a microwave"] }] }]),
   grown: S("mum", () => ["I looked into your room and you were gone", "I mean you were there. But you were gone", "You looked happy", "I closed the door quietly xx"]),
   last: S("mika", () => ["it's the last one tonight isn't it", { pick: [{ say: "If it goes well", then: ["it will", "and if it doesn't i'm still coming over"] }, { say: "Don't say that", then: ["ok. it's just some race. on some night. no reason why i'm sitting on your stairs"] }] }]),
+  // Friends, and people who become friends.
+  jonah: S("jonah", () => ["hey it's jonah. mika gave me your number", "i have a question from biscuit", { pic: "dog", alt: "A golden retriever on a red sofa, looking past the camera" }, "would he fit in the car", { pick: [{ say: "He'd have to drive. I'm the passenger", then: ["he says he only turns left", "so ovals then"] }, { say: "There's no room for a dog in there", then: ["he's looking at me", "i didn't tell him who said it"] }] }, "we watch every race now btw. it started as a joke"]),
+  jonah2: S("jonah", () => ["biscuit update", "he howled during the anthem. there was no anthem", { pick: [{ say: "Is he all right?", then: ["he's great. he's got a routine now", "bark at the start, sleep, ham"] }, { say: "He knows something we don't", then: ["he always looks at the corner of the screen before you crash", "i've started looking there too", "there's nothing there"] }] }]),
+  arno: S("arno", () => ["Arno here. Birch Lane.", "I found a glove. Left hand. Has your number on the inside.", { pick: [{ say: "Keep it for me", flag: "glove", then: ["It hangs next to the clock now.", "People ask. I say: the other one's in use."] }, { say: "I've been driving with one glove?", then: ["Since June.", "Explains the right-handers."] }] }]),
+  arno2: S("arno", () => ["Spring soon. I've painted the hut.", "Somebody wrote your name on the wall in there years ago. In pencil. With a heart that turned into a kart halfway.", { pick: [{ say: "I was nine", then: ["I painted round it."] }, { say: "That was Mika", then: ["Mika says it was you.", "I painted round it."] }] }]),
+  tom: S("tom", () => ["hi it's tom, the sofa guy", "do you know anybody with a van", { pick: [{ say: "I know somebody with a race car", then: ["does it have a roof rack", "asking for a wardrobe"] }, { say: "Ask your mum", then: ["she's got one of those little trolleys", "she's coming", "oh no she's coming"] }] }]),
+  tom2: S("tom", () => ["ok so the flat is finished", "everything is where it should be. the lamp. the cat. me", "and it's very quiet", { pick: [{ say: "I'm driving on Friday. Come over", then: ["do i have to talk", "no? then yes"] }, { say: "Put the race on", then: ["the neighbours did already. through the wall", "they cheer for you. they don't know that i know you", "i haven't told them. it's nice"] }] }]),
+  annika: S("annika", () => ["got signal for a minute. quick", "what do you see when you look out of your window", { pick: [{ say: "Rain", then: ["what kind"] }, { say: "The same street as always", then: ["then describe it like you've never seen it"] }, { say: "I don't really look out", then: ["i know", "that's why i asked"] }] }, "ok it's going. bye bye bye"]),
+  annika2: S("annika", () => [{ pic: "lake", alt: "A dark blue mountain lake with an island" }, "i'm coming home in spring", "don't tell papa. he'll cook for a week", { pick: [{ say: "What did you find out there?", then: ["that i'm very bad at reading maps", "and that it doesn't matter so much where you turn off"] }, { say: "Did you ever get a plan?", then: ["yes", "breakfast. then we'll see"] }] }]),
+  casimir: S("casimir", () => ["Casimir. Number forty-four.", "Your number is on the entry list, next to your number. You should have that changed.", "I wanted to say that move last night was either very good or very rude.", { pick: [{ say: "Both", then: ["I thought so. I'd like to learn it."] }, { say: "Which would you prefer?", then: ["Rude. Then I can be angry.", "I drive better when I'm angry. I crash better, too."] }] }]),
+  casimir2: S("casimir", () => ["Forty-four again.", { pic: "cup", alt: "A silver cup on a wooden table" }, "This is my only cup. It's from a cake sale. I've told people it's from Monaco.", "I'm telling you because somebody should know.", { pick: [{ say: "Your secret's safe", flag: "cup", then: ["Thank you. If I win one of these nights, I'll put it next to the cake one.", "In front of it."] }, { say: "What kind of cake?", then: ["Lemon. It was very close."] }] }]),
+  gran2: S("gran", () => ["I HAVE THE INTERNET NOW. MIKA DID IT", "I HAVE LOOKED AT ALL OF IT. THERE IS A LOT ABOUT CATS", { pick: [{ say: "Did you find me?", then: ["YES. YOU LOOK COLD IN EVERY PICTURE", "I HAVE STARTED SOMETHING WITH SLEEVES. GRAN"] }, { say: "All of it, Gran?", then: ["I STOPPED AT NINE. I GO TO BED AT NINE. GRAN"] }] }]),
+  fans1: S("mika", () => ["you've got more followers than my BAKERY", "and we have BUNS", { pick: [{ say: "Put my face on a bun", flag: "bun", then: ["…", "i've asked. they said yes. what have you done"] }, { say: "They're mostly bots, probably", then: ["one of them wrote me a poem about you", "bots don't rhyme that badly"] }] }]),
+  fans2: S("mum", () => ["Mika says thousands of people follow you", "Do they know where we live?", { pick: [{ say: "No, Mum", then: ["Good. I've got washing outside"] }, { say: "Only that it's raining here", then: ["That's true everywhere darling"] }] }]),
+  spy: S("mika", () => ["weird question", "your dad asked me how you make an account", "he said it's for a friend. he said the friend is a bin", { pick: [{ say: "A bin?", then: ["those were his words", "i said pick a password you'll remember. he said out loud: thursday"] }, { say: "Don't tell him I know", then: ["know WHAT", "ohhh. OHHHHH"] }] }]),
+  binned: S("dad", () => ["Somebody on the internet thinks I'm a bin", { pick: [{ say: "Are you?", then: ["I take what comes", "Once a week I go out", "Think about that"] }, { say: "I like that bin", then: ["The bin likes you too", "Is what I imagine"] }] }]),
+  apex: S("apex", () => ["hey", "its apex.police", { wait: 1.4 }, "im 14", "i wrote all that stuff. sorry", "you always answered. nobody answers", { pick: [{ say: "You were right about the right-handers", flag: "apex_ok", then: ["I KNEW IT", "i KNEW it", "can i come to a race one day. a real one"] }, { say: "Don't do that to people", then: ["ok", "i deleted most of it", "not the one about the right handers. that one's true"] }, { say: "Why me?", then: ["you were the only one who didn't look like they already knew they'd win"] }] }, "my brother says hi. he's nine. he doesn't know i'm writing this"]),
+  wren2: S("wren", () => ["Are you awake?", "I stayed in after the race. After everybody had gone.", "The lights go out one after the other. Then it asked whether I wanted to see the rest.", { pick: [{ say: "What rest?", then: ["A road. It leaves the circuit behind the last stand.", "It doesn't come back round."] }, { say: "Get out of there, Wren", then: ["I did.", "It said: another time."] }] }]),
+  wren3: S("wren", () => ["I took the road.", "It was about an hour. Woods, a lake, a kart track that was closed.", "Then a street. One house had a light on upstairs. There was a laptop on a desk, and a yellow mug.", { pick: [{ say: "...I have a yellow mug", flag: "mug", then: ["I know.", "It was still warm."] }, { say: "You're making this up", then: ["Go and close your curtain, then."] }] }, "I turned round. The next race starts at eight. Don't be late."]),
+  wren4: S("wren", () => ["Somebody rang me last night. A woman. Unknown number.", "She asked if I'd drive for her. I said I'd think about it.", { pick: [{ say: "And? What did you think?", then: ["That I'd like to know whether she rings you as well.", "I don't want to be the only one out there who still hears it."] }, { say: "Real cars?", then: ["She said Tuesday. She said it as if I knew which one."] }] }, "If it rings, pick up."]),
+  up: S("mika", (name) => [`you went UP. it says ${name} now. i had to look up what that even is`, { pick: [{ say: "Faster. Everything's faster", then: ["good. i'll scream faster"] }, { say: "I don't think I'm ready", then: ["you said that about the kart", "and then arno had to turn off the clock to get you out of it"] }] }]),
+  chance: S("tilda", () => ["One race. Three seats. Everybody who just missed it.", "I know you're reading this instead of sleeping.", { pick: [{ say: "What do I have to do?", then: ["Nothing you haven't done before", "Just all of it on the same night"] }, { say: "And if it doesn't work?", then: ["Then we do the season again and we're better at it", "I'm not going anywhere. I've got a contract with a chair that turns"] }] }]),
+  held: S("mika", () => ["so you stay in the league", "good. i'd only just learned the names", { pick: [{ say: "I wanted it so much", then: ["i know", "want it again. you're good at that part"] }, { say: "Next season", then: ["next season", "i'm getting it printed on something"] }] }]),
   // After the call.
   real: S("mika", () => ["REAL CARS", "with DOORS", { pick: [{ say: "Formula cars don't have doors", then: ["how do you get IN"] }, { say: "You're coming to every race", then: ["i already told work i'm ill", "all year"] }] }]),
 } satisfies Record<string, { who: Who; steps: (...a: string[]) => Step[] }>;
@@ -52,11 +77,11 @@ export type ChatId = keyof typeof CHATS;
 
 /** One-line reactions, for nights when nobody has anything bigger to say. */
 const REACT: Record<"win" | "pod" | "ok" | "bad" | "out", [Who, string][]> = {
-  win: [["mika", "I SCREAMED. the neighbours know your name now"], ["mum", "Your father cheered at the oven. Did you win?"], ["dad", "First. Good. Don't get used to the noise"], ["gran", "MIKA SHOWED ME ON THE TELEPHONE. IS THAT YOU IN THE FRONT? GRAN"], ["mika", "someone at work has you as their background. it's me. i'm someone"], ["wren", "Enjoy it. I've watched your last lap four times."]],
-  pod: [["mika", "do you get a real trophy or like a picture of a trophy"], ["dad", "Third's still a medal"], ["mum", "Lovely!! Did you have dinner"], ["wren", "Close. Closer than I'd like."], ["mika", "podium podium podium. i'm saying it like a song"]],
-  ok: [["mika", "you overtook the green one. i hate the green one. thank you"], ["dad", "Solid. Like a table"], ["mum", "Is the middle good? It looked busy in the middle"], ["gran", "YOU WERE NOT LAST. I COUNTED. GRAN"], ["mika", "points are points. that's what the lady in your ear says"]],
-  bad: [["mika", "ok that was ugly but i've seen you play mini golf"], ["dad", "Tomorrow"], ["mum", "There's ice cream. Behind the peas"], ["gran", "SOMEBODY HAS TO DRIVE AT THE BACK. IT IS VERY POLITE. GRAN"]],
-  out: [["mika", "are you ok. just write ok"], ["dad", "Was that a wall"], ["mum", "Darling the thing on Dad's tablet says OUT. Out where??"], ["wren", "I saw it. You did nothing wrong. Next time do it later."], ["gran", "I DID NOT LOOK. IS IT OVER. GRAN"]],
+  win: [["mika", "I SCREAMED. the neighbours know your name now"], ["mum", "Your father cheered at the oven. Did you win?"], ["dad", "First. Good. Don't get used to the noise"], ["gran", "MIKA SHOWED ME ON THE TELEPHONE. IS THAT YOU IN THE FRONT? GRAN"], ["mika", "someone at work has you as their background. it's me. i'm someone"], ["wren", "Enjoy it. I've watched your last lap four times."], ["jonah", "biscuit ran round the table. a full lap. fastest of the night"], ["casimir", "I have watched the replay. It was not luck. I checked twice."], ["dad", "The kettle boiled over. That was me. I was somewhere else"], ["tom", "the neighbours banged on the wall. happy banging"]],
+  pod: [["mika", "do you get a real trophy or like a picture of a trophy"], ["dad", "Third's still a medal"], ["mum", "Lovely!! Did you have dinner"], ["wren", "Close. Closer than I'd like."], ["mika", "podium podium podium. i'm saying it like a song"], ["arno", "Third. The clock in the hut stopped at your lap time. It does that, it's broken. Still."], ["dad", "Your mother has drawn a podium on the shopping list"], ["jonah", "ham"]],
+  ok: [["mika", "you overtook the green one. i hate the green one. thank you"], ["dad", "Solid. Like a table"], ["mum", "Is the middle good? It looked busy in the middle"], ["gran", "YOU WERE NOT LAST. I COUNTED. GRAN"], ["mika", "points are points. that's what the lady in your ear says"], ["annika", "saw your name on a screen in a mountain hut. everybody turned round because i shouted"], ["dad", "You were on for eleven seconds. I counted"], ["mum", "Your tea is outside the door. It's been there since lap two"], ["casimir", "I was in front of you for a while. I'd like that noted."]],
+  bad: [["mika", "ok that was ugly but i've seen you play mini golf"], ["dad", "Tomorrow"], ["mum", "There's ice cream. Behind the peas"], ["gran", "SOMEBODY HAS TO DRIVE AT THE BACK. IT IS VERY POLITE. GRAN"], ["arno", "I once lost to a goat. It was on the track. Good night."], ["tom", "i've got half a pizza and no questions"], ["dad", "The car next to you was worse. I told the oven"]],
+  out: [["mika", "are you ok. just write ok"], ["dad", "Was that a wall"], ["mum", "Darling the thing on Dad's tablet says OUT. Out where??"], ["wren", "I saw it. You did nothing wrong. Next time do it later."], ["gran", "I DID NOT LOOK. IS IT OVER. GRAN"], ["arno", "You turned the wheel until the end. Most people let go."], ["jonah", "biscuit brought you his toy. it's in front of the screen. it's disgusting"], ["mum", "I'm putting the kettle on. You don't have to talk"]],
 };
 
 // --- The phone ------------------------------------------------------------------------------------------
@@ -74,35 +99,32 @@ let shown = "";
 export function drop(say = headline(), aside = false): void { if (!say || shown === say.join()) return; shown = say.join(); const root = document.getElementById("ui")!; const b = el("div", { class: `drop out-here ${aside ? "aside" : ""}` }, el("b", {}, say[0]), el("span", {}, say[1])); root.append(b); audio.ui("type"); setTimeout(() => b.classList.add("gone"), 5200); setTimeout(() => b.remove(), 5800); }
 
 const bubble = (me: 0 | 1, t: string): HTMLElement => (t.startsWith("pic:") ? el("p", { class: "bub img" }, el("img", { src: pic(`${t.slice(4).split("|")[0]}.webp`), alt: t.split("|")[1] ?? "" })) : el("p", { class: `bub ${me ? "me" : ""}` }, t));
-/** Opens the phone: straight into one conversation, or the list of people. */
-export function phone(open: Who | null = null): Promise<void> {
-  for (const d of document.querySelectorAll(".drop.out-here")) d.remove();
-  return ask<void>((done) => {
-    const wrap = el("div", { class: "phone chat" }), status = () => el("div", { class: "p-status" }, el("b", {}, at(0)), el("i", { class: "bat", style: { "--k": "0.7" } })); let live = 0, back: () => void = done, l!: Layer; const shut = (name: string) => el("button", { type: "button", class: "c-back back", "aria-label": name, onclick: () => back() }, icon("back"));
-    const list = () => {
-      live++; back = done; clear(wrap); const who = (Object.keys(PEOPLE) as Who[]).filter((w) => C().chat[w]?.length || C().inbox.some(([id]) => CHATS[id as ChatId]?.who === w)), isNew = (w: Who) => C().fresh.includes(w) || C().inbox.some(([id]) => CHATS[id as ChatId]?.who === w), order = [...who.filter(isNew), ...who.filter((w) => !isNew(w))];
-      wrap.append(status(), el("header", { class: "c-top" }, shut("Put the phone away"), el("b", {}, "Messages")), el("div", { class: "threads" }, ...order.map((w, i) => { const n = isNew(w), b = el("button", { type: "button", class: `thread ${n ? "new" : ""}`, onclick: () => void thread(w) }, avatar(w), el("span", {}, el("b", {}, PEOPLE[w].name), el("small", {}, C().inbox.some(([id]) => CHATS[id as ChatId]?.who === w) ? "New messages" : (C().chat[w]?.at(-1)?.[1] ?? "").replace(/^pic:.*/, "Picture"))), n ? el("i", { class: "dot" }) : null); if (!i) b.dataset.first = ""; return b; }), order.length ? null : el("p", { class: "none" }, "Nobody has written yet.")), el("div", { class: "p-bar", "aria-hidden": "true" }, icon("home"), icon("talk"), icon("find"), icon("bell"))); ((wrap.querySelector(".thread") ?? wrap.querySelector("button")) as HTMLElement | null)?.focus({ preventScroll: true });
+/** The people who have written, and one conversation at a time. `only`: opened straight into one, and closed with it. */
+export function messages(ui: Ui, open: Who | null = null, only: (() => void) | null = null): void {
+  const waits = (w: Who): boolean => C().inbox.some(([id]) => CHATS[id as ChatId]?.who === w), isNew = (w: Who): boolean => C().fresh.includes(w) || waits(w);
+  const list = (): void => {
+    const who = (Object.keys(PEOPLE) as Who[]).filter((w) => C().chat[w]?.length || waits(w)), order = [...who.filter(isNew), ...who.filter((w) => !isNew(w))];
+    ui.show({ head: [el("b", {}, "Messages")], cls: "msgs", body: [el("div", { class: "threads" }, ...order.map((w, i) => { const n = isNew(w), b = el("button", { type: "button", class: `thread ${n ? "new" : ""}`, onclick: () => void thread(w) }, avatar(w), el("span", {}, el("b", {}, PEOPLE[w].name), el("small", {}, waits(w) ? "New messages" : (C().chat[w]?.at(-1)?.[1] ?? "").replace(/^pic:.*/, "Picture"))), n ? el("i", { class: "dot" }) : null); if (!i) b.dataset.first = ""; return b; }), order.length ? null : el("p", { class: "none" }, "Nobody has written yet."))] });
+  };
+  const thread = async (w: Who): Promise<void> => {
+    const log = el("div", { class: "log", "aria-live": "polite" }), foot = el("div", { class: "answers" }), sub = el("small", {}, PEOPLE[w].sub), old = C().chat[w] ?? []; C().fresh = C().fresh.filter((x) => x !== w); let gone: ((v: null) => void) | null = null; const quit = (): void => { const g = gone; gone = null; g?.(null); if (only) only(); else list(); };
+    ui.show({ head: [avatar(w), el("div", {}, el("b", {}, PEOPLE[w].name), sub)], body: [log, foot], back: quit, cls: "one" }); const on = ui.alive(); for (const [me, t] of old) log.append(bubble(me, t)); const down = () => { log.scrollTop = log.scrollHeight; }; down();
+    const add = (me: 0 | 1, t: string) => { file(w, me, t); if (on()) { const b = bubble(me, t); b.classList.add("pop"); log.append(b); down(); } };
+    const go = async (steps: Step[], quiet: boolean): Promise<void> => {
+      for (const s of steps) {
+        if (typeof s === "string" || "pic" in s) { const t = typeof s === "string" ? s : `pic:${s.pic}|${s.alt}`; if (on() && !quiet) { const d = el("p", { class: "bub dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")); log.append(d); text(sub, "typing"); down(); await seconds(Math.min(1.9, 0.55 + t.length * 0.022)); d.remove(); text(sub, PEOPLE[w].sub); } add(0, t); if (on() && !quiet) { audio.ui("type"); await seconds(0.35); } }
+        else if ("wait" in s) { if (on()) await seconds(s.wait); }
+        else { const a = on() ? await new Promise<(typeof s.pick)[number] | null>((res) => { const row = s.pick.map((o, i) => { const b = el("button", { type: "button", class: "answer", onclick: () => res(o) }, o.say); if (!i) setTimeout(() => b.focus({ preventScroll: true }), 30); return b; }); clear(foot); foot.append(...row); down(); gone = res; }) : null; gone = null; clear(foot); if (!a) { file(w, 1, "Seen"); return; } if (a.flag) note(a.flag); add(1, a.say); await seconds(0.7); await go(a.then, false); }
+      }
     };
-    const thread = async (w: Who): Promise<void> => {
-      const mine = ++live, log = el("div", { class: "log", "aria-live": "polite" }), foot = el("div", { class: "answers" }), sub = el("small", {}, PEOPLE[w].sub), old = C().chat[w] ?? []; C().fresh = C().fresh.filter((x) => x !== w); let gone = false; const on = () => live === mine && wrap.isConnected && !gone, quit = () => { gone = true; if (open) done(); else list(); }; back = quit;
-      clear(wrap); wrap.append(status(), el("header", { class: "c-top" }, shut(open ? "Put the phone away" : "All messages"), avatar(w), el("div", {}, el("b", {}, PEOPLE[w].name), sub)), log, foot); for (const [me, t] of old) log.append(bubble(me, t)); const down = () => { log.scrollTop = log.scrollHeight; }; down();
-      const add = (me: 0 | 1, t: string) => { file(w, me, t); if (on()) { const b = bubble(me, t); b.classList.add("pop"); log.append(b); down(); } };
-      const go = async (steps: Step[], quiet: boolean): Promise<void> => {
-        for (const s of steps) {
-          if (typeof s === "string" || "pic" in s) { const t = typeof s === "string" ? s : `pic:${s.pic}|${s.alt}`; if (on() && !quiet) { const d = el("p", { class: "bub dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")); log.append(d); text(sub, "typing"); down(); await seconds(Math.min(1.9, 0.55 + t.length * 0.022)); d.remove(); text(sub, PEOPLE[w].sub); } add(0, t); if (on() && !quiet) { audio.ui("type"); await seconds(0.35); } }
-          else if ("wait" in s) { if (on()) await seconds(s.wait); }
-          else { const a = on() ? await new Promise<(typeof s.pick)[number] | null>((res) => { const row = s.pick.map((o, i) => { const b = el("button", { type: "button", class: "answer", onclick: () => res(o) }, o.say); if (!i) setTimeout(() => b.focus({ preventScroll: true }), 30); return b; }); clear(foot); foot.append(...row); down(); back = () => { res(null); quit(); }; }) : null; clear(foot); back = quit; if (!a) { file(w, 1, "Seen"); return; } if (a.flag) note(a.flag); add(1, a.say); await seconds(0.7); await go(a.then, false); }
-        }
-      };
-      const todo = C().inbox.filter(([id]) => CHATS[id as ChatId]?.who === w); C().inbox = C().inbox.filter((q) => !todo.includes(q)); persist(true); for (const [id, ...a] of todo) { await seconds(0.4); await go((CHATS[id as ChatId].steps as (...x: string[]) => Step[])(...a), false); } persist(true);
-      if (!on()) return; const end = button(open ? "Put the phone away" : "Back", quit, { class: "answer end" }); foot.append(end); end.focus({ preventScroll: true }); down();
-    };
-    l = layer("phone-layer", wrap); l.back = () => back(); if (open) void thread(open); else list(); return l;
-  });
+    const todo = C().inbox.filter(([id]) => CHATS[id as ChatId]?.who === w); C().inbox = C().inbox.filter((q) => !todo.includes(q)); persist(true); for (const [id, ...a] of todo) { await seconds(0.4); await go((CHATS[id as ChatId].steps as (...x: string[]) => Step[])(...a), false); } persist(true);
+    if (!on()) return; const end = button(only ? "Put the phone away" : "Back", quit, { class: "answer end" }); foot.append(end); end.focus({ preventScroll: true }); down();
+  };
+  if (open) void thread(open); else list();
 }
 
 // --- After a drive -----------------------------------------------------------------------------------------
-export interface Night { pos: number; out: boolean; best: number; bang: boolean; track: string }
+export interface Night { pos: number; out: boolean; best: number; bang: boolean; track: string; /** What the race meant for the season: the new league's name, one last race, another year in the same one. */ up?: string; chance?: boolean; held?: boolean }
 /** Decides who writes to you after a race: a piece of the story if one is due, a reaction if not. */
 export function afterRace(o: Night): void {
   const c = C(), n = c.totalNights, how = o.out ? "out" : o.pos === 1 ? "win" : o.pos <= 3 ? "pod" : o.pos <= 12 ? "ok" : "bad", place = ordinal(o.pos), did = (k: string) => c.seen.includes(k);
@@ -110,7 +132,10 @@ export function afterRace(o: Night): void {
     ["last", c.stage === 5 && c.round === 1, () => send("last")],
     ["first", n >= 1, () => send("first", how === "ok" || how === "bad" ? place : how)], ["chicken", did("door:chicken"), () => send("chicken", c.mem.find((x) => x.startsWith("food:"))?.slice(5) ?? "no")], ["after", knows("came"), () => send("after", how)], ["app", n >= 2, () => send("app")], ["bang", o.bang && n >= 2, () => send("bang")], ["over", n >= 4, () => send("over")], ["truth", n >= 5 && did("app"), () => send("truth")], ["bday", n >= 6, () => send("bday")], ["wren", n >= 8, () => send("wren")], ["cake", n >= 9 && did("bday"), () => send("cake")], ["power", n >= 10, () => send("power")], ["watch", n >= 11 && o.best < 1e6, () => send("watch", time(o.best), o.track)], ["fair", n >= 12, () => send("fair")], ["wheel", n >= 13 && did("fair"), () => send("wheel")], ["bins", n >= 14, () => send("bins")], ["proud", n >= 15, () => send("proud")], ["grown", n >= 17, () => send("grown")],
   ];
-  const b = beats.find(([k, ok]) => ok && !did(k)); if (b) { c.seen.push(b[0]); b[2](); return; }
+  // Friends have their own pace, so that two people may write on one evening.
+  const f = c.social, side: [string, boolean][] = [["up", !!o.up], ["chance", !!o.chance], ["held", !!o.held], ["jonah", n >= 2], ["arno", n >= 3 && save.stats.kart > 0], ["tom", n >= 5], ["casimir", n >= 6], ["gran2", n >= 7], ["annika", n >= 8], ["fans1", f.fans >= 300], ["spy", n >= 11 && f.bins >= 3], ["apex", f.apex >= 5], ["wren2", n >= 13 && did("wren")], ["binned", knows("bins")], ["tom2", n >= 16], ["jonah2", n >= 18], ["fans2", f.fans >= 3000], ["wren3", n >= 20 && did("wren2")], ["annika2", n >= 23], ["casimir2", n >= 25], ["arno2", n >= 27], ["wren4", c.stage === 5 && did("wren3")]];
+  const e = side.find(([k, ok]) => ok && (k === "up" || k === "chance" || k === "held" ? !did(`${k}${c.stage}/${c.attempt}`) : !did(k))); if (e) { const [k] = e; c.seen.push(k === "up" || k === "chance" || k === "held" ? `${k}${c.stage}/${c.attempt}` : k); send(k as ChatId, ...(k === "up" ? [o.up!] : [])); }
+  const b = beats.find(([k, ok]) => ok && !did(k)); if (b) { c.seen.push(b[0]); b[2](); return; } if (e) return;
   const pool = REACT[how].map((x, i) => [x, `${how}${i}`] as const).filter(([, k]) => !did(k)); if (pool.length && n % 3 !== 2) { const [[w, t], k] = pool[(c.seed + n) % pool.length]!; c.seen.push(k); word(w, t); }
 }
 /** The Steward knows you were out. */
@@ -157,5 +182,3 @@ const DOORS: { id: string; from: number; if?: () => boolean; run: Caller }[] = [
 export async function beforeRace(room: Room): Promise<Door> {
   const D: Door = { intro: [], scenes: [], late: false, after: null }, c = C(), d = DOORS.find((x) => !c.seen.includes(`door:${x.id}`) && c.totalNights >= x.from && (!x.if || x.if())); if (!d) return D; c.seen.push(`door:${d.id}`); persist(true); await d.run(room, D); persist(true); return D;
 }
-/** The first evening: you have just got in, and one person has noticed. */
-export async function gotIn(room: Room, name: string, place: number): Promise<void> { C().seen.push("in"); send("in", name, `${ordinal(Math.min(place, GRID))}`); room.phoneOn = 1; audio.ui("type"); await room.go("phone", 1.6); await phone("mika"); room.phoneOn = 0; }

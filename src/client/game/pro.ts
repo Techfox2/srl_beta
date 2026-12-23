@@ -8,11 +8,14 @@ import { audio, type Line } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
 import { adCell, type Look } from "../gfx/looks.ts";
 import { playerLook } from "../gfx/showroom.ts";
+import { keep } from "../photos.ts";
 import { persist, save } from "../store.ts";
 import { clear, el, ordinal, signed, time } from "../ui/dom.ts";
 import { ask, backButton, button, layer, toast, type Layer } from "../ui/kit.ts";
 import { bedroom, clearLens, cover, nameOf, narrate, seconds, showroom, tween } from "./app.ts";
-import { drop, phone, send, tell, unread } from "./life.ts";
+import { drop, send, tell, unread } from "./life.ts";
+import { phone, waiting } from "./phone.ts";
+import { told } from "./fame.ts";
 import { mapSvg, shortOf as short, specFor, whereOf } from "./circuits.ts";
 import { bestDevice, results, run } from "./play.ts";
 
@@ -61,7 +64,7 @@ const light = (h: string): boolean => { const n = Number.parseInt(h.slice(1), 16
 const chip = (id: string): HTMLElement => { const s = sponsor(id); return el("span", { class: `mark ${light(s.paint[0]) ? "ink" : ""}`, style: { "--a": s.paint[0], "--b": s.paint[1] } }, s.name); };
 function garage(): Promise<Go> {
   return ask<Go>((done) => {
-    const { p, r, F } = weekend(), S = SERIES[p.series]!, body = el("div", { class: "scroll set-body", tabindex: "-1" }), foot = el("nav", { class: "row-nav" }), tabs = el("div", { class: "tabs", role: "tablist" }), talk = button("Phone", () => void phone().then(badge), { class: "btn quiet talk" }), badge = () => { const n = unread(); talk.classList.toggle("new", n > 0); talk.firstElementChild!.textContent = n ? `Phone (${n})` : "Phone"; }; badge(); let l!: Layer;
+    const { p, r, F } = weekend(), S = SERIES[p.series]!, body = el("div", { class: "scroll set-body", tabindex: "-1" }), foot = el("nav", { class: "row-nav" }), tabs = el("div", { class: "tabs", role: "tablist" }), talk = button("Phone", () => void phone().then(badge), { class: "btn quiet talk" }), badge = () => { const n = waiting(); talk.classList.toggle("new", n > 0); talk.firstElementChild!.textContent = n ? `Phone (${n})` : "Phone"; }; badge(); let l!: Layer;
     const paint = (t: Tab): void => {
       tab = t; for (const b of tabs.children) b.setAttribute("aria-selected", String((b as HTMLElement).dataset.v === t)); clear(body); clear(foot); body.scrollTop = 0; const q = P();
       if (t === "weekend") {
@@ -113,7 +116,7 @@ async function race(): Promise<void> {
   const { p, r, F, times } = weekend(); times[0] = p.qualiTime || 1e9; const order = gridOrder(times), me = order.indexOf(0), none = times[0]! >= 1e8, intro: Line[] = [none ? "r_last" : "r_grid"]; if (r.stops && once("r_stop")) intro.push("e_stop");
   const R = await run({ ...drive(`Race, ${r.laps} laps`), track: r.track, car: r.car, mode: "race", laps: r.laps, stops: r.stops, entrants: order.map((i) => F[i]!), players: [{ car: me, device: bestDevice(), look: proLook() }], wet: r.wet, time: r.time, intro, seed: p.seed + p.season * 101 + p.round * 13 }); if (R.how === "quit") { R.race.st[me]!.out = true; R.race.rank(); }
   await results(R, [me], { pts: (k) => pointsFor(k), next: "Continue", note: `${SERIES[p.series]!.name}, weekend ${p.round + 1} of ${ROUNDS}` });
-  const fin = R.race.order.map((g) => order[g]!), out = new Set(R.race.st.flatMap((s, g) => (s.out ? [order[g]!] : []))), warned = R.race.events.filter((e) => e.type === "warning" && e.car === me).length, res = resultOf(R.race, me, me + 1, order, warned), S = settle(p, fin, out, res, R.best); put(S.pro); if (S.reports.some((q) => q.place === 0 && q.met) && once("r_goal")) void narrate("r_goal");
+  const fin = R.race.order.map((g) => order[g]!), out = new Set(R.race.st.flatMap((s, g) => (s.out ? [order[g]!] : []))), warned = R.race.events.filter((e) => e.type === "warning" && e.car === me).length, res = resultOf(R.race, me, me + 1, order, warned), S = settle(p, fin, out, res, R.best); put(S.pro); const c = save.career, cas = F.findIndex((f) => f.name.startsWith("Casimir")); c.totalNights++; keep(R.session.photograph(R.session.moments(me, order.map((i) => F[i]!.name))), c.totalNights); told({ pos: res.pos, out: res.out, best: R.best, bang: false, track: T(r.track) }, me + 1 - res.pos, cas > 0 ? fin.indexOf(cas) + 1 : 99); if (S.reports.some((q) => q.place === 0 && q.met) && once("r_goal")) void narrate("r_goal");
   await letters(S.reports, S.fame, res.pos, res.out); await back(R.session); reaction(res.pos, res.out);
   if (res.pos === 1 && !res.out && once("w_noticed")) { const room = await cover("", () => { const q = bedroom(); void q.go("window", 0); return q; }); void clearLens(1.6); await seconds(1); await narrate("w_noticed"); await seconds(0.6); void room; }
 }

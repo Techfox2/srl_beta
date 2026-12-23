@@ -1,0 +1,12 @@
+/** Photographs from your own races, for the phone. They are kept in this browser, beside the save, and never leave it. */
+import { save } from "./store.ts";
+
+export interface Photo { id: string; /** Whose career it belongs to, by its seed. */ c: number; /** Race night, counted over the whole career. */ n: number; title: string; src: string }
+const KEY = "srl.photos", MOST = 12; let all: Photo[] | null = null;
+function read(): Photo[] { if (all) return all; try { const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]"); all = Array.isArray(v) ? v.filter((p): p is Photo => typeof p?.id === "string" && typeof p.src === "string" && /^data:image\/(webp|jpeg|png);base64,/.test(p.src)).slice(-MOST * 3) : []; } catch { all = []; } return all; }
+/** Full storage costs the oldest pictures, not the career. */
+function write(): void { while (all) { try { localStorage.setItem(KEY, JSON.stringify(all)); return; } catch { if (!all.length) return; all.shift(); } } }
+export const photos = (): Photo[] => read().filter((p) => p.c === save.career.seed).reverse();
+export const photo = (id: string): Photo | undefined => read().find((p) => p.id === id);
+export function keep(list: { title: string; src: string }[], n: number): void { const c = save.career.seed; list.forEach((p, i) => read().push({ id: `${c}-${n}-${i}`, c, n, ...p })); const mine = read().filter((p) => p.c === c); for (const old of mine.slice(0, Math.max(0, mine.length - MOST))) all = read().filter((p) => p !== old); write(); }
+export function discard(id: string): void { all = read().filter((p) => p.id !== id); write(); }

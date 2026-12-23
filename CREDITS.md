@@ -50,6 +50,22 @@ In `src/client/assets/feed/`, found through Google's Open Images data set. All o
 | `a-wing.webp` | Bye munich.. :( see you again in Christmas? | netwalkerz_net | https://www.flickr.com/photos/netwalkerz/2921967777 |
 | `a-lamp.webp` | Stained glass lamp | Zinnia Jones | https://www.flickr.com/photos/zjemptv/4433520073 |
 | `a-wren.webp` | Singing Wren | Jonathan Kershaw | https://www.flickr.com/photos/tattooed-hippy/18316590783 |
+| `sofa.webp` | Street Furniture | Fraser Smith | https://www.flickr.com/photos/frasshanghai/20679219800 |
+| `dog.webp` | roi & mac | xabeldiz | https://www.flickr.com/photos/xabeldiz/4294637849 |
+| `cake.webp` | Year of the Horse raspberry mousse birthday cake | Helena Jacoba | https://www.flickr.com/photos/69302634@N02/12257427923 |
+| `crisps.webp` | Colorfest chip fries. Prettu sure this is a lethal dose | Pete Brown | https://www.flickr.com/photos/psychlist1972/5065824318 |
+| `train.webp` | Toy train Kalka - Shimla | Mahatma4711 | https://www.flickr.com/photos/india-nepal-iran/210124939 |
+| `loo.webp` | Smelly Mel's Wee Chateau | rick | https://www.flickr.com/photos/spine/340298165 |
+| `wheel.webp` | ... | Duru... | https://www.flickr.com/photos/sevilaydurul/3788392512 |
+| `cup.webp` | trophycup7 | Lamerie | https://www.flickr.com/photos/lamerie/74771768 |
+| `rainy.webp` | June 28, 2013 | osseous | https://www.flickr.com/photos/osseous/9302643143 |
+| `stairs.webp` | Hotel Spiral Staircase | David Blaikie | https://www.flickr.com/photos/nikonvscanon/1302296182 |
+| `a-bin.webp` | Avignon - Tri Sélectif | aymeric Besset | https://www.flickr.com/photos/noobartist/9977410886 |
+| `a-stop.webp` | Stop | walknboston | https://www.flickr.com/photos/walkn/2736033682 |
+| `a-tea.webp` | Teapot | cosmicsmudge | https://www.flickr.com/photos/cosmicsmudge/223143304 |
+| `a-buggy.webp` | IMG_4856 | Masatoshi Nishinaga | https://www.flickr.com/photos/grahoo/3289957648 |
+| `a-dog.webp` | roi & mac | xabeldiz | https://www.flickr.com/photos/xabeldiz/4294637849 |
+| `a-chair.webp` | @bjorn's | ruben van eijk | https://www.flickr.com/photos/073/3177600926 |
 
 The advert (`ad.mp4`, `ad.webp`) and Wren's laptop (`laptop.webp`) are our own pictures, rendered with Blender from the game's cars and screens (`tools/feed/`).
 

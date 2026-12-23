@@ -46,7 +46,11 @@ After each session you are back in your room, at the laptop. The window, the clo
 
 The career happens in a house with other people in it. **Mika** is the best friend, **Mum** and **Dad** are downstairs, **Gran** writes in capitals.
 
-- **The phone** lies next to the laptop. People write after a race, and what they write depends on how it went, how hard you hit something and what you answered last time. A lie about the application comes back later. Answers are remembered on your device and nowhere else.
+- **The phone** lies next to the laptop, and everything on it works. The battery is white like on any phone and only turns red when it is nearly empty.
+  - *Messages.* Family and friends: Mika, Mum, Dad, Gran, later Jonah and his dog Biscuit, Tom, Annika, Arno, Casimir, Wren. What they write depends on how it went, how hard you hit something and what you answered last time. A lie about the application comes back later. Two threads run through the whole career: Wren finds a road behind the last stand, and somebody who insults you turns out to be fourteen.
+  - *Feed.* What your friends put up, and what you do. After a race you choose one of the photographs from that race and say it proudly, drily, honestly, saltily or in your own words. Friends, strangers and people who can't stand you answer, one after the other while you look. You can answer back, like, or block. Good races and good posts bring followers. One account defends you every time and has no connection to you. It is a bin.
+  - *Calls* with voices, *Photos*, a *Calendar*, a *List* of what people want from you, *Five Lights* (react as fast as at a start, Mika has 0.214), *Music* with every piece of the score you have heard, *Weather* for tonight's circuit, and wallpapers.
+  - Nothing of it leaves the device, and nothing of it makes the car faster.
 - **The door.** Before some races somebody knocks. Mum wants you to warm up the chicken while the grid is already forming: you set the microwave yourself, the race clock keeps running, and whoever is not back in time starts last. Later there are a lasagne, a soup, a missing screwdriver, Gran on the phone, and a router that gets switched off in the middle of a race. Mika watches one race from your bed and talks.
 - Every door can be turned down, except that the people behind it have an opinion about it.
 - None of this changes the car, the rivals or the points. The one thing you can lose is your place on the grid, and only by leaving the microwave running too long.

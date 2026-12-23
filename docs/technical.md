@@ -191,9 +191,14 @@ Rules that keep both healthy:
 ## What is kept where
 
 - **In the browser** (`src/client/store.ts`): settings, driver, career, own tracks and the sign-in, as one JSON text in the browser's storage. The storage belongs to the web address, so a new address starts empty.
+- **Photographs** (`src/client/photos.ts`): up to twelve small pictures for each career, beside the save under a key of their own. `Session.photograph()` takes them after a race from the replay data: a long lens at the fence, three frames for the blur. They are not part of a packed save, and a post whose picture is gone shows its words.
 - **On the server** (`server/db.ts`): accounts, sign-ins, ratings, results, reports.
 - **A save to take along** (`src/client/pack.ts`): the browser's part without the sign-in, compressed into text. What comes back may be written by anybody, so every field is checked against its own rule and dropped if it doesn't fit; tracks go through `cleanTrack()`. A new field in the save needs a rule there too. `tests/save.test.ts` fails if one is forgotten.
 - After "Erase everything" or loading a save, nothing more is written until the page is loaded anew. Otherwise the page would put the old state back on its way out.
+
+## The phone in the bedroom
+
+`src/client/game/phone.ts` is the shell: home screen, status bar, one screen at a time with a way back (`Ui`). `life.ts` has the conversations and decides who writes after a race, `social.ts` draws the feed, `apps.ts` the smaller things. The words are in `wall.ts` and `life.ts`, the rules of the feed (followers, who answers, the bet with Casimir) in `fame.ts`, which needs no browser: `tests/social.test.ts` posts forty times and checks that nobody repeats themselves. `/?dev=league&show=phone&app=feed&nights=12` opens it as it is after twelve races; `&tap=Post something` presses buttons.
 
 ## Phones and tablets
 

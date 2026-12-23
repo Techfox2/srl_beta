@@ -11,11 +11,11 @@ import numpy as np, pyworld, sherpa_onnx, soundfile as sf, vosk
 CAST = {"eng": (3, 1.06, 0.2, "radio"), "stw": (6, 0.88, -0.4, "dark"), "ad": (0, 1.04, 0, "advert"), "call": (4, 0.99, -0.4, "phone"), "rc": (5, 1.05, 0, "tannoy"),
         "mum": (1, 1.02, 0.2, "door"), "dad": (9, 1.02, 0.2, "door"), "gran": (2, 0.92, -0.9, "gran"), "mika": (8, 1.08, 0.8, "room"), "arno": (7, 0.98, -0.8, "yard")}
 # Said face to face instead of through the wall.
-NEAR = {"d_kitchen", "d_kitchen2", "m_call", "d_call"}
+NEAR = {"d_kitchen", "d_kitchen2", "m_call", "d_call", "d_cook1", "d_cook2", "d_cook3", "d_cook4", "d_drawer", "d_found", "d_nofind", "d_cable", "d_cable2", "d_cable3", "d_bins2"}
 # How a line is said, where the caption alone does not tell: other spelling, speed, lift in semitones.
 HIGH = dict.fromkeys("e_in e_in~2 e_win e_win~2 e_win~3 e_pod e_pod~2 e_through e_final~2 e_pitgo~2 e_go~2 h_wheel r_pole e_p3~2 e_p1~2 i_win i_brake d_race e_near~2".split(), (1.1, 1.3))
 LOW = dict.fromkeys("e_out e_out~2 h_care e_bad e_fail e_quiet r_hello r_hello2 d_call m_call p_3 w_dq w_s6 w_last w_end".split(), (0.94, -0.3))
-SAY = {"e_limit": "The limiter's on! Hold it there.", "e_pitslow": "That took a while! Sorry! Go!", "e_go~2": "And, go! Off you go!", "e_fail~2": "No! That's time. <sigh> All right. Shake your hands out, and we go again.", "e_win~3": "First! First! <laugh> I'm going to need a minute.", "e_pod~2": "That's a trophy! I'm shouting! Am I shouting? <laugh>",
+SAY = {"c_mika2": "Can't talk! I'm at work. <laugh> I'm hiding with the flour. Say something nice, quick!", "c_dad1": "Who's this? Oh. It's you. I can't talk, I'm holding up a shelf! If I let go, that's the whole kitchen.", "e_cable": "There you are! You dropped out for a minute. The whole grid was asking whether you'd run away! <laugh>", "e_bins": "Were you just... <laugh> taking the bins out? With twenty cars waiting? I love this job.", "i_fair2": "Yes! All of them! <laugh> Did you see that? They're all on the floor!", "e_limit": "The limiter's on! Hold it there.", "e_pitslow": "That took a while! Sorry! Go!", "e_go~2": "And, go! Off you go!", "e_fail~2": "No! That's time. <sigh> All right. Shake your hands out, and we go again.", "e_win~3": "First! First! <laugh> I'm going to need a minute.", "e_pod~2": "That's a trophy! I'm shouting! Am I shouting? <laugh>",
        "e_bad": "<sigh> Long night. Those are the ones you learn from.", "e_bad~2": "Well. Nobody saw that. <laugh> Apart from everyone.", "e_lost~2": "Ah, that hurt! Fine. Go and take it back!", "e_chew": "Are you, <laugh> chewing?", "e_man": "There's a man in your cockpit, asking for a screwdriver. <laugh> Is that normal?",
        "i_win": "You won? You won! <laugh> I'm telling everyone! I've dropped the crisps!", "i_end": "<breath> That was the most stressful thing I've ever watched! When's the next one?", "m_call": "Real cars? With, petrol in them? Oh! Oh, darling. <breath> Have you eaten?", "h_ok": "Big one! Checking. No, you're fine! It's only scratches. Go!",
        "r_grid~2": "Tyres are warm, crew's ready, and I've had four coffees! <laugh> Let's go racing!", "r_goal": "That's exactly what the sponsor asked for! <laugh> Somebody in a suit is hugging somebody in a suit."}
@@ -56,5 +56,5 @@ for i, who, text in jobs:
     _, ok, v, x, rate = best
     if kept and not os.path.exists(kept): sf.write(kept, x, rate)
     loud = np.flatnonzero(np.abs(x) > 0.012); x = x[max(0, loud[0] - rate // 25):loud[-1] + rate // 8]; k = 2 ** ((shift + lift) / 12)
-    graph = f"asetrate={round(rate * k)},aresample=44100,atempo={1 / k:.4f},{ROOM['near' if i in NEAR else room]},loudnorm=I=-17:TP=-1.5:LRA=11,aresample=24000"
+    graph = f"asetrate={round(rate * k)},aresample=44100,atempo={1 / k:.4f},{ROOM['near' if i in NEAR else 'phone' if i.startswith('c_') else room]},loudnorm=I=-17:TP=-1.5:LRA=11,aresample=24000"
     ffmpeg(x, rate, graph, "-ar", "24000", "-b:a", "48k", "-map_metadata", "-1", f"{o.out}/{i}.mp3"); print(i, who, f"{len(x) / rate:.1f}s heard {ok:.2f} life {v:.1f}", flush=True)
