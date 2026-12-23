@@ -7,6 +7,7 @@ import type { Entrant, Race, RaceEvent } from "../../sim/race.ts";
 import { rollingStart, type TimeOfDay, type TrackSpec } from "../../sim/track.ts";
 import { condition, type Condition } from "../../sim/vehicle.ts";
 import { audio, line, pick, type Line } from "../audio/audio.ts";
+import { worn } from "../audio/said.ts";
 import { engine } from "../engine.ts";
 import { loadCar } from "../gfx/carfile.ts";
 import { loadInside } from "../gfx/inside.ts";
@@ -66,7 +67,7 @@ export interface RunOptions {
 /** What the engineer has to say about stopping while the car is on the road. */
 export function pitTalk(s: Session, me: number, radio: Radio): void {
   const r = s.race, st = r.st[me]!, q = st.pit, c = r.cars[me]!, left = r.cfg.laps - st.lap, owed = r.stops - q.stops; if (!r.track.pit || r.cfg.mode !== "race" || r.phase !== "run" || st.finished || st.out || q.at !== ROAD || q.want) return;
-  if (left < 1) return; if (fixTime(c.dmg) > 2.5 && (owed > 0 || left > 2)) radio.say("e_fix", 3, 100); if (Math.max(...c.wear) > 0.58 && (owed > 0 || left > 2)) radio.say("e_worn", 3, 110); if (owed > 0 && st.lap >= Math.ceil(r.cfg.laps * 0.6)) radio.say("e_owe", 3, 75);
+  /* Not every time: after a few races everybody knows. */ if (owed === 1 && r.stops === 1 && r.elapsed > 14 && left > 0 && worn("e_stop", save.heard) < 0.55) radio.say("e_stop", 2); if (left < 1) return; if (fixTime(c.dmg) > 2.5 && (owed > 0 || left > 2)) radio.say("e_fix", 3, 100); if (Math.max(...c.wear) > 0.58 && (owed > 0 || left > 2)) radio.say("e_worn", 3, 110); if (owed > 0 && st.lap >= Math.ceil(r.cfg.laps * 0.6)) radio.say("e_owe", 3, 75);
 }
 /** And during the stop itself. */
 export function pitCall(e: RaceEvent, me: number, radio: Radio): void { if (e.type === "penalty" && e.car === me && e.why === "speeding") radio.say("e_speeding", 8, 5); if (e.type !== "pit" || e.car !== me) return; if (e.what === "in") radio.say("e_limit", 6, 20); if (e.what === "go") radio.say(e.sec > 9 ? "e_pitslow" : "e_pitgo", 8, 5); }

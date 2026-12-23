@@ -96,7 +96,7 @@ export class Session {
     try {
       await Promise.race([Promise.all([this.crews?.gather(), this.race.safety ? loadCar("safety") : null, ...this.players.map((p) => p.cockpit?.ready)]), late]); if (this.disposed) return;
       // The shaders depend on where the picture goes, so this is done for a small picture of the same kind.
-      r.setRenderTarget(box); const all = r.compileAsync(this.scene, cam); r.setRenderTarget(old); await Promise.race([all, late]); if (this.disposed) return;
+      r.setRenderTarget(box); const all = r.extensions.has("KHR_parallel_shader_compile") ? r.compileAsync(this.scene, cam) : Promise.resolve(void r.compile(this.scene, cam)); r.setRenderTarget(old); await Promise.race([all, late]); if (this.disposed) return;
       // Then the real thing, once for each mirror, because the graphics driver also prepares itself only when it has to.
       const seats = this.players.filter((p) => p.cockpit), was = seats.map((p) => p.rig.mode), show = this.watching; if (!seats.length) return; this.watching = -1; for (const p of seats) { p.rig.mode = "cockpit"; p.rig.snap(); } for (let i = 0; i < 3; i++) this.draw(0, 0); this.watching = show; seats.forEach((p, i) => { p.rig.mode = was[i]!; p.rig.snap(); }); this.draw(0, 0); engine.post.cut();
     } catch (e) { console.warn("Warming up", e); } finally { r.setRenderTarget(old); box.dispose(); }

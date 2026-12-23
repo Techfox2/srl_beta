@@ -113,6 +113,7 @@ Tilda and the Steward notice too. The Steward finds your father's way with route
 | 6 | SRL Prototype | Hybrid: braking fills it, you spend it |
 
 - 21 drivers in a league, eight leagues in a stage. A season is five or six nights, each on another circuit.
+- The series share their circuits, but no two in a row see one in the same light: Fernhallow at dusk, at dawn, at noon, by night. Only at Halden it always rains, and at Nordlys it is always dark.
 - Each night: five minutes of qualifying against a target time, then the race. Nothing breaks in qualifying.
 - The top three on points go up.
 - Fourth to tenth get one last race against the same kind of people from the other leagues. Its first three go up as well, and the points no longer count.

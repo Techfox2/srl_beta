@@ -33,6 +33,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 
 - **Karting:** nine lessons at a small kart track, from the first metre to catching a slide, with a teacher who shows it first if you like. The game starts here, and it can be skipped.
 - **Career:** the first night, qualifying against a hologram, six series with eight leagues each. The top three of 21 go up, and seven more get a last race for it. It has an ending, and a family downstairs that knows nothing about any of it. Six careers fit side by side.
+- **The rig:** it comes in a box, you put it together by hand, and its helmet is the door into every race. Each series brings a new wheel, and parts for it can be bought with what you earn.
 - **A life around it:** a phone and a laptop that work, letters, a local paper, things for your room, chores while the race clock runs, a fair, a tennis ball, and a road that is on no map.
 - **After the ending:** professional seasons in real cars, with sponsors you choose, their names on the car and their wishes to meet.
 - **Six series, seven cars**, each with its own trick: slingshot, push, redline, DRS, override, surge, hybrid.

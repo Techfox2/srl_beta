@@ -18,7 +18,7 @@ const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-un
 const worker = async () => {
   for (;;) {
     const r = jobs.shift(); if (!r) return; const [to, card] = VIEW[r.track], name = `${r.track}-${r.car}`, p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on("pageerror", (e) => console.log("ERR", name, e.message));
-    await p.goto(`http://127.0.0.1:5173/?dev=race&track=${r.track}&car=${r.car}&n=21&skip=1&to=${to}&card=${card}&frames=8&detail=1${r.wet ? "&wet=1" : ""}`); await p.waitForFunction(() => window.ready, null, { timeout: 170000 }).catch(() => console.log("slow", name)); await p.screenshot({ path: join(dir, `${name}.png`) }); await p.close(); made.push(name); console.log(name);
+    await p.goto(`http://127.0.0.1:5173/?dev=race&track=${r.track}&car=${r.car}&n=21&skip=1&to=${to}&card=${card}&frames=8&detail=1${r.wet ? "&wet=1" : ""}${r.time ? `&time=${r.time}` : ""}`); await p.waitForFunction(() => window.ready, null, { timeout: 170000 }).catch(() => console.log("slow", name)); await p.screenshot({ path: join(dir, `${name}.png`) }); await p.close(); made.push(name); console.log(name);
   }
 };
 await Promise.all([worker(), worker()]); await b.close();
