@@ -4,7 +4,7 @@ import type { CarSpec } from "../../sim/cars.ts";
 import { type Bag, readBag } from "./bag.ts";
 import { cabinLit, type CabinLight, NOISE3 } from "./cabin.ts";
 import { Dash } from "./dash.ts";
-import { Arm } from "./driver3d.ts";
+import { Arm, poseOf } from "./driver3d.ts";
 import { type Cuff, FORE, gloveMaterial, loadGrip } from "./hands.ts";
 import type { Look } from "./looks.ts";
 import { BONE, dress, lookUniforms, makeBody } from "./people.ts";
@@ -112,7 +112,7 @@ export class Inside {
     for (const [i, s] of [[0, -1], [1, 1]] as const) { const geo = this.save(grip.geo[i]!.clone().translate(s * gx, gy, 0)), q = new THREE.Mesh(geo, this.save(gloveMaterial(L, this.turnM, this.paint, this.cuffs[i]!))); this.cuffs[i]!.uWrist.value.copy(this.wrists[i]!); q.receiveShadow = true; this.wheel.add(q); cast(geo, this.shadeWheel); }
     for (const g of body) cast(g, this.shade);
     // The driver: a finer body than the one other people see, in the same light as the rest of the cabin.
-    this.suit = lookUniforms(look, ""); this.suit.uInside!.value = 2; const seatM = { value: new THREE.Matrix4().makeTranslation(seat) }; void makeBody(spec.openWheel ? "seat-lie" : "seat-sit", 0, this.suit, { L, M: seatM }).then((b) => { if (this.gone) return; b.group.position.copy(seat); b.mesh.castShadow = false; this.save(b.mesh.material as THREE.Material); this.group.add(b.group); this.seat = seat; this.arms = [new Arm(b, BONE.armL), new Arm(b, BONE.armR)]; }).catch((e) => console.warn("Driver model", e));
+    this.suit = lookUniforms(look, ""); this.suit.uInside!.value = 2; const seatM = { value: new THREE.Matrix4().makeTranslation(seat) }; void makeBody(`seat-${poseOf(spec)}`, 0, this.suit, { L, M: seatM }).then((b) => { if (this.gone) return; b.group.position.copy(seat); b.mesh.castShadow = false; this.save(b.mesh.material as THREE.Material); this.group.add(b.group); this.seat = seat; this.arms = [new Arm(b, BONE.armL), new Arm(b, BONE.armR)]; }).catch((e) => console.warn("Driver model", e));
     this.setLook(look); this.group.visible = false;
   }
   private suit: ReturnType<typeof lookUniforms>; private arms: Arm[] = []; private seat = new THREE.Vector3(); private gone = false; private cuffs: [Cuff, Cuff];

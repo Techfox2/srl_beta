@@ -96,6 +96,8 @@ export function built(p: Place): (x: number, z: number, room: number) => boolean
 
 /** The air of a real place: clearer than in the simulation, and at night a town lights its own haze. */
 export function airOf(m: Mood, id: string): Mood {
+  // The kart track lies in good weather, or at least in warmer light.
+  if (id === "karting") return m.wet ? m : { ...m, exposure: m.exposure * (m.keyEl > 0.5 ? 1.5 : 1.2), key: "#ffecc8", horizon: m.keyEl > 0.5 ? "#c9dfe8" : m.horizon, clouds: m.clouds * 0.75, fogD: m.fogD * 1.3, lights: 0 };
   if (!placeOf(id)) return m; const k = lookOf(id).sprawl * m.lights, mix = (a: string, b: string, f: number): string => { const p = (s: string, i: number) => parseInt(s.slice(1 + i * 2, 3 + i * 2), 16); return `#${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * f).toString(16).padStart(2, "0")).join("")}`; };
   return { ...m, fogD: m.fogD * (m.wet ? 0.85 : 0.6), fog: mix(m.fog, "#4a3a34", 0.45 * k), horizon: mix(m.horizon, "#7a5a48", 0.5 * k), exposure: m.exposure * (m.lights ? 1.08 : m.keyEl > 0.5 ? 1.55 : 1.25) };
 }

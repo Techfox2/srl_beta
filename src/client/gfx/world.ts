@@ -15,10 +15,12 @@ import { buildGround } from "./ground.ts";
 import { onBridge } from "./near.ts";
 import { clearance, inStand, realWoods, standSpots, woods, type Tree } from "./place.ts";
 import { lookOf, placeOf, STAND } from "./real.ts";
-import { glowTexture, grain, NOISE, std } from "./shade.ts";
+import { grain, NOISE, std } from "./shade.ts";
 import { buildStands, type Front } from "./stands.ts";
 import { buildTown } from "./town.ts";
 import { MOODS, skyMaterial, type Mood } from "./env.ts";
+import { buildKartPark, inYard } from "./kartpark.ts";
+import { buildLamps, lampGLSL, type LampKind, type Lamps } from "./lamps.ts";
 import { buildPits, byBox, pitPaint, pitPoint, type PitView, type Team } from "./pits.ts";
 import { BRANDS, PAL, SPLASH } from "./looks.ts";
 
@@ -28,10 +30,11 @@ export interface World {
   /** Start lights: 0-5 red, -1 green, -2 off. */ lights(n: number): void;
   /** How much of the daylight reaches the camera: less in a tunnel. */ day: number;
   zones(kind: string): void;
-  /** Null where there is no pit lane. */ pits: PitView | null;
+  /** Puts water on a stretch of a kart track, in metres round the lap. */ puddle(from: number, to: number): void;
+  /** Null where there is no pit lane. */ pits: PitView | null; /** Light that passes overhead, null by day at a race track. */ lamps: Lamps | null;
   dispose(): void;
 }
-export interface WorldOptions { mood?: Mood; detail: number; line?: Line; zones?: SpecialZones; shadows: number; /** Who stops in which box, in the order of the cars. */ teams?: Team[]; /** Racing in reality: the ground goes on to the horizon, and the gantry carries the circuit's own name. Circuits from the map are always like that. */ real?: boolean }
+export interface WorldOptions { mood?: Mood; detail: number; line?: Line; zones?: SpecialZones; shadows: number; /** Who stops in which box, in the order of the cars. */ teams?: Team[]; /** Hangs on the hut of a kart track. */ banner?: string; /** Racing in reality: the ground goes on to the horizon, and the gantry carries the circuit's own name. Circuits from the map are always like that. */ real?: boolean }
 
 /** In the league one board in sixteen is its own; out in the world a tyre maker has that place. */
 function boardTexture(accent: string, real: boolean): THREE.CanvasTexture {
@@ -61,7 +64,8 @@ function crowdTexture(real: boolean): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-function treeTexture(): THREE.CanvasTexture {
+/** `birch`: birches in place of the palm. */
+function treeTexture(birch = false): THREE.CanvasTexture {
   const c = document.createElement("canvas"); c.width = 2048; c.height = 512; const x = c.getContext("2d")!, r = rng(12);
   for (let k = 0; k < 4; k++) {
     const X = k * 512 + 256; x.strokeStyle = "#1d1712"; x.lineCap = "round";
@@ -69,6 +73,14 @@ function treeTexture(): THREE.CanvasTexture {
       // A conifer.
       x.lineWidth = 12; x.beginPath(); x.moveTo(X, 510); x.lineTo(X, 40); x.stroke();
       for (let i = 0; i < 1500; i++) { const t = r(), w = 14 + t * 150, a = (r() * 2 - 1) * w, y = 26 + t * 450; const l = 30 + r() * 36, g = Math.floor(28 + r() * 40 + (1 - Math.abs(a) / w) * 8); x.strokeStyle = `rgba(${g * 0.55},${g},${g * 0.62},.95)`; x.lineWidth = 2 + r() * 3; x.beginPath(); x.moveTo(X + a * 0.6, y); x.lineTo(X + a, y + l * 0.55); x.stroke(); }
+    } else if (k === 3 && birch) {
+      // A birch: white bark with dark scars, thin arms, leaves you can see the sky through.
+      x.lineCap = "round"; const arm = (x0: number, y0: number, a: number, l: number, w: number): void => { const x1 = x0 + Math.cos(a) * l, y1 = y0 + Math.sin(a) * l; x.strokeStyle = w > 5 ? "#b9b4a8" : "#4a3d33"; x.lineWidth = w; x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 - l * 0.12, x1, y1); x.stroke(); if (l > 34) for (let q = 0; q < 2; q++) arm(x1, y1, a + (r() - 0.5) * 1.5, l * (0.55 + r() * 0.2), w * 0.6); };
+      for (let i = 0; i < 9; i++) arm(X + 2, 350 - i * 30, -Math.PI / 2 + (i % 2 ? 1 : -1) * (0.5 + r() * 0.45), 104 - i * 6, 7 - i * 0.5);
+      const bark = x.createLinearGradient(X - 12, 0, X + 12, 0); bark.addColorStop(0, "#8f8b82"); bark.addColorStop(0.35, "#dedad0"); bark.addColorStop(1, "#6f6a62"); x.fillStyle = bark; x.beginPath(); x.moveTo(X - 13, 512); x.quadraticCurveTo(X - 7, 300, X, 60); x.quadraticCurveTo(X + 8, 300, X + 13, 512); x.fill();
+      for (let i = 0; i < 46; i++) { const y = 150 + r() * 350, w = 3 + ((y - 60) / 450) * 9; x.fillStyle = "#26211d"; x.beginPath(); x.ellipse(X + (r() - 0.5) * w * 1.6, y, w * (0.3 + r() * 0.6), 1.2 + r() * 2.4, 0, 0, 7); x.fill(); }
+      const tufts = Array.from({ length: 30 }, (_, i) => { const q = i / 30; return [X + (r() - 0.5) * (70 + 190 * Math.sin(Math.min(1, q * 1.15 + 0.1) * Math.PI)), 34 + q * 320, 22 + r() * 24]; });
+      for (let i = 0; i < 4300; i++) { const b = tufts[i % 30]!, a = r() * 6.28, q = Math.sqrt(r()) * b[2]!, px = b[0]! + Math.cos(a) * q * 1.15, py = b[1]! + Math.sin(a) * q + Math.abs(px - X) * 0.12, sh = clamp(0.9 - (py - 40) / 420 + (r() - 0.5) * 0.6, 0, 1), g2 = 52 + sh * 74; x.fillStyle = `rgb(${g2 * 0.78},${g2},${g2 * 0.36})`; x.beginPath(); x.ellipse(px, py, 1.8 + r() * 2.6, 1.3 + r() * 1.8, a, 0, 7); x.fill(); }
     } else if (k === 3) {
       // A palm: a bare trunk and a head of long leaves.
       x.strokeStyle = "#4a4036"; for (let i = 0; i < 60; i++) { const y = 510 - i * 6.6; x.lineWidth = 15 - i * 0.09 + (i % 2) * 2; x.beginPath(); x.moveTo(X + Math.sin(i / 34) * 8, y); x.lineTo(X + Math.sin((i + 1) / 34) * 8, y - 7); x.stroke(); }
@@ -89,23 +101,24 @@ function fenceTexture(): THREE.CanvasTexture {
   x.lineWidth = 6; x.strokeStyle = "rgba(215,220,228,1)"; for (const y of [3, 128, 252]) { x.beginPath(); x.moveTo(0, y); x.lineTo(256, y); x.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-const LAMP_GAP = 78;
-
 export function buildWorld(t: Track, o: WorldOptions): World {
-  const mood = o.mood ?? MOODS[t.spec.theme.time], group = new THREE.Group(), spec = t.spec, street = spec.kind === "street", setting = spec.theme.setting;
+  const mood = o.mood ?? MOODS[t.spec.theme.time], group = new THREE.Group(), spec = t.spec, street = spec.kind === "street", kart = spec.kind === "kart", setting = spec.theme.setting;
   /** Where it is in the world, or null for the circuits of the league. */ const spot = placeOf(spec.id), look = lookOf(spec.id), real = !!o.real || !!spot, bowl = t.bowl, rolling = rollingStart(t), mixed = bowl.some((b) => b !== 0), roofs = spot?.tunnels[spec.id] ?? [], covered = (i: number): boolean => roofs.some(([a, b]) => i * t.ds > a - 2 && i * t.ds < b + 2);
-  const rnd = rng(spec.nodes.length * 131 + Math.round(t.length)), accent = spot ? look.accent : SPLASH[Math.round(t.length) % 6]!, accent2 = spot ? look.accent2 : SPLASH[(Math.round(t.length) + 2) % 6]!;
-  const uTime = { value: 0 }, uLights = { value: mood.lights }, uZones = { value: 0 }, own: { dispose(): void }[] = [];
+  const rnd = rng(spec.nodes.length * 131 + Math.round(t.length)), accent = kart ? "#b8231a" : spot ? look.accent : SPLASH[Math.round(t.length) % 6]!, accent2 = spot ? look.accent2 : SPLASH[(Math.round(t.length) + 2) % 6]!;
+  const uTime = { value: 0 }, uLights = { value: mood.lights }, uZones = { value: 0 }, uPatch = { value: new THREE.Vector2(-99, -98) }, own: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T): T => { own.push(x); return x; };
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast = false, recv = true): THREE.Mesh => { keep(g); keep(m); const q = new THREE.Mesh(g, m); q.castShadow = cast; q.receiveShadow = recv; group.add(q); return q; };
-  const nLamps = Math.max(8, Math.round(t.length / LAMP_GAP)), lampGap = t.length / nLamps;
+  /** Street lamps in a town, floodlight masts elsewhere, and by day only what stands in a street anyway. */
+  const lampKind: LampKind = street || (!!spot && setting === "city") ? "street" : "mast", lamped = !kart && (lampKind === "street" || mood.lights > (spot ? 0.3 : 0.05)), dark = lamped ? mood.lights : 0;
   const loc = newLoc(), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
   /** Pools of light under the lamps, and what is left of the day under a roof. */
-  const poolGLSL = `float pool(float s){ float f=abs(fract(s/${lampGap.toFixed(4)})-.5)*2.; return mix(1.,.62+.52*f*f*(3.-2.*f),uLights); }
+  const warm = lampKind === "street" ? (spot ? 0.62 - 0.45 * look.neon : 0.3) : 0.06, lampCol = { value: new THREE.Color("#eef3ff").lerp(new THREE.Color("#ffb468"), warm).multiplyScalar(dark * (lampKind === "street" ? 6.4 : 2.1)) };
+  const poolGLSL = `uniform vec3 uLampCol;
+${lampGLSL(t, lampKind)}
 float roofed(float s){ ${roofs.length ? `float k=0.; ${roofs.map(([a, b]) => `k=max(k,smoothstep(${(a - 3).toFixed(1)},${(a + 16).toFixed(1)},s)*smoothstep(${(b + 3).toFixed(1)},${(b - 16).toFixed(1)},s));`).join(" ")} return k;` : "return 0.;"} }
 float tubes(float s){ return ${roofs.length ? `exp(-pow(abs(fract((s-${roofs[0]![0].toFixed(2)})/${LAMP.toFixed(1)})-.5)*${LAMP.toFixed(1)}*.2,2.))` : "0."}; }`;
   /** For the end of the light sum of a surface at `s` metres round the lap, with its colour in `c`. */
-  const lit = (at0: string) => `float pl=pool(${at0}); reflectedLight.directDiffuse*=pl; reflectedLight.directSpecular*=pl;${roofs.length ? ` { float r_=roofed(${at0}); reflectedLight.directDiffuse*=1.-r_; reflectedLight.directSpecular*=1.-r_; reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,diffuseColor.rgb*vec3(1.,.8,.54)*(.22+.95*tubes(${at0})),r_); reflectedLight.indirectSpecular*=1.-.8*r_; }` : ""}`;
+  const lit = (at0: string, d0: string, k = 1) => `reflectedLight.directDiffuse+=diffuseColor.rgb*uLampCol*(lamps(${at0},${d0})*${k.toFixed(2)});${roofs.length ? ` { float r_=roofed(${at0}); reflectedLight.directDiffuse*=1.-r_; reflectedLight.directSpecular*=1.-r_; reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,diffuseColor.rgb*vec3(1.,.8,.54)*(.22+.95*tubes(${at0})),r_); reflectedLight.indirectSpecular*=1.-.8*r_; }` : ""}`;
 
   const boxes = byBox(o.teams), paint = pitPaint(t, boxes), pit = t.pit;
   /** Behind the row of garages or halls, where the plain barrier stops. */
@@ -139,10 +152,10 @@ float tubes(float s){ return ${roofs.length ? `exp(-pow(abs(fract((s-${roofs[0]!
     const mat = std({ color: 0xffffff, roughness: 0.9, envMapIntensity: 0.55 }), z = o.zones;
     const drs = z?.drs ?? [];
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uGrain: { value: grain() }, uTime, uLights, uZones, uAcc: { value: new THREE.Color(accent) }, uAcc2: { value: new THREE.Color(accent2) }, uGrass: { value: new THREE.Color(look.grass) }, uLen: { value: t.length }, uWet: { value: mood.wet ? 1 : 0 }, uDrs: { value: Array.from({ length: 3 }, (_, i) => new THREE.Vector2(...(drs[i] ?? [-1, -1]))) }, uSurge: { value: new THREE.Vector4(z?.surge.s0 ?? -1, z?.surge.s1 ?? -1, z?.surge.d0 ?? 0, z?.surge.d1 ?? 0) }, ...paint?.uniforms });
+      Object.assign(s.uniforms, { uGrain: { value: grain() }, uTime, uLights, uLampCol: lampCol, uZones, uPatch, uAcc: { value: new THREE.Color(accent) }, uAcc2: { value: new THREE.Color(accent2) }, uGrass: { value: new THREE.Color(look.grass) }, uLen: { value: t.length }, uWet: { value: mood.wet ? 1 : 0 }, uDrs: { value: Array.from({ length: 3 }, (_, i) => new THREE.Vector2(...(drs[i] ?? [-1, -1]))) }, uSurge: { value: new THREE.Vector4(z?.surge.s0 ?? -1, z?.surge.s1 ?? -1, z?.surge.d0 ?? 0, z?.surge.d1 ?? 0) }, ...paint?.uniforms });
       s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 aA,aB; varying vec4 vA,vB; varying vec3 vW;${paint ? " attribute vec3 aP; varying vec3 vP;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvA=aA; vB=aB; vW=position;${paint ? " vP=aP;" : ""}`);
       s.fragmentShader = s.fragmentShader.replace("#include <common>", /* glsl */ `#include <common>
-varying vec4 vA,vB; varying vec3 vW; uniform sampler2D uGrain; uniform float uTime,uLights,uLen,uWet,uZones; uniform vec3 uAcc,uAcc2,uGrass; uniform vec2 uDrs[3]; uniform vec4 uSurge;
+varying vec4 vA,vB; varying vec3 vW; uniform sampler2D uGrain; uniform float uTime,uLights,uLen,uWet,uZones; uniform vec3 uAcc,uAcc2,uGrass; uniform vec2 uDrs[3],uPatch; uniform vec4 uSurge;
 ${NOISE}
 ${poolGLSL}
 float aa(float d){ float w=fwidth(d)*.75+1e-5; return smoothstep(-w,w,d); }
@@ -169,20 +182,21 @@ float block=step(.5,fract(s/2.6)); vec3 kc=mix(vec3(.72,.70,.66),uAcc*.85,block)
 // Paint.
 float wear=.7+.3*step(.28,vn(vW.xz*5.3)); float line=aa(.075-abs(ed+.18)); ${paint ? `if(d*${pit!.side}.>0.&&vP.x>-2.&&vP.x<${(pit!.len + 2).toFixed(1)}&&vP.z<2.7) line*=step(.5,fract(s/2.4));` : ""}
 float st=min(s,uLen-s); float chk=step(.5,fract(d/1.0))*step(.5,fract(s/1.0+.0))+step(fract(d/1.0),.5)*step(fract(s/1.0),.5); float inStart=aa(1.-abs(s-0.)*step(s,uLen*.5)-min(uLen-s,1e4)*step(uLen*.5,s))*isRoad;
-float back=uLen-s; float slotN=floor((back-4.)/8.2); float sl=fract((back-4.)/8.2)*8.2; float col=mod(slotN,2.)<.5?-1.:1.; float gx=min(hw*.45,3.2); float inSlot=step(4.,back)*step(slotN,20.5)*step(0.,slotN);
+float back=uLen-s; float slotN=floor((back-4.)/8.2); float sl=fract((back-4.)/8.2)*8.2; float col=mod(slotN,2.)<.5?-1.:1.; float gx=min(hw*.45,3.2); float inSlot=step(4.,back)*step(slotN,${kart ? "5.5" : "20.5"})*step(0.,slotN);
 float gb=inSlot*max(aa(.07-abs(sl-.8))*aa(1.25-abs(d-col*gx)), aa(.07-abs(abs(d-col*gx)-1.25))*step(.8,sl)*step(sl,3.)); ${rolling ? "gb=0.;" : ""}
 c=mix(c,vec3(.70,.69,.66)*wear,max(line*isRoad,gb*isRoad)); c=mix(c,mix(vec3(.02),vec3(.75,.74,.72),step(.5,chk)),inStart);
 rough=mix(rough,.6,max(line*isRoad,gb));
 ${paint?.body ?? ""}
-diffuseColor.rgb=c*mix(1.,.55,uWet*isRoad);
-float puddle=uWet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=mix(rough,mix(.42,.06,puddle),uWet*max(isRoad,isKerb)); rough=mix(rough,rough*(.82+.36*g1.g),isRoad);`)
+float wet=${kart ? "max(uWet,smoothstep(.42,.56,min(min(s-uPatch.x,uPatch.y-s)*.22,.75)+.55*(fb(vW.xz*.55)-.5))*isRoad)" : "uWet"};
+diffuseColor.rgb=c*mix(1.,.55,wet*isRoad);
+float puddle=wet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=mix(rough,mix(.42,.06,puddle),wet*max(isRoad,isKerb)); rough=mix(rough,rough*(.82+.36*g1.g),isRoad);`)
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor=rough;")
         .replace("#include <normal_fragment_maps>", /* glsl */ `#include <normal_fragment_maps>
 { float hh=mix(g1.g*.0045*(1.-puddle)+hgt, 0., smoothstep(12.,60.,dist)); vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition); vec3 r1=cross(dy,normal), r2=cross(normal,dx); float det=dot(dx,r1); vec3 gr=sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2); normal=normalize(abs(det)*normal-gr); }`)
         // The lamps in the surroundings are there for bodywork. In a puddle they would be white blobs that follow the camera.
-        .replace("#include <lights_fragment_end>", `radiance/=1.+uWet*3.*max(radiance.r,max(radiance.g,radiance.b));
+        .replace("#include <lights_fragment_end>", `radiance/=1.+wet*3.*max(radiance.r,max(radiance.g,radiance.b));
 #include <lights_fragment_end>
-${lit("s")}`)
+${lit("s", "d")}`)
         .replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
 if(uZones>.5&&uZones<1.5){ float z=0.; for(int i=0;i<3;i++){ vec2 q=uDrs[i]; if(q.x<0.) continue; float inn=q.x<q.y?step(q.x,s)*step(s,q.y):max(step(q.x,s),step(s,q.y)); z=max(z,inn); }
   float chev=aa(.13-abs(fract((s*.5+abs(d)*.35)/7.-uTime*.9)-.5)); totalEmissiveRadiance+=uAcc2*z*chev*aa(.35-abs(ad-hw+.75))*1.6*isRoad; }
@@ -207,8 +221,9 @@ ${paint?.glow ?? ""}`);
   buildBridges(t, ground.crossings, tools); buildTunnels(t, roofs, tools, ground.built);
 
   // --- Barriers and fences -------------------------------------------------------------------------
-  const wallH = mixed || street ? 1.05 : 0.95; let pitWall: THREE.Material | null = null;
-  {
+  const wallH = kart ? 0.65 : mixed || street ? 1.05 : 0.95; let pitWall: THREE.Material | null = null;
+  const park = kart ? buildKartPark(t, { ...tools, mood, detail: o.detail, shadows: o.shadows > 0, soil, banner: o.banner ?? "" }) : null;
+  if (!kart) {
     const boards = keep(boardTexture(accent, real)), fence = new Uint8Array(t.n * 2), step = Math.max(1, Math.round(4 / t.ds)), PART = 105;
     for (let i = 0; i < t.n; i++) for (const side of [0, 1] as const) fence[i * 2 + side] = !covered(i) && (street || bowl[i] === (side ? 1 : -1)) ? 1 : 0; for (const f of fronts) for (let q = -step * 2; q <= f.n + step * 2; q++) fence[mod(f.a + q, t.n) * 2 + (f.side > 0 ? 1 : 0)] = 1;
     for (const side of [-1, 1] as const) {
@@ -232,7 +247,7 @@ ${paint?.glow ?? ""}`);
       }
       const m = std({ roughness: 0.75, side: THREE.DoubleSide, envMapIntensity: 0.6 });
       m.onBeforeCompile = (s) => {
-        Object.assign(s.uniforms, { uBoards: { value: boards }, uAcc: { value: new THREE.Color(accent) }, uLights, uGrain: { value: grain() } });
+        Object.assign(s.uniforms, { uBoards: { value: boards }, uAcc: { value: new THREE.Color(accent) }, uLights, uLampCol: lampCol, uGrain: { value: grain() } });
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aB; varying float vB; varying vec2 vS;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvB=aB; vS=uv;");
         s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vB; varying vec2 vS; uniform sampler2D uBoards,uGrain; uniform vec3 uAcc; uniform float uLights;\n${NOISE}\n${poolGLSL}`)
           .replace("#include <color_fragment>", /* glsl */ `float y=vS.y, H=${wallH.toFixed(2)}, hard=step(1.5,vB), dens=vB-2.*hard; vec3 gg=texture2D(uGrain,vS*vec2(.12,.5)).rgb;
@@ -242,7 +257,7 @@ float bn=floor(vS.x/9.); float on=step(.35,dens)*step(.12,y)*step(y,H-.06)*step(
 vec2 bu=vec2(fract(vS.x/9.),clamp((y-.12)/(H-.18),0.,1.)); float id=floor(h21(vec2(bn,${side + 5}.))*16.); vec2 cel=vec2(mod(id,8.),1.-floor(id/8.)); ${side > 0 ? "bu.x=1.-bu.x;" : ""}
 vec3 bc=texture2D(uBoards,(cel+vec2(.004+bu.x*.992,bu.y*.98+.01))/vec2(8.,2.)).rgb; c=mix(c,bc*.75,on*step(.01,bu.x)*step(bu.x,.99));
 c=mix(c,uAcc*.7,step(H-.06,y)*step(y,H+.4)); c*=1.-.5*smoothstep(.28,.0,y); c=mix(c,vec3(.02),.65*smoothstep(.6,.95,vn(vec2(vS.x*.16,y*3.)))*step(y,.7));
-diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${lit("vS.x")}`);
+diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${lit("vS.x", `${(side * 6).toFixed(1)}`, 0.62)}`);
       };
       for (const w of walls) add(w, m, true); if (pit?.side === side) pitWall = m;
       if (nets.length) {
@@ -262,23 +277,8 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
   };
   const free = clearance(t);
 
-  // Light towers with glows. No light shafts: over a road they read as a stray beam.
-  if (mood.lights > (spot ? 0.3 : 0.05)) {
-    const poles: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.16, 0.3, 17, 8).translate(0, 8.5, 0), new THREE.BoxGeometry(4.6, 0.2, 0.25).translate(0, 17, 0), new THREE.BoxGeometry(4.6, 0.2, 0.25).translate(0, 18.2, 0)];
-    const heads: THREE.BufferGeometry[] = []; for (let r = 0; r < 2; r++) for (let i = 0; i < 5; i++) heads.push(new THREE.BoxGeometry(0.72, 0.5, 0.18).rotateX(0.5).translate((i - 2) * 0.9, 17 + r * 1.2, 0.25));
-    const places = [], glow: number[] = [];
-    for (let i = 0; i < nLamps; i++) {
-      const s = i * lampGap, j = Math.floor(s / t.ds) % t.n, side = bowl[j] || (i % 2 ? 1 : -1), d = side * ((side > 0 ? t.wallR : t.wallL)[j]! + (bowl[j] ? 4 : 3.4)); at(t, s, d, P); if (covered(j) || !free(P.x, P.z, 1) || taken(P.x, P.z, 1)) continue;
-      const yaw = Math.atan2(-(-P.tz * side), -(P.tx * side)); places.push({ x: P.x, y: P.y - 0.5, z: P.z, r: yaw, s: [1, 1, 1] as [number, number, number] }); glow.push(P.x, P.y + 17.2, P.z);
-    }
-    instanced(mergeGeometries(poles)!, std({ color: 0x3a3e46, metalness: 0.7, roughness: 0.5 }), places);
-    instanced(mergeGeometries(heads)!, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xf4f6ff).multiplyScalar(9 * mood.lights) }), places);
-    const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.Float32BufferAttribute(glow, 3));
-    const pts = new THREE.Points(keep(pg), keep(new THREE.PointsMaterial({ map: keep(glowTexture()), size: 26, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(0xbfd0ff).multiplyScalar(0.55 * mood.lights), fog: false }))); pts.frustumCulled = false; pts.renderOrder = 4; group.add(pts);
-  }
-
   // Grandstands on the main straight and wherever the outside of a slow corner has room, unless the map knows where the real ones are.
-  const stands = (spot?.buildings.filter((b) => b.style === STAND).length ?? 0) < 4 ? standSpots(t, free, (i, x, z) => covered(i) || taken(x, z, 9)) : [];
+  const stands = !kart && (spot?.buildings.filter((b) => b.style === STAND).length ?? 0) < 4 ? standSpots(t, free, (i, x, z) => covered(i) || taken(x, z, 9)) : [];
   if (stands.length) {
     const place = stands.map((q) => ({ ...q, s: [1, 1, 1] as [number, number, number] }));
     const parts: THREE.BufferGeometry[] = [], rows = 14, crowd: THREE.BufferGeometry[] = [];
@@ -291,9 +291,11 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
     instanced(new THREE.BoxGeometry(24.4, 0.5, 0.12).translate(0, 14.1, -5.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(1.7) }), place);
   }
 
+  const lampRowOf = lamped ? buildLamps(t, { ...tools, kind: lampKind, lights: dark, warm, shadows: o.shadows > 0 && o.detail > 0.5, covered, free, taken: (x, z, room) => taken(x, z, room) || inStand(stands, x, z, room) }) : null;
+
   // The start gantry, timing posts, braking boards.
   let lamps: THREE.MeshBasicMaterial[] = [];
-  {
+  if (!kart) {
     const j = Math.round(6 / t.ds) % t.n; at(t, 6, 0, P); const yaw = Math.atan2(-P.tx, -P.tz), pu = pit ? pitU(t, 6) : -1, leg = pit && pu > pit.w0 + 6 && pu < pit.w1 - 6 ? t.hw[j]! + pit.wall : 0, L = leg && pit!.side < 0 ? leg : t.wallL[j]! > 30 ? t.hw[j]! + 4 : t.wallL[j]! + 1, R = leg && pit!.side > 0 ? leg : t.wallR[j]! + 1.1, w = L + R, g = new THREE.Group(); g.position.set(P.x, P.y, P.z); g.rotation.y = yaw; const off = (R - L) / 2;
     const steel = keep(std({ color: 0x1c1e25, metalness: 0.6, roughness: 0.4 })), bx = (a: number, b: number, c: number, x: number, y: number, z: number, m: THREE.Material = steel) => { const q = new THREE.Mesh(keep(new THREE.BoxGeometry(a, b, c)), m); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q; };
     bx(0.7, 7.6, 0.9, -L, 3.8, 0); bx(0.7, 7.6, 0.9, R, 3.8, 0); bx(w + 0.7, 1.7, 0.9, off, 7.6, 0);
@@ -324,8 +326,11 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
   if (spot || setting === "forest" || setting === "plain" || setting === "coast") {
     type Item = { x: number; y: number; z: number; r: number; s: [number, number, number]; c: THREE.Color }; const list = new Map<string, Item[]>(), TILE = 420;
     const all: Tree[] = spot ? realWoods(t, spot, look, rnd, o.detail, free, (x, z, r) => taken(x, z, r) || inStand(stands, x, z, r + 2), nearest) : woods(t, setting, rnd, o.detail, stands, setting === "plain" ? (x, z) => ground.noise(x / 60, z / 60) >= 0.55 : undefined);
-    for (const q of all) { const h = land(q.x, q.z); if (!spot && setting === "coast" && h.y < B.minY - 16) continue; const id = `${q.kind},${Math.floor(q.x / TILE)},${Math.floor(q.z / TILE)}`; (list.get(id) ?? list.set(id, []).get(id)!).push({ x: q.x, y: h.y - 0.5, z: q.z, r: q.turn, s: [q.w, q.h, q.w], c: new THREE.Color(q.tone * 0.98, q.tone, q.tone * 0.9).multiplyScalar(spot ? lerp(1, 0.1 + 0.9 * Math.exp(-Math.max(0, h.far) / 45), mood.lights) : 1) }); }
-    const tex = keep(treeTexture()), kinds = [0, 1, 2, 3].map((k) => { const gs = [0, 1, 2].map((r) => { const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY((r * Math.PI) / 3), u = g.attributes.uv!, nn = g.attributes.normal!; for (let e = 0; e < 4; e++) { u.setX(e, (u.getX(e) + k) / 4); nn.setXYZ(e, 0, 0.85, 0.5); } return g; }); const m = std({ map: tex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.9 }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal; float faceDirection=1.;"); }; return { g: keep(mergeGeometries(gs)!), m: keep(m) }; });
+    // Birch Lane has its name from somewhere.
+    if (kart) { for (let i = 0; i < 74; i++) { const s = -70 + (i >> 1) * 7.5 + rnd() * 2, d = -(i & 1 ? 47 : 39) - rnd() * 2.5, x = t.px[0]! + t.tx[0]! * s - t.tz[0]! * d, z = t.pz[0]! + t.tz[0]! * s + t.tx[0]! * d, h = 10 + rnd() * 5; if (free(x, z, 4)) all.push({ x, z, w: h * 0.68, h, kind: 3, turn: rnd() * 3, tone: 0.8 + rnd() * 0.4 }); } }
+    if (kart) for (const q of all) { if (inYard(t, q.x, q.z)) q.h = 0; if (q.kind === 0 && q.tone > 0.72) { q.kind = 3; q.h *= 1.25; q.w = q.h * 0.72; } }
+    for (const q of all) { if (!q.h) continue; const h = land(q.x, q.z); if (!spot && setting === "coast" && h.y < B.minY - 16) continue; const id = `${q.kind},${Math.floor(q.x / TILE)},${Math.floor(q.z / TILE)}`; (list.get(id) ?? list.set(id, []).get(id)!).push({ x: q.x, y: h.y - 0.5, z: q.z, r: q.turn, s: [q.w, q.h, q.w], c: new THREE.Color(q.tone * 0.98, q.tone, q.tone * 0.9).multiplyScalar(spot ? lerp(1, 0.1 + 0.9 * Math.exp(-Math.max(0, h.far) / 45), mood.lights) : 1) }); }
+    const tex = keep(treeTexture(kart)), kinds = [0, 1, 2, 3].map((k) => { const gs = [0, 1, 2].map((r) => { const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY((r * Math.PI) / 3), u = g.attributes.uv!, nn = g.attributes.normal!; for (let e = 0; e < 4; e++) { u.setX(e, (u.getX(e) + k) / 4); nn.setXYZ(e, 0, 0.85, 0.5); } return g; }); const m = std({ map: tex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.9 }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal; float faceDirection=1.;"); }; return { g: keep(mergeGeometries(gs)!), m: keep(m) }; });
     // Trees near the road throw their shadow on it.
     for (const [id, l] of list) { const k = kinds[Number(id[0])]!, im = new THREE.InstancedMesh(k.g, k.m, l.length); let far = Infinity; l.forEach((p, i) => { im.setMatrixAt(i, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.r), S1.set(...p.s))); im.setColorAt(i, p.c); far = Math.min(far, i % 4 ? Infinity : nearest(p.x, p.z)[1]); }); im.computeBoundingSphere(); im.castShadow = o.shadows > 0 && o.detail > 0.6 && far < 60; group.add(im); }
   }
@@ -345,20 +350,21 @@ if(abs(vNn.y)<.5){ vec2 q=vec2(abs(vNn.x)>.5?vP.z:vP.x,vP.y)/vec2(2.6,3.3); vec2
   }
 
   // --- Sky and light -------------------------------------------------------------------------------
-  /** Light comes back from the fronts of a town. */ const fill = spot && setting === "city" ? 1.5 : 1; const skyM = keep(skyMaterial(mood)); if (real) { skyM.uniforms.uHolo!.value = 0; skyM.uniforms.uF!.value = new THREE.Color(mood.fog); } const sky = new THREE.Mesh(keep(new THREE.SphereGeometry(900, 48, 32)), skyM); sky.frustumCulled = false; sky.renderOrder = -10; group.add(sky);
-  const sun = new THREE.DirectionalLight(mood.key, mood.keyI), dir = new THREE.Vector3(Math.sin(mood.keyAz) * Math.cos(mood.keyEl), Math.sin(mood.keyEl), -Math.cos(mood.keyAz) * Math.cos(mood.keyEl));
+  /** Light comes back from the fronts of a town. */ const fill = spot && setting === "city" ? 1.5 : 1, open_ = 1 - dark * (lampKind === "street" ? 0.42 : 0.15); const skyM = keep(skyMaterial(mood)); if (real) { skyM.uniforms.uHolo!.value = 0; skyM.uniforms.uF!.value = new THREE.Color(mood.fog); } const sky = new THREE.Mesh(keep(new THREE.SphereGeometry(900, 48, 32)), skyM); sky.frustumCulled = false; sky.renderOrder = -10; group.add(sky);
+  /** The lamps carry most of a night in a street; at a race track the masts only come on top. */ const sun = new THREE.DirectionalLight(mood.key, mood.keyI * (1 - dark * (lampKind === "street" ? 0.6 : 0.3))), dir = new THREE.Vector3(Math.sin(mood.keyAz) * Math.cos(mood.keyEl), Math.sin(mood.keyEl), -Math.cos(mood.keyAz) * Math.cos(mood.keyEl));
   if (o.shadows > 0) { sun.castShadow = true; sun.shadow.mapSize.set(o.shadows, o.shadows); const r = 56; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 420 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; }
-  group.add(sun, sun.target); const hemi = new THREE.HemisphereLight(new THREE.Color(mood.horizon).lerp(new THREE.Color(mood.zenith), 0.4), new THREE.Color(mood.ground).lerp(new THREE.Color(look.town), spot ? 0.6 : 0), mood.ambient * 1.2 * fill); group.add(hemi);
+  group.add(sun, sun.target); const hemi = new THREE.HemisphereLight(new THREE.Color(mood.horizon).lerp(new THREE.Color(mood.zenith), 0.4), new THREE.Color(mood.ground).lerp(new THREE.Color(look.town), spot ? 0.6 : 0), mood.ambient * 1.2 * fill * open_); group.add(hemi);
   // Under a roof the lamps pass overhead.
   const bulbs = roofs.length ? [0, 1].map(() => { const l = new THREE.PointLight(0xffcf94, 0, 26, 2); group.add(l); return l; }) : [];
   const world: World = {
-    group, mood, sun, day: 1, pits,
+    group, mood, sun, day: 1, pits, lamps: lampRowOf,
+    puddle(a, b) { uPatch.value.set(a, b); },
     zones(kind) { uZones.value = kind === "drs" ? 1 : kind === "surge" ? 2 : 0; },
     update(cam, focus, time) { uTime.value = time; skyM.uniforms.uT!.value = time; sky.position.copy(cam);
-      if (roofs.length) { const [i, d] = nearest(cam.x, cam.z), [j] = nearest(focus.x, focus.z), k = d < 14 ? under(roofs, i * t.ds) : 0, c = under(roofs, j * t.ds), a = roofs[0]![0]; this.day = 1 - 0.82 * k; hemi.intensity = mood.ambient * 1.2 * fill * (1 - 0.75 * k); bulbs.forEach((l, q) => { const s = a + (Math.round((j * t.ds - a) / LAMP - 0.5) + 0.5 + (q ? Math.sign(mod((j * t.ds - a) / LAMP, 1) - 0.5) || 1 : 0)) * LAMP; at(t, s, 0, P); l.position.set(P.x, P.y + 5.2, P.z); l.intensity = 95 * c; }); }
+      if (roofs.length) { const [i, d] = nearest(cam.x, cam.z), [j] = nearest(focus.x, focus.z), k = d < 14 ? under(roofs, i * t.ds) : 0, c = under(roofs, j * t.ds), a = roofs[0]![0]; this.day = 1 - 0.82 * k; hemi.intensity = mood.ambient * 1.2 * fill * open_ * (1 - 0.75 * k); bulbs.forEach((l, q) => { const s = a + (Math.round((j * t.ds - a) / LAMP - 0.5) + 0.5 + (q ? Math.sign(mod((j * t.ds - a) / LAMP, 1) - 0.5) || 1 : 0)) * LAMP; at(t, s, 0, P); l.position.set(P.x, P.y + 5.2, P.z); l.intensity = 95 * c; }); }
       // The shadows reach further ahead of the camera than behind it.
       const g = 112 / Math.max(1, o.shadows); V.set(focus.x - cam.x, 0, focus.z - cam.z); const l = V.length(); if (l > 0.5) V.multiplyScalar(Math.min(26, l * 6) / l); V.add(focus); V.x = Math.round(V.x / g) * g; V.z = Math.round(V.z / g) * g; sun.target.position.copy(V); sun.position.copy(V).addScaledVector(dir, 210); },
-    lights(n) { lamps.forEach((m, i) => (n === -1 ? m.color.setRGB(0.2, 9, 0.8) : n > i ? m.color.setRGB(11, 0.25, 0.12) : m.color.setRGB(0.05, 0.01, 0.01))); },
+    lights(n) { park?.lights(n); lamps.forEach((m, i) => (n === -1 ? m.color.setRGB(0.2, 9, 0.8) : n > i ? m.color.setRGB(11, 0.25, 0.12) : m.color.setRGB(0.05, 0.01, 0.01))); },
     dispose() { for (const x of own) x.dispose(); group.traverse((q) => { if (q instanceof THREE.InstancedMesh) q.dispose(); }); },
   };
   return world;

@@ -5,7 +5,7 @@ import { creditsPage } from "./credits.ts";
 import { audio } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
 import { captureKey, devices, ffb, isWheel, keyName, moved, pads, readSource, rigReady, snapshot, type Snapshot } from "../input.ts";
-import { defaults, KEYS1, noRig, persist, save, wipe, type Action, type Rig } from "../store.ts";
+import { defaults, KEYS1, noRig, persist, save, wipe, type Action, type Rig, type Settings } from "../store.ts";
 import { clear, el, text } from "../ui/dom.ts";
 import { levelRow } from "./level.ts";
 import { skipToPro } from "./skip.ts";
@@ -45,10 +45,11 @@ export function settings(first: (typeof TABS)[number] = "Driving"): Promise<void
 }
 export const confirm = (q: string, yes: string, no = "Keep it", more = ""): Promise<boolean> => ask<boolean>((done) => { const l = layer("dialog", el("h2", {}, q), more ? el("p", { class: "dim" }, more) : null, el("nav", { class: "row-nav" }, button(no, () => done(false), { class: "btn", first: true }), button(yes, () => done(true), { class: "btn danger" }))); l.back = () => done(false); return l; });
 
+/** Chooses how fingers steer. A phone that doesn't say how it is held falls back to the thumb. */
+export async function touchSteer(v: Settings["touch"], again: () => void): Promise<void> { const S = save.settings; S.touch = v; persist(); if (v !== "tilt") { again(); return; } const ok = await tilt.start(); setTimeout(() => { if (S.touch !== "tilt") return; if (!ok || !tilt.live) { S.touch = "slide"; persist(); toast("This browser doesn't say how the phone is held. Your thumb steers instead.", 5000); } else tilt.level(); again(); }, ok ? 900 : 0); }
 /** Steering with fingers. */
 function thumbs(again: () => void): HTMLElement[] {
-  const S = save.settings, tell = () => toast("This browser doesn't say how the phone is held. Your thumb steers instead.", 5000);
-  const how = async (v: typeof S.touch) => { S.touch = v; persist(); if (v === "tilt") { const ok = await tilt.start(); setTimeout(() => { if (S.touch !== "tilt") return; if (!ok || !tilt.live) { S.touch = "slide"; persist(); tell(); } else tilt.level(); again(); }, ok ? 900 : 0); } else again(); };
+  const S = save.settings, how = (v: typeof S.touch) => touchSteer(v, again);
   return [pick("Steer with", S.touch, [["slide", "A sliding thumb"], ["tilt", "Turning the phone"], ["arrows", "Two arrows"]], (v) => void how(v)), S.touch === "arrows" ? el("span") : slider("Way to full lock", S.reach, 0.5, 1.8, 0.05, (v) => (v < 0.85 ? "Short" : v > 1.2 ? "Long" : "Normal"), (v) => { S.reach = v; persist(); }), S.touch === "tilt" ? el("div", { class: "row wide" }, el("span", {}, "Straight ahead", el("small", {}, "Hold the phone the way you race, lying on your side too.")), button("This is straight", () => { tilt.center(); toast("Got it."); })) : el("span"), toggle("The car accelerates by itself", S.autoGas, (v) => { S.autoGas = v; persist(); }, "You steer and brake."), toggle("Swap sides", S.lefty, (v) => { S.lefty = v; persist(); }, "Pedals left, steering right.")];
 }
 /** Browsers keep their bars. From the home screen the game has the whole picture. */

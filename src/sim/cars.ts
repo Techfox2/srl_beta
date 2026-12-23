@@ -2,9 +2,9 @@
  * Car classes. One entry per SRL series; every car on a grid uses the same numbers, AI included.
  * Units: SI (kg, m, N, rad). Local axes: +x right, +y up, -z forward. z offsets are from the centre of mass.
  */
-export type SeriesId = "stock" | "cup" | "gt" | "formula" | "volt" | "proto";
+export type SeriesId = "stock" | "cup" | "gt" | "formula" | "volt" | "proto" | "kart";
 /** The one trick each series is known for (see special.ts). */
-export type SpecialKind = "slingshot" | "push" | "redline" | "drs" | "override" | "surge" | "hybrid";
+export type SpecialKind = "slingshot" | "push" | "redline" | "drs" | "override" | "surge" | "hybrid" | "none";
 
 export interface CarSpec {
   id: string;
@@ -34,6 +34,7 @@ export interface CarSpec {
   special: SpecialKind;
   openWheel: boolean;
   /** AI grip use, calibrated by tools/bench.ts so the fastest driver laps cleanly at the limit. */ aiGrip: number;
+  /** Share of the usual inertia of a wheel, for small ones. */ spin?: number; /** One gear and a clutch that slips until the engine turns fast enough. */ clutch?: boolean;
   /** Bodywork for everything but the race, where a series brings two sets: more wing, more drag. */ quali?: { cdA: number; clF: number; clR: number };
 }
 
@@ -112,9 +113,22 @@ export const CARS: Record<string, CarSpec> = {
   },
 };
 
+/** What everybody starts in. Not a series: no league, no rank, and the server does not know it. Rear brake, one gear, no springs worth the name. */
+export const KART: CarSpec = {
+  id: "kart", series: "kart", mass: 232, gyr: [0.44, 0.52, 0.34], cg: 0.25, a: 0.52, b: 0.53, tf: 0.56, tr: 0.58,
+  rf: 0.128, rr: 0.14, wf: 0.115, wr: 0.18, hx: 0.68, hy: 0.24, hz: 0.93, boxY: 0.3, boxZ: 0.0,
+  freqF: 6.4, freqR: 6.0, zeta: 0.85, arbF: 9000, arbR: 5000, travel: 0.03,
+  muF: 1.36, muR: 1.46, peakA: 0.112, peakK: 0.12, slide: 0.86, steerMax: 0.36,
+  torque: [[0, 0.62], [1800, 0.78], [3200, 1], [4600, 0.98], [5600, 0.86], [6300, 0.62]], peakTq: 37, idle: 1700, redline: 6300, gears: [1], final: 3.7, shiftTime: 0,
+  driveF: 0, lock: 5, brake: 440, bias: 0.42, cdA: 0.62, clF: 0, clR: 0, tow: 0.12, dirty: 0,
+  special: "none", openWheel: true, aiGrip: 0.95, spin: 0.085, clutch: true,
+};
+/** The numbers of a car by its name, the kart included. */
+export const specOf = (id: string): CarSpec | undefined => CARS[id] ?? (id === "kart" ? KART : undefined);
+
 const trims = new Map<string, CarSpec>();
 /** A car the way it is bolted together for a session. */
 export function trimFor(car: string, mode: "race" | "quali" | "practice"): CarSpec {
-  const S = CARS[car]!; if (mode === "race" || !S.quali) return S;
+  const S = specOf(car)!; if (mode === "race" || !S.quali) return S;
   let q = trims.get(car); if (!q) trims.set(car, (q = { ...S, ...S.quali })); return q;
 }

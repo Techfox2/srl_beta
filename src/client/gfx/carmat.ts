@@ -61,10 +61,15 @@ if(uReveal<2.){
 }
 gl_FragColor.rgb *= uCarLit; gl_FragColor.a = 0.;`;
 
+/** Lamps going by overhead: two lights of their own, only for cars, with a reflection as wide as the lamp. */
+const PASSING = (on: "paint" | "trim" | "glass"): string => /* glsl */ `if(uLampA.w+uLampB.w>0.){ ${on === "paint" ? "float cr=material.clearcoatRoughness; material.clearcoatRoughness=max(cr,.13);" : on === "glass" ? "float cr=material.roughness; material.roughness=.12;" : ""} for(int q=0;q<2;q++){ vec4 L_=q<1?uLampA:uLampB; if(L_.w<=0.) continue; vec3 to=(viewMatrix*vec4(L_.xyz,1.)).xyz+vViewPosition; float l2=max(dot(to,to),9.); IncidentLight il; il.direction=to/sqrt(l2); il.color=uLampC*L_.w/l2; il.visible=true; RE_Direct(il,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight); } ${on === "paint" ? "material.clearcoatRoughness=cr;" : on === "glass" ? "material.roughness=cr;" : ""} }
+#include <lights_fragment_end>`;
+const PASSING_HEAD = "uniform vec4 uLampA,uLampB; uniform vec3 uLampC;";
+
 export function sharedUniforms(row: number, crush: CrushTexture): CarUniforms {
   return {
-    uCrush: { value: crush.tex }, uRow: { value: row }, uCrushed: { value: 0 }, uHide: { value: new THREE.Vector4() }, uDrop: { value: 0 }, uReveal: { value: 2 }, uTime: { value: 0 }, uCarLit: { value: 1 },
-    uBrake: { value: 0 }, uHead: { value: 1 }, uDirt: { value: 0.12 }, uRain: { value: 0 }, uFlap: { value: 0 }, uDash: { value: idleScreen() }, uSteer: { value: 0 }, uWheelAt: { value: new THREE.Vector4() }, /** The driver sits in it: the cockpit is another model then. */ uSeat: { value: 0 },
+    uCrush: { value: crush.tex }, uRow: { value: row }, uCrushed: { value: 0 }, /** Lost wings and mirrors, and the steering wheel. */ uHide: { value: new THREE.Vector4(0, 0, 0, 0) }, uDrop: { value: 0 }, uReveal: { value: 2 }, uTime: { value: 0 }, uCarLit: { value: 1 },
+    uBrake: { value: 0 }, uHead: { value: 1 }, uDirt: { value: 0.12 }, uRain: { value: 0 }, uFlap: { value: 0 }, uDash: { value: idleScreen() }, uSteer: { value: 0 }, uWheelAt: { value: new THREE.Vector4() }, /** The driver sits in it: the cockpit is another model then. */ uSeat: { value: 0 }, /** The lamps over the road, behind and ahead: place in the world and power. */ uLampA: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampB: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampC: { value: new THREE.Color(1, 1, 1) },
     uMir: { value: null }, uMirOn: { value: 0 }, uMirAt: { value: [new THREE.Vector4(0, 0, 1, 1), new THREE.Vector4(0, 0, 1, 1)] }, uMirTo: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   };
 }
@@ -91,6 +96,7 @@ export function paintMaterial(U: CarUniforms, decals: Decal[], look: Look, side 
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${VERT_IN}\n${VERT_HEAD}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERT_SET}\n${VERT_BODY}`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", /* glsl */ `#include <common>
+${PASSING_HEAD}
 uniform sampler2D uDecal; uniform vec3 uA,uB,uC; uniform float uPat,uNum,uBrand,uFinish,uDirt; uniform vec3 uAds; uniform vec4 uDk[${MAX_DECALS}]; uniform float uDw[${MAX_DECALS}]; varying vec4 vCol; varying vec4 vMat; varying float vShade;
 ${HOLO_HEAD}
 // Distance to a decal's outline, in the atlas's own units: above .5 is ink. px = size of a pixel in cells.
@@ -132,10 +138,11 @@ diffuseColor.rgb = col;`)
 clearcoatNormal = normal; if(flake>0.){ vec3 fc=floor(vObj*900.); vec3 fr=vec3(hash31(fc),hash31(fc+7.),hash31(fc+13.))-.5; normal=normalize(normal+fr*.22*flake); }`)
       .replace("#include <lights_physical_fragment>", /* glsl */ `#include <lights_physical_fragment>
 material.clearcoat *= (uFinish>.5&&uFinish<1.5?.12:1.)*(1.-clamp(dirt*1.5+scr,0.,1.));`)
+      .replace("#include <lights_fragment_end>", PASSING("paint"))
       .replace("#include <aomap_fragment>", SHADE)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${HOLO_TAIL}`);
   };
-  m.customProgramCacheKey = () => `srl-paint-6-${side}`;
+  m.customProgramCacheKey = () => `srl-paint-7-${side}`;
   return m;
 }
 const NO_ADS: [number, number, number] = [-1, -1, -1];
@@ -155,10 +162,11 @@ ${instanced ? "if((vMat.w>.5&&vMat.w<1.5&&aInst.z>.55)||(vMat.w>1.5&&aInst.z<.35
 int part=int(vMat.w+.5); if((part==1&&uHide.x>.5)||(part==2&&uHide.y>.5)||(part==3&&uHide.z>.5)||(part==4&&uHide.y>.5)||(part==5&&uHide.w>.5)||(uSeat>.5&&(part==5||part==6))) transformed=vec3(0.,-50.,0.);
 if(part==4) transformed.y+=uFlap>0.?uFlap*.06*step(0.,transformed.z):uFlap*.055*smoothstep(2.3,2.48,transformed.z);
 if(part==5){ vec3 q=transformed-uWheelAt.xyz; float c=cos(uWheelAt.w),s=-sin(uWheelAt.w),a=cos(uSteer),b=sin(uSteer); q=vec3(q.x,q.y*c+q.z*s,q.z*c-q.y*s); q=vec3(q.x*a-q.y*b,q.x*b+q.y*a,q.z); transformed=vec3(q.x,q.y*c-q.z*s,q.y*s+q.z*c)+uWheelAt.xyz; }`}`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vCol; varying vec4 vMat; varying float vShade; ${instanced ? "varying vec4 vInst; varying vec3 vTint;" : ""} uniform float uBrake,uHead,uRain; ${instanced ? "" : "uniform vec3 uA,uB,uC; uniform sampler2D uDash,uMir; uniform float uMirOn; uniform vec4 uMirAt[2],uMirTo[2];"}\n${HOLO_HEAD}`)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vCol; varying vec4 vMat; varying float vShade; ${instanced ? "varying vec4 vInst; varying vec3 vTint;" : ""} uniform float uBrake,uHead,uRain; ${PASSING_HEAD} ${instanced ? "" : "uniform vec3 uA,uB,uC; uniform sampler2D uDash,uMir; uniform float uMirOn; uniform vec4 uMirAt[2],uMirTo[2];"}\n${HOLO_HEAD}`)
       .replace("#include <color_fragment>", `diffuseColor.rgb=vCol.rgb; ${instanced ? "if(vCol.a>.5) diffuseColor.rgb=vTint;" : "if(vCol.a>.5) diffuseColor.rgb=vCol.a>3.5?uA:vCol.a>2.5?uC:vCol.a>1.5?uB:uA;"} ${instanced ? "if(vCol.b<.06&&vCol.r>.7&&vCol.g>.4) diffuseColor.rgb=vInst.w<.5?vec3(.80,.79,.75):vInst.w<1.5?vCol.rgb:vec3(.03,.36,.92); if(vMat.w>1.5){ float r=length(vObj.yz); diffuseColor.rgb*=.75+.25*sin(r*60.); if(fract(gl_FragCoord.x*.5+floor(gl_FragCoord.y)*.5)<.25&&vMat.w<2.5) discard; }" : ""}`)
       .replace("#include <roughnessmap_fragment>", "bool screen=int(vMat.z+.5)==4; if(screen) diffuseColor.rgb=vec3(.004); float roughnessFactor=screen?.22:vMat.x;").replace("#include <metalnessmap_fragment>", "float metalnessFactor=screen?0.:vMat.y;")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${CRUMPLED}`)
+      .replace("#include <lights_fragment_end>", PASSING("trim"))
       .replace("#include <aomap_fragment>", SHADE)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
 int kind=int(vMat.z+.5);
@@ -166,7 +174,7 @@ if(kind==1) totalEmissiveRadiance+=vec3(1.,.012,.006)*(.5+uBrake*2.8); else if(k
 ${instanced ? "if(kind==5) totalEmissiveRadiance+=vec3(1.,.18,.02)*vInst.y*vInst.y*7.;" : ""}`)
       .replace("#include <opaque_fragment>", `${instanced ? "" : "if(int(vMat.z+.5)==7&&uMirOn>.5){ vec4 k=vObj.x<0.?uMirAt[0]:uMirAt[1], to=vObj.x<0.?uMirTo[0]:uMirTo[1]; vec2 q=clamp((vObj.xy-k.xy)/k.zw,0.,1.); vec2 e=min(q,1.-q); outgoingLight=texture2D(uMir,to.xy+vec2(1.-q.x,q.y)*to.zw).rgb*vec3(.83,.86,.88)*smoothstep(-.01,.05,min(e.x*1.8,e.y))+reflectedLight.directSpecular*.1; }"}\n#include <opaque_fragment>\n${instanced ? HOLO_TAIL.replace(/uReveal/g, "vInst.x").replace("float cut = vObj.z", "float cut = (length(vObj.yz)-.18)*1.4") : HOLO_TAIL}`);
   };
-  m.customProgramCacheKey = () => `srl-trim-9-${instanced}`;
+  m.customProgramCacheKey = () => `srl-trim-10-${instanced}`;
   return m;
 }
 
@@ -177,10 +185,10 @@ export function glassMaterial(U: CarUniforms): THREE.MeshStandardMaterial {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${VERT_IN}\n${VERT_HEAD}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERT_SET}\n${VERT_BODY}`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vCol; varying vec4 vMat; varying float vShade;\n${HOLO_HEAD}`)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vCol; varying vec4 vMat; varying float vShade; ${PASSING_HEAD}\n${HOLO_HEAD}`).replace("#include <lights_fragment_end>", PASSING("glass"))
       .replace("#include <color_fragment>", "if(uReveal<1.97) discard; diffuseColor.rgb=vCol.rgb;").replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${CRUMPLED}`)
       .replace("#include <opaque_fragment>", `float tint=vCol.r>.3?.05:.52; float cr=smoothstep(.10,.28,vCrush)*smoothstep(.45,.5,abs(fract(vnoise(vObj*vec3(9.,13.,7.))*6.)-.5)); float nv=saturate(dot(normal,normalize(vViewPosition))); tint=mix(tint,1.,pow(1.-nv,5.)); vec3 g=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*tint+reflectedLight.directSpecular+reflectedLight.indirectSpecular; g=mix(g,vec3(.55),cr*.7); tint=max(tint,cr*.7); gl_FragColor=vec4(g*uCarLit,tint);`);
   };
-  m.customProgramCacheKey = () => "srl-glass-1";
+  m.customProgramCacheKey = () => "srl-glass-2";
   return m;
 }

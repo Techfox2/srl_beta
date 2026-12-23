@@ -83,12 +83,12 @@ export function devices(): { id: Device; name: string }[] {
 export const bestDevice = (): Device => { const d = devices(), w = d.find((x) => x.id === "wheel"); if (w) return "wheel"; if (lastDevice === "pad") return d.find((x) => x.id === `pad${padAt}`)?.id ?? d.find((x) => x.id.startsWith("pad"))?.id ?? (touchy ? "touch" : "keys"); return lastDevice === "touch" ? "touch" : "keys"; };
 
 export class Slot {
-  device: Device; private hands = new Hands(); private seen: PadState | null = null; private prev = new Set<Action>(); private now = new Set<Action>(); rumbleAt = 0; /** What the crew has been told: 0 nothing, otherwise tyre + 1. */ order = 0;
+  device: Device; /** The steering does exactly what the hands say. */ raw = false; private hands = new Hands(); private seen: PadState | null = null; private prev = new Set<Action>(); private now = new Set<Action>(); rumbleAt = 0; /** What the crew has been told: 0 nothing, otherwise tyre + 1. */ order = 0;
   constructor(device: Device) { this.device = device; }
   private keys(): Keys { return this.device === "keysL" ? KEYS_L : this.device === "keysR" ? KEYS_R : save.settings.keys; }
   private pad(): Gamepad | undefined { return this.device.startsWith("pad") ? pads().find((g) => g.index === Number(this.device.slice(3))) : undefined; }
   get connected(): boolean { return this.device.startsWith("keys") || this.device === "touch" || (this.device === "wheel" ? rigReady() : !!this.pad()); }
-  private raw(a: Action): number {
+  private want(a: Action): number {
     if (this.device.startsWith("keys")) return this.keys()[a].some((k) => down.has(k)) ? 1 : 0;
     if (this.device === "wheel") return readSource(save.settings.rig[a]);
     if (this.device === "touch") { const S = save.settings, x = S.touch === "tilt" && tilt.live ? tilt.steer(S.reach) : finger.steer; return a === "steerL" ? clamp01(-x) : a === "steerR" ? clamp01(x) : a === "throttle" ? finger.throttle : a === "brake" ? finger.brake : finger.on.has(a) || finger.tap.has(a) ? 1 : 0; }
@@ -102,11 +102,11 @@ export class Slot {
   held(a: Action): boolean { return this.now.has(a); }
   /** Call once per frame. Turns device state into car controls. */
   read(v: Vehicle, dt: number, out: Controls): void {
-    const pad = this.pad(); this.seen = pad ? stateOf(pad) : null; this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause", "pit"] as const) if (this.raw(a) > 0.5) this.now.add(a); if (this.device === "touch") finger.tap.clear();
-    const S = save.settings, arrows = this.device === "touch" && S.touch === "arrows", dir = this.raw("steerR") - this.raw("steerL"), t = this.raw("throttle"), b = this.raw("brake"), H = this.hands;
+    const pad = this.pad(); this.seen = pad ? stateOf(pad) : null; this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause", "pit"] as const) if (this.want(a) > 0.5) this.now.add(a); if (this.device === "touch") finger.tap.clear();
+    const S = save.settings, arrows = this.device === "touch" && S.touch === "arrows", dir = this.want("steerR") - this.want("steerL"), t = this.want("throttle"), b = this.want("brake"), H = this.hands, help = this.raw ? -1 : S.help;
     if (this.device === "wheel" && !S.rigStick) { out.steer = clamp(dir * (S.wheelRange / 540) ** -1 * 1, -1, 1); H.thr = t; H.brk = b; }
-    else out.steer = H.move(v, this.device.startsWith("keys") || arrows ? "keys" : this.device === "touch" ? "thumb" : "stick", this.device === "wheel" ? stick(dir, S.deadzone, S.curve) : dir, t, b, S.help, dt);
-    out.throttle = H.thr; out.brake = H.brk; out.hand = this.raw("hand"); out.boost = this.now.has("boost"); out.up = this.now.has("up"); out.down = this.now.has("down"); out.pit = this.order;
+    else out.steer = H.move(v, this.device.startsWith("keys") || arrows ? "keys" : this.device === "touch" ? "thumb" : "stick", this.device === "wheel" ? stick(dir, S.deadzone, S.curve) : dir, t, b, help, dt);
+    out.throttle = H.thr; out.brake = H.brk; out.hand = this.want("hand"); out.boost = this.now.has("boost"); out.up = this.now.has("up"); out.down = this.now.has("down"); out.pit = this.order;
   }
   /** Feel: the pad's two motors, or the wheel's force feedback. */
   feel(v: Vehicle, dt: number, hit: number): void {

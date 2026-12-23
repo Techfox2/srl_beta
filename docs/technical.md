@@ -53,7 +53,9 @@ Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on)
 
 Numbers and sponsor names are drawn by the paint shader from the lists in `src/client/gfx/carfile.ts`. On closed cars the marks for the flanks only land on surfaces at least 0.55 m out from the middle, so that fins and wing mounts don't pick up slices of a number.
 
-The wet road reflects the same surroundings as the cars, with the bright lamps turned down. Floodlights have a glow but no light cone: over a road a cone reads as a stray beam.
+The wet road reflects the same surroundings as the cars, with the bright lamps turned down. Lamps have a small glow but no light cone: over a road a cone reads as a stray beam.
+
+Lamps (`gfx/lamps.ts`) stand in a row round the lap, left and right in turn. The road and the barriers know the row as a formula, so a hundred lamps cost one line of shader. A car only ever sees two of them, the one behind and the one ahead: `PASSING` in `gfx/carmat.ts` adds those to paint, trim and glass, and `Inside` lets them into the cockpit.
 
 ## The view from the seat (`tools/cars/inside.py`)
 
@@ -66,6 +68,14 @@ What other people see through the glass is a rough cabin. Whoever sits in it get
 - **Mirrors** (`gfx/rear.ts`): the scene behind the car is drawn small, one mirror per frame. It costs about a third more triangles, less on the lower quality levels.
 
 `PY=… tools/cars/all.sh` builds the cars, `python tools/cars/inside.py gt src/client/assets/inside` one cockpit.
+
+## The kart track (`src/sim/school.ts`, `src/client/game/school.ts`)
+
+The kart is a car like any other for the physics, but it is not in `CARS`: the server, the online menus and the tests that go through every series don't know it. `specOf()` finds it by name. The track is one constant in `src/sim/kart.ts` with a kind of its own, and `gfx/kartpark.ts` builds tyres, blocks, hut and birches where other circuits get steel and grandstands.
+
+`Pupil` watches one lesson: once per physics step it looks at the kart and says `done`, `part`, or what went wrong. It has no browser in it, so `tests/school.test.ts` drives every lesson three ways: as the teacher does it (`teach()`, which is also the "Show me" button), wrongly on purpose, and with a late, clumsy keyboard that has to get through all of them. Words, cones and pictures are the client's part.
+
+Lessons that need the tyres to give up switch the steering help off (`Slot.raw`). The wet bend swaps the kart's grip for a slipperier one while it is in the puddle.
 
 ## Circuits (`src/sim/track.ts`)
 
@@ -116,7 +126,7 @@ Cars collide as oriented boxes with real impulses. Each hit then does three thin
 
 ## Voices (`tools/voice.py`)
 
-All lines are in `src/client/audio/lines.json`, the recordings next to it. `id~2` and `id~3` are other wordings of the same line; the game picks one and never the same twice in a row. The script speaks each line several times with Supertonic 3, lets a speech recogniser listen, drops what it can't understand and keeps the liveliest of the rest. Then every speaker gets a room: radio, loudspeaker, telephone, the other side of a door. A line without a recording shows its caption for as long as it would take to say.
+All lines are in `src/client/audio/lines.json`, the recordings next to it. `id~2` and `id~3` are other wordings of the same line; the game picks one and never the same twice in a row. The script speaks each line several times with Supertonic 3, lets a speech recogniser listen, drops what it can't understand and keeps the liveliest of the rest. The voice stays as the model speaks it. Then every speaker gets a room: radio, loudspeaker, telephone, the other side of a door. A line without a recording shows its caption for as long as it would take to say.
 
 ## The Steward's rules (`src/sim/race.ts`)
 
@@ -182,6 +192,6 @@ Rules that keep both healthy:
 
 Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`.
 
-`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver first race pit builder copy split ending wet online smoke pad life pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race first night builder circuits data online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
+`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver school first race league retire pause pit builder copy split ending wet online smoke pad life pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race school first night builder circuits data online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 
 `cssMinify` is off on purpose: the minifier writes `font-stretch` percentages into `font`, and browsers then drop the whole rule.

@@ -4,7 +4,7 @@ import { clamp, clamp01, rng } from "../../sim/math.ts";
 import type { Impact, Vehicle } from "../../sim/vehicle.ts";
 import { carModel, type CarModel } from "./carfile.ts";
 import { BOX, CrushTexture, glassMaterial, LN, LX, LY, LZ, paintMaterial, setLook, sharedUniforms, trimMaterial, type CarUniforms } from "./carmat.ts";
-import { makeDriver, type Driver } from "./driver3d.ts";
+import { makeDriver, poseOf, type Driver } from "./driver3d.ts";
 import type { Look } from "./looks.ts";
 
 /** Everything needed to draw one car at one moment. Built from the live sim, a replay frame or the network. */
@@ -34,7 +34,7 @@ export class Fleet {
   private crush: CrushTexture; private wheels: [Wheels, Wheels]; private wheelU: CarUniforms; private disp: Float32Array[]; readonly looks: Look[];
 
   /** The model must be loaded first, see loadCar(). `lod` below 1 makes cars simpler sooner, for slower machines. */
-  constructor(car: string, looks: Look[], shadows = true, lod = 1) {
+  constructor(car: string, looks: Look[], shadows = true, lod = 1, /** Nobody in them. */ empty = false) {
     const S = (this.shape = carModel(car)), n = looks.length; this.looks = looks;
     this.crush = new CrushTexture(Math.max(1, n)); this.disp = looks.map(() => new Float32Array(LN * 3));
     looks.forEach((look, i) => {
@@ -43,7 +43,7 @@ export class Fleet {
       S.lods.forEach((L, k) => {
         const l = new THREE.Group(); for (const [geo, mat] of [[L.paint, paint], [L.trim, trim]] as const) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadows; if (shadows) casts.push(m); l.add(m); }
         if (L.glass) { const m = new THREE.Mesh(L.glass, glass); m.renderOrder = 3; l.add(m); }
-        if (k === 0 || (k === 1 && S.spec.openWheel)) { const d = makeDriver(look, S.spec.openWheel ? "lie" : "sit", k); d.group.position.copy(S.seat); d.reach(S.steer); l.add(d.group); if (driver) { const first: Driver = driver; driver = { ...first, setLook: (q) => { first.setLook(q); d.setLook(q); }, show: (on) => { first.show(on); d.show(on); }, steer: (x) => { first.steer(x); d.steer(x); }, inside: (on) => { first.inside(on); d.inside(on); } }; } else driver = d; }
+        if (!empty && (k === 0 || (k === 1 && S.spec.openWheel))) { const d = makeDriver(look, poseOf(S.spec), k); d.group.position.copy(S.seat); d.reach(S.steer); l.add(d.group); if (driver) { const first: Driver = driver; driver = { ...first, setLook: (q) => { first.setLook(q); d.setLook(q); }, show: (on) => { first.show(on); d.show(on); }, steer: (x) => { first.steer(x); d.steer(x); }, inside: (on) => { first.inside(on); d.inside(on); } }; } else driver = d; }
         body.addLevel(l, [0, NEAR, FAR][k]! * lod, 0.08);
       });
       body.position.y = -S.spec.cg; g.add(body); this.root.add(g);
@@ -77,6 +77,8 @@ export class Fleet {
       a.setXYZW(k, o.on >= 1 ? reveal : o.on > 0.5 ? 1.4 + (o.on - 0.5) * 0.4 : o.on * 2.8, o.on < 1 ? 0 : o.heat, clamp01((Math.abs(o.om[w]!) - 22) / 60), o.tyre); tint.setXYZ(k, B.r, B.g, B.b);
     }
   }
+  /** The lamps over a car, for its paint. `mine`: its wheels stand for everybody's. */
+  lamps(i: number, near: (a: THREE.Vector4, b: THREE.Vector4) => void, colour: THREE.Color, mine: boolean): void { for (const U of mine ? [this.views[i]!.U, this.wheelU] : [this.views[i]!.U]) { near(U.uLampA!.value as THREE.Vector4, U.uLampB!.value as THREE.Vector4); (U.uLampC!.value as THREE.Color).copy(colour); } }
   /** Call once after updating a frame's cars. */
   flush(): void { this.fresh = true; for (const w of this.wheels) { w.near.instanceMatrix.needsUpdate = w.far.instanceMatrix.needsUpdate = w.nearAt.needsUpdate = w.farAt.needsUpdate = w.nearTint.needsUpdate = w.farTint.needsUpdate = true; } }
   /** Hides a body for driver's-eye views; open-wheel cars keep their nose and wheels. own: the cockpit is a model of its own. */
@@ -109,7 +111,7 @@ export class Fleet {
     if (slot >= 10) { const w = slot - 10; if (v.lost[w]) return; v.lost[w] = true; geo = w < 2 ? S.wheelF[1]! : S.wheelR[1]!; local.set((w & 1 ? 1 : -1) * (w < 2 ? S.spec.tf : S.spec.tr), 0, w < 2 ? -S.spec.a : S.spec.b); }
     else { const key = slot === 1 ? "x" : slot === 2 ? "y" : "z"; if (H[key] > 0.5) return; H[key] = 1; geo = partGeometry(S.lods[1]!.trim, slot); }
     if (!geo) return;
-    const mesh = new THREE.Mesh(geo, trimMaterial({ ...v.U, uHide: { value: new THREE.Vector4() }, ...(slot >= 10 ? { uCrushed: { value: 0 } } : {}) })); mesh.castShadow = true;
+    const mesh = new THREE.Mesh(geo, trimMaterial({ ...v.U, uHide: { value: new THREE.Vector4(0, 0, 0, 0) }, ...(slot >= 10 ? { uCrushed: { value: 0 } } : {}) })); mesh.castShadow = true;
     if (slot < 10) { geo.computeBoundingBox(); const c = geo.boundingBox!.getCenter(new THREE.Vector3()); mesh.geometry = geo.clone().translate(-c.x, -c.y, -c.z); local.copy(c).y -= S.spec.cg; }
     mesh.position.copy(local).applyMatrix4(v.group.matrixWorld); mesh.quaternion.copy(v.group.quaternion); this.root.add(mesh);
     const r = Math.random;

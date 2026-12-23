@@ -12,7 +12,7 @@ import { ui } from "../ui/kit.ts";
 
 let show: Showroom | null = null, room: Room | null = null, stove: Kitchen | null = null;
 /** Development switches: a bot at the wheel, and time running faster. */
-export const dev = { bot: false, speed: 1 };
+export const dev = { bot: false, speed: 1, /** Where the karting begins. */ lesson: 0 };
 export const seconds = (s: number): Promise<void> => new Promise((r) => setTimeout(r, (s * 1000) / dev.speed));
 export function tween(sec: number, f: (k: number) => void): Promise<void> { return new Promise((res) => { let t = 0; const step = (dt: number) => { t += dt * dev.speed; const k = Math.min(1, t / sec); f(k); if (k >= 1) { engine.each.delete(step); res(); } }; engine.each.add(step); }); }
 export function showroom(): Showroom { cold(); if (room) { room.dispose(); room = null; } mode.driving = false; sideways(false); if (!show) { engine.post.cut(); show = new Showroom(); } const s = show; engine.frame = (dt) => s.frame(dt); return s; }
@@ -33,7 +33,7 @@ export async function cover<T>(what: string, build: () => T | Promise<T>): Promi
 }
 /** A spoken line outside the car, with its caption. Any press moves on. */
 let sub: HTMLElement | null = null;
-export const WHO: Record<string, string> = { eng: "Tilda, race engineer", stw: "The Steward", ad: "Sponsored", call: "Ida Halden", rc: "Race control", mum: "Mum", dad: "Dad", gran: "Gran", mika: "Mika", you: "You" };
+export const WHO: Record<string, string> = { eng: "Tilda, race engineer", stw: "The Steward", ad: "Sponsored", call: "Ida Halden", rc: "Race control", mum: "Mum", dad: "Dad", gran: "Gran", mika: "Mika", arno: "Arno", you: "You" };
 export function narrate(id: Line | { who: string; text: string; sec?: number }, prefix = ""): Promise<void> {
   if (typeof id === "string") id = pick(id);
   const l = typeof id === "string" ? line(id) : id; sub?.remove(); const s = (sub = el("div", { class: `sub ${l.who}`, "aria-live": "polite" }, el("b", {}, WHO[l.who] ?? l.who), el("span", {}, prefix + l.text))); if (l.who !== "stw" && !save.settings.captions) s.classList.add("quiet"); ui().append(s); requestAnimationFrame(() => s.classList.add("on"));

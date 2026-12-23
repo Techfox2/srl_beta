@@ -29,6 +29,8 @@ export class Arm {
   }
 }
 
+/** Formula cars are driven lying down. In a kart you sit up, whatever its wheels look like. */
+export const poseOf = (S: { id: string; openWheel: boolean }): "sit" | "lie" => (S.openWheel && S.id !== "kart" ? "lie" : "sit");
 export function makeDriver(look: Look, pose: "sit" | "lie", level: number): Driver {
   const group = new THREE.Group(), U = lookUniforms(look, ""), centre = new THREE.Vector3(0, 0.5, -0.46), axis = new THREE.Vector3(0, -0.3, 0.95); let body: Body | null = null, arms: Arm[] = [], helmet: THREE.Group | null = null, a = 0, done = 99, eyes = false;
   void Promise.all([makeBody(pose === "sit" ? "seat-sit" : "seat-lie", level ? 3 : 1, U), loadHelmet()]).then(([b, H]) => {

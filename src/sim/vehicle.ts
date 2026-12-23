@@ -150,7 +150,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   }
   const pedal = reverse ? (u.hand > 0.5 ? 0 : c.brake) : c.throttle;
   const launch = S.idle + pedal * (S.redline * 0.55 - S.idle);
-  const slipRpm = c.gear === 1 || reverse ? Math.max(wheelRpm, S.gears.length > 1 ? launch : wheelRpm) : Math.max(wheelRpm, S.idle);
+  const slipRpm = c.gear === 1 || reverse ? Math.max(wheelRpm, S.gears.length > 1 || S.clutch ? launch : wheelRpm) : Math.max(wheelRpm, S.idle);
   c.rpm += (Math.min(slipRpm, S.redline * 1.03) - c.rpm) * Math.min(1, dt * 28);
   const limiter = wheelRpm > S.redline ? 0 : 1;
   let drive = 0;
@@ -229,7 +229,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     const driveT = (front ? frontT : rearT) * 0.5 - (front ? (S.driveF > 0 ? lockF : 0) : lockR) * (i & 1 ? -1 : 1);
     let brakeT = (reverse ? c.throttle : c.brake) * S.brake * (front ? S.bias : 1 - S.bias) * 0.5 + (front ? 0 : u.hand * 2600);
     const spinSmall = 0.9 + (front ? S.driveF : 1 - S.driveF) * (S.gears.length > 1 ? 0.09 : 0.02) * ratio * ratio * (S.gears.length > 1 ? 0.35 : 0.25);
-    const inertia = clamp(spinSmall, 1, 9);
+    const inertia = clamp(spinSmall, 1, 9) * (S.spin ?? 1);
     if (Fz <= 0) {
       const o = c.om[i]! + (driveT / inertia) * dt, b = (brakeT / inertia) * dt;
       c.om[i] = Math.abs(o) <= b ? 0 : o - Math.sign(o) * b;
@@ -449,7 +449,8 @@ export function assistedRack(c: Vehicle, dir: number, help: number): number {
   const yaw = -(c.w.x * U.x + c.w.y * U.y + c.w.z * U.z);
   // Direction of travel at the front axle, positive to the right.
   const beta = Math.atan2(c.vy + yaw * S.a, Math.max(c.vx, 5));
-  const maxSlip = S.peakA * 1.03, free = smooth(22, 6, c.vx);
+  // The shorter the car, the slower it may go before full lock is more than its tyres can use.
+  const short = Math.sqrt(Math.min(1, (S.a + S.b) / 2.4)), maxSlip = S.peakA * 1.03, free = smooth(22 * short, 6 * short, c.vx);
   const want = beta * lerp(0.55, 1, help) + dir * lerp(maxSlip, S.steerMax, free);
   const raw = dir * S.steerMax;
   return clamp(lerp(raw, want, help * (1 - free * 0.5)) / S.steerMax, -1, 1);

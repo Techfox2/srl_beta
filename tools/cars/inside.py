@@ -323,6 +323,19 @@ def volt():
     c = Inside(); y, z = .600, -.035; c.eye = eye = np.array([0, .760, -.085]); c.at = (0, y - .062, z - .380, .36); formula_wheel(c, True); tub_(c, y, z, .235, eye, (0, y - .008, z - .555), "SRL VOLT"); return c
 
 
+def kart():
+    """Nothing but a wheel, a stopwatch and two pedals that say what they do."""
+    c = Inside(); c.eye = eye = np.array([0, .860, .175]); c.at = (0, .595, -.225, .62); R = .150; a = np.linspace(0, TAU, 73); P = np.stack([np.sin(a), np.cos(a)], 1) * R; c.add(rim(P, .0135, .0150, "suede", 20, 73), "turn"); c.add(rim(np.stack([np.sin(np.linspace(-.09, .09, 6)), np.cos(np.linspace(-.09, .09, 6))], 1) * R, .0139, .0154, "yellow", 20, 6), "turn"); c.add(seam(P[4:-4], -.0132, .004), "turn")
+    pl = sg.Point(0, 0).buffer(.044, quad_segs=12)
+    for g in (90, 270, 180): t = np.radians(g); d = np.array([np.sin(t), np.cos(t)]); n = np.array([d[1], -d[0]]); pl = pl.union(sg.Polygon([d * .02 + n * .020, d * (R - .004) + n * .0125, d * (R - .004) - n * .0125, d * .02 - n * .020]))
+    c.add(prism(shape(pl.buffer(.005).buffer(-.005)), -.008, -.003, "z", "alu", .0012), "turn"); [c.add(move(screw(.0034), (np.cos(k) * .030, np.sin(k) * .030, -.003)), "turn") for k in np.radians((30, 90, 150, 270))]
+    F = frame((0, .046, .006)); w, h = .074, .037; c.add(put(prism(shape([(-w / 2 - .009, -h / 2 - .013), (w / 2 + .009, -h / 2 - .013), (w / 2 + .009, h / 2 + .013), (-w / 2 - .009, h / 2 + .013)], .009), -.010, .0040, "z", "plastic", .003) - prism(sg.box(-w / 2, -h / 2, w / 2, h / 2), .0022, .01, "z", "gloss"), F), "turn"); c.flat("screen", "main", at(F, 0, 0, .0026), w, h, "turn")
+    for i in range(10): c.flat("led", f"rev{i}/10", at(F, (i - 4.5) * w / 10, h / 2 + .0075, .0044), .0050, .0040, "turn")
+    p = Panel(c, at(F, 0, 0, .004), "turn"); [p.add(key(.0038, "yellow", "dark", .003), x, -h / 2 - .0062) for x in (-.020, 0, .020)]; column(c); c.grip = (R, 0.0)
+    for s, t, m in ((-1, "STOP", "#ffffff"), (1, "GO", "#ffffff")): c.flat("text", t, frame((s * .165, .205, -.6235), (0, .22, 1)), .056, .022, col=m, b=1)
+    c.add(put(plate(.020, .012, .001, "plastic", .002), frame((0, .47, -.40), (0, .3, 1)))); G = frame((0, .455, -.4865), (0, .52, 1)); c.flat("text", "NO BUMPING", at(G, 0, .010, 0), .150, .020, col="#ffffff", b=1); c.flat("text", "YES, THAT MEANS YOU", at(G, 0, -.012, 0), .150, .012, col="#ffffff"); return c
+
+
 SHELL = None
 def shell_of(name):
     """The bodywork without glass and without the simple cabin that belongs to it."""
@@ -330,7 +343,7 @@ def shell_of(name):
     here = os.getcwd(); os.chdir(HERE); from build import assemble; _, B, _, _ = assemble(name.replace("-", "_")); os.chdir(here); SHELL = np.concatenate([p for (mat, part), (p, _) in B.items() if part not in (5, 6) and mat not in ("glass", "lens", "drop", "farglass")]); return SHELL
 
 
-CARS_ = {"stock": stock, "cup": cup, "gt": gt, "proto": proto, "formula": formula, "formula-oval": formula, "volt": volt}
+CARS_ = {"stock": stock, "cup": cup, "gt": gt, "proto": proto, "formula": formula, "formula-oval": formula, "volt": volt, "kart": kart}
 
 
 def tris_of(c):

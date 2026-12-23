@@ -42,7 +42,7 @@ export class Dash {
   /** Twenty pictures a second are more than any real one manages. */
   update(dt: number, R: Race, i: number): void {
     if (dt > 0) this.compare(R, i); if ((this.t += dt) < 0.05) return; const step = this.t; this.t = 0; const x = this.x, n = this.read(R, i), H = this.H; x.save(); x.beginPath(); x.rect(0, 0, 1024, H); x.clip(); x.fillStyle = BACK; x.fillRect(0, 0, 1024, H);
-    const id = this.spec.series; if (id === "stock") this.stock(n, H); else if (id === "cup") this.cup(n, H); else if (id === "gt") this.gt(n, H); else if (id === "formula") this.formula(n, H); else if (id === "volt") this.volt(n, H); else this.proto(n, H);
+    const id = this.spec.series; if (id === "stock") this.stock(n, H); else if (id === "cup") this.cup(n, H); else if (id === "gt") this.gt(n, H); else if (id === "formula") this.formula(n, H); else if (id === "volt") this.volt(n, H); else if (id === "kart") this.kart(n, H); else this.proto(n, H);
     if (n.limiter) { box(x, 212, H * 0.36, 600, H * 0.28, WARM, 20); write(x, "PIT LIMITER", 512, H * 0.5, 84, "#161004"); } else if (n.damage && Math.floor(R.time * 2) % 2) { box(x, 0, H - 58, 1024, 58, HOT, 0); write(x, "DAMAGE. CHECK THE CAR", 512, H - 27, 38, "#fff"); } x.restore(); if (this.gauges.length) this.dials(n, step); this.tex.needsUpdate = true;
   }
   /** Revs as a row of blocks that grow towards the limiter. */
@@ -88,6 +88,10 @@ export class Dash {
     write(x, n.lap > 0 ? time(n.lap, 1) : "0:00.0", 1000, y + 56, 92, WARM, "right", MONO, 600); write(x, diff(n.delta), 1000, y + 136, 66, n.delta === null ? DIM : n.delta < 0 ? GOOD : HOT, "right", MONO, 600); write(x, n.last ? time(n.last) : "", 1000, y + 200, 42, DIM, "right", MONO, 500);
     const z = y + h + 14, q = H - z - 14; box(x, 20, z, 632, q * 0.40, "#10151f"); write(x, "HYBRID", 36, z + q * 0.2, 30, DIM, "left"); const k = clamp01(n.share); x.fillStyle = "#1f2734"; x.fillRect(160, z + 13, 478, q * 0.40 - 26); x.fillStyle = n.active ? "#fff" : k < 0.15 ? HOT : COLD; x.fillRect(160, z + 13, 478 * k, q * 0.40 - 26);
     this.cell(20, z + q * 0.46, 310, q * 0.54, "AHEAD", gap(n.ahead), INK, q * 0.30); this.cell(342, z + q * 0.46, 310, q * 0.54, "BEHIND", gap(n.behind), INK, q * 0.30); this.tyres(666, z, 338, q, n);
+  }
+  /** A stopwatch with grey glass, the kind that gets lent out with the kart. */
+  private kart(n: Now, H: number): void {
+    const x = this.x, D = "#1b2218"; x.fillStyle = "#a9b59a"; x.fillRect(0, 0, 1024, H); x.fillStyle = "rgba(0,0,0,.05)"; for (let y = 0; y < H; y += 8) x.fillRect(0, y, 1024, 3); write(x, n.lap > 0 ? time(n.lap, 2) : "0:00.00", 512, H * 0.36, 210, D, "center", MONO, 700); write(x, `${n.v}`, 40, H * 0.79, 132, D, "left", MONO, 700); write(x, n.unit, 300, H * 0.84, 56, D, "left"); write(x, Number.isFinite(n.best) ? `BEST ${time(n.best, 2)}` : `LAP ${n.lapNo}`, 984, H * 0.81, 74, D, "right", MONO, 600);
   }
   /** Round instruments with a needle: oil, water, volts. */
   private dials(n: Now, dt: number): void {

@@ -32,7 +32,7 @@ const CAREER = some({
   begun: bool, stage: int(0, STAGES.length - 1), league: int(1, LEAGUES), round: int(0, 99), attempt: int(1, 1e6), points: list(sum, 30), nights: list(night, 99), seed: count, grid: int(0, 21), qualiTime: sum, last: bool, cups: list(int(0, STAGES.length - 1), 60), again: count, done: bool, ended: bool, totalNights: count, seen: list(str(80)), hold: sum,
   chat: map(list(row(one(0, 1), str(1000)), 600), 60), inbox: list(list(str(80), 9), 99), fresh: list(str(40), 60), mem: list(str(80)), pro: PRO,
 });
-const STATS = some({ ...Object.fromEntries(["firstSeen", "lastSeen", "sessions", "seconds", "metres", "races", "wins", "crashes", "topSpeed", "warnings", "rescues"].map((k) => [k, sum])), bests: map(sum, 5000) });
+const STATS = some({ ...Object.fromEntries(["firstSeen", "lastSeen", "sessions", "seconds", "metres", "races", "wins", "crashes", "topSpeed", "warnings", "rescues", "kart"].map((k) => [k, sum])), bests: map(sum, 5000) });
 const TRACK: Rule = (x) => { try { const t = cleanTrack(x), id = isObj(x) && typeof x.id === "string" && /^mine-[\w-]{1,60}$/.test(x.id) ? x.id : `mine-${t.id}`; return { ...t, id }; } catch { return undefined; } };
 const PARCEL = some({ at: count, touch: bool, settings: SETTINGS, driver: DRIVER, career: CAREER, stats: STATS, tracks: list(TRACK, 300) });
 

@@ -20,9 +20,10 @@ if (q.get("dev") === "race") { await Promise.all([loadCar(q.get("car") ?? "gt"),
 else if (q.get("dev") === "title") { const { Showroom } = await import("./gfx/showroom.ts"); const s = new Showroom(); if (q.get("menu")) await loadCar(q.get("menu")!); const T = Number(q.get("t") ?? 6.5), M = q.get("menu"); s.frame(0.01); if (M) { s.setCar(M); s.toMenu(); if (q.get("real")) { s.real(true, ["Vantry", "Lumbra", "Dingley"]); s.side = 1.55; s.zoom = 1.22; } for (let i = 0; i < 16; i++) s.frame(0.25); } else for (let i = 0; i < T * 5; i++) s.frame(0.2); (window as unknown as { ready: boolean }).ready = true; }
 else if (q.get("dev") === "room") { const { Room } = await import("./gfx/room.ts"); const r = new Room(); void r.go((q.get("v") ?? "sit") as "sit", 0); for (let i = 0; i < 3; i++) r.frame(0.05); (window as unknown as { ready: boolean }).ready = true; }
 else if (q.get("dev") === "kitchen") { const { Kitchen } = await import("./gfx/kitchen.ts"); const r = new Kitchen((q.get("meal") ?? "chicken") as "chicken"); r.on = !!q.get("on"); r.open = !!q.get("open"); r.heat = Number(q.get("heat") ?? 0); r.show = q.get("show") ?? "1:30"; for (let i = 0; i < 30; i++) r.frame(0.2); (window as unknown as { ready: boolean }).ready = true; }
+else if (import.meta.env.DEV && q.get("dev") === "sunday") { const { dev } = await import("./game/app.ts"); dev.bot = q.has("bot"); dev.speed = Number(q.get("speed") ?? 1); await (await import("./game/school.ts")).sunday(); (window as unknown as { ready: boolean }).ready = true; }
 else if (import.meta.env.DEV && q.get("dev") === "league") await (await import("./devscene.ts")).devScene(q);
 else {
   const { dev } = await import("./game/app.ts"), { title, mainMenu } = await import("./game/menu.ts");
-  if (import.meta.env.DEV) { dev.bot = q.has("bot"); dev.speed = Number(q.get("speed") ?? 1); const g = window as unknown as Record<string, unknown>; g.save = (await import("./store.ts")).save; }
+  if (import.meta.env.DEV) { dev.bot = q.has("bot"); dev.speed = Number(q.get("speed") ?? 1); dev.lesson = Number(q.get("lesson") ?? 0); const g = window as unknown as Record<string, unknown>; g.save = (await import("./store.ts")).save; }
   (await import("./ui/pad.ts")).watchPads(); keepCopies(); if (!q.has("menu")) await title(); await mainMenu();
 }

@@ -29,7 +29,7 @@ export const specFor = (id: string): TrackSpec => allTracks().find((t) => t.id =
 const groupOf = (t: TrackSpec): Group => (save.tracks.some((x) => x.id === t.id) ? "mine" : !REAL_IDS.has(t.id) ? "league" : t.kind === "oval" || MIXED.has(t.id) ? "speedway" : t.kind === "street" ? "street" : "road");
 /** Once round, metres, straight from corner to corner: close enough for a label. */
 const around = (t: TrackSpec): number => t.nodes.reduce((s, n, i) => { const m = t.nodes[(i + 1) % t.nodes.length]!; return s + Math.hypot(m.x - n.x, m.z - n.z); }, 0);
-const KIND = { oval: "Oval", street: "Street", road: "Road" } as const;
+const KIND = { oval: "Oval", street: "Street", road: "Road", kart: "Kart" } as const;
 const note = (t: TrackSpec): string => `${WHERE[t.id] ?? (save.tracks.some((x) => x.id === t.id) ? `By ${t.author || "you"}` : KIND[t.kind])}, ${(around(t) / 1000).toFixed(1)} km`;
 
 /** A flat map of a circuit, for buttons and boards. */

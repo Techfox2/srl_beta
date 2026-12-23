@@ -43,7 +43,7 @@ float brand(float k){ return uAds.x<-.5?48.+mod(uBrand+k,12.):k<.5?uAds.x:k<1.5?
 float ink(float id, vec2 uv, float px){ if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) return 0.; vec2 c=vec2(mod(id,8.),7.-floor(id/8.)); return textureLod(uDecal,(c+clamp(uv,.004,.996))/8.,max(0.,log2(px*${CELL_W}.)-1.)).r; }
 float edge(float d){ float w=fwidth(d)+1e-5; return smoothstep(-w,w,d); }
 float lum(vec3 c){ return dot(c,vec3(.3,.6,.1)); }
-vec3 mark(vec3 c, float id, vec2 uv, float px, bool ring){ float d=ink(id,uv,px), w=clamp(px*${CELL_W}./50.,.004,.35); bool light=lum(c)>.24; vec3 m=light?vec3(.008,.009,.014):vec3(.93,.92,.90); if(ring) c=mix(c,vec3(1.)-m,smoothstep(.22-w,.22+w,d)); return mix(c,m,smoothstep(.5-w,.5+w,d)); }`;
+uniform float uPlain; vec3 mark(vec3 c, float id, vec2 uv, float px, bool ring){ if(uPlain>.5) return c; float d=ink(id,uv,px), w=clamp(px*${CELL_W}./50.,.004,.35); bool light=lum(c)>.24; vec3 m=light?vec3(.008,.009,.014):vec3(.93,.92,.90); if(ring) c=mix(c,vec3(1.)-m,smoothstep(.22-w,.22+w,d)); return mix(c,m,smoothstep(.5-w,.5+w,d)); }`;
 /** Light that seeps through skin: a soft red edge where the main lamp fades. */
 const SEEP = /* glsl */ `{ vec3 kl=normalize((viewMatrix*vec4(uKey,0.)).xyz); float nl=dot(normal,kl); float wr=max(0.,(nl+.5)/1.5); outgoingLight+=diffuseColor.rgb*vec3(1.,.30,.17)*max(0.,wr*wr-max(nl,0.))*uKeyI*mix(.2,.7,clamp(vAo,0.,1.)); }`;
 
@@ -63,10 +63,10 @@ function nameTexture(name: string): THREE.Texture {
   x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(s, 384, 52); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; if (names.size > 24) { const k = names.keys().next().value!; names.get(k)!.dispose(); names.delete(k); } names.set(s, t); return t;
 }
 function lookUniforms(l: Look, name: string): Uniforms {
-  const U: Uniforms = { uDecal: { value: decalAtlas().tex }, uName: { value: noName() }, uNamed: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uH: { value: new THREE.Color() }, uH2: { value: new THREE.Color() }, uPat: { value: 0 }, uNum: { value: 0 }, uBrand: { value: 0 }, uAds: { value: new THREE.Vector3(-1, -1, -1) }, uDesign: { value: 0 }, uFinish: { value: 0 }, uLit: { value: 1 }, uShow: { value: 2 }, uClock: { value: 0 }, uInside: { value: 0 }, uVisor: { value: new THREE.Vector3(0.16, 0.10, 0.30) } }; dress(U, l, name); return U;
+  const U: Uniforms = { uDecal: { value: decalAtlas().tex }, uName: { value: noName() }, uNamed: { value: 0 }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uH: { value: new THREE.Color() }, uH2: { value: new THREE.Color() }, uPat: { value: 0 }, uNum: { value: 0 }, uBrand: { value: 0 }, uAds: { value: new THREE.Vector3(-1, -1, -1) }, uDesign: { value: 0 }, uFinish: { value: 0 }, uLit: { value: 1 }, uShow: { value: 2 }, uClock: { value: 0 }, uInside: { value: 0 }, uVisor: { value: new THREE.Vector3(0.16, 0.10, 0.30) }, uPlain: { value: 0 } }; dress(U, l, name); return U;
 }
 export function dress(U: Uniforms, l: Look, name: string): void {
-  (U.uA!.value as THREE.Color).set(l.a); (U.uB!.value as THREE.Color).set(l.b); (U.uC!.value as THREE.Color).set(l.c); (U.uH!.value as THREE.Color).set(l.helmet); (U.uH2!.value as THREE.Color).set(l.helmet2); (U.uVisor!.value as THREE.Vector3).fromArray(VISOR[l.visor ?? l.num % 5] ?? VISOR[0]!); U.uPat!.value = l.pattern; U.uNum!.value = numberCell(l.num); U.uBrand!.value = (l.num * 7) % 16; if (l.ads) (U.uAds!.value as THREE.Vector3).set(...l.ads); else (U.uAds!.value as THREE.Vector3).setScalar(-1); U.uDesign!.value = l.design ?? 1 + (l.num % 7); U.uFinish!.value = l.finish; U.uNamed!.value = name.trim() ? 1 : 0; U.uName!.value = name.trim() ? nameTexture(name) : noName();
+  (U.uA!.value as THREE.Color).set(l.a); (U.uB!.value as THREE.Color).set(l.b); (U.uC!.value as THREE.Color).set(l.c); (U.uH!.value as THREE.Color).set(l.helmet); (U.uH2!.value as THREE.Color).set(l.helmet2); (U.uVisor!.value as THREE.Vector3).fromArray(VISOR[l.visor ?? l.num % 5] ?? VISOR[0]!); U.uPat!.value = l.pattern; U.uNum!.value = numberCell(l.num); U.uBrand!.value = (l.num * 7) % 16; if (l.ads) (U.uAds!.value as THREE.Vector3).set(...l.ads); else (U.uAds!.value as THREE.Vector3).setScalar(-1); U.uDesign!.value = l.design ?? 1 + (l.num % 7); U.uFinish!.value = l.finish; U.uPlain!.value = l.plain ? 1 : 0; U.uNamed!.value = name.trim() ? 1 : 0; U.uName!.value = name.trim() ? nameTexture(name) : noName();
 }
 
 // --- Materials --------------------------------------------------------------------------------------------
@@ -97,6 +97,7 @@ vec3 cut(vec3 p, bool arm, float t, float neck){
       .replace("#include <color_fragment>", /* glsl */ `
 int kind=int(vKind+.5); vec3 q=vec3(abs(vR.x),vR.yz); vec3 SE=uJ[3]-uJ[2]; float up=dot(q-uJ[2],SE)/dot(SE,SE); float da=length(q-uJ[2]-SE*clamp(up,0.,1.)); { vec3 EW=uJ[4]-uJ[3]; float t2=dot(q-uJ[3],EW)/dot(EW,EW), db=length(q-uJ[3]-EW*clamp(t2,0.,1.3)); if(db<da&&t2>0.){ da=db; up=1.+t2*length(EW)/length(SE); } } float neck=uJ[0].y-uJ[1].y; float hole=min(up-.02,(.118-da)*4.); bool arm=hole>0.&&(vR.y>uJ[1].y-.05||q.x>.29); { vec3 ad=normalize(SE), a1=normalize(cross(ad,vec3(0.,0.,1.))), rv=q-uJ[2]-SE*up; gRound=atan(dot(rv,vec3(0.,0.,1.)),dot(rv,a1))*.056; } vec3 fn=normalize(cross(dFdx(vR),dFdy(vR))); bool front=fn.z<0.;  float px=length(fwidth(vR))*.72; vec3 col=uA; float rough=.8, seam=9.; float y=vR.y-uJ[1].y;
 if(uInside>.5&&(kind==1&&y>.2||kind==8||kind==3||!arm&&y>neck-.24)) discard;
+if(uPlain>.5&&(kind==7||kind==8)) discard;
 if(uInside>1.5&&(kind==5||arm&&up>1.05&&dot(q-uJ[4],normalize(uJ[4]-uJ[3]))>-.035)) discard;
 if(kind==0||kind==4){
   col=cut(vR,arm,up,neck);
@@ -125,7 +126,7 @@ diffuseColor.rgb=col;`)
 if(kind<2||kind==5||kind==7){ float fz=length(vViewPosition), k=(1.-smoothstep(1.,6.,fz)); vec3 np=vR*vec3(38.,30.,38.); float e=n31(np)*.6+n31(np*2.7)*.4+n31(vR*420.)*.10*(1.-smoothstep(.6,2.2,fz)); vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition); vec3 r1=cross(dy,normal),r2=cross(normal,dx); float det=dot(dx,r1); vec3 g=sign(det)*(dFdx(e)*r1+dFdy(e)*r2)*.0042*k; vec3 qn=abs(det)*normal+g; if(dot(qn,qn)>1e-24) normal=normalize(qn); }`)
       .replace("#include <aomap_fragment>", "{ float sh=clamp(vAo,0.,1.); reflectedLight.indirectDiffuse*=sh; reflectedLight.directDiffuse*=mix(.35,1.,smoothstep(.0,.6,sh)); reflectedLight.indirectSpecular*=sh*sh; reflectedLight.directSpecular*=smoothstep(.1,.5,sh); }")
       .replace("#include <opaque_fragment>", `outgoingLight*=uLit;\n#include <opaque_fragment>\n${HOLO("vR")}\ngl_FragColor.a=0.;`);
-  }; m.customProgramCacheKey = () => (cabin ? "srl-suit-3-in" : "srl-suit-3"); return m;
+  }; m.customProgramCacheKey = () => (cabin ? "srl-suit-4-in" : "srl-suit-4"); return m;
 }
 const BUMP = /* glsl */ `vec3 bumped(vec3 n, float dhx, float dhy){ vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition); vec3 r1=cross(dy,n),r2=cross(n,dx); float det=dot(dx,r1); vec3 q=abs(det)*n+sign(det)*(dhx*r1+dhy*r2); float l=dot(q,q); return l>1e-24?q/sqrt(l):n; }`;
 function skinMaterial(U: Uniforms, map: THREE.Texture): THREE.MeshPhysicalMaterial {
@@ -208,7 +209,7 @@ function clothMaterial(U: Uniforms, cap: boolean): THREE.MeshPhysicalMaterial {
 { vec3 c=mix(uB,vec3(lum(uB)),.25); vec2 e=vec2(vP.x/.0615,(vP.y+.024)/(vP.y>-.024?.083:.0885)); float px=length(fwidth(vP))*.72; c*=1.-.3*smoothstep(.0008+px*.5,0.,abs(length(e)-1.145)*.068)*step(vP.z,.07)*clamp(.002/px,0.,1.); c*=.90+.14*n31(vP*vec3(800.)); diffuseColor.rgb=c; }`)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n{ float k=1.-smoothstep(.6,3.,length(vViewPosition)); float h=n31(vP*620.)*.0003; normal=bumped(normal,dFdx(h)*k,dFdy(h)*k); }")
       .replace("#include <opaque_fragment>", "outgoingLight*=uLit;\n#include <opaque_fragment>\ngl_FragColor.a=0.;");
-  }; m.customProgramCacheKey = () => `srl-cloth-${cap}`; return m;
+  }; m.customProgramCacheKey = () => `srl-cloth-2-${cap}`; return m;
 }
 /** Helmet: shell with one of eight designs, visor, vents. Coordinates: middle of the head, face -z. */
 export function helmetMaterial(U: Uniforms, shell: boolean): THREE.MeshPhysicalMaterial {
@@ -237,7 +238,7 @@ vec3 design(vec3 p){
       .replace("#include <metalnessmap_fragment>", shell ? "float metalnessFactor=uFinish>1.5?.75:0.;" : "float metalnessFactor=vMat.y;")
       .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>\n${shell ? "material.clearcoat*=uFinish>.5&&uFinish<1.5?.12:1.;" : "if(vMat.z<.5) material.clearcoat*=vMat.x<.3?1.:0.; else { float nv=saturate(dot(normal,normalize(vViewPosition))); material.specularColor=mix(vec3(.05),uVisor+uVisor.brg*1.1*pow(1.-nv,1.5),.85); }"}`)
       .replace("#include <aomap_fragment>", SHADE).replace("#include <opaque_fragment>", `outgoingLight*=uLit;\n#include <opaque_fragment>\n${HOLO("vP+vec3(0.,1.6,0.)")}\ngl_FragColor.a=0.;`);
-  }; m.customProgramCacheKey = () => `srl-helmet-4-${shell}`; return m;
+  }; m.customProgramCacheKey = () => `srl-helmet-5-${shell}`; return m;
 }
 export function makeHelmet(H: HelmetShape, U: Uniforms, level: 0 | 1 | 2): THREE.Group {
   const g = new THREE.Group(), q = level === 0 ? H.near : level === 1 ? H.mid : H.far; q.forEach((geo, i) => { if (geo) { const o = new THREE.Mesh(geo, helmetMaterial(U, i === 0)); o.castShadow = o.receiveShadow = true; g.add(o); } }); return g;

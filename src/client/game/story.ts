@@ -7,13 +7,14 @@ import type { Room } from "../gfx/room.ts";
 import { awayFor, newCareer, persist, save } from "../store.ts";
 import { clear, el, ordinal, time } from "../ui/dom.ts";
 import { ask, button, layer, onNavOnce, typeOut, type Layer } from "../ui/kit.ts";
-import { bedroom, clearLens, cover, dissolve, nameOf, narrate, seconds, showroom, tween } from "./app.ts";
+import { bedroom, clearLens, cover, dissolve, leaveRooms, nameOf, narrate, seconds, showroom, tween } from "./app.ts";
 import { driver } from "./driver.ts";
 import { draw, scroll, ticket } from "./feed.ts";
 import { afterRace, beforeRace, drop, gotIn, phone, stewardOn, unread, type Door } from "./life.ts";
 import { boardAfter, company, howItWorks, outlook, rise, season, words, zoneTable } from "./league.ts";
 import { bestDevice, highlights, results, run } from "./play.ts";
 import { pro } from "./pro.ts";
+import { school } from "./school.ts";
 import { PRESETS, settings, usePreset } from "./settings.ts";
 
 const C = () => save.career;
@@ -28,7 +29,7 @@ const safe = (): boolean => { const c = C(); return !c.last && settled(c.points,
 
 // --- The first night --------------------------------------------------------------------------------
 export async function firstNight(skippable = false): Promise<void> {
-  audio.score("off"); const room = await cover("", () => { const r = bedroom(); void r.go("bed", 0); return r; }); audio.score("room"); engine.post.state.fade = 1; void clearLens(2.5); await narrate({ who: "you", text: `${new Date().getHours() < 5 || new Date().getHours() > 21 ? "It's late" : "Another day in bed"}. You were going to do something with today.`, sec: 3.6 });
+  audio.score("off"); const room = await cover("", () => { const r = bedroom(); void r.go("bed", 0); return r; }); audio.score("room"); engine.post.state.fade = 1; void clearLens(2.5); if (save.stats.kart) await narrate({ who: "you", text: "Winter. Birch Lane closed in October. There is a car park there now.", sec: 3.8 }); await narrate({ who: "you", text: `${new Date().getHours() < 5 || new Date().getHours() > 21 ? "It's late" : "Another day in bed"}. You were going to do something with today.`, sec: 3.6 });
   room.phoneOn = 1; await room.go("phone", 1.5); await scroll(skippable); await draw(); room.phoneOn = 0; await ticket(); await dissolve(); C().begun = true; persist(true);
 }
 
@@ -60,7 +61,7 @@ export async function laptop(room: Room): Promise<Act> {
 
 /** The career, from wherever it stands. Returns when the player leaves the room. */
 export async function career(): Promise<void> {
-  const c = C(); if (!c.begun) { if (!(await driver(true))) return; await helpLevel(); await firstNight(save.stats.races > 0); await quali(true); }
+  const c = C(); if (!c.begun) { if (!c.seen.includes("school") && !save.stats.races) { leaveRooms(); await school(); } if (!(await driver(true))) return; await helpLevel(); await firstNight(save.stats.races > 0); await quali(true); }
   for (;;) {
     if (c.done && !c.ended) { await ending(); return; } audio.score("room"); const fresh = engine.post.state.flash > 0.3 || engine.post.state.fade > 0.3 || engine.post.state.splash > 0.3; const room = await cover("", () => { const r = bedroom(); r.shelf(); void r.go("sit", 0); return r; }); if (fresh) void clearLens(1.6); if (c.grid && !c.totalNights && !c.seen.includes("in")) await gotIn(room, nameOf(), c.grid); void room.go("desk", 3.2); buzz(); const g = greeting(); if (g) await narrate(g); else await seconds(1.1);
     let act = await laptop(room); while (act === "settings") { await settings(); act = await laptop(room); } if (act === "leave") { void room.go("sit", 1); return; } if (act === "driver") { await driver(); continue; } if (act === "up") { await verdictOf(standings(c.points), "through"); continue; } await room.go("desk", 0.8); const door = act === "race" ? await beforeRace(room) : null; await dissolve(); if (act === "practice") await practice(); else if (act === "quali") await quali(false); else await night(door!);
@@ -68,7 +69,8 @@ export async function career(): Promise<void> {
 }
 /** Somebody has written while you were away. */
 const buzz = (): void => { if (unread()) drop(); };
-const helpLevel = (): Promise<void> => ask<void>((done) => { const pickIt = (k: keyof typeof PRESETS) => () => { usePreset(k); done(); }; return layer("sheet left help", el("header", {}, el("h1", {}, "How much have you raced?")), el("nav", { class: "list" }, button("Never, really", pickIt("first"), { class: "item", first: true, note: "Full driving help, a line to follow, kinder rivals" }), button("I've raced in games", pickIt("some"), { class: "item", note: "Some help, balanced rivals" }), button("I drive sims", pickIt("sim"), { class: "item", note: "Little help, manual gears, quick rivals" })), el("p", { class: "dim" }, "You can change every part of this later. A wheel is set up under Settings, Controls."), el("nav", { class: "row-nav" }, button("Controls and picture", () => void settings("Controls")))); });
+/** Arno has seen you drive, and has an opinion. */
+const helpLevel = (): Promise<void> => ask<void>((done) => { const best = save.stats.kart, tip: keyof typeof PRESETS = !best || best > 45 ? "first" : best > 41 ? "some" : "sim", item = (k: keyof typeof PRESETS, name: string, note: string) => button(name, () => { usePreset(k); done(); }, { class: "item", first: k === tip, note: best && k === tip ? `${note}. Arno would say this one` : note }); return layer("sheet left help", el("header", {}, el("h1", {}, "How much help do you want?"), best ? el("p", { class: "dim" }, `Your best lap in the kart was ${time(best, 1)}.`) : null), el("nav", { class: "list" }, item("first", best ? "Plenty, I'm new to this" : "I've never really raced", "Full driving help, a line to follow, kinder rivals"), item("some", best ? "Some" : "I've raced in games", "Some help, balanced rivals"), item("sim", best ? "Hardly any" : "I drive sims", "Little help, manual gears, quick rivals")), el("p", { class: "dim" }, "You can change every part of this later. A wheel is set up under Settings, Controls."), el("nav", { class: "row-nav" }, button("Controls and picture", () => void settings("Controls")))); });
 
 async function practice(): Promise<void> { const r = round(), R = await run({ track: r.track, car: r.car, mode: "practice", entrants: [field()[0]!], players: [{ car: 0, device: bestDevice() }], wet: !!r.wet, intro: [], restart: false }); await home(R.session); }
 async function quali(first: boolean): Promise<void> {

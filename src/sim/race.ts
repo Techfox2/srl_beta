@@ -151,6 +151,8 @@ export class Race {
     st.ghostUntil = this.time + 3; st.valid = false; st.stuckT = 0;
     const a = this.ai[i]; if (a) { a.off = 0; a.want = 0; }
   }
+  /** Practice only: puts a car somewhere else, as if it had just come out. */
+  put(i: number, s: number, d: number, speed: number): void { const c = this.cars[i]!, st = this.st[i]!, L = this.track.length; place(c, this.track, s, d, speed); st.lastS = c.loc.s; st.prog = c.loc.s - L; Object.assign(st, { lap: 0, valid: true, sectors: [], sector: 0, offT: 0, stuckT: 0, lapStart: this.time }); }
   /** Practice only: a new car on the spot. */
   repair(i: number): void { const c = this.cars[i]!; c.dmg = noDamage(); c.wear = [0, 0, 0, 0]; c.wreck = false; this.st[i]!.out = false; }
 
@@ -312,7 +314,7 @@ export class Race {
     const hw = t.hw[c.loc.i]!, along = c.v.x * c.loc.tx + c.v.z * c.loc.tz;
     if (!t.bowl[c.loc.i]) {
       const off = Math.abs(c.loc.d) - this.spec.hx > hw + KERB_WIDTH * 0.6 && !(t.pit && (st.pit.at !== ROAD || st.pit.want > 0) && c.loc.d * t.pit.side > 0 && pitU(t, c.loc.s) > -60);
-      if (off && c.speed > 18 && this.time - st.touchedT > 2) {
+      if (off && c.speed > (this.spec.id === "kart" ? 7 : 18) && this.time - st.touchedT > 2) {
         st.offT += DT;
         if (st.offT > 0.18 && st.offT - DT <= 0.18) {
           st.valid = false;

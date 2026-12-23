@@ -10,6 +10,7 @@ export const ENGINES: Record<string, Voice> = {
   gt: { cyl: 8, uneven: 0.16, res: [[88, 20, 1], [190, 12, 0.9], [430, 6, 0.55], [1100, 2.4, 0.3]], crack: 0.34, hiss: 0.1, low: 1200, top: 7700, whine: 0.16, drive: 2.2 },
   formula: { cyl: 6, uneven: 0.03, res: [[210, 9, 0.8], [460, 6, 1], [980, 3.4, 0.7], [2300, 1.5, 0.45]], crack: 0.5, hiss: 0.07, low: 3500, top: 12800, whine: 0.2, drive: 2 },
   proto: { cyl: 8, uneven: 0.05, res: [[110, 14, 0.9], [240, 9, 1], [560, 5, 0.6], [1350, 2, 0.35]], crack: 0.4, hiss: 0.1, low: 1500, top: 7900, whine: 0.24, drive: 2.1 },
+  kart: { cyl: 1, uneven: 0, res: [[92, 26, 1], [205, 13, 0.75], [470, 6, 0.45], [1250, 2.2, 0.3]], crack: 0.55, hiss: 0.05, low: 1700, top: 6300, whine: 0, drive: 2.4 },
 };
 ENGINES["formula-oval"] = ENGINES.formula!;
 

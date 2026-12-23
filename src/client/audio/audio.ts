@@ -1,7 +1,7 @@
 /** All sound: buses, cars, impacts, interface, voices. Starts on the first click, as browsers require. */
 import * as THREE from "three";
 import { clamp, clamp01, lerp } from "../../sim/math.ts";
-import { CARS } from "../../sim/cars.ts";
+import { specOf } from "../../sim/cars.ts";
 import { SERVICE } from "../../sim/pit.ts";
 import type { Race, RaceEvent } from "../../sim/race.ts";
 import { engine } from "../engine.ts";
@@ -93,7 +93,7 @@ class Audio {
   }
   /** An engine nobody has driven yet wakes up: it catches, two blips on the throttle, and it goes quiet again. */
   ignite(id: string): void {
-    const c = this.ctx, S = CARS[id]; if (!c || c.state !== "running" || this.race || !S) return; const v = this.voice(id, 0, false), t0 = c.currentTime, idle = Math.max(S.idle, S.redline * 0.1), K: [number, number, number, number][] = [[0, 0.02, 0, 0], [0.35, 0.16, 0.5, 0.5], [0.7, 0, 0.1, 0.45], [1.1, 0, 0.1, 0.45], [1.45, 0.72, 1, 0.85], [1.9, 0.1, 0, 0.5], [2.3, 0, 0.1, 0.45], [2.65, 0.95, 1, 0.95], [3.3, 0.2, 0, 0.55], [4, 0, 0.1, 0.4], [5.6, 0, 0.1, 0.22], [6.6, 0, 0, 0]];
+    const c = this.ctx, S = specOf(id); if (!c || c.state !== "running" || this.race || !S) return; const v = this.voice(id, 0, false), t0 = c.currentTime, idle = Math.max(S.idle, S.redline * 0.1), K: [number, number, number, number][] = [[0, 0.02, 0, 0], [0.35, 0.16, 0.5, 0.5], [0.7, 0, 0.1, 0.45], [1.1, 0, 0.1, 0.45], [1.45, 0.72, 1, 0.85], [1.9, 0.1, 0, 0.5], [2.3, 0, 0.1, 0.45], [2.65, 0.95, 1, 0.95], [3.3, 0.2, 0, 0.55], [4, 0, 0.1, 0.4], [5.6, 0, 0.1, 0.22], [6.6, 0, 0, 0]];
     const step = window.setInterval(() => { const t = c.currentTime - t0, j = K.findIndex((k) => k[0] > t); if (j < 1 || this.race) { clearInterval(step); this.kill(v); return; } const a = K[j - 1]!, b = K[j]!, f = (t - a[0]) / (b[0] - a[0]), m = (q: 1 | 2 | 3) => a[q] + (b[q] - a[q]) * f; this.rev(v, idle + (S.redline - idle) * m(1), m(2), m(3), c.currentTime, S); }, 25);
   }
   /** Three rising notes: the sign that something went right. */
@@ -111,6 +111,8 @@ class Audio {
   }
   /** It is done, and it wants the whole street to know. */
   ding(times = 3): void { this.blip(140, 0.05, "square", 0.12); for (let i = 0; i < times; i++) this.blip(2050, 0.38, "sine", 0.17, 2045, this.bFx, 0.2 + i * 0.55); }
+  /** A traffic cone being hit: hollow plastic. */
+  tock(): void { this.blip(210, 0.12, "triangle", 0.34, 120); this.blip(520, 0.05, "square", 0.05, 260); }
   /** Two knocks on a bedroom door. */
   knock(): void { for (const t of [0, 0.19]) { this.blip(150, 0.09, "sine", 0.5, 62, this.bFx, t); this.blip(420, 0.03, "triangle", 0.16, 180, this.bFx, t); } }
   /** Loads a spoken line and plays it over ducked music. Resolves with its length, or an estimate when silent. */

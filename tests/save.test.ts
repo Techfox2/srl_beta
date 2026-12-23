@@ -9,7 +9,7 @@ const oval = () => ({ ...structuredClone(BUILT_IN[0]!), id: "mine-abc", name: "M
 const mine = (): Save => ({
   v: 1, ranks: { gt: { tier: 3, rating: 1900, races: 12, placed: true } }, settings: { ...defaults(), quality: "high", fov: 70, camera: "cockpit", master: 0.4, pad: { boost: [2] }, rig: { ...defaults().rig, steerL: { dev: "Wheel", kind: "axis", index: 0, from: 0, to: -1 } } }, driver: { ...newDriver(), name: "Robin", num: 44, a: "#ABCDEF" },
   career: { ...newCareer(), begun: true, stage: 2, league: 3, round: 1, points: [25, 18, 0], nights: [{ pos: 1, points: 25, best: 61.2 }], seen: ["ad"], chat: { mum: [[0, "Dinner?"], [1, "In a minute"]] }, inbox: [["won", "3"]], mem: ["ate"], pro: sign({ ...newPro(5), fame: 900 }, 0, SPONSORS[0]!.id) },
-  stats: { firstSeen: 1, lastSeen: 2, sessions: 3, seconds: 4, metres: 5, races: 6, wins: 7, crashes: 8, topSpeed: 9, warnings: 10, rescues: 11, bests: { "mine-abc/gt": 61.2 } }, tracks: [oval()], token: "a-secret-sign-in", account: "Robin", server: "game.example.org",
+  stats: { firstSeen: 1, lastSeen: 2, sessions: 3, seconds: 4, metres: 5, races: 6, wins: 7, crashes: 8, topSpeed: 9, warnings: 10, rescues: 11, kart: 43.21, bests: { "mine-abc/gt": 61.2 } }, tracks: [oval()], token: "a-secret-sign-in", account: "Robin", server: "game.example.org",
 });
 const here = (): Save => ({ ...mine(), token: "of-this-browser", account: "Someone", server: "", settings: { ...defaults(), quality: "low" }, ranks: {} });
 /** A save made by hand, the way a stranger would. */

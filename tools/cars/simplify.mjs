@@ -8,7 +8,7 @@ for (const m of job.meshes) {
   const V = f32(`${m.id}.v`), N = f32(`${m.id}.n`), cls = u32(`${m.id}.c`);
   for (const [k, L] of m.lods.entries()) {
     let idx = u32(`${m.id}.${k}.i`); const full = idx.length / 3;
-    const [r, err] = MeshoptSimplifier.simplifyWithAttributes(idx, V, 3, N, 3, [L.nw, L.nw, L.nw], null, Math.max(3, L.target * 3), L.err, ["ErrorAbsolute", ...(L.prune ? ["Prune"] : []), ...(L.loose ? ["Permissive"] : [])]); idx = r;
+    const [r, err] = MeshoptSimplifier.simplifyWithAttributes(idx, V, 3, N, 3, [L.nw, L.nw, L.nw], null, Math.min(idx.length, Math.max(3, L.target * 3)), L.err, ["ErrorAbsolute", ...(L.prune ? ["Prune"] : []), ...(L.loose ? ["Permissive"] : [])]); idx = r;
     const by = [[], [], []]; for (let i = 0; i < idx.length; i += 3) by[cls[idx[i]]].push(idx[i], idx[i + 1], idx[i + 2]);
     by.forEach((a, c) => {
       const q = Uint32Array.from(a); if (q.length) { const [remap] = MeshoptEncoder.reorderMesh(q, true, true), inv = new Uint32Array(V.length / 3); remap.forEach((n, o) => { if (n !== 0xffffffff) inv[n] = o; }); q.forEach((v, i) => { q[i] = inv[v]; }); }

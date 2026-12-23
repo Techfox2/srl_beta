@@ -55,8 +55,8 @@ export interface Career {
 }
 export const newCareer = (): Career => ({ begun: false, stage: 0, league: 1, round: 0, attempt: 1, points: [], nights: [], seed: Math.floor(Math.random() * 1e9), grid: 0, qualiTime: 0, last: false, cups: [], again: 0, done: false, ended: false, totalNights: 0, seen: [], hold: 0, chat: {}, inbox: [], fresh: [], mem: [], pro: newPro(Math.floor(Math.random() * 1e9)) });
 
-export interface Stats { firstSeen: number; lastSeen: number; sessions: number; seconds: number; metres: number; races: number; wins: number; crashes: number; topSpeed: number; warnings: number; rescues: number; bests: Record<string, number> }
-const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {} });
+export interface Stats { firstSeen: number; lastSeen: number; sessions: number; seconds: number; metres: number; races: number; wins: number; crashes: number; topSpeed: number; warnings: number; rescues: number; bests: Record<string, number>; /** Best lap in the kart, 0 for none. */ kart: number }
+const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {}, kart: 0 });
 /** What the server last said about your rank, for the menu. Never sent back. */
 export interface KnownRank { tier: number; rating: number; races: number; placed: boolean }
 export interface Save { v: 1; ranks: Record<string, KnownRank>; settings: Settings; driver: Driver; career: Career; stats: Stats; tracks: TrackSpec[]; token: string; account: string; server: string }

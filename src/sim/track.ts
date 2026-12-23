@@ -25,7 +25,7 @@ export interface TrackSpec {
   id: string;
   name: string;
   author: string;
-  kind: "oval" | "road" | "street";
+  /** A kart track is one for learning: tyres instead of steel, a hut instead of grandstands. */ kind: "oval" | "road" | "street" | "kart";
   /** Metres from the racing surface to the barrier. */ margin: number;
   runoff: Runoff;
   theme: TrackTheme;
@@ -180,10 +180,11 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
     for (let i = 0; i < n; i++) wall[i] = Math.max(hw[i]! + 0.6, t[i]!);
   }
   if (!oval) {
+    /** A kart has hardly any springs, so its kerbs are flatter. */ const kerbs = spec.kind === "kart" ? 0.6 : 1;
     for (let i = 0; i < n; i++) {
       const kk = k[i]!, ahead = k[mod(i + Math.round(30 / ds), n)]!, behind = k[mod(i - Math.round(22 / ds), n)]!;
       const L = Math.max(kk, -ahead * 0.9, -behind * 0.9), R = Math.max(-kk, ahead * 0.9, behind * 0.9);
-      if (!bowl[i]) { kerbL[i] = smooth(0.0045, 0.008, L); kerbR[i] = smooth(0.0045, 0.008, R); }
+      if (!bowl[i]) { kerbL[i] = kerbs * smooth(0.0045, 0.008, L); kerbR[i] = kerbs * smooth(0.0045, 0.008, R); }
     }
     smoothLoop(kerbL, 4); smoothLoop(kerbR, 4);
   }

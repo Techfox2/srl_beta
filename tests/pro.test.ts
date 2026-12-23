@@ -25,7 +25,7 @@ describe("sponsors", () => {
   it("money buys things once, and only when it is there", () => { const rich = { ...newPro(), money: 700 }, one = buy(rich, "power"); expect(one.money).toBe(60); expect(buy(one, "power")).toBe(one); expect(buy(one, "roof")).toBe(one); expect(new Set(TREATS.map((t) => t.id)).size).toBe(TREATS.length); });
 });
 describe("the spoken lines", () => {
-  const lines = JSON.parse(readFileSync(new URL("../src/client/audio/lines.json", import.meta.url), "utf8")) as Record<string, [string, string]>, cast = ["eng", "stw", "ad", "call", "rc", "mum", "dad", "gran", "mika"];
+  const lines = JSON.parse(readFileSync(new URL("../src/client/audio/lines.json", import.meta.url), "utf8")) as Record<string, [string, string]>, cast = ["eng", "stw", "ad", "call", "rc", "mum", "dad", "gran", "mika", "arno"];
   it("all have a speaker and a recording", () => { for (const [id, [who, text]] of Object.entries(lines)) { expect(cast).toContain(who); expect(text.length).toBeGreaterThan(4); expect(existsSync(new URL(`../src/client/audio/voice/${id}.mp3`, import.meta.url)), id).toBe(true); } });
   it("have their other wordings numbered without a gap, by the same speaker", () => { for (const id of Object.keys(lines)) { const [base, n] = id.split("~"); if (!n) continue; expect(lines[n === "2" ? base! : `${base}~${+n - 1}`], id).toBeTruthy(); expect(lines[id]![0]).toBe(lines[base!]![0]); } });
 });

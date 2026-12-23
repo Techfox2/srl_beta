@@ -6,6 +6,32 @@ An experience more than an arcade game. The league lives inside a simulation, an
 
 **The Steward** is that will. It speaks in Martian Mono, slowly, in short sentences. It greets you, notices when you were away, and punishes dirty driving. It only knows what the game stores on your own device. **Tilda**, the race engineer, is the human voice: quick, dry, on your side. **Ida Halden** calls at the end.
 
+## Before all that: Birch Lane
+
+The game doesn't start in the league. It starts in June at a small kart track, on Mika's birthday, in a borrowed overall and a helmet that belongs to nobody. The kart stands still, and **Arno**, who runs the place, asks what you are holding on to: keyboard, controller, wheel or fingers. Nothing moves until that is settled.
+
+Then nine short lessons, each on its own piece of the track. Every lesson has one card with a moving drawing, one task, and a sentence to remember. Whoever wants to can watch Arno do it first.
+
+| Lesson | What counts |
+| --- | --- |
+| Gas | 40 km/h |
+| Brake | Standing still in a white box, in a straight line |
+| Steering | Round five cones on the side the sign shows, then the first bend |
+| Too fast, on purpose | The fronts have to give up: understeer |
+| The same bend, done right | Brake, turn, wait, and stay on the road |
+| Where the track ends | Two wheels on the grass, then four, then back |
+| When the back comes round | A wet bend: the tail swings out, and you catch it: oversteer |
+| The line | Three rings: out, in, out |
+| Three laps | Against the clock, and against Mika's time |
+
+- In the lessons about grip a drawing of your own kart shows what each tyre is doing: green holds, red slides.
+- Nobody fails. After three tries a lesson counts as understood, and every lesson can be skipped, or all of them at once.
+- The kart has no helpers, except the ones that get a beginner off the grass again.
+
+Then it is September, the last Sunday of the season: six karts, four laps, and the others are as fast as you were in June. Afterwards Arno asks how old you are. If you had come at seven, he would have made some calls. You are not late for driving, only for a career. In October the kart track becomes a car park, and the rest of the story starts from there.
+
+Later the kart track is always open under Single player: any lesson, the board with the times, the Sunday race.
+
 ## The night
 
 - **The feed.** A phone in the dark, full of people whose summer is going better than yours. Real photographs, small jokes, one advert for office work. The clock shows the real time if it is night where you are. Notifications drop in: an application deadline, Mum, the battery. The last post is from Wren Halloway, who got seat 20 and later races against you.
@@ -143,6 +169,8 @@ Everything can be done with a controller, from the title to the track builder, a
 ## The look
 
 Photoreal circuits that fall apart into a holographic grid. Three stripes (yellow, cyan, pink) are the logo, the cursor, the loading screen and the first thing you see. The palette comes from CFT Academy. Headlines are Archivo, wide and italic. Every flash and beam gets softer with "Calm the light" in settings.
+
+**Lamps.** Streets have street lamps, with an arm over the kerb, warm in old towns and white in new ones; where a house stands at the barrier the arm comes out of its wall. Race tracks have tall floodlight masts behind the barrier. Every lamp puts a pool of light on the road under it, and its reflection runs over the cars and through the cockpit as they pass.
 
 ## Rules for new content
 

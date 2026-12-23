@@ -6,7 +6,7 @@ export const PAL = { ink: "#0b0c12", panel: "#272931", red: "#671109", yellow: "
 export const SPLASH = [PAL.yellow, PAL.cyan, PAL.pink, PAL.teal, PAL.peri, PAL.purple];
 
 /** pattern: car and suit. design: helmet. finish: 0 gloss, 1 matt, 2 metallic. */
-export interface Look { a: string; b: string; c: string; pattern: number; num: number; helmet: string; helmet2: string; finish: number; design?: number; visor?: number; /** Paid names instead of the team's own boards: atlas cells for the three places on the car. */ ads?: [number, number, number] }
+export interface Look { a: string; b: string; c: string; pattern: number; num: number; helmet: string; helmet2: string; finish: number; design?: number; visor?: number; /** Paid names instead of the team's own boards: atlas cells for the three places on the car. */ ads?: [number, number, number]; /** Borrowed kit: no names, no numbers, no belts. */ plain?: boolean }
 export const PATTERNS = ["Plain", "Sweep", "Three lines", "Split", "Chevron", "Halftone", "Shards", "Hoops"];
 export const DESIGNS = ["Plain", "Stripes", "Flash", "Halo", "Halves", "Arrows", "Splash", "Wings"]; export const FINISHES = ["Gloss", "Matt", "Metallic"]; export const VISORS = ["Smoke", "Blue", "Gold", "Ruby", "Green"];
 /** Paints that hold up under floodlights: deep bases, one bright partner. */

@@ -18,7 +18,7 @@ export class Rig {
   snap(): void { this.fresh = true; }
   hit(dv: number): void { this.kick = Math.min(1.6, this.kick + dv * 0.07); }
   update(r: Ride, eye: THREE.Vector3, hood: THREE.Vector3, S: CarSpec, dt: number, boost = 0, close = 1): void {
-    const c = this.cam, sp = clamp01(r.speed / 90); this.t += dt; this.kick *= Math.exp(-dt * 5); this.boost += (boost - this.boost) * Math.min(1, dt * 4);
+    const c = this.cam, sp = clamp01(r.speed / (S.id === "kart" ? 42 : 90)); this.t += dt; this.kick *= Math.exp(-dt * 5); this.boost += (boost - this.boost) * Math.min(1, dt * 4);
     F.set(0, 0, -1).applyQuaternion(r.q); U.set(0, 1, 0).applyQuaternion(r.q);
     this.g.x += (r.ay - this.g.x) * Math.min(1, dt * 5); this.g.y += (r.ax - this.g.y) * Math.min(1, dt * 5);
     const n = (k: number) => Math.sin(this.t * k) * 0.6 + Math.sin(this.t * k * 1.73 + 1.3) * 0.4;
