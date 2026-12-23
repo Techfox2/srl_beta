@@ -53,7 +53,7 @@ export interface Vehicle {
   loc: Loc;
   // --- derived each step, for drawing, sound and the HUD ---
   speed: number; vx: number; vy: number; onGround: number; load: number[]; slip: number[]; surf: number[]; spinK: number[];
-  ax: number; ay: number; ffb: number; impacts: Impact[]; wreck: boolean; /** Lying on its roof. */ roof: boolean;
+  ax: number; ay: number; ffb: number; /** What the engine or the motors put to the road, W. */ power: number; impacts: Impact[]; wreck: boolean; /** Lying on its roof. */ roof: boolean;
 }
 
 export function createVehicle(spec: CarSpec): Vehicle {
@@ -63,7 +63,7 @@ export function createVehicle(spec: CarSpec): Vehicle {
     steer: 0, gear: 1, rpm: spec.idle, shift: 0, throttle: 0, brake: 0, powerMul: 1, dragMul: 1, dfMul: 1, extraF: 0, tow: 0, dirty: 0, grip: 1, tyre: 0, wearMul: 1,
     dmg: noDamage(), damageScale: 1, tough: 1, spare: 1, loc: newLoc(),
     speed: 0, vx: 0, vy: 0, onGround: 0, load: [0, 0, 0, 0], slip: [0, 0, 0, 0], surf: [0, 0, 0, 0], spinK: [0, 0, 0, 0],
-    ax: 0, ay: 0, ffb: 0, impacts: [], wreck: false, roof: false,
+    ax: 0, ay: 0, ffb: 0, power: 0, impacts: [], wreck: false, roof: false,
   };
 }
 
@@ -189,7 +189,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     tcMul = 1 - 0.94 * clamp01((s - lerp(1.8, 0.94, as.tc)) * 2.2) * as.tc;
   }
   // extraF is the prototype's front hybrid motor (a force at the tyres).
-  const frontT = axle * S.driveF * tcMul + c.extraF * S.rf, rearT = axle * (1 - S.driveF) * tcMul;
+  const frontT = axle * S.driveF * tcMul + c.extraF * S.rf, rearT = axle * (1 - S.driveF) * tcMul; c.power = Math.max(0, axle * tcMul * wr);
   let align = 0;
   for (let i = 0; i < 4; i++) {
     const front = i < 2, side = i & 1 ? 1 : -1, rad0 = front ? S.rf : S.rr;

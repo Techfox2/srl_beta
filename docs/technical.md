@@ -26,6 +26,17 @@ How the car is kept calm, in this order:
 
 Units are metres, seconds and kilograms. `x` is east, `y` up, `z` south. A car looks along `-z`.
 
+## Rivals (`src/sim/ai.ts`)
+
+They steer and brake a car with the same physics as yours and see the same state of the race. Skill is only how close they get to the limit.
+
+- `line.ts` works out the racing line and two speeds for every metre of it. `v` is what the car reaches with its own engine, `m` is what corners and brakes would allow. With a tow or a boost they follow `m`, otherwise the extra power would be wasted on them.
+- To pass, they take a lane beside the line. First they look two seconds ahead: is the road wide enough there for line and lane together? On an oval the line runs out to the wall by itself.
+- Worn tyres, bent bodywork and lost wings make them slower (`fit`).
+- In the Volt they decide once per lap whether to fetch a surge, so that everyone gets theirs, but not all at once. They lift early when the battery is behind plan. The plan is counted in seconds of full race power, and only what reaches the road is taken off (`Vehicle.power`).
+
+`npm run bench -- grid` races whole grids and counts passes, touches and hard hits against walls.
+
 ## Car models (`tools/cars/`)
 
 Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on) on top of a small kit: lofted body skins, real cut-outs for windows, grilles and wheel wells, panel gaps, cabin, wings, wheels with lettering in the tyre wall. `tools/cars/all.sh` rebuilds all of them in about half a minute and writes one compact file per car to `src/client/assets/cars/`. The browser unpacks it in `gfx/carfile.ts`.
@@ -35,6 +46,7 @@ Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on)
 - Soft shading in corners and gaps is baked into the model.
 - Numbers and brands are stored as distances to their outline, so they stay sharp at any size.
 - `preview.py` renders a car without the game.
+- The screens in the cockpit work. `gfx/dash.ts` draws gear, speed, charge, place and lap times ten times a second, for the car you sit in. Everyone else's show the league's name.
 
 Numbers and sponsor names are drawn by the paint shader from the lists in `src/client/gfx/carfile.ts`. On closed cars the marks for the flanks only land on surfaces at least 0.55 m out from the middle, so that fins and wing mounts don't pick up slices of a number.
 

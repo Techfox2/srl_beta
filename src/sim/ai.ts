@@ -15,16 +15,17 @@ export interface AiDriver {
   off: number; want: number; side: number; hold: number;
   mood: number; moodTo: number; moodT: number; slip: number; out: Controls;
   stuck: number;
+  /** Volt: the lap it last thought about the surge, and whether it goes for it. */ lap: number; go: boolean;
 }
 export const newAi = (seed: number, skill: number, nerve = 0.5, steady = 0.7): AiDriver => ({
-  skill, nerve, steady, rand: rng(seed), off: 0, want: 0, side: 0, hold: 0, mood: 0, moodTo: 0, moodT: 0, slip: 0, out: noControls(), stuck: 0,
+  skill, nerve, steady, rand: rng(seed), off: 0, want: 0, side: 0, hold: 0, mood: 0, moodTo: 0, moodT: 0, slip: 0, out: noControls(), stuck: 0, lap: 0, go: false,
 });
 /** Speed share of the profile a driver of this skill uses. */
 export const paceOf = (skill: number): number => 0.85 + 0.15 * skill;
 
 const F = v3(), U = v3();
 
-export interface AiView { track: Track; line: Line; cars: readonly Vehicle[]; sp: readonly Special[]; zones: SpecialZones; ghost: readonly boolean[]; pit: readonly PitStatus[]; time: number; lapsLeft: number; racing: boolean; /** Share of the race each car still has ahead of it, where there is a battery to plan. */ left?: number[] }
+export interface AiView { track: Track; line: Line; cars: readonly Vehicle[]; sp: readonly Special[]; zones: SpecialZones; ghost: readonly boolean[]; pit: readonly PitStatus[]; time: number; lapsLeft: number; racing: boolean; /** Laps in the race, the lap each car is on, and rain: for the surge. */ laps?: number; lap?: number[]; wet?: boolean; /** Share of the race each car still has ahead of it, where there is a battery to plan. */ left?: number[] }
 
 /** Rack position that takes the car through a point ahead, leaning on the tyres no further than their peak. Leaves the slide angle in `drift`. */
 let drift = 0;
@@ -52,8 +53,8 @@ function spotAt(t: Track, s: number, d: number): typeof spot {
   spot.x = lerp(t.px[i0]!, t.px[i1]!, f0) - lerp(t.tz[i0]!, t.tz[i1]!, f0) * d; spot.z = lerp(t.pz[i0]!, t.pz[i1]!, f0) + lerp(t.tx[i0]!, t.tx[i1]!, f0) * d; return spot;
 }
 
-/** Corner speed the tyres are good for, against new hard ones. */
-const rubber = (c: Vehicle): number => (1 + (TYRES[c.tyre]!.grip - 1) * 0.5) * (1 - 0.085 * Math.max(c.wear[0]!, c.wear[1]!, c.wear[2]!, c.wear[3]!));
+/** Corner speed this car is still good for, against a whole one on new hard tyres: rubber, bent bodywork, lost wings. */
+const fit = (c: Vehicle): number => (1 + (TYRES[c.tyre]!.grip - 1) * 0.5) * (1 - 0.085 * Math.max(c.wear[0]!, c.wear[1]!, c.wear[2]!, c.wear[3]!)) * (1 - 0.12 * c.dmg.front) * (c.dmg.wingF ? 0.94 : 1) * (c.dmg.wingR ? 0.9 : 1);
 
 export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Controls {
   const c = w.cars[me]!, t = w.track, L = w.line, S = c.spec, u = ai.out;
@@ -108,21 +109,36 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
     else ai.want *= 1 - dt * 0.8;
   } else ai.want *= 1 - dt * 0.55;
 
-  const goal = clamp(lineD + ai.want, lo, hi) - lineD;
+  // The Volt's extra power waits off the line, at the outside of a corner. Every driver picks their own laps for it.
+  const x = w.sp[me]!; let zone = NaN;
+  if (x.kind === "surge" && w.lap && w.racing && !w.wet) {
+    const z = w.zones.surge, far = mod(z.s0 - s, t.length), lap = w.lap[me]!;
+    if (far > 60 && far < 300 && ai.lap !== lap) { ai.lap = lap; ai.go = lap > 1 && ai.rand() < x.count / Math.max(1, (w.laps ?? lap) - lap + 1); }
+    if (ai.go && x.count > 0 && !x.active && (far < 130 || inZone(s, z.s0, z.s1))) { const to = clamp(z.d0 > 0 ? z.d0 + 0.8 : z.d1 - 0.8, lo, hi); if (to > z.d0 + 0.1 && to < z.d1 - 0.1) zone = to; }
+    // Round the outside the bend is as tight as the road itself: no wide entry, no running out to the wall.
+    if (zone === zone || (x.active && Math.abs(ai.off) > 1.5)) for (let q = 0; q < 70; q += 7) { const at = s + q, kr = Math.abs(sample(t, t.k, at)), r = 1 / Math.max(1e-4, kr) + Math.abs(d), vz = Math.sqrt(Math.min(S.muF, S.muR) * 9.81 * 0.9 * c.grip * r); cap = Math.min(cap, Math.sqrt(vz * vz + 2 * 9 * Math.max(0, q - 4))); }
+  }
+  // The line runs out to the wall by itself: the lane next to it needs room further on as well, and time to get back.
+  let left = lo - lineD, right = hi - lineD;
+  if (v > 25) for (let q = 0.5; q < 1.9; q += 0.45) { const y = s + v * q, e = sample(t, t.hw, y) - half - 0.2, l = sample(t, L.d, y); right = Math.min(right, Math.max(e - l + 2 * q, lo - lineD)); left = Math.max(left, Math.min(-e - l - 2 * q, hi - lineD)); }
+  const goal = clamp(ai.want, left, right);
   const rate = clamp(v * 0.075, 0.6, 4.2);
-  ai.off += clamp(goal - ai.off, -rate * dt, rate * dt);
+  const run = v > 50 ? (sample(t, L.d, s + v * 0.5) - lineD) * 2 : 0;
+  ai.off += clamp(goal - ai.off, -Math.max(0.3, Math.min(rate, 5 + Math.min(0, run))) * dt, Math.max(0.3, Math.min(rate, 5 - Math.max(0, run))) * dt);
 
   // --- Steering: chase a point ahead on the path, then lean on the tyres no further than their peak. ---
   const look = 5 + v * 0.3;
-  const qs = s + look, qd = sample(t, L.d, qs) + ai.off * (1 - 0.0);
+  const qs = s + look, ld = sample(t, L.d, qs); let qd = ld + ai.off;
+  if (zone === zone) { qd = clamp(zone, d - look * 0.16, d + look * 0.16); ai.off = ai.want = qd - ld; }
   const hwq = sample(t, t.hw, qs) - half - 0.15;
   const q = spotAt(t, qs, clamp(qd, -hwq, hwq));
   u.steer = aim(c, q.x, q.z, v);
   const beta = drift;
 
   // --- Pedals. ---
-  const pace = (paceOf(ai.skill) + ai.mood) * (ai.slip > 0 ? 1.05 : 1) * rubber(c) * (1 - 0.12 * c.dmg.front) * (1 - c.dirty * S.dirty * 0.25);
-  const vs = sample(t, L.v, s + v * 0.1) * pace;
+  const pace = (paceOf(ai.skill) + ai.mood) * (ai.slip > 0 ? 1.05 : 1) * fit(c) * (1 - c.dirty * S.dirty * 0.25);
+  // With a boost or a tow only the corners set the limit, not what the engine usually manages.
+  const vs = sample(t, x.active || c.tow > 0.2 ? L.m : L.v, s + v * 0.1) * pace;
   let target = Math.min(vs, cap);
   const offRoad = Math.abs(d) > hw + 0.5;
   if (offRoad) target = Math.min(target, 28);
@@ -144,7 +160,6 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
   u.up = u.down = false; u.hand = 0;
 
   // --- The series' special. ---
-  const x = w.sp[me]!;
   const straight = Math.abs(k0) < 0.003, chasing = block >= 0 || c.tow > 0.2;
   switch (x.kind) {
     case "slingshot": u.boost = x.charge > 0.7 && straight && ai.side !== 0 && block >= 0 && !x.active && !x.held; break;
@@ -155,8 +170,6 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
     case "hybrid": u.boost = x.ready && straight && u.throttle > 0.95 && x.charge > (chasing ? 0.05 : 0.35); break;
     case "surge": {
       u.boost = false;
-      const z = w.zones.surge, near = inZone(s, mod(z.s0 - 60, t.length), z.s1);
-      if (near && x.count > 0 && !x.active && ai.rand() < 0.5 && block < 0 && lo < z.d0 && hi > z.d1 && w.racing) ai.want = (z.d0 + z.d1) / 2 - lineD;
       // Lift early when the battery is behind schedule: the more is missing, the sooner before the corner.
       const left = w.left?.[me] ?? 0, short = left + 0.012 - x.energy;
       if (w.racing && left > 0.015 && short > 0 && v > 18 && sample(t, L.v, s + v * Math.min(2.4, 0.25 + short * 45)) * pace < v - 0.8) u.throttle = 0;
@@ -196,7 +209,7 @@ export function drivePit(me: number, w: AiView, u: Controls): Controls {
   const look = 4 + v * 0.32, m = look * clamp(4.6 / Math.max(v, 1), 0.06, 0.6), g = way(s + look); let to = d + clamp(g - d, -m, m); if (lo <= hi) to = clamp(to, lo, hi);
   const h = spotAt(t, s + look, to); u.steer = aim(c, h.x, h.z, v);
   // Speed: what the way allows further on, the limit line, the box.
-  let target = Math.min(cap, sample(t, w.line.v, s) * 0.99); const dec = easy(c), mu = Math.min(S.muF, S.muR) * 0.86 * c.grip;
+  let target = Math.min(cap, sample(t, w.line.v, s) * 0.99 * fit(c)); const dec = easy(c), mu = Math.min(S.muF, S.muR) * 0.86 * c.grip;
   for (let x = 0; x < 130; x += 13) { const y = s + x, a = pitU(t, y), i = Math.floor(mod(y, t.length) / t.ds) % t.n, k = t.k[i]!, D = way(y), over = Math.max(0, Math.abs(D) - t.hw[i]!), kk = k / Math.max(0.2, 1 + k * D); if (Math.abs(kk) < 1e-3) continue; const b = t.bank[i]! * Math.sign(k) * Math.exp(-over / 5), g1 = mu * (over > 0 ? 0.93 : 1), lim = (9.81 * (g1 + b)) / (Math.abs(kk) * Math.max(0.2, 1 - g1 * b)); void a; target = Math.min(target, Math.sqrt(lim + 2 * dec * 0.8 * x)); }
   if (at < P.a) target = Math.min(target, Math.sqrt(PIT_LIMIT ** 2 + 2 * dec * Math.max(0, P.a - 5 - at)) - 0.4); else if (at < P.c + 1) target = Math.min(target, PIT_LIMIT - 0.3);
   let hold = 0; const left = box - at, bite = S.brake / (S.rf * S.mass);

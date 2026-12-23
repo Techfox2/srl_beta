@@ -35,7 +35,7 @@ Tilda and the Steward notice too. The Steward finds your father's way with route
 | 2 | SRL Cup | Push: six shots of power per race |
 | 3 | SRL GT | Redline: more boost, more heat |
 | 4 | SRL Formula, first ovals, then road courses | DRS on ovals, override on road courses |
-| 5 | SRL Volt | Surge: drive over the lit zone to arm it |
+| 5 | SRL Volt | Surge: fetch more power from a lit zone off the line |
 | 6 | SRL Prototype | Hybrid: braking fills it, you spend it |
 
 - 21 drivers in a league, eight leagues in a stage. The top three on points go up.
@@ -43,6 +43,15 @@ Tilda and the Steward notice too. The Steward finds your father's way with route
 - Fourth or worse: a new league in the same series, with the same car.
 - Rivals gain skill with every stage. They never get more grip or power than you.
 - Two rivals, Wren Halloway and Casimir Dunlevy, climb with you.
+
+## The Volt
+
+The electric car follows the fourth generation of the real ones: its photographs for the shape, its data sheet for the numbers. 450 kW in a race, 600 with a surge, up to 700 back under braking, four driven wheels, 954 kg without a driver. In the game it needs 1.8 seconds to 100 km/h and 4.4 to 200, and reaches 337 km/h. On paper it is 1.8, 4.4 and more than 335.
+
+- **Surge.** Two in a race, 24 seconds each. The zone glows at the outside of a slow corner, so fetching one costs time or a place. It is closed on the first lap and in the rain, and the display says so.
+- **Battery.** It is a little too small to drive flat out. The mark on the gauge shows where the charge should be by now. Bar short of the mark: lift before the corners. Braking fills it.
+- **Two trims.** High downforce for qualifying, low drag for the race. The rear flap shows which.
+- Rivals have the same two surges and the same battery, and they have to plan with them too.
 
 ## The circuits
 

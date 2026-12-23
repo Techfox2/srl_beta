@@ -2,6 +2,7 @@
 import { phone } from "../device.ts";
 import { fieldSkill, leagueField, STAGES } from "../../sim/career.ts";
 import { getTrack } from "../../sim/catalog.ts";
+import { CARS } from "../../sim/cars.ts";
 import { TIERS } from "../../sim/net.ts";
 import { ROUNDS, seasonOver, SERIES } from "../../sim/pro.ts";
 import { PLACEMENTS } from "../../sim/rating.ts";
@@ -12,6 +13,7 @@ import { engine } from "../engine.ts";
 import { devices, onNav, pads, isWheel, type Device } from "../input.ts";
 import { awayFor, persist, save } from "../store.ts";
 import { clear, el, time } from "../ui/dom.ts";
+import { SPECIAL } from "../ui/hud.ts";
 import { ask, backButton, button, layer, pick, slider } from "../ui/kit.ts";
 import { accountBox, pressStart } from "../ui/title.ts";
 import { clearLens, nameOf, showroom } from "./app.ts";
@@ -56,7 +58,8 @@ export function choose(kind: "race" | "practice" | "split" | "lobby", start = la
     // Circuits without room for a pit lane say so instead of offering a stop nobody could make.
     const stops = el("div"), lanes = () => { clear(stops); if (kind === "practice") return; const t = getTrack(specFor(c.track)); if (!t.pit) { stops.append(el("p", { class: "dim" }, `No pit lane here. ${t.noPit}`)); return; } stops.append(pick("Pit stops to make", Math.min(c.stops, 3), [[0, "None"], [1, "One"], [2, "Two"], [3, "Three"]], (v) => { c.stops = v; }, "With stops, the tyres are made to wear out during the race.")); }; lanes();
     const fin = (ok: boolean) => { s.side = 1; s.zoom = 1; if (ok) last = { ...c }; done(ok ? c : null); }; const cars = CLASSES.map(([id, n]) => [id, n] as const);
-    const l = layer("sheet left choose", el("header", {}, el("h1", {}, kind === "practice" ? "Practice" : kind === "split" ? "Split screen" : kind === "lobby" ? "Race settings" : "Quick race"), backButton(() => fin(false))), el("div", { class: "scroll set-body" }, pick("Car", c.car, cars, (v) => { c.car = v; s.setCar(v); }), head, list.root, kind === "practice" ? null : slider("Laps", c.laps, 1, 30, 1, String, (v) => { c.laps = v; }), kind === "race" || kind === "split" ? slider("Rivals", Math.min(c.rivals, 20), kind === "split" ? 0 : 1, 20, 1, String, (v) => { c.rivals = v; }) : null, pick("Light and weather", c.sky, SKIES, (v) => { c.sky = v; }, "Rain takes grip away. The rest is only for the eyes."), stops), el("nav", { class: "row-nav" }, button(kind === "lobby" ? "Use these" : "Drive", () => fin(true), { class: "btn main", first: true }))); l.back = () => fin(false); l.nav = (n) => { if (n !== "prev" && n !== "next") return false; list.turn(n === "next" ? 1 : -1); return true; }; return l;
+    const trick = el("p", { class: "trick", role: "status" }), tell = () => { const x = SPECIAL[CARS[c.car]!.special]!; clear(trick); trick.append(el("b", {}, x.name), ` ${x.how}`); }; tell();
+    const l = layer("sheet left choose", el("header", {}, el("h1", {}, kind === "practice" ? "Practice" : kind === "split" ? "Split screen" : kind === "lobby" ? "Race settings" : "Quick race"), backButton(() => fin(false))), el("div", { class: "scroll set-body" }, pick("Car", c.car, cars, (v) => { c.car = v; s.setCar(v); tell(); }), trick, head, list.root, kind === "practice" ? null : slider("Laps", c.laps, 1, 30, 1, String, (v) => { c.laps = v; }), kind === "race" || kind === "split" ? slider("Rivals", Math.min(c.rivals, 20), kind === "split" ? 0 : 1, 20, 1, String, (v) => { c.rivals = v; }) : null, pick("Light and weather", c.sky, SKIES, (v) => { c.sky = v; }, "Rain takes grip away. The rest is only for the eyes."), stops), el("nav", { class: "row-nav" }, button(kind === "lobby" ? "Use these" : "Drive", () => fin(true), { class: "btn main", first: true }))); l.back = () => fin(false); l.nav = (n) => { if (n !== "prev" && n !== "next") return false; list.turn(n === "next" ? 1 : -1); return true; }; return l;
   });
 }
 /** Rivals for a one-off race: two league rivals and a mixed field, at the difficulty in settings. */

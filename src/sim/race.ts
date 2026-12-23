@@ -99,7 +99,7 @@ export class Race {
       this.order.push(i);
     });
     this.pitLoss = track.pit ? this.lossOf() : 0;
-    this.view = { track, line: this.line, cars: this.cars, sp: this.sp, zones: this.zones, ghost: this.ghost, pit: this.st.map((s) => s.pit), time: 0, lapsLeft: cfg.laps, racing: false };
+    this.view = { track, line: this.line, cars: this.cars, sp: this.sp, zones: this.zones, ghost: this.ghost, pit: this.st.map((s) => s.pit), time: 0, lapsLeft: cfg.laps, racing: false, laps: cfg.laps, wet: cfg.wet };
     this.grid();
   }
 
@@ -210,7 +210,7 @@ export class Race {
       }
     }
     const running = this.phase === "run" || this.phase === "done";
-    const V = this.view; V.time = this.time; V.racing = running; V.lapsLeft = cfg.laps - (this.st[this.order[0]!]?.lap ?? 0); if (this.raceEnergy > 0 && this.tick % 4 === 0) V.left = this.st.map((_, i) => this.left(i));
+    const V = this.view; V.time = this.time; V.racing = running; V.lapsLeft = cfg.laps - (this.st[this.order[0]!]?.lap ?? 0); if (this.raceEnergy > 0 && this.tick % 4 === 0) { V.left = this.st.map((_, i) => this.left(i)); V.lap = this.st.map((q) => q.lap); }
     if (this.tick % 8 === 0) wakes(this.cars);
     const think = this.tick % 4 === 0;
     for (let i = 0; i < n; i++) {

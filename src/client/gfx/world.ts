@@ -27,7 +27,7 @@ export interface World {
   /** Moves the shadow box and sky with the camera. */ update(cam: THREE.Vector3, focus: THREE.Vector3, time: number): void;
   /** Start lights: 0-5 red, -1 green, -2 off. */ lights(n: number): void;
   /** How much of the daylight reaches the camera: less in a tunnel. */ day: number;
-  zones(on: boolean): void;
+  zones(kind: string): void;
   /** Null where there is no pit lane. */ pits: PitView | null;
   dispose(): void;
 }
@@ -184,9 +184,9 @@ float puddle=uWet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=m
 #include <lights_fragment_end>
 ${lit("s")}`)
         .replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
-if(uZones>.5){ float z=0.; for(int i=0;i<3;i++){ vec2 q=uDrs[i]; if(q.x<0.) continue; float inn=q.x<q.y?step(q.x,s)*step(s,q.y):max(step(q.x,s),step(s,q.y)); z=max(z,inn); }
-  float chev=aa(.13-abs(fract((s*.5+abs(d)*.35)/7.-uTime*.9)-.5)); totalEmissiveRadiance+=uAcc2*z*chev*aa(.35-abs(ad-hw+.75))*1.6*isRoad;
-  float su=step(uSurge.x,s)*step(s,uSurge.y)*step(uSurge.z,d)*step(d,uSurge.w); totalEmissiveRadiance+=mix(uAcc,uAcc2,.5+.5*sin(s-uTime*9.))*su*(.35+.9*aa(.12-abs(fract((s+d)/2.-uTime*2.)-.5)))*1.3; }
+if(uZones>.5&&uZones<1.5){ float z=0.; for(int i=0;i<3;i++){ vec2 q=uDrs[i]; if(q.x<0.) continue; float inn=q.x<q.y?step(q.x,s)*step(s,q.y):max(step(q.x,s),step(s,q.y)); z=max(z,inn); }
+  float chev=aa(.13-abs(fract((s*.5+abs(d)*.35)/7.-uTime*.9)-.5)); totalEmissiveRadiance+=uAcc2*z*chev*aa(.35-abs(ad-hw+.75))*1.6*isRoad; }
+if(uZones>1.5){ float su=step(uSurge.x,s)*step(s,uSurge.y)*step(uSurge.z,d)*step(d,uSurge.w); totalEmissiveRadiance+=mix(uAcc,uAcc2,.5+.5*sin(s-uTime*9.))*su*(.35+.9*aa(.12-abs(fract((s+d)/2.-uTime*2.)-.5)))*1.3; }
 ${paint?.glow ?? ""}`);
     };
     // Cut into pieces that share their corners, so that only the part in view is drawn.
@@ -353,7 +353,7 @@ if(abs(vNn.y)<.5){ vec2 q=vec2(abs(vNn.x)>.5?vP.z:vP.x,vP.y)/vec2(2.6,3.3); vec2
   const bulbs = roofs.length ? [0, 1].map(() => { const l = new THREE.PointLight(0xffcf94, 0, 26, 2); group.add(l); return l; }) : [];
   const world: World = {
     group, mood, sun, day: 1, pits,
-    zones(on) { uZones.value = on ? 1 : 0; },
+    zones(kind) { uZones.value = kind === "drs" ? 1 : kind === "surge" ? 2 : 0; },
     update(cam, focus, time) { uTime.value = time; skyM.uniforms.uT!.value = time; sky.position.copy(cam);
       if (roofs.length) { const [i, d] = nearest(cam.x, cam.z), [j] = nearest(focus.x, focus.z), k = d < 14 ? under(roofs, i * t.ds) : 0, c = under(roofs, j * t.ds), a = roofs[0]![0]; this.day = 1 - 0.82 * k; hemi.intensity = mood.ambient * 1.2 * fill * (1 - 0.75 * k); bulbs.forEach((l, q) => { const s = a + (Math.round((j * t.ds - a) / LAMP - 0.5) + 0.5 + (q ? Math.sign(mod((j * t.ds - a) / LAMP, 1) - 0.5) || 1 : 0)) * LAMP; at(t, s, 0, P); l.position.set(P.x, P.y + 5.2, P.z); l.intensity = 95 * c; }); }
       // The shadows reach further ahead of the camera than behind it.

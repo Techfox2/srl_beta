@@ -1,4 +1,4 @@
-"""The single-seaters. One kit, three cars: SRL Formula, its low-drag oval trim, and the electric Volt."""
+"""The single-seaters: SRL Formula and its low-drag oval trim. The Volt has a file of its own and borrows the suspension from here."""
 from parts import *
 from cabin import steering
 

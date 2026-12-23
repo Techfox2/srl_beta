@@ -65,6 +65,19 @@ export function unpackMesh(d: Uint8Array, o: number, nv: number, ni: number, mat
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 4, true)); g.setAttribute("aCol", new THREE.BufferAttribute(col, 4, true)); g.setAttribute("aMat", new THREE.BufferAttribute(mat, 4)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingSphere(); g.computeBoundingBox();
   return { g, next: o };
 }
+/**
+ * Lays the screens out flat. Their corners say where on the picture they are, in place of roughness and metalness:
+ * the upper half of it for the one on the wheel, the lower half for the one on the dashboard. See gfx/dash.ts.
+ */
+export function screens(g: THREE.BufferGeometry, wheel: number): void {
+  const P = g.attributes.position!.array, M = g.attributes.aMat!.array, n = P.length / 3;
+  for (const on of [true, false]) {
+    const t = on ? wheel : 0.25, c = Math.cos(t), s = Math.sin(t), list: [number, number, number][] = [];
+    for (let i = 0; i < n; i++) { const k = M[i * 4 + 2]!; if (k >> 4 === 4 && ((k & 15) === 5) === on) list.push([i, P[i * 3]!, P[i * 3 + 1]! * c + P[i * 3 + 2]! * s]); }
+    if (!list.length) continue; const x0 = Math.min(...list.map((q) => q[1])), x1 = Math.max(...list.map((q) => q[1])), y0 = Math.min(...list.map((q) => q[2])), y1 = Math.max(...list.map((q) => q[2]));
+    for (const [i, x, y] of list) { M[i * 4] = Math.round(((x - x0) / (x1 - x0)) * 255); M[i * 4 + 1] = Math.round((on ? 0.5 : 0) * 255 + ((y - y0) / (y1 - y0)) * 127); }
+  }
+}
 async function read(id: string): Promise<CarModel> {
   const url = files[`../assets/cars/${id}.bin`]; if (!url) throw new Error(`No model for car "${id}"`);
   const raw = await bytesOf(url), n = new DataView(raw.buffer).getUint32(4, true), h = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + n))) as Header, d = await inflate(raw.slice(8 + n));
@@ -73,6 +86,7 @@ async function read(id: string): Promise<CarModel> {
     const w = mid[0] === "w", r = unpackMesh(d, o, nv, ni, w ? h.wheel : h.mats); o = r.next;
     if (w) (mid === "wf" ? wheelF : wheelR)[k] = r.g; else lods[mid === "body" ? 0 : k + 1]![cls === 0 ? "paint" : cls === 1 ? "trim" : "glass"] = r.g;
   }
+  for (const L of lods) if (L.trim) screens(L.trim, h.wheelAt[3]);
   const E = EXTRA[id]!, v3 = (p: P3) => new THREE.Vector3(...p);
   return { spec: CARS[id]!, lods, wheelF, wheelR, decals: E.decals, steer: new THREE.Vector4(...h.wheelAt), seat: v3(h.driver), eye: v3(E.eye), hood: v3(E.hood), lamps: E.lamps.map(v3), heads: E.heads.map(v3), exhaust: E.exhaust.map(v3) };
 }

@@ -58,12 +58,13 @@ export function findZones(t: Track): SpecialZones {
   }
   const drs = runs.filter(([a, b]) => (b - a) * t.ds > 260).sort((a, b) => b[1] - b[0] - (a[1] - a[0])).slice(0, 3)
     .map(([a, b]): [number, number] => [mod((first + a) * t.ds + 60, t.length), mod((first + b) * t.ds - 40, t.length)]);
-  // The surge zone sits on the outside of a medium corner away from the line.
-  let best = 0, bs = -1;
-  for (let i = 0; i < t.n; i++) {
-    const s = i * t.ds, k = Math.abs(t.k[i]!);
-    if (s < t.length * 0.25 || s > t.length * 0.85) continue;
-    const score = k > 0.05 ? 0 : k;
+  // The surge zone sits at the outside of a slow corner, far from the line. The way in and out has to be clean: in the middle of an S nobody could go there.
+  const w = Math.max(1, Math.round(8 / t.ds)), K = Float64Array.from({ length: t.n }, (_, i) => { let k = 0; for (let j = -w; j <= w; j++) k += t.k[mod(i + j, t.n)]!; return k / (2 * w + 1); });
+  let best = 0, bs = -Infinity;
+  for (let i = Math.floor(t.n * 0.2); i < t.n * 0.88; i++) {
+    const turn = Math.sign(K[i]!), other = (a: number, b: number): number => { let m = 0; for (let q = a; q <= b; q += 4) m = Math.max(m, -K[mod(i + Math.round(q / t.ds), t.n)]! * turn); return m; };
+    let peak = true; for (let j = -w * 2; j <= w * 2; j++) if (Math.abs(K[mod(i + j, t.n)]!) > Math.abs(K[i]!)) peak = false;
+    if (!peak) continue; const score = Math.min(1, Math.abs(K[i]!) / 0.045) - other(-90, -10) * 30 - other(10, 60) * 15;
     if (score > bs) { bs = score; best = i; }
   }
   const hw = t.hw[best]!, side = t.k[best]! > 0 ? 1 : -1, s = best * t.ds;
@@ -128,10 +129,10 @@ export function stepSpecial(x: Special, c: Vehicle, z: SpecialZones, button: boo
       const zone = z.surge;
       if (open && !x.active && x.count > 0 && inZone(c.loc.s, zone.s0, zone.s1) && c.loc.d > zone.d0 && c.loc.d < zone.d1) { x.active = true; x.timer = 24; x.count--; }
       if (x.active) { power = VOLT.surge / VOLT.race; x.timer -= dt; if (x.timer <= 0) x.active = false; }
-      x.ready = x.count > 0; x.charge = x.active ? x.timer / 24 : 0;
+      x.ready = open && x.count > 0; x.charge = x.active ? x.timer / 24 : 0;
       if (raceEnergy > 0) {
         // Everything in seconds of full race power: what the motors draw, and what they win back.
-        const use = c.throttle * c.powerMul * Math.min(1, c.vx / 25), back = c.brake > 0.04 && c.vx > 5 ? (Math.min(VOLT.back, (Math.max(0, -c.ax) * c.spec.mass * c.vx) / 1000) / VOLT.race) * REGAIN : 0;
+        const use = c.power / (930 * VOLT.race), back = c.brake > 0.04 && c.vx > 5 ? (Math.min(VOLT.back, (Math.max(0, -c.ax) * c.spec.mass * c.vx) / 1000) / VOLT.race) * REGAIN : 0;
         x.energy = clamp01(x.energy + ((back - use) / raceEnergy) * dt);
         if (x.energy <= 0) power = 0.35;
       }

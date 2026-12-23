@@ -23,7 +23,7 @@ const t0 = performance.now(), field = leagueField(3, 0, 1, 0, { name: "Leo Brand
 const teams = field.map((e, i) => ({ look: aiLook(i + 3, e.num), name: e.name }));
 /** Along and across the lane instead of the road. */
 const spot = (s: number, d: number, o: Parameters<typeof at>[3]) => (P0 ? at(t, P0.s0 + s, P0.side * (t.hw[mod(Math.round((P0.s0 + s) / t.ds), t.n)]! + d), o) : at(t, s, d, o));
-const w = buildWorld(t, { mood, detail: n("detail", 0.7), line: getLine(t, car), zones: findZones(t), shadows: n("shadows", 2048), teams }); s.add(w.group); r.shadowMap.enabled = n("shadows", 1) > 0; if (q.get("zones")) w.zones(true); w.lights(n("lights", 0));
+const w = buildWorld(t, { mood, detail: n("detail", 0.7), line: getLine(t, car), zones: findZones(t), shadows: n("shadows", 2048), teams }); s.add(w.group); r.shadowMap.enabled = n("shadows", 1) > 0; if (q.get("zones")) w.zones(q.get("zones")!); w.lights(n("lights", 0));
 console.info("world ms", performance.now() - t0);
 await loadCar(car); const cars = n("n", 3), f = new Fleet(car, Array.from({ length: cars }, (_, i) => teams[i % 21]!.look), true, n("lod", 1)); s.add(f.root); const poses: ReturnType<typeof newPose>[] = [];
 for (let i = 0; i < cars; i++) { const v = createVehicle(CARS[car]!), p = newPose(); const pos = n("s", 100) + i * 7; if (P0) { const u = boxU(P0, i), s1 = P0.s0 + u; place(v, t, s1, P0.side * (t.hw[mod(Math.round(s1 / t.ds), t.n)]! + P0.box), 0); w.pits?.lamp(i, 1 + (i % 2)); } else place(v, t, pos, i ? (i % 2 ? 2.6 : -2.6) : 0, 0); for (let k = 0; k < 240; k++) stepVehicle(v, t, { ...noControls(), brake: 1 }, FULL_ASSISTS); poseFrom(v, p, 0); p.om.fill(120); poses.push(p); }

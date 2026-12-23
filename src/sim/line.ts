@@ -9,6 +9,7 @@ export interface Line {
   /** Lateral offset of the line. */ d: Float64Array;
   /** Curvature along the line, positive left. */ k: Float64Array;
   /** Target speed at full skill, m/s. */ v: Float64Array;
+  /** The same with an engine that never runs out: what the corners and the brakes allow. For cars with a boost or a tow. */ m: Float64Array;
   /** Lap time the profile adds up to, s. */ time: number;
 }
 
@@ -89,7 +90,7 @@ export function speedProfile(t: Track, S: CarSpec, d: Float64Array, use: number,
     else for (let it = 0; it < 18; it++) { const q = (a + b) / 2; if (kk * Math.cos(th) * q * q <= latMax(i, q * q)) a = q; else b = q; }
     v[i] = a;
   }
-  /** What the brakes themselves can do. */ const bite = S.brake / (S.rf * S.mass), cap = v.slice();
+  /** What the brakes themselves can do. */ const bite = S.brake / (S.rf * S.mass), cap = v.slice(); let m = v;
   for (let pass = 0; pass < 2; pass++) {
     for (let i = n - 1; i >= 0; i--) {
       const j = (i + 1) % n, vv = v[j]! * v[j]!;
@@ -97,6 +98,7 @@ export function speedProfile(t: Track, S: CarSpec, d: Float64Array, use: number,
       const dec = Math.min(bite, mu * Math.max(2, G + (df * 0.9 + kv(i)) * vv) * 0.86 * share) + dr * vv + G * t.grade[i]!;
       v[i] = Math.min(v[i]!, Math.sqrt(vv + 2 * dec * seg[i]!));
     }
+    if (!pass) m = v.slice();
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, vv = v[i]! * v[i]!;
       const lat = Math.abs(k[i]!) * vv, share = Math.sqrt(Math.max(0.05, 1 - Math.min(1, lat / Math.max(1, latMax(i, vv))) ** 2));
@@ -107,6 +109,6 @@ export function speedProfile(t: Track, S: CarSpec, d: Float64Array, use: number,
   }
   let time = 0;
   for (let i = 0; i < n; i++) time += seg[i]! / Math.max(3, (v[i]! + v[(i + 1) % n]!) / 2);
-  return { n, ds: t.ds, d, k, v, time };
+  return { n, ds: t.ds, d, k, v, m, time };
 }
 export const makeLine = (t: Track, S: CarSpec, use = S.aiGrip, wet = 1): Line => speedProfile(t, S, racingLine(t, S.hx), use, wet);
