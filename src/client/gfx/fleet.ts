@@ -28,7 +28,7 @@ const Mtx = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q1 = new THREE.Quater
 /** Distances at which cars get simpler, in metres. */
 const NEAR = 14, FAR = 46;
 
-interface Wheels { near: THREE.InstancedMesh; far: THREE.InstancedMesh; nearAt: THREE.InstancedBufferAttribute; farAt: THREE.InstancedBufferAttribute }
+interface Wheels { near: THREE.InstancedMesh; far: THREE.InstancedMesh; nearAt: THREE.InstancedBufferAttribute; farAt: THREE.InstancedBufferAttribute; nearTint: THREE.InstancedBufferAttribute; farTint: THREE.InstancedBufferAttribute }
 export class Fleet {
   readonly shape: CarModel; readonly views: CarView[] = []; readonly root = new THREE.Group(); readonly debris: Debris[] = [];
   private crush: CrushTexture; private wheels: [Wheels, Wheels]; private wheelU: CarUniforms; private disp: Float32Array[]; readonly looks: Look[];
@@ -50,8 +50,8 @@ export class Fleet {
       this.views.push({ group: g, body, U, driver, hidden: false, lost: [false, false, false, false] });
     });
     this.wheelU = sharedUniforms(0, this.crush);
-    const mk = (geo: THREE.BufferGeometry) => { const g = new THREE.BufferGeometry(); g.setIndex(geo.index); for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, a as THREE.BufferAttribute); const at = new THREE.InstancedBufferAttribute(new Float32Array(n * 2 * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aInst", at); const m = new THREE.InstancedMesh(g, trimMaterial(this.wheelU, true), n * 2); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = m.receiveShadow = shadows; m.frustumCulled = false; m.count = 0; this.root.add(m); return [m, at] as const; };
-    this.wheels = [S.wheelF, S.wheelR].map((q) => { const [near, nearAt] = mk(q[0]!), [far, farAt] = mk(q[1]!); return { near, far, nearAt, farAt }; }) as unknown as [Wheels, Wheels];
+    const mk = (geo: THREE.BufferGeometry) => { const g = new THREE.BufferGeometry(); g.setIndex(geo.index); for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, a as THREE.BufferAttribute); const at = new THREE.InstancedBufferAttribute(new Float32Array(n * 2 * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aInst", at); const tint = new THREE.InstancedBufferAttribute(new Float32Array(n * 2 * 3), 3); tint.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aTint", tint); const m = new THREE.InstancedMesh(g, trimMaterial(this.wheelU, true), n * 2); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = m.receiveShadow = shadows; m.frustumCulled = false; m.count = 0; this.root.add(m); return [m, at, tint] as const; };
+    this.wheels = [S.wheelF, S.wheelR].map((q) => { const [near, nearAt, nearTint] = mk(q[0]!), [far, farAt, farTint] = mk(q[1]!); return { near, far, nearAt, farAt, nearTint, farTint }; }) as unknown as [Wheels, Wheels];
   }
   setLook(i: number, l: Look): void { this.looks[i] = l; setLook(this.views[i]!.U, l); this.views[i]!.driver?.setLook(l); }
 
@@ -66,7 +66,7 @@ export class Fleet {
     const reveal = U.uReveal!.value as number;
     if (v.driver) { v.driver.show(reveal > 1.6); v.driver.steer(-o.steer * 1.9); } const near = (this.level < 0 ? v.body.getCurrentLevel() : this.level) === 0;
     for (let w = 0; w < 4; w++) {
-      const front = w < 2, side = w & 1 ? 1 : -1, r = front ? S.rf : S.rr, W = this.wheels[front ? 0 : 1], m = near ? W.near : W.far, a = near ? W.nearAt : W.farAt;
+      const front = w < 2, side = w & 1 ? 1 : -1, r = front ? S.rf : S.rr, W = this.wheels[front ? 0 : 1], m = near ? W.near : W.far, a = near ? W.nearAt : W.farAt, tint = near ? W.nearTint : W.farTint, B = U.uB!.value as THREE.Color;
       if (v.lost[w]! || (v.hidden && !S.openWheel)) continue; const k = m.count++;
       const rest = (9.81 / (2 * Math.PI * (front ? S.freqF : S.freqR)) ** 2);
       V1.set(side * ((front ? S.tf : S.tr) + (1 - o.on) * 0.22), -S.cg + r + clamp((o.comp[w]! - rest) * 1, -0.09, 0.12), front ? -S.a : S.b);
@@ -74,11 +74,11 @@ export class Fleet {
       Q2.setFromAxisAngle(X, (side < 0 ? 1 : -1) * o.spin[w]!); Q1.multiply(Q2);
       if (o.susp[w]! > 0.3) Q1.premultiply(Q2.setFromAxisAngle(new THREE.Vector3(0, 0, 1), side * o.susp[w]! * 0.2));
       Mtx.compose(V1, Q1, ONE); M2.multiplyMatrices(v.group.matrixWorld, Mtx); m.setMatrixAt(k, M2);
-      a.setXYZW(k, o.on >= 1 ? reveal : o.on > 0.5 ? 1.4 + (o.on - 0.5) * 0.4 : o.on * 2.8, o.on < 1 ? 0 : o.heat, clamp01((Math.abs(o.om[w]!) - 22) / 60), o.tyre);
+      a.setXYZW(k, o.on >= 1 ? reveal : o.on > 0.5 ? 1.4 + (o.on - 0.5) * 0.4 : o.on * 2.8, o.on < 1 ? 0 : o.heat, clamp01((Math.abs(o.om[w]!) - 22) / 60), o.tyre); tint.setXYZ(k, B.r, B.g, B.b);
     }
   }
   /** Call once after updating a frame's cars. */
-  flush(): void { this.fresh = true; for (const w of this.wheels) { w.near.instanceMatrix.needsUpdate = w.far.instanceMatrix.needsUpdate = w.nearAt.needsUpdate = w.farAt.needsUpdate = true; } }
+  flush(): void { this.fresh = true; for (const w of this.wheels) { w.near.instanceMatrix.needsUpdate = w.far.instanceMatrix.needsUpdate = w.nearAt.needsUpdate = w.farAt.needsUpdate = w.nearTint.needsUpdate = w.farTint.needsUpdate = true; } }
   /** Hides a body for driver's-eye views; open-wheel cars keep their nose and wheels. */
   setInside(i: number, inside: boolean): void { const v = this.views[i]!; v.hidden = inside; v.driver?.inside(inside); (v.U.uHide!.value as THREE.Vector4).w = 0; }
 
@@ -109,7 +109,7 @@ export class Fleet {
     if (slot >= 10) { const w = slot - 10; if (v.lost[w]) return; v.lost[w] = true; geo = w < 2 ? S.wheelF[1]! : S.wheelR[1]!; local.set((w & 1 ? 1 : -1) * (w < 2 ? S.spec.tf : S.spec.tr), 0, w < 2 ? -S.spec.a : S.spec.b); }
     else { const key = slot === 1 ? "x" : slot === 2 ? "y" : "z"; if (H[key] > 0.5) return; H[key] = 1; geo = partGeometry(S.lods[1]!.trim, slot); }
     if (!geo) return;
-    const mesh = new THREE.Mesh(geo, slot >= 10 ? trimMaterial(sharedUniforms(0, this.crush)) : trimMaterial({ ...v.U, uHide: { value: new THREE.Vector4() } })); mesh.castShadow = true;
+    const mesh = new THREE.Mesh(geo, trimMaterial({ ...v.U, uHide: { value: new THREE.Vector4() }, ...(slot >= 10 ? { uCrushed: { value: 0 } } : {}) })); mesh.castShadow = true;
     if (slot < 10) { geo.computeBoundingBox(); const c = geo.boundingBox!.getCenter(new THREE.Vector3()); mesh.geometry = geo.clone().translate(-c.x, -c.y, -c.z); local.copy(c).y -= S.spec.cg; }
     mesh.position.copy(local).applyMatrix4(v.group.matrixWorld); mesh.quaternion.copy(v.group.quaternion); this.root.add(mesh);
     const r = Math.random;

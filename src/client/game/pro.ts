@@ -13,7 +13,7 @@ import { clear, el, ordinal, signed, time } from "../ui/dom.ts";
 import { ask, backButton, button, layer, toast, type Layer } from "../ui/kit.ts";
 import { bedroom, clearLens, cover, nameOf, narrate, seconds, showroom, tween } from "./app.ts";
 import { drop, phone, send, tell, unread } from "./life.ts";
-import { mapSvg, specFor } from "./menu.ts";
+import { mapSvg, shortOf as short, specFor, whereOf } from "./circuits.ts";
 import { bestDevice, results, run } from "./play.ts";
 
 const P = (): Pro => save.career.pro, put = (p: Pro): void => { save.career.pro = p; persist(true); };
@@ -50,7 +50,7 @@ function choose(): Promise<boolean> {
   const p = P(); let pickd = p.series; const s = stage(SERIES[pickd]!.id); audio.score("title"); void clearLens(1);
   return ask<boolean>((done) => {
     const grid = el("div", { class: "series" }), line = el("p", { class: "dim" }), dates = el("ol", { class: "dates" });
-    const paint = () => { const S = SERIES[pickd]!; [...grid.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === pickd))); line.textContent = S.line; clear(dates); S.dates.forEach(([t, sky, air], i) => dates.append(el("li", { value: String(i + 1) }, el("b", {}, T(t)), el("span", {}, `${SKY[sky]}, ${air}°`)))); s.setCar(S.id); };
+    const paint = () => { const S = SERIES[pickd]!; [...grid.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === pickd))); line.textContent = S.line; clear(dates); S.dates.forEach(([t, sky, air], i) => dates.append(el("li", { value: String(i + 1) }, el("b", {}, T(t), el("small", {}, whereOf(t) ?? "")), el("span", {}, `${SKY[sky]}, ${air}°`)))); s.setCar(S.id); };
     SERIES.forEach((S, i) => { const won = p.titles.filter((t) => t.series === i && t.pos === 1).length, b = el("button", { type: "button", onclick: () => { pickd = i; paint(); } }, el("b", {}, S.name), el("small", {}, won ? `${S.short}. Champion${won > 1 ? `, ${won} times` : ""}` : S.short)); grid.append(b); }); paint();
     const l = layer("sheet left pro", el("header", {}, el("h1", {}, p.season ? `Season ${p.season + 1}` : "Any of them"), backButton(() => done(false))), el("p", { class: "dim" }, p.season ? "Six series, six weekends each. Trust and money come with you, points don't." : "Every series has a seat for you now. Real cars, six weekends, one stop where the lorry fits. Nobody resets the car, and nobody resets you."), el("div", { class: "scroll set-body" }, grid, line, dates), el("nav", { class: "row-nav" }, button("Sign for this one", () => { put(beginSeason(P(), pickd)); tab = P().deals.some(Boolean) ? "weekend" : "sponsors"; done(true); }, { class: "btn main", first: true }))); l.back = () => done(false); return l;
   });
@@ -66,8 +66,8 @@ function garage(): Promise<Go> {
       tab = t; for (const b of tabs.children) b.setAttribute("aria-selected", String((b as HTMLElement).dataset.v === t)); clear(body); clear(foot); body.scrollTop = 0; const q = P();
       if (t === "weekend") {
         const deals = q.deals.flatMap((d) => (d ? [d] : []));
-        body.append(el("div", { class: "wk" }, mapSvg(specFor(r.track)), el("div", {}, el("p", { class: "g-where" }, `Weekend ${q.round + 1} of ${ROUNDS}`), el("h2", {}, T(r.track)), el("p", {}, `${SKY[r.time]}, ${r.air}°${r.wet ? ", standing water" : ""}. ${r.laps} laps${r.stops ? ", one pit stop" : ""}.`))),
-          el("ol", { class: "cal" }, ...S.dates.map(([t2], i) => { const n = q.nights[i]; return el("li", { class: i === q.round ? "now" : n ? "done" : "", title: T(t2) }, el("b", {}, n ? (n.points || n.pos < 17 ? ordinal(n.pos) : "–") : String(i + 1)), el("small", {}, T(t2).split(" ")[0]!)); })),
+        body.append(el("div", { class: "wk" }, mapSvg(specFor(r.track)), el("div", {}, el("p", { class: "g-where" }, `Weekend ${q.round + 1} of ${ROUNDS}`), el("h2", {}, T(r.track)), el("p", {}, `${whereOf(r.track) ? `${whereOf(r.track)}. ` : ""}${SKY[r.time]}, ${r.air}°${r.wet ? ", standing water" : ""}. ${r.laps} laps${r.stops ? ", one pit stop" : ""}.`))),
+          el("ol", { class: "cal" }, ...S.dates.map(([t2], i) => { const n = q.nights[i]; return el("li", { class: i === q.round ? "now" : n ? "done" : "", title: T(t2) }, el("b", {}, n ? (n.points || n.pos < 17 ? ordinal(n.pos) : "–") : String(i + 1)), el("small", {}, short(t2))); })),
           el("h3", {}, deals.length ? "What they want on Sunday" : "Nobody pays you yet"), ...(deals.length ? deals.map((d) => el("p", { class: "wish" }, chip(d.id), el("span", {}, GOALS[sponsor(d.id).want]))) : [el("p", { class: "dim" }, "The car has three empty places. Somebody would like to fill them."), el("div", { class: "row-nav" }, button("Find a sponsor", () => paint("sponsors")))]));
         foot.append(q.grid ? button("Race", () => done("race"), { class: "btn main", first: true, note: `You start ${ordinal(q.grid)}` }) : button("Qualify", () => done("quali"), { class: "btn main", first: true, note: "One session, no second go" }), q.grid ? "" : button("Practise", () => done("practice")));
       } else if (t === "table") {

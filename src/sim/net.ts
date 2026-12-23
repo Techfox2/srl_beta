@@ -1,10 +1,10 @@
 /** What travels between client and server while cars are moving: inputs one way, the state of every car the other. */
 import { clamp } from "./math.ts";
 import type { Race } from "./race.ts";
-import { locate, type TrackSpec } from "./track.ts";
+import { locate, type TimeOfDay, type TrackSpec } from "./track.ts";
 import { DT, type Assists, type Controls } from "./vehicle.ts";
 
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 /** Inputs are sampled every 4 physics ticks (60 Hz); snapshots go out every 12 (20 Hz). */
 export const GROUP = 4, SNAP = 12;
 export const groupOf = (tick: number): number => Math.floor(tick / GROUP);
@@ -47,11 +47,11 @@ export function applySnapshot(r: Race, b: Uint8Array): boolean {
 
 // --- Messages ----------------------------------------------------------------------------------------
 export interface Paint { a: string; b: string; c: string; pattern: number; helmet: string; helmet2: string; finish?: number; /** Helmet pattern and visor coating. */ design?: number; visor?: number }
-export interface LobbySettings { track: TrackSpec | string; car: string; laps: number; wet: boolean; bots: number; botSkill: number; damage: number; contact: boolean; /** Pit stops everyone has to make. */ stops: number; /** Esports: fixed driving help, no bots, points over several races. */ event: boolean; rounds: number; /** Lowest rank tier allowed in, 0..5 (events). */ minTier: number }
+export interface LobbySettings { track: TrackSpec | string; car: string; laps: number; wet: boolean; /** Light to race in, if not the circuit's own. */ time?: TimeOfDay; bots: number; botSkill: number; damage: number; contact: boolean; /** Pit stops everyone has to make. */ stops: number; /** Esports: fixed driving help, no bots, points over several races. */ event: boolean; rounds: number; /** Lowest rank tier allowed in, 0..5 (events). */ minTier: number }
 export interface Member { id: string; name: string; num: number; paint: Paint; ready: boolean; spectator: boolean; host: boolean; level: number; safety: number; tier: number; points: number; here: boolean }
 export interface LobbyState { code: string; kind: "private" | "public" | "ranked"; settings: LobbySettings; members: Member[]; round: number; racing: boolean; log: { at: number; name: string; text: string }[] }
 export interface Racer { id: string; name: string; num: number; paint: Paint | null; look: number; ai: boolean; assists: Assists }
-export interface RaceStart { type: "race"; id: string; kind: LobbyState["kind"]; track: TrackSpec | string; car: string; laps: number; wet: boolean; damage: number; contact: boolean; stops: number; racers: Racer[]; /** Your car, or -1 to watch. */ you: number; round: number; rounds: number }
+export interface RaceStart { type: "race"; id: string; kind: LobbyState["kind"]; track: TrackSpec | string; car: string; laps: number; wet: boolean; time?: TimeOfDay; damage: number; contact: boolean; stops: number; racers: Racer[]; /** Your car, or -1 to watch. */ you: number; round: number; rounds: number }
 export interface ResultRow { car: number; id: string; name: string; pos: number; total: number; best: number; out: boolean; dq: boolean; penalty: number; points: number; faults: number; rating?: number; change?: number; tier?: number; safety?: number; safetyChange?: number; xp?: number; note?: string }
 export interface Profile { id: string; name: string; guest: boolean; level: number; xp: number; safety: number; banned: number; strikes: number; ratings: Record<string, { rating: number; tier: number; races: number; wins: number; placed: boolean }> }
 export type ServerMsg =

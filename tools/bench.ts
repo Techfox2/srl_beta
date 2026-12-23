@@ -1,13 +1,14 @@
-/** Physics and AI bench: straight line, skidpad, solo laps and full grids. Usage: npm run bench -- [solo|grid|perf] */
+/** Physics and AI bench: straight line, skidpad, solo laps and full grids. Usage: npm run bench -- [car|solo|grid] [car, circuit or "real"] */
 import { CARS } from "../src/sim/cars.ts";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
 import { Race } from "../src/sim/race.ts";
+import { VOLT } from "../src/sim/special.ts";
 import { createVehicle, DT, FULL_ASSISTS, noControls, place, stepVehicle } from "../src/sim/vehicle.ts";
 
 const what = process.argv[2] ?? "all", only = process.argv[3];
 const flat = getTrack("larkmoor-superspeedway");
-if (what === "all" || what === "car") for (const id of Object.keys(CARS)) {
-  const c = createVehicle(CARS[id]!), u = noControls();
+if (what === "all" || what === "car") for (const [id, mul] of [...Object.keys(CARS).map((k): [string, number] => [k, 1]), ["volt", VOLT.surge / VOLT.race]] as [string, number][]) {
+  const c = createVehicle(CARS[id]!), u = noControls(); c.powerMul = mul;
   // A flat, straight stretch: the track's own frame is used with grip limits only.
   const t = { ...flat, k: flat.k, bank: new Float64Array(flat.n), grade: new Float64Array(flat.n), px: Float64Array.from({ length: flat.n }, (_, i) => i * flat.ds), pz: new Float64Array(flat.n), py: new Float64Array(flat.n), tx: new Float64Array(flat.n).fill(1), tz: new Float64Array(flat.n), wallL: new Float64Array(flat.n).fill(900), wallR: new Float64Array(flat.n).fill(900), hw: new Float64Array(flat.n).fill(800) };
   place(c, t, 20, 0, 0);
@@ -21,11 +22,13 @@ if (what === "all" || what === "car") for (const id of Object.keys(CARS)) {
   // Skidpad: hold 40 m/s, wind on lock, record the best lateral g.
   place(c, t, 1500, 0, 40); let g = 0; u.brake = 0; let roll = 0;
   for (let i = 0; i < 240 * 6; i++) { u.steer = Math.min(1, i / 1800); u.throttle = c.vx < 40 ? 0.6 : 0.1; stepVehicle(c, t, u, FULL_ASSISTS); g = Math.max(g, Math.abs(c.ay) / 9.81); roll = Math.max(roll, Math.abs(c.comp[0]! - c.comp[1]!)); }
-  console.log(id.padEnd(13), `rest ${rest.toFixed(3)}`, `0-100 ${t100.toFixed(2)}`, `0-200 ${t200.toFixed(2)}`, `top ${(top * 3.6).toFixed(0)}`, `200-0 ${stop.toFixed(0)}m peak ${(pitch / 9.81).toFixed(2)}g`, `lat@40 ${g.toFixed(2)}g`, `roll ${(roll * 1000).toFixed(0)}mm`, tel);
+  console.log((mul > 1 ? `${id}, surge` : id).padEnd(13), `rest ${rest.toFixed(3)}`, `0-100 ${t100.toFixed(2)}`, `0-200 ${t200.toFixed(2)}`, `top ${(top * 3.6).toFixed(0)}`, `200-0 ${stop.toFixed(0)}m peak ${(pitch / 9.81).toFixed(2)}g`, `lat@40 ${g.toFixed(2)}g`, `roll ${(roll * 1000).toFixed(0)}mm`, tel);
 }
 const pairs: [string, string][] = [["stock", "dustvale-bowl"], ["stock", "proving-oval"], ["stock", "brinecliff-speedway"], ["stock", "larkmoor-superspeedway"], ["cup", "fernhallow-park"], ["cup", "port-vellamy"], ["gt", "copperbeck-ridge"], ["gt", "fernhallow-park"], ["formula-oval", "brinecliff-speedway"], ["formula-oval", "larkmoor-superspeedway"], ["formula", "copperbeck-ridge"], ["formula", "fernhallow-park"], ["volt", "port-vellamy"], ["proto", "copperbeck-ridge"]];
-if (what === "all" || what === "solo") for (const [car, tr] of pairs) {
-  if (only && only !== car) continue;
+/** Real circuits, each with a car that belongs there. */
+const world: [string, string][] = [["gt", "francorchamps"], ["formula", "monza"], ["formula", "suzuka"], ["formula", "silverstone"], ["cup", "zandvoort"], ["proto", "saopaulo"], ["gt", "bathurst"], ["cup", "monterey"], ["gt", "spielberg"], ["proto", "imola"], ["gt", "nordschleife"], ["formula", "monaco"], ["volt", "monaco"], ["cup", "macau"], ["formula", "baku"], ["formula", "singapore"], ["formula", "lasvegas"], ["volt", "longbeach"], ["volt", "nuremberg"], ["volt", "pau"], ["proto", "daytona"], ["stock", "daytona"], ["stock", "daytonaoval"], ["formula-oval", "speedwayoval"], ["formula", "speedway"], ["stock", "concord"], ["gt", "klettwitz"], ["cup", "loudon"], ["gt", "monza10"]];
+const chosen = only === "real" ? world : [...pairs, ...(only ? world : [])].filter(([c, t]) => !only || only.split(",").some((o) => o === c || o === t || o === `${c}@${t}`));
+if (what === "all" || what === "solo") for (const [car, tr] of chosen) {
   const t = getTrack(tr), l = getLine(t, car);
   const r = new Race(t, { car, laps: 3, seed: 5, mode: "practice", duration: l.time * 3.3 + 20, damage: 0, wet: false, rolling: false, steward: false }, [{ id: "a", name: "A", num: 1, look: 1, ai: { skill: 1, nerve: 0.5, steady: 1 } }]);
   let off = 0, hits = 0, top = 0, slow = 0;
@@ -33,8 +36,7 @@ if (what === "all" || what === "solo") for (const [car, tr] of pairs) {
   const s = r.st[0]!;
   console.log(car.padEnd(13), tr.padEnd(24), `profile ${l.time.toFixed(2)}`, `best ${s.best.toFixed(2)}`, `last ${s.last.toFixed(2)}`, `top ${(top * 3.6).toFixed(0)}`, `off ${off.toFixed(1)}s`, `hits ${hits}`, `slow ${slow.toFixed(1)}`, `temp ${r.cars[0]!.temp.map((x) => x.toFixed(0)).join("/")}`, `wear ${r.cars[0]!.wear.map((x) => x.toFixed(3)).join("/")}`);
 }
-if (what === "all" || what === "grid") for (const [car, tr] of pairs) {
-  if (only && only !== car) continue;
+if (what === "all" || what === "grid") for (const [car, tr] of chosen) {
   const t = getTrack(tr), l = getLine(t, car), laps = Math.max(2, Math.round(200 / l.time));
   const r = new Race(t, { car, laps, seed: 9, mode: "race", damage: 0.5, wet: false, rolling: false, steward: true }, Array.from({ length: 21 }, (_, i) => ({ id: "a" + i, name: "A" + i, num: i, look: i, ai: { skill: 1 - i * 0.02, nerve: 0.5, steady: 0.7 } })));
   r.entrants.reverse;

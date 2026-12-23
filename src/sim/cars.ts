@@ -34,13 +34,15 @@ export interface CarSpec {
   special: SpecialKind;
   openWheel: boolean;
   /** AI grip use, calibrated by tools/bench.ts so the fastest driver laps cleanly at the limit. */ aiGrip: number;
+  /** Bodywork for everything but the race, where a series brings two sets: more wing, more drag. */ quali?: { cdA: number; clF: number; clR: number };
 }
 
 const V8: [number, number][] = [[0, 0.5], [2000, 0.68], [4000, 0.88], [6000, 1], [7500, 0.98], [8800, 0.9], [9400, 0.72]];
 const FLAT6: [number, number][] = [[0, 0.45], [2500, 0.66], [4500, 0.86], [6200, 1], [7600, 0.97], [8600, 0.86], [9000, 0.7]];
 const TURBO: [number, number][] = [[0, 0.4], [2500, 0.72], [4000, 0.97], [5500, 1], [6800, 0.95], [7600, 0.84], [8000, 0.6]];
 const V6H: [number, number][] = [[0, 0.4], [4000, 0.7], [7000, 0.92], [10000, 1], [11500, 0.95], [12600, 0.86], [13200, 0.6]];
-const MOTOR: [number, number][] = [[0, 1], [7600, 1], [11000, 0.7], [15000, 0.52], [20000, 0.38], [23500, 0.3]];
+/** 450 kW from 90 km/h up to the limiter: full pull first, then whatever the power leaves of it. */
+const MOTOR: [number, number][] = [[0, 1], [6140, 1], [7200, 0.8526], [8600, 0.7138], [10500, 0.5847], [13000, 0.4722], [16000, 0.3837], [19500, 0.3148], [23600, 0.2601]];
 
 export const CARS: Record<string, CarSpec> = {
   stock: {
@@ -89,14 +91,15 @@ export const CARS: Record<string, CarSpec> = {
     driveF: 0, lock: 180, brake: 12500, bias: 0.57, cdA: 1.12, clF: 2.0, clR: 2.75, tow: 0.3, dirty: 0.27,
     special: "override", openWheel: true, aiGrip: 0.97,
   },
+  // Numbers of the fourth-generation electric cars: 954 kg and a driver, 450 kW in a race and 600 kW with the surge, four driven wheels, two sets of bodywork.
   volt: {
-    id: "volt", series: "volt", mass: 1012, gyr: [1.26, 1.44, 0.46], cg: 0.31, a: 1.62, b: 1.46, tf: 0.75, tr: 0.732,
-    rf: 0.35, rr: 0.36, wf: 0.295, wr: 0.33, hx: 0.895, hy: 0.42, hz: 2.77, boxY: 0.5, boxZ: 0.02,
-    freqF: 4.4, freqR: 4.1, zeta: 0.8, arbF: 80000, arbR: 48000, travel: 0.055,
-    muF: 1.66, muR: 1.74, peakA: 0.076, peakK: 0.1, slide: 0.84, steerMax: 0.42,
-    torque: MOTOR, peakTq: 560, idle: 0, redline: 23000, gears: [1], final: 9.4, shiftTime: 0,
-    driveF: 0.4, lock: 200, brake: 9500, bias: 0.57, cdA: 0.92, clF: 1.25, clR: 1.6, tow: 0.34, dirty: 0.15,
-    special: "surge", openWheel: true, aiGrip: 0.97,
+    id: "volt", series: "volt", mass: 1036, gyr: [1.3, 1.44, 0.46], cg: 0.3, a: 1.62, b: 1.46, tf: 0.75, tr: 0.732,
+    rf: 0.35, rr: 0.36, wf: 0.285, wr: 0.33, hx: 0.895, hy: 0.42, hz: 2.77, boxY: 0.5, boxZ: -0.27,
+    freqF: 4.5, freqR: 4.2, zeta: 0.8, arbF: 84000, arbR: 50000, travel: 0.055,
+    muF: 1.61, muR: 1.69, peakA: 0.076, peakK: 0.1, slide: 0.84, steerMax: 0.42,
+    torque: MOTOR, peakTq: 700, idle: 0, redline: 23000, gears: [1], final: 9.2, shiftTime: 0,
+    driveF: 0.36, lock: 200, brake: 12000, bias: 0.57, cdA: 0.82, clF: 1.15, clR: 1.5, tow: 0.34, dirty: 0.15,
+    special: "surge", openWheel: true, aiGrip: 0.97, quali: { cdA: 1.02, clF: 1.6, clR: 2.1 },
   },
   proto: {
     id: "proto", series: "proto", mass: 1060, gyr: [1.36, 1.42, 0.56], cg: 0.34, a: 1.62, b: 1.52, tf: 0.84, tr: 0.82,
@@ -108,3 +111,10 @@ export const CARS: Record<string, CarSpec> = {
     special: "hybrid", openWheel: false, aiGrip: 0.97,
   },
 };
+
+const trims = new Map<string, CarSpec>();
+/** A car the way it is bolted together for a session. */
+export function trimFor(car: string, mode: "race" | "quali" | "practice"): CarSpec {
+  const S = CARS[car]!; if (mode === "race" || !S.quali) return S;
+  let q = trims.get(car); if (!q) trims.set(car, (q = { ...S, ...S.quali })); return q;
+}

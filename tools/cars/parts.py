@@ -170,14 +170,21 @@ def rearwing(c, half, y, z, chord, ang, mounts, end, camber=0.07, t=0.1, mat="ca
         c.pair(prism(shape(poly, 0.012), x - 0.006, x + 0.006, "x", mat, 0.002), part)
 
 
-def wheel(r, w, rim=0.7, style="y10", rimmat="rim", nutmat="nut", bandmat=None, text=None, disc=True, tread=False, dish=0.3):
-    """Wheel with its axle along x, outside at +x. Returns [(solid, group)], group 1 = spokes, 2 = blur disc shown at speed."""
+def wheel(r, w, rim=0.7, style="y10", rimmat="rim", nutmat="nut", bandmat=None, text=None, disc=True, tread=False, dish=0.3, cover=None):
+    """Wheel with its axle along x, outside at +x. Returns [(solid, group)], group 1 = spokes, 2 = blur disc shown at speed. tread: an all-weather tyre with grooves. cover: a coloured ring over the outer half of the spokes."""
     rr, h, out = r * rim, w / 2, []
     # Tyre: flat tread, a round shoulder, a sidewall that bulges and tucks into the rim.
     side = [(0.80, 0.0), (0.93, 0.018), (0.985, 0.10), (1.0, 0.34), (0.995, 0.58), (0.95, 0.82), (0.86, 0.95), (0.80, 1.0)]
     pr = [(h * a, r - (r - rr) * b) for a, b in side]; pr = [(-a, b) for a, b in pr[::-1]] + [(-h * 0.4, r + 0.001), (0, r + 0.0015), (h * 0.4, r + 0.001)] + pr; from numpy import array
     p = resample(array([q for q in pr]), 46, True); p = np.concatenate([p, [(h * 0.7, rr - 0.004), (-h * 0.7, rr - 0.004)]])
-    tyre = lathe(p, "rubber", 96); out.append((tyre, 0))
+    tyre = lathe(p, "rubber", 96)
+    if tread:
+        cut = Manifold()
+        for q in (-0.56, -0.2, 0.2, 0.56): cut += lathe([(h * q - 0.0045, r - 0.006), (h * q + 0.0045, r - 0.006), (h * q + 0.006, r + 0.02), (h * q - 0.006, r + 0.02)], "tread", 96)
+        for i in range(48):
+            for s in (1, -1): a = (i + (0.5 if s > 0 else 0)) / 48 * TAU; cut += rbox((s * h * 0.79, 0, r), (h * 0.36, 0.0035, 0.018), 0.0, "tread", (0, 0, s * 0.35)).rotate([np.degrees(a), 0, 0])
+        tyre -= cut
+    out.append((tyre, 0))
     if bandmat:
         for q in (0.40,):
             rb = r - (r - rr) * q; out.append((lathe([(h * 0.985, rb - 0.006), (h * 1.004, rb - 0.006), (h * 1.004, rb + 0.006), (h * 0.985, rb + 0.006)], bandmat, 96), 0))
@@ -215,6 +222,7 @@ def wheel(r, w, rim=0.7, style="y10", rimmat="rim", nutmat="nut", bandmat=None, 
     out.append((lathe([(face - 0.05, 0.0), (face + 0.012, 0.0), (face + 0.012, hub * 0.7), (face - 0.004, hub), (face - 0.05, hub * 1.05)], rimmat, 40), 0))
     nut = lathe([(face, 0.0), (face + 0.034, 0.0), (face + 0.034, hub * 0.30), (face + 0.03, hub * 0.44), (face, hub * 0.5)], nutmat, 6); out.append((nut - lathe([(face + 0.012, 0), (face + 0.06, 0), (face + 0.06, hub * 0.22), (face + 0.012, hub * 0.22)], "well", 20), 0))
     out.append((lathe([(h * 0.60, hub), (h * 0.62, hub), (h * 0.80, rr * 0.95), (h * 0.78, rr * 0.95)], rimmat, 48), 2))
+    if cover: out.append((lathe([(h * 0.66, rr * 0.60), (h * 0.72, rr * 0.595), (h * 0.84, rr * 0.70), (h * 0.885, rr * 0.955), (h * 0.83, rr * 0.965), (h * 0.78, rr * 0.70)], cover, 72), 0))
     return out
 
 

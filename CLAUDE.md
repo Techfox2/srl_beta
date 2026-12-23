@@ -9,6 +9,7 @@ SRL is a story-driven racing game: TypeScript, Three.js, a Node server. Start wi
 - Before a commit: `npm run typecheck`, `npm test`, `npm run build`. For interface changes also play it with `tools/play.mjs` and look at the pictures. Check the finished build too, not only the dev server.
 - Text from other players goes on the page as text, never as HTML. Foreign tracks go through `cleanTrack()`.
 - No names, logos, shapes, layouts, sounds or texts from other games or real series. Third-party material needs a row in `CREDITS.md` first.
+  Two exceptions the owner asked for: the layouts of real circuits, named after the place they are in and never after a brand, an event or a sponsor; and the shape of the Volt, after the owner's photos of the Gen4 car, without any names or logos.
 - No secrets in the repository.
 - Update the matching file in `docs/` in the same change.
 - TypeScript runs unbuilt in Node: use `.ts` in imports, no enums, no parameter properties.

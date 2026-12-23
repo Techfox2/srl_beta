@@ -147,14 +147,14 @@ export function trimMaterial(U: CarUniforms, instanced = false): THREE.MeshStand
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${VERT_IN} ${instanced ? "attribute vec4 aInst; varying vec4 vInst;" : ""} uniform float uFlap,uSteer; uniform vec4 uWheelAt;\n${VERT_HEAD}`)
-      .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERT_SET}\n${instanced ? "vInst=aInst; vObj=position; vObjN=normal; vCrush=0.;" : VERT_BODY}
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${VERT_IN} ${instanced ? "attribute vec4 aInst; attribute vec3 aTint; varying vec4 vInst; varying vec3 vTint;" : ""} uniform float uFlap,uSteer; uniform vec4 uWheelAt;\n${VERT_HEAD}`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERT_SET}\n${instanced ? "vInst=aInst; vTint=aTint; vObj=position; vObjN=normal; vCrush=0.;" : VERT_BODY}
 ${instanced ? "if((vMat.w>.5&&vMat.w<1.5&&aInst.z>.55)||(vMat.w>1.5&&aInst.z<.35)) transformed*=0.;" : `
 int part=int(vMat.w+.5); if((part==1&&uHide.x>.5)||(part==2&&uHide.y>.5)||(part==3&&uHide.z>.5)||(part==4&&uHide.y>.5)||(part==5&&uHide.w>.5)) transformed=vec3(0.,-50.,0.);
 if(part==4&&uFlap>0.) transformed.y+=uFlap*.06*step(0.,transformed.z);
 if(part==5){ vec3 q=transformed-uWheelAt.xyz; float c=cos(uWheelAt.w),s=sin(uWheelAt.w),a=cos(uSteer),b=sin(uSteer); q=vec3(q.x,q.y*c+q.z*s,q.z*c-q.y*s); q=vec3(q.x*a-q.y*b,q.x*b+q.y*a,q.z); transformed=vec3(q.x,q.y*c-q.z*s,q.y*s+q.z*c)+uWheelAt.xyz; }`}`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vCol; varying vec4 vMat; varying float vShade; ${instanced ? "varying vec4 vInst;" : ""} uniform float uBrake,uHead,uRain; ${instanced ? "" : "uniform vec3 uA,uB,uC;"}\n${HOLO_HEAD}`)
-      .replace("#include <color_fragment>", `diffuseColor.rgb=vCol.rgb; ${instanced ? "" : "if(vCol.a>.5) diffuseColor.rgb=vCol.a>3.5?uA:vCol.a>2.5?uC:vCol.a>1.5?uB:uA;"} ${instanced ? "if(vCol.b<.06&&vCol.r>.7&&vCol.g>.4) diffuseColor.rgb=vInst.w<.5?vec3(.80,.79,.75):vInst.w<1.5?vCol.rgb:vec3(.03,.36,.92); if(vMat.w>1.5){ float r=length(vObj.yz); diffuseColor.rgb*=.75+.25*sin(r*60.); if(fract(gl_FragCoord.x*.5+floor(gl_FragCoord.y)*.5)<.25&&vMat.w<2.5) discard; }" : ""}`)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vCol; varying vec4 vMat; varying float vShade; ${instanced ? "varying vec4 vInst; varying vec3 vTint;" : ""} uniform float uBrake,uHead,uRain; ${instanced ? "" : "uniform vec3 uA,uB,uC;"}\n${HOLO_HEAD}`)
+      .replace("#include <color_fragment>", `diffuseColor.rgb=vCol.rgb; ${instanced ? "if(vCol.a>.5) diffuseColor.rgb=vTint;" : "if(vCol.a>.5) diffuseColor.rgb=vCol.a>3.5?uA:vCol.a>2.5?uC:vCol.a>1.5?uB:uA;"} ${instanced ? "if(vCol.b<.06&&vCol.r>.7&&vCol.g>.4) diffuseColor.rgb=vInst.w<.5?vec3(.80,.79,.75):vInst.w<1.5?vCol.rgb:vec3(.03,.36,.92); if(vMat.w>1.5){ float r=length(vObj.yz); diffuseColor.rgb*=.75+.25*sin(r*60.); if(fract(gl_FragCoord.x*.5+floor(gl_FragCoord.y)*.5)<.25&&vMat.w<2.5) discard; }" : ""}`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=vMat.x;").replace("#include <metalnessmap_fragment>", "float metalnessFactor=vMat.y;")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${CRUMPLED}`)
       .replace("#include <aomap_fragment>", SHADE)
@@ -164,7 +164,7 @@ if(kind==1) totalEmissiveRadiance+=vec3(1.,.012,.006)*(.5+uBrake*2.8); else if(k
 ${instanced ? "if(kind==5) totalEmissiveRadiance+=vec3(1.,.18,.02)*vInst.y*vInst.y*7.;" : ""}`)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${instanced ? HOLO_TAIL.replace(/uReveal/g, "vInst.x").replace("float cut = vObj.z", "float cut = (length(vObj.yz)-.18)*1.4") : HOLO_TAIL}`);
   };
-  m.customProgramCacheKey = () => `srl-trim-5-${instanced}`;
+  m.customProgramCacheKey = () => `srl-trim-6-${instanced}`;
   return m;
 }
 

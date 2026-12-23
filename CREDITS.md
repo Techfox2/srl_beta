@@ -13,6 +13,20 @@ Cars, race suits, helmets, circuits, pit lanes, engines, sound effects and music
 | Martian Mono (font) | The Martian Mono Project Authors, Evil Martians | https://github.com/evilmartians/mono | SIL OFL 1.1 |
 | Spoken lines in `src/client/audio/voice/` | Machine-made for this game with the Supertonic 3 speech model by Supertone. No real person speaks | https://huggingface.co/Supertone/supertonic-3 | OpenRAIL-M (model, not part of this repository) |
 
+## Real circuits and what stands around them
+
+`src/sim/real.data.ts` (centre lines, heights, banking) and `src/client/assets/places/` (ground, water, woods, houses) are worked out from the open data below by the scripts in `tools/places/`: corners smoothed, houses simplified, heights fitted to what a car can drive. Both are databases derived from OpenStreetMap and stay under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/): who passes them on, changed or not, does so under the same licence. That includes circuits made in the track builder from one of them. The rest of the game is not affected. None of the people and bodies named here, and no owner or operator of a circuit, has anything to do with this game.
+
+| What | By | Source | Licence |
+| --- | --- | --- | --- |
+| Roads, circuits, houses, land use, woods, water, piers | © OpenStreetMap contributors, Overture Maps Foundation | https://www.openstreetmap.org/copyright, read from https://overturemaps.org, release 2026-12-16.0 | ODbL 1.0 |
+| House outlines the map did not have yet | Microsoft ML Buildings; Google Open Buildings (São Paulo, Singapore) | through Overture | ODbL 1.0 |
+| House outlines in Concord, Klettwitz, Long Beach, Singapore and Speedway | Esri Community Maps contributors | through Overture | CC BY 4.0 |
+| House outlines in Macau and Suzuka | Qian Shi, Jiajun Zhu, Zhengyu Liu, Haonan Guo, Song Gao, Mengxi Liu, Zihong Liu, Xiaoping Liu: "A first high-quality vector data of buildings in East Asian countries" | https://zenodo.org/records/8174931, through Overture | CC BY 4.0 |
+| House heights in Long Beach and Klettwitz | U.S. Geological Survey | through Overture | Public domain |
+| What covers the ground | © ESA WorldCover project, contains modified Copernicus Sentinel data processed by the ESA WorldCover consortium | https://esa-worldcover.org, through Overture | CC BY 4.0 |
+| Ground heights | Terrain Tiles by Mapzen, made from: Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers; Austria terrain data © offene Daten Österreichs - Digitales Geländemodell (DGM) Österreich; United Kingdom terrain data © Environment Agency copyright and/or database right 2015, all rights reserved; Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017; United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration | https://registry.opendata.aws/terrain-tiles/ | Free to use with these credits |
+
 ## Photos in the phone feed
 
 In `src/client/assets/feed/`, found through Google's Open Images data set. All of them are used under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). They were cropped and made smaller. The people who took them have nothing to do with this game and do not endorse it. The game lists them under Settings, Credits.

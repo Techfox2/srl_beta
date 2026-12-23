@@ -24,7 +24,7 @@ export const paceOf = (skill: number): number => 0.85 + 0.15 * skill;
 
 const F = v3(), U = v3();
 
-export interface AiView { track: Track; line: Line; cars: readonly Vehicle[]; sp: readonly Special[]; zones: SpecialZones; ghost: readonly boolean[]; pit: readonly PitStatus[]; time: number; lapsLeft: number; racing: boolean }
+export interface AiView { track: Track; line: Line; cars: readonly Vehicle[]; sp: readonly Special[]; zones: SpecialZones; ghost: readonly boolean[]; pit: readonly PitStatus[]; time: number; lapsLeft: number; racing: boolean; /** Share of the race each car still has ahead of it, where there is a battery to plan. */ left?: number[] }
 
 /** Rack position that takes the car through a point ahead, leaning on the tyres no further than their peak. Leaves the slide angle in `drift`. */
 let drift = 0;
@@ -130,10 +130,14 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
   if (corner) target *= 1 - Math.min(0.06, Math.abs(ai.off) * 0.007);
   // Running wide with the fronts already past their peak: only less speed will bring it back.
   const wide = (lineD + ai.off - d) * Math.sign(k0) * -1;
-  if (corner && wide > 0.35) target = Math.min(target, v * (1 - Math.min(0.12, (wide - 0.35) * 0.05)));
+  // The tyres share their grip between turning and slowing down: what the bend takes, the brakes cannot have.
+  const used = Math.min(1, Math.abs(c.ay) / (Math.min(S.muF, S.muR) * (9.81 + (0.6 * (S.clF + S.clR) * v * v) / S.mass)));
+  // Unless it is much too fast: then slower and wide beats faster and wide.
+  let most = 0.12 + Math.sqrt(1 - used * used) + Math.max(0, v / Math.max(vs, 4) - 1.02) * 5;
+  if (corner && wide > 0.35) { target = Math.min(target, vs * (1 - Math.min(0.1, (wide - 0.35) * 0.05))); if (v < vs * 1.03) most = Math.min(most, 0.2); }
   if (corner && Math.max(c.slip[0]!, c.slip[1]!) > 1.06) target = Math.min(target, v - 0.2);
   const err = target - v;
-  if (err < -0.4) { u.throttle = 0; u.brake = clamp01(-err * (cap < vs ? 0.5 : 0.28)); }
+  if (err < -0.4) { u.throttle = 0; u.brake = cap < vs ? clamp01(-err * 0.5) : Math.min(clamp01(-err * 0.28), most); }
   else { u.brake = 0; u.throttle = clamp01(0.35 + err * 0.6); }
   const slide = Math.abs(beta) > 0.14;
   if (slide && v > 8) u.throttle *= 0.4;
@@ -153,7 +157,9 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
       u.boost = false;
       const z = w.zones.surge, near = inZone(s, mod(z.s0 - 60, t.length), z.s1);
       if (near && x.count > 0 && !x.active && ai.rand() < 0.5 && block < 0 && lo < z.d0 && hi > z.d1 && w.racing) ai.want = (z.d0 + z.d1) / 2 - lineD;
-      // Lift early when the battery is behind schedule.
+      // Lift early when the battery is behind schedule: the more is missing, the sooner before the corner.
+      const left = w.left?.[me] ?? 0, short = left + 0.012 - x.energy;
+      if (w.racing && left > 0.015 && short > 0 && v > 18 && sample(t, L.v, s + v * Math.min(2.4, 0.25 + short * 45)) * pace < v - 0.8) u.throttle = 0;
       break;
     }
   }

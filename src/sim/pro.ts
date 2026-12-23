@@ -2,7 +2,7 @@
  * Racing in reality: the professional season after the career, and the sponsors who pay for it.
  * Pure rules, no storage and no drawing. The player is always entrant 0 of the field.
  */
-import { GRID, leagueField, pointsFor, referenceLap, standings } from "./career.ts";
+import { GRID, leagueField, pointsFor, referenceLap, STAGES, standings, type Round } from "./career.ts";
 import { getTrack, trackSpec } from "./catalog.ts";
 import { clamp } from "./math.ts";
 import type { Entrant, Race } from "./race.ts";
@@ -13,12 +13,12 @@ export interface ProRound { track: string; car: string; time: TimeOfDay; wet: bo
 export interface Series { id: string; name: string; short: string; line: string; dates: [track: string, time: TimeOfDay, air: number][] }
 /** One season in each of the six cars. Six weekends, no beam, no Steward. */
 export const SERIES: Series[] = [
-  { id: "stock", name: "Summer Oval Tour", short: "Stock", line: "Ovals, sunburn, and a motorhome park behind turn three.", dates: [["proving-oval", "day", 24], ["dustvale-bowl", "dusk", 27], ["brinecliff-speedway", "day", 19], ["larkmoor-superspeedway", "day", 22], ["proving-oval", "night", 14], ["larkmoor-superspeedway", "dusk", 17]] },
-  { id: "cup", name: "The Coast Cup", short: "Cup", line: "Twenty-one identical cars and nobody who agrees that they are.", dates: [["fernhallow-park", "day", 18], ["copperbeck-ridge", "dawn", 9], ["port-vellamy", "day", 26], ["fernhallow-park", "rain", 11], ["nordlys-ring", "dusk", 8], ["port-vellamy", "dusk", 21]] },
-  { id: "gt", name: "Grand Touring Six", short: "GT", line: "Big wings, bigger lorries, one stop.", dates: [["copperbeck-ridge", "day", 20], ["port-vellamy", "dusk", 23], ["fernhallow-park", "day", 17], ["halden-docks", "rain", 10], ["nordlys-ring", "dawn", 6], ["copperbeck-ridge", "dusk", 15]] },
-  { id: "formula", name: "The World Championship", short: "Formula", line: "The one Ida Halden rang you about.", dates: [["fernhallow-park", "day", 21], ["larkmoor-superspeedway", "day", 28], ["port-vellamy", "dusk", 25], ["halden-docks", "rain", 12], ["copperbeck-ridge", "day", 19], ["nordlys-ring", "dusk", 7]] },
-  { id: "volt", name: "City Current", short: "Volt", line: "Closed streets, open windows, somebody's laundry over the pit wall.", dates: [["port-vellamy", "day", 24], ["halden-docks", "dusk", 13], ["copperbeck-ridge", "dawn", 10], ["port-vellamy", "night", 18], ["fernhallow-park", "day", 16], ["halden-docks", "rain", 9]] },
-  { id: "proto", name: "Prototype Six", short: "Prototype", line: "The fastest way round anything with a roof over it.", dates: [["copperbeck-ridge", "dusk", 16], ["fernhallow-park", "day", 20], ["port-vellamy", "night", 19], ["nordlys-ring", "rain", 5], ["halden-docks", "dawn", 8], ["nordlys-ring", "day", 12]] },
+  { id: "stock", name: "Summer Oval Tour", short: "Stock", line: "Banks, infields, sunburn, and a motorhome park behind turn three.", dates: [["daytonaoval", "day", 24], ["concord", "night", 19], ["klettwitz", "dusk", 17], ["loudon", "day", 18], ["daytona", "dusk", 22], ["speedwayoval", "day", 27]] },
+  { id: "cup", name: "The Coast Cup", short: "Cup", line: "Twenty-one identical cars and nobody who agrees that they are.", dates: [["zandvoort", "day", 16], ["longbeach", "day", 23], ["suzuka", "rain", 15], ["monterey", "day", 19], ["monaco", "dusk", 21], ["macau", "day", 26]] },
+  { id: "gt", name: "Grand Touring Six", short: "GT", line: "Big wings, bigger lorries, one stop.", dates: [["bathurst", "dawn", 13], ["silverstone", "day", 18], ["francorchamps", "rain", 12], ["spielberg", "day", 21], ["suzuka", "day", 24], ["monza", "dusk", 20]] },
+  { id: "formula", name: "The World Championship", short: "Formula", line: "The one Ida Halden rang you about.", dates: [["monaco", "day", 22], ["speedwayoval", "day", 26], ["silverstone", "rain", 13], ["monza", "day", 25], ["singapore", "night", 29], ["saopaulo", "dusk", 23]] },
+  { id: "volt", name: "City Current", short: "Volt", line: "Closed streets, open windows, somebody's laundry over the pit wall.", dates: [["longbeach", "day", 22], ["monaco", "day", 20], ["nuremberg", "day", 18], ["pau", "rain", 11], ["baku", "dusk", 24], ["macau", "night", 21]] },
+  { id: "proto", name: "Prototype Six", short: "Prototype", line: "The fastest way round anything with a roof over it.", dates: [["daytona", "night", 12], ["monterey", "day", 19], ["imola", "day", 21], ["francorchamps", "dusk", 14], ["speedway", "day", 23], ["saopaulo", "dusk", 24]] },
 ];
 /** Which car a series brings to a circuit. */
 export const carAt = (series: string, track: string): string => (series === "formula" && trackSpec(track).kind === "oval" ? "formula-oval" : series);
@@ -26,6 +26,10 @@ export const carAt = (series: string, track: string): string => (series === "for
 export function proRound(series: number, round: number): ProRound {
   const S = SERIES[series]!, [track, time, air] = S.dates[round]!, car = carAt(S.id, track), wet = time === "rain", laps = clamp(Math.round(370 / referenceLap(track, car, wet)), 3, 14);
   return { track, car, time, wet, air, laps, stops: S.id !== "stock" && S.id !== "cup" && getTrack(track).pit ? 1 : 0 };
+}
+/** Races for strangers who meet online: the league's nights in this car, and the weekends of the professional season. */
+export function meets(car: string): (Round & { time?: TimeOfDay })[] {
+  return [...STAGES.flatMap((s) => s.rounds.filter((r) => r.car === car)), ...SERIES.flatMap((s, i) => s.dates.flatMap((_, k) => { const r = proRound(i, k); return r.car === car ? [{ track: r.track, car, laps: r.laps, wet: r.wet, stops: r.stops, ...(r.wet ? {} : { time: r.time }) }] : []; }))];
 }
 export const ROUNDS = 6;
 /** Out here everybody got through the funnel, or something like it. */

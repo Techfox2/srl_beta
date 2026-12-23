@@ -3,12 +3,12 @@ import { getLine, getTrack } from "../src/sim/catalog.ts";
 import { CARS } from "../src/sim/cars.ts";
 import { newAi } from "../src/sim/ai.ts";
 import { faultShare, Race, type Entrant } from "../src/sim/race.ts";
-import { trackProblems } from "../src/sim/track.ts";
+import { rollingStart, trackProblems } from "../src/sim/track.ts";
 import { BUILT_IN } from "../src/sim/tracks.data.ts";
 import { createVehicle, DT, place } from "../src/sim/vehicle.ts";
 
 const grid = (n: number, human = false): Entrant[] => Array.from({ length: n }, (_, i) => ({ id: `d${i}`, name: `D ${i}`, num: i + 2, look: i, ...(human && !i ? {} : { ai: { skill: 0.3 + (i % 5) * 0.12, nerve: 0.5, steady: 0.7 } }) }));
-const race = (track: string, car: string, e: Entrant[], o: Partial<ConstructorParameters<typeof Race>[1]> = {}) => { const t = getTrack(track); return new Race(t, { car, laps: 2, seed: 11, mode: "race", damage: 1, wet: false, rolling: t.spec.kind === "oval", steward: true, ...o }, e, getLine(t, car, !!o.wet)); };
+const race = (track: string, car: string, e: Entrant[], o: Partial<ConstructorParameters<typeof Race>[1]> = {}) => { const t = getTrack(track); return new Race(t, { car, laps: 2, seed: 11, mode: "race", damage: 1, wet: false, rolling: rollingStart(t), steward: true, ...o }, e, getLine(t, car, !!o.wet)); };
 const run = (r: Race, sec: number) => { for (let i = 0; i < sec / DT; i++) r.step(); };
 
 describe("circuits", () => { it.each(BUILT_IN.map((t) => [t.id, t] as const))("%s is raceable", (_, t) => { expect(trackProblems(t)).toEqual([]); expect(getTrack(t).length).toBeGreaterThan(700); }); });

@@ -2,13 +2,13 @@
  * A session: practice, qualifying or a race. Owns the cars, the clock, the running order, the rules
  * and the Steward (who caused what, and what it costs). Runs the same on the client and the server.
  */
-import { CARS, type CarSpec } from "./cars.ts";
+import { trimFor, type CarSpec } from "./cars.ts";
 import { collide, wakes } from "./collide.ts";
 import { driveAi, drivePit, newAi, pitting, type AiDriver, type AiView } from "./ai.ts";
 import { makeLine, type Line } from "./line.ts";
 import { clamp, hashString, loopDiff, mod, rng } from "./math.ts";
 import { boxU, inLane, LANE_IN, LEAVING, newPit, orders, pathO, PIT_LIMIT, pitO, pitU, ROAD, SERVICE, stopTime, VOLT_CHARGE, wearFor, WET, type PitStatus } from "./pit.ts";
-import { findZones, newSpecial, stepSpecial, type Special, type SpecialZones } from "./special.ts";
+import { findZones, lapEnergy, newSpecial, stepSpecial, type Special, type SpecialZones } from "./special.ts";
 import { KERB_WIDTH, sample, type Track } from "./track.ts";
 import { createVehicle, DT, FULL_ASSISTS, noControls, noDamage, place, stepVehicle, type Assists, type Controls, type Vehicle } from "./vehicle.ts";
 
@@ -76,15 +76,15 @@ export class Race {
   readonly view: AiView; /** The lap each AI driver comes in on, per stop. */ readonly plan: number[][] = []; /** Seconds a stop costs against staying out, without repairs. */ readonly pitLoss: number;
 
   constructor(track: Track, cfg: RaceConfig, entrants: Entrant[], line?: Line) {
-    this.track = track; this.cfg = cfg; this.entrants = entrants; this.spec = CARS[cfg.car]!;
+    this.track = track; this.cfg = cfg; this.entrants = entrants; this.spec = trimFor(cfg.car, cfg.mode);
     this.line = line ?? makeLine(track, this.spec, this.spec.aiGrip, cfg.wet ? 0.8 : 1);
     this.zones = findZones(track);
     this.nMarks = Math.max(8, Math.floor(track.length / MARK));
     const r = rng(cfg.seed);
     // Five lights, then a pause nobody can learn.
     this.lightTimes = [1.2, 2.1, 3.0, 3.9, 4.8, 4.8 + 0.7 + r() * 2.1];
-    // A Volt battery holds about 88% of a flat-out race.
-    this.raceEnergy = cfg.car === "volt" ? Math.max(40, this.line.time * cfg.laps * 0.62) : 0;
+    // A Volt battery holds a little less than a flat-out race costs: somewhere, everybody has to lift.
+    this.raceEnergy = this.spec.special === "surge" && cfg.mode === "race" ? Math.max(20, lapEnergy(track, this.line, this.spec) * cfg.laps * 1.05) : 0;
     entrants.forEach((e, i) => {
       const c = createVehicle(this.spec);
       c.grip = cfg.wet ? 0.8 : 1; c.damageScale = cfg.damage; c.tough = cfg.gentle && !e.ai ? 1.8 : 1; c.spare = e.ai || cfg.mode !== "race" ? 0 : cfg.gentle ? 2 : 1; c.tyre = cfg.wet ? WET : 0; c.wearMul = wearFor(cfg.car, (cfg.laps * track.length) / 1000, this.stops);
@@ -103,6 +103,8 @@ export class Race {
     this.grid();
   }
 
+  /** Share of the race car i still has ahead of it: what a battery on schedule shows. */
+  left(i: number): number { return clamp(1 - this.st[i]!.prog / (this.cfg.laps * this.track.length), 0, 1); }
   /** Stops each driver owes: only where there is a pit lane and a race. */
   get stops(): number { return this.track.pit && this.cfg.mode === "race" ? Math.max(0, Math.min(this.cfg.stops ?? 0, this.cfg.laps - 1)) : 0; }
   private lossOf(): number {
@@ -208,7 +210,7 @@ export class Race {
       }
     }
     const running = this.phase === "run" || this.phase === "done";
-    const V = this.view; V.time = this.time; V.racing = running; V.lapsLeft = cfg.laps - (this.st[this.order[0]!]?.lap ?? 0);
+    const V = this.view; V.time = this.time; V.racing = running; V.lapsLeft = cfg.laps - (this.st[this.order[0]!]?.lap ?? 0); if (this.raceEnergy > 0 && this.tick % 4 === 0) V.left = this.st.map((_, i) => this.left(i));
     if (this.tick % 8 === 0) wakes(this.cars);
     const think = this.tick % 4 === 0;
     for (let i = 0; i < n; i++) {
@@ -307,7 +309,7 @@ export class Race {
     const c = this.cars[i]!, st = this.st[i]!, t = this.track;
     if (st.finished || st.out) return;
     const hw = t.hw[c.loc.i]!, along = c.v.x * c.loc.tx + c.v.z * c.loc.tz;
-    if (t.spec.kind !== "oval") {
+    if (!t.bowl[c.loc.i]) {
       const off = Math.abs(c.loc.d) - this.spec.hx > hw + KERB_WIDTH * 0.6 && !(t.pit && (st.pit.at !== ROAD || st.pit.want > 0) && c.loc.d * t.pit.side > 0 && pitU(t, c.loc.s) > -60);
       if (off && c.speed > 18 && this.time - st.touchedT > 2) {
         st.offT += DT;

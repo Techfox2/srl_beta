@@ -19,7 +19,7 @@ export function racingLine(t: Track, halfCar: number): Float64Array {
   for (let i = 0; i < n; i++) {
     const j = i * step;
     X[i] = t.px[j]!; Z[i] = t.pz[j]!; NX[i] = -t.tz[j]!; NZ[i] = t.tx[j]!;
-    const m = halfCar + (t.spec.kind === "oval" ? 0.7 : t.spec.kind === "street" ? 0.55 : 0.1);
+    const m = halfCar + (t.bowl[j] ? 0.7 : t.spec.kind === "street" ? 0.7 : 0.1);
     lo[i] = -(t.hw[j]! - m); hi[i] = t.hw[j]! - m;
   }
   // Coarse to fine: long wavelengths first, or the line never finds the wide arcs.
@@ -89,18 +89,18 @@ export function speedProfile(t: Track, S: CarSpec, d: Float64Array, use: number,
     else for (let it = 0; it < 18; it++) { const q = (a + b) / 2; if (kk * Math.cos(th) * q * q <= latMax(i, q * q)) a = q; else b = q; }
     v[i] = a;
   }
-  const cap = v.slice();
+  /** What the brakes themselves can do. */ const bite = S.brake / (S.rf * S.mass), cap = v.slice();
   for (let pass = 0; pass < 2; pass++) {
     for (let i = n - 1; i >= 0; i--) {
       const j = (i + 1) % n, vv = v[j]! * v[j]!;
       const lat = Math.abs(k[i]!) * vv, share = Math.sqrt(Math.max(0.04, 1 - Math.min(1, lat / Math.max(1, latMax(i, vv))) ** 2));
-      const dec = mu * (G + df * 0.9 * vv) * 0.86 * share + dr * vv + G * t.grade[i]!;
+      const dec = Math.min(bite, mu * Math.max(2, G + (df * 0.9 + kv(i)) * vv) * 0.86 * share) + dr * vv + G * t.grade[i]!;
       v[i] = Math.min(v[i]!, Math.sqrt(vv + 2 * dec * seg[i]!));
     }
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, vv = v[i]! * v[i]!;
       const lat = Math.abs(k[i]!) * vv, share = Math.sqrt(Math.max(0.05, 1 - Math.min(1, lat / Math.max(1, latMax(i, vv))) ** 2));
-      const trac = mu * (G * (S.driveF > 0 ? 1 : 0.62) + df * 0.6 * vv) * share;
+      const trac = mu * Math.max(2, G * (S.driveF > 0 ? 1 : 0.62) + (df * 0.6 + kv(i) * 0.62) * vv) * share;
       const acc = Math.min(trac, engineForce(S, v[i]!) / S.mass) - dr * vv - G * t.grade[i]!;
       v[j] = Math.min(cap[j]!, v[j]!, Math.sqrt(Math.max(9, vv + 2 * acc * seg[i]!)));
     }

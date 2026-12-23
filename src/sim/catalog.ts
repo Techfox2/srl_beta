@@ -1,5 +1,5 @@
 /** Built circuits, cached: tracks and racing lines are worked out once per session. */
-import { CARS } from "./cars.ts";
+import { trimFor } from "./cars.ts";
 import { makeLine, type Line } from "./line.ts";
 import { BUILT_IN } from "./tracks.data.ts";
 import { buildTrack, type Track, type TrackSpec } from "./track.ts";
@@ -12,9 +12,9 @@ export function getTrack(spec: TrackSpec | string): Track {
   if (!t || t.spec !== s) { t = buildTrack(s); tracks.set(key, t); }
   return t;
 }
-export function getLine(t: Track, car: string, wet = false): Line {
-  const key = `${t.spec.id}:${car}:${wet}:${t.length.toFixed(3)}`;
+export function getLine(t: Track, car: string, wet = false, mode: "race" | "quali" | "practice" = "race"): Line {
+  const S = trimFor(car, mode), key = `${t.spec.id}:${car}:${S.cdA}:${wet}:${t.length.toFixed(3)}`;
   let l = lines.get(key);
-  if (!l) { l = makeLine(t, CARS[car]!, CARS[car]!.aiGrip, wet ? 0.8 : 1); lines.set(key, l); }
+  if (!l) { l = makeLine(t, S, S.aiGrip, wet ? 0.8 : 1); lines.set(key, l); }
   return l;
 }

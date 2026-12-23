@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mod } from "../../sim/math.ts";
 import { BOX_GAP, BOXES, boxOf, GARAGE, pathO, pitU } from "../../sim/pit.ts";
-import { at, type Track } from "../../sim/track.ts";
+import { at, rollingStart, type Track } from "../../sim/track.ts";
 import { BRANDS, decalAtlas, numberCell, PAL, type Look } from "./looks.ts";
 
 export interface Team { look: Look; name: string }
@@ -147,7 +147,7 @@ export interface PitTools {
 }
 /** Puts everything beside the lane. teams: by box. */
 export function buildPits(t: Track, teams: (Team | undefined)[], o: PitTools): Pick<PitView, "lamp"> {
-  const P = t.pit!, { group, keep, std } = o, oval = t.spec.kind === "oval", side = P.side, G = { x: 0, y: 0, z: 0, tx: 0, tz: 0 }, hw = (u: number) => t.hw[mod(Math.round((P.s0 + u) / t.ds), t.n)]!;
+  const P = t.pit!, { group, keep, std } = o, oval = rollingStart(t), side = P.side, G = { x: 0, y: 0, z: 0, tx: 0, tz: 0 }, hw = (u: number) => t.hw[mod(Math.round((P.s0 + u) / t.ds), t.n)]!;
   /** A spot beside the lane; local x runs along it, z away from the road. */
   const spot = (u: number, off: number, up = 0): Piece => { at(t, P.s0 + u, side * (hw(u) + off), G); return { x: G.x, y: G.y + up, z: G.z, r: Math.atan2(-side * G.tz, side * G.tx) }; };
   const shell = (roughness: number, inside: number) => {
@@ -173,7 +173,7 @@ else totalEmissiveRadiance+=vC*vE;${inside ? `\nif(vL.y<3.95&&vL.y>-.05&&vL.z>.3
 
   // The wall between lane and road.
   {
-    const pos: number[] = [], uv: number[] = [], b: number[] = [], H = o.wallH, half = 0.25, n = Math.ceil((P.w1 - P.w0) / 3), quad = (p: number[][], t2: number[][]) => { for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...p[i]!); uv.push(...t2[i]!); b.push(1); } };
+    const pos: number[] = [], uv: number[] = [], b: number[] = [], H = o.wallH, half = 0.25, n = Math.ceil((P.w1 - P.w0) / 3), quad = (p: number[][], t2: number[][]) => { for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...p[i]!); uv.push(...t2[i]!); b.push(3); } };
     const row = Array.from({ length: n + 1 }, (_, i) => { const u = P.w0 + ((P.w1 - P.w0) * i) / n; return [-half, half].map((h) => { const q = spot(u, P.wall + h); return [q.x, q.y, q.z, u + P.s0]; }); }), up = (q: number[], y: number) => [q[0]!, q[1]! + y, q[2]!];
     for (let i = 0; i < n; i++) { const [a, c] = row[i]! as [number[], number[]], [d, e] = row[i + 1]! as [number[], number[]], u0 = a[3]!, u1 = d[3]!; quad([up(a, -0.3), up(d, -0.3), up(d, H), up(a, H)], [[u0, -0.3], [u1, -0.3], [u1, H], [u0, H]]); quad([up(c, -0.3), up(e, -0.3), up(e, H), up(c, H)], [[-u0, -0.3], [-u1, -0.3], [-u1, H], [-u0, H]]); quad([up(a, H), up(d, H), up(e, H), up(c, H)], [[u0, H], [u1, H], [u1, H + 0.3], [u0, H + 0.3]]); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("aB", new THREE.Float32BufferAttribute(b, 1)); g.computeVertexNormals(); keep(g); const m = new THREE.Mesh(g, o.wall); m.castShadow = o.shadows; m.receiveShadow = true; m.frustumCulled = false; group.add(m);

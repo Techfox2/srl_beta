@@ -8,7 +8,8 @@
  *  surge     (Volt)    a race energy budget, and an off-line zone that arms a power surge
  *  hybrid    (Prototype) braking fills the battery, the front motor empties it
  */
-import type { SpecialKind } from "./cars.ts";
+import type { CarSpec, SpecialKind } from "./cars.ts";
+import type { Line } from "./line.ts";
 import { approach, clamp01, mod } from "./math.ts";
 import type { Track } from "./track.ts";
 import type { Vehicle } from "./vehicle.ts";
@@ -21,6 +22,10 @@ export interface Special {
   /** Volt: share of the race energy left. */ energy: number;
   held: boolean;
 }
+/** The Volt's figures, kW: power in a race, with the surge, and the most its four wheels win back under braking. */
+export const VOLT = { race: 450, surge: 600, back: 700 } as const;
+/** Share of the braking power that comes back into the battery. */
+const REGAIN = 0.62;
 export const newSpecial = (kind: SpecialKind): Special => ({
   kind, charge: kind === "hybrid" ? 0.7 : 0, ready: false, active: false, count: kind === "push" ? 6 : kind === "surge" ? 2 : 0, timer: 0, energy: 1, held: false,
 });
@@ -28,6 +33,16 @@ export const newSpecial = (kind: SpecialKind): Special => ({
 export interface SpecialZones {
   /** Straights where the flaps may open: [start, end] in metres. */ drs: [number, number][];
   /** Surge zone: along the track, and the lateral band to drive through. */ surge: { s0: number; s1: number; d0: number; d1: number };
+}
+
+/** What one lap of the line costs the Volt, in seconds of full race power: pushing it along, less what braking wins back. */
+export function lapEnergy(t: Track, L: Line, S: CarSpec): number {
+  let sum = 0;
+  for (let i = 0; i < t.n; i++) {
+    const j = (i + 1) % t.n, a = L.v[i]!, b = L.v[j]!, v = Math.max(3, (a + b) / 2), dt = t.ds / v, F = (S.mass * (b * b - a * a)) / (2 * t.ds) + 0.6 * S.cdA * v * v + S.mass * 9.81 * (0.014 + t.grade[i]!);
+    sum += F > 0 ? (Math.min(VOLT.race, (F * v) / 930) / VOLT.race) * dt : -(Math.min(VOLT.back, (-F * v) / 1000) / VOLT.race) * REGAIN * dt;
+  }
+  return sum;
 }
 
 /** Finds the straights and the slow corner that hosts the surge zone. */
@@ -112,11 +127,12 @@ export function stepSpecial(x: Special, c: Vehicle, z: SpecialZones, button: boo
     case "surge": {
       const zone = z.surge;
       if (open && !x.active && x.count > 0 && inZone(c.loc.s, zone.s0, zone.s1) && c.loc.d > zone.d0 && c.loc.d < zone.d1) { x.active = true; x.timer = 24; x.count--; }
-      if (x.active) { power = 1.2; x.timer -= dt; if (x.timer <= 0) x.active = false; }
+      if (x.active) { power = VOLT.surge / VOLT.race; x.timer -= dt; if (x.timer <= 0) x.active = false; }
       x.ready = x.count > 0; x.charge = x.active ? x.timer / 24 : 0;
       if (raceEnergy > 0) {
-        const kw = c.throttle * c.powerMul * Math.min(1, c.vx / 30);
-        x.energy = clamp01(x.energy - (kw / raceEnergy) * dt + (c.brake > 0.1 && c.vx > 10 ? (0.75 / raceEnergy) * dt : 0));
+        // Everything in seconds of full race power: what the motors draw, and what they win back.
+        const use = c.throttle * c.powerMul * Math.min(1, c.vx / 25), back = c.brake > 0.04 && c.vx > 5 ? (Math.min(VOLT.back, (Math.max(0, -c.ax) * c.spec.mass * c.vx) / 1000) / VOLT.race) * REGAIN : 0;
+        x.energy = clamp01(x.energy + ((back - use) / raceEnergy) * dt);
         if (x.energy <= 0) power = 0.35;
       }
       break;

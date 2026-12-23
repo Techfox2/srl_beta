@@ -6,12 +6,12 @@ import { BOXES, boxOf, boxU, GARAGE, LANE_IN, pathO, PIT_LIMIT, pitU, ROAD, SERV
 import { Race, type Entrant, type RaceEvent } from "../src/sim/race.ts";
 import { cleanTrack, decodeTrack, encodeTrack } from "../src/sim/share.ts";
 import { BUILT_IN } from "../src/sim/tracks.data.ts";
-import { sample } from "../src/sim/track.ts";
+import { rollingStart, sample } from "../src/sim/track.ts";
 import { DT, FULL_ASSISTS, noControls, place, type Controls } from "../src/sim/vehicle.ts";
 
 type Pit = Extract<RaceEvent, { type: "pit" }>;
 const grid = (n: number, human = false): Entrant[] => Array.from({ length: n }, (_, i) => ({ id: `d${i}`, name: `D ${i}`, num: i + 2, look: i, ...(human && !i ? {} : { ai: { skill: 0.3 + (i % 5) * 0.12, nerve: 0.5, steady: 0.7 } }) }));
-const race = (track: string, car: string, e: Entrant[], o: Partial<ConstructorParameters<typeof Race>[1]> = {}) => { const t = getTrack(track); return new Race(t, { car, laps: 4, seed: 11, mode: "race", damage: 1, wet: false, rolling: t.spec.kind === "oval", steward: true, stops: 1, ...o }, e, getLine(t, car, !!o.wet)); };
+const race = (track: string, car: string, e: Entrant[], o: Partial<ConstructorParameters<typeof Race>[1]> = {}) => { const t = getTrack(track); return new Race(t, { car, laps: 4, seed: 11, mode: "race", damage: 1, wet: false, rolling: rollingStart(t), steward: true, stops: 1, ...o }, e, getLine(t, car, !!o.wet)); };
 const stops = (r: Race, what: Pit["what"], car?: number) => r.events.filter((e): e is Pit => e.type === "pit" && e.what === what && (car === undefined || e.car === car));
 /** Car 0 is a player: this drives it like one, and asks for a stop when told to. */
 const human = (r: Race, ask: (r: Race) => number, change: (u: Controls, r: Race) => Controls = (u) => u) => {
@@ -27,7 +27,7 @@ describe("the pit lane", () => {
       const t = getTrack(s), P = t.pit; if (!P) continue;
       for (let i = 0; i < t.n; i++) {
         const u = pitU(t, i * t.ds); if (u >= 0 && u <= P.len) expect((P.side > 0 ? t.wallR : t.wallL)[i]! - t.hw[i]! - pathO(P, u), `${s.id} at ${u.toFixed(0)}`).toBeGreaterThan(2.2);
-        if (u < P.a - 12 || u > P.c + 12) continue; for (const o of [P.front + 1, P.front + GARAGE]) { const d = P.side * (t.hw[i]! + o), x = t.px[i]! - t.tz[i]! * d, z = t.pz[i]! + t.tx[i]! * d; for (let j = 0; j < t.n; j += 3) expect(Math.hypot(t.px[j]! - x, t.pz[j]! - z)).toBeGreaterThan(t.hw[j]!); }
+        if (u < P.a - 12 || u > P.c + 12) continue; for (const o of [P.front + 1, P.front + GARAGE]) { const d = P.side * (t.hw[i]! + o), x = t.px[i]! - t.tz[i]! * d, z = t.pz[i]! + t.tx[i]! * d; let free = Infinity; for (let j = 0; j < t.n; j += 3) free = Math.min(free, Math.hypot(t.px[j]! - x, t.pz[j]! - z) - t.hw[j]!); expect(free, `${s.id} at ${u.toFixed(0)}`).toBeGreaterThan(0); }
       }
     }
   });

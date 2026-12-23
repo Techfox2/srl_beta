@@ -49,7 +49,7 @@ export class Tv {
   readonly cam = new THREE.PerspectiveCamera(30, 1, 0.5, 4200); private spots: { s: number; p: THREE.Vector3 }[] = []; private cur = -1; private aim = new THREE.Vector3(); private fov = 30; private len: number;
   constructor(t: Track) {
     this.len = t.length; const n = Math.max(6, Math.round(t.length / 210)), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
-    for (let i = 0; i < n; i++) { const s = ((i + 0.5) / n) * t.length, j = Math.floor(s / t.ds) % t.n, k = t.k[j]!, side = t.spec.kind === "oval" ? -1 : Math.abs(k) > 0.002 ? (k > 0 ? 1 : -1) : i % 2 ? 1 : -1, w = (side > 0 ? t.wallR : t.wallL)[j]!; // Along the pits the cameras stand on the pit wall, and nobody films from the middle of the pit lane.
+    for (let i = 0; i < n; i++) { const s = ((i + 0.5) / n) * t.length, j = Math.floor(s / t.ds) % t.n, k = t.k[j]!, side = t.bowl[j] ? -t.bowl[j]! : Math.abs(k) > 0.002 ? (k > 0 ? 1 : -1) : i % 2 ? 1 : -1, w = (side > 0 ? t.wallR : t.wallL)[j]!; // Along the pits the cameras stand on the pit wall, and nobody films from the middle of the pit lane.
       const L = t.pit, u = L ? pitU(t, s) : -1, wall = L && u > L.w0 && u < L.w1 && side === L.side, turn = L && !wall && u > -40 && u < L.len + 40 && side === L.side ? -1 : 1, d = wall ? L.wall + t.hw[j]! : Math.min((turn < 0 ? (side > 0 ? t.wallL : t.wallR)[j]! : w) - 0.8, t.hw[j]! + 11);
       at(t, s, side * turn * d, P); this.spots.push({ s, p: new THREE.Vector3(P.x, P.y + (wall ? 3 : i % 3 === 0 ? 5.5 : i % 3 === 1 ? 1.1 : 2.6), P.z) }); }
   }

@@ -81,7 +81,7 @@ void main(){ float f=pow(abs(dot(normalize(vN),normalize(vV))),1.4); float c=flo
     const mg = new THREE.BufferGeometry(); mg.setAttribute("position", new THREE.BufferAttribute(mp, 3)); mg.setAttribute("aC", new THREE.BufferAttribute(mc, 3));
     this.motes = new THREE.Points(mg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: this.moteU, vertexShader: "attribute vec3 aC; uniform vec3 uC; varying vec3 vC; void main(){ vec3 p=position; p.xz=mod(p.xz-uC.xz,60.)-30.+uC.xz; p.y+=uC.y-2.; float d=length(p-uC); vC=aC*smoothstep(30.,12.,d)*smoothstep(1.,4.,d); vec4 q=viewMatrix*vec4(p,1.); gl_PointSize=clamp(26./-q.z,1.,5.); gl_Position=projectionMatrix*q; }", fragmentShader: "varying vec3 vC; uniform float uA; void main(){ float r=length(gl_PointCoord*2.-1.); gl_FragColor=vec4(vC*uA*smoothstep(1.,.2,r),0.); }" })); this.motes.frustumCulled = false; this.motes.renderOrder = 7; this.group.add(this.motes);
   }
-  shadow(i: number, m: THREE.Matrix4, hx: number, hz: number, h: number, show: boolean): void { M4.makeScale(show ? hx * 2.7 : 0, 1, hz * 2.5).setPosition(0, h, 0).premultiply(m); this.blob.setMatrixAt(i, M4); this.blob.instanceMatrix.needsUpdate = true; }
+  shadow(i: number, m: THREE.Matrix4, hx: number, hz: number, h: number, show: boolean, z = 0): void { M4.makeScale(show ? hx * 2.7 : 0, 1, hz * 2.5).setPosition(0, h, z).premultiply(m); this.blob.setMatrixAt(i, M4); this.blob.instanceMatrix.needsUpdate = true; }
   /** Lays rubber under a tyre. key identifies the wheel; strength 0 lifts it. */
   skid(key: number, x: number, y: number, z: number, rx: number, ry: number, rz: number, half: number, a: number): void {
     if (a < 0.03) { this.last.delete(key); return; }

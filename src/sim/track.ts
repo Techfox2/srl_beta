@@ -11,6 +11,8 @@ export interface TrackNode {
   /** Elevation, m. */ y: number;
   /** Banking, degrees. Positive lifts the right-hand edge (for left turns), negative the left. */ b: number;
   /** Full width of the racing surface, m. */ w: number;
+  /** Speedway section: the wall stands right at the road on this side (1 right, -1 left), with a wide apron on the other. */ o?: 1 | -1;
+  /** Room to the barrier here, m, where it differs from the rest of the circuit. */ m?: number;
 }
 export type Runoff = "grass" | "gravel" | "tarmac";
 export type TimeOfDay = "night" | "dusk" | "dawn" | "day" | "rain";
@@ -41,6 +43,7 @@ export interface Track {
   hw: Float64Array;
   /** Signed curvature 1/m, positive = left turn. */ k: Float64Array;
   /** Lateral distance (positive number) to the barrier on each side. */ wallL: Float64Array; wallR: Float64Array;
+  /** Speedway sections: 1 where the wall stands at the road on the right, -1 on the left, 0 on ordinary road. */ bowl: Int8Array;
   /** Kerb strength 0..1 on each side. */ kerbL: Float64Array; kerbR: Float64Array;
   /** The pit lane, or why there is none. */ pit: PitLane | null; noPit: string;
   /** Metres of tarmac beside the road on the pit side. */ pave: Float64Array;
@@ -48,6 +51,10 @@ export interface Track {
 }
 
 export const KERB_WIDTH = 1.3;
+/** Speedways start rolling, also the ones with a road course inside. */
+export const rollingStart = (t: Track): boolean => t.bowl[0] !== 0;
+/** What a circuit may be made of. */
+export const LIMITS = { nodes: 700, reach: 6000, lap: 25000 } as const;
 export const SURFACE = { road: 0, kerb: 1, grass: 2, gravel: 3, tarmac: 4 } as const;
 
 /** Second derivatives of a closed (periodic) cubic spline through ys at knots with spacing h. */
@@ -68,6 +75,13 @@ const splineAt = (y0: number, y1: number, m0: number, m1: number, h: number, t: 
   const a = (1 - t) * h, b = t * h;
   return (m0 * a * a * a + m1 * b * b * b) / (6 * h) + (y0 / h - (m0 * h) / 6) * a + (y1 / h - (m1 * h) / 6) * b;
 };
+/** Slopes for a closed curve that never swings past its points, for banking, width and room. */
+function steady(y: readonly number[], h: readonly number[]): Float64Array {
+  const n = y.length, m = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const p = (i + n - 1) % n, a = (y[i]! - y[p]!) / h[p]!, b = (y[(i + 1) % n]! - y[i]!) / h[i]!; if (a * b > 0) { const u = 2 * h[i]! + h[p]!, v = h[i]! + 2 * h[p]!; m[i] = (u + v) / (u / a + v / b); } }
+  return m;
+}
+const steadyAt = (y0: number, y1: number, m0: number, m1: number, h: number, t: number): number => { const e = t * t * (3 - 2 * t); return y0 + (y1 - y0) * e + h * t * (1 - t) * (m0 * (1 - t) - m1 * t); };
 
 function smoothLoop(a: Float64Array, passes: number, radius = 1): void {
   const n = a.length, t = new Float64Array(n);
@@ -83,25 +97,26 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
   const h = N.map((a, i) => { const b = N[(i + 1) % c]!; return Math.max(0.5, Math.hypot(b.x - a.x, b.z - a.z)); });
   const xs = N.map((q) => q.x), zs = N.map((q) => q.z), ys = N.map((q) => q.y);
   const mx = periodicSpline(xs, h), mz = periodicSpline(zs, h), my = periodicSpline(ys, h);
+  const bs = N.map((q) => q.b), ws = N.map((q) => q.w), rs = N.map((q) => q.m ?? spec.margin), mb = steady(bs, h), mw = steady(ws, h), mr = steady(rs, h);
   // Dense pass, then resample to even spacing.
   const dense: number[][] = [];
   let len = 0;
   for (let i = 0; i < c; i++) {
     const j = (i + 1) % c, steps = Math.max(4, Math.ceil(h[i]! / 0.5));
     for (let q = 0; q < steps; q++) {
-      const t = q / steps, e = smooth(0, 1, t), a = N[i]!, b = N[j]!;
+      const t = q / steps, a = N[i]!, b = N[j]!;
       const x = splineAt(xs[i]!, xs[j]!, mx[i]!, mx[j]!, h[i]!, t), z = splineAt(zs[i]!, zs[j]!, mz[i]!, mz[j]!, h[i]!, t);
       const last = dense[dense.length - 1];
       if (last) len += Math.hypot(x - last[0]!, z - last[1]!);
-      dense.push([x, z, splineAt(ys[i]!, ys[j]!, my[i]!, my[j]!, h[i]!, t), lerp(a.b, b.b, e), lerp(a.w, b.w, e), len]);
+      dense.push([x, z, splineAt(ys[i]!, ys[j]!, my[i]!, my[j]!, h[i]!, t), steadyAt(bs[i]!, bs[j]!, mb[i]!, mb[j]!, h[i]!, t), steadyAt(ws[i]!, ws[j]!, mw[i]!, mw[j]!, h[i]!, t), len, steadyAt(rs[i]!, rs[j]!, mr[i]!, mr[j]!, h[i]!, t), (t < 0.5 ? a.o : b.o) ?? 0]);
     }
   }
   const f0 = dense[0]!, l0 = dense[dense.length - 1]!;
   len += Math.hypot(f0[0]! - l0[0]!, f0[1]! - l0[1]!);
-  dense.push([...f0.slice(0, 5), len]);
+  dense.push([...f0.slice(0, 5), len, ...f0.slice(6)]);
   const n = Math.max(32, Math.round(len / targetDs)), ds = len / n;
   const F = () => new Float64Array(n);
-  const px = F(), py = F(), pz = F(), tx = F(), tz = F(), grade = F(), bank = F(), hw = F(), k = F();
+  const px = F(), py = F(), pz = F(), tx = F(), tz = F(), grade = F(), bank = F(), hw = F(), k = F(), room = F(), bowl = new Int8Array(n);
   let q = 0;
   for (let i = 0; i < n; i++) {
     const s = i * ds;
@@ -109,6 +124,7 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
     const a = dense[q]!, b = dense[q + 1]!, t = (s - a[5]!) / Math.max(1e-9, b[5]! - a[5]!);
     px[i] = lerp(a[0]!, b[0]!, t); pz[i] = lerp(a[1]!, b[1]!, t); py[i] = lerp(a[2]!, b[2]!, t);
     bank[i] = Math.tan((lerp(a[3]!, b[3]!, t) * Math.PI) / 180); hw[i] = lerp(a[4]!, b[4]!, t) / 2;
+    room[i] = lerp(a[6]!, b[6]!, t); bowl[i] = (t < 0.5 ? a : b)[7]!;
   }
   smoothLoop(py, 6); smoothLoop(bank, 8);
   for (let i = 0; i < n; i++) {
@@ -132,12 +148,13 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
     (grid.get(key) ?? grid.set(key, []).get(key)!).push(i);
   }
   for (let i = 0; i < n; i++) {
-    const w = hw[i]!;
-    let l = w + (oval ? 26 : spec.margin), r = w + (oval ? 0.6 : spec.margin);
-    if (oval && k[i]! < -0.001) [l, r] = [r, l];
-    if (!oval) {
+    const w = hw[i]!, m = room[i]!;
+    if (oval) bowl[i] = k[i]! < -0.001 ? -1 : 1;
+    const o = bowl[i]!;
+    let l = w + (o > 0 ? 26 : o < 0 ? 0.6 : m), r = w + (o < 0 ? 26 : o > 0 ? 0.6 : m);
+    if (!o) {
       // More room on the outside of corners, where cars leave the road.
-      const out = clamp(Math.abs(k[i]!) * 60, 0, 1) * spec.margin * (spec.kind === "street" ? 0.4 : 0.9);
+      const out = clamp(Math.abs(k[i]!) * 60, 0, 1) * m * (spec.kind === "street" ? 0.4 : 0.9);
       if (k[i]! > 0) r += out; else l += out;
     }
     const kk = k[i]!;
@@ -166,7 +183,7 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
     for (let i = 0; i < n; i++) {
       const kk = k[i]!, ahead = k[mod(i + Math.round(30 / ds), n)]!, behind = k[mod(i - Math.round(22 / ds), n)]!;
       const L = Math.max(kk, -ahead * 0.9, -behind * 0.9), R = Math.max(-kk, ahead * 0.9, behind * 0.9);
-      kerbL[i] = smooth(0.0045, 0.008, L); kerbR[i] = smooth(0.0045, 0.008, R);
+      if (!bowl[i]) { kerbL[i] = smooth(0.0045, 0.008, L); kerbR[i] = smooth(0.0045, 0.008, R); }
     }
     smoothLoop(kerbL, 4); smoothLoop(kerbR, 4);
   }
@@ -176,7 +193,7 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
     bounds.minZ = Math.min(bounds.minZ, pz[i]!); bounds.maxZ = Math.max(bounds.maxZ, pz[i]!);
     bounds.minY = Math.min(bounds.minY, py[i]!); bounds.maxY = Math.max(bounds.maxY, py[i]!);
   }
-  const t: Track = { spec, n, ds, length: len, px, py, pz, tx, tz, grade, bank, hw, k, wallL, wallR, kerbL, kerbR, pit: null, noPit: "", pave: F(), bounds }, lane = findPit(t);
+  const t: Track = { spec, n, ds, length: len, px, py, pz, tx, tz, grade, bank, hw, k, wallL, wallR, bowl, kerbL, kerbR, pit: null, noPit: "", pave: F(), bounds }, lane = findPit(t);
   if (typeof lane === "string") t.noPit = lane; else { t.pit = lane; buildPit(t, lane); }
   return t;
 }
@@ -212,17 +229,18 @@ const ch = { h: 0, g: 0 };
 
 export function locate(t: Track, x: number, z: number, loc: Loc): Loc {
   const { px, pz, n } = t;
-  let i = loc.i;
-  // Walk along the tangent until the point projects inside this segment.
+  // Walk to the two samples whose cross lines have the point between them.
+  let i = loc.i, j = i, a = (x - px[i]!) * t.tx[i]! + (z - pz[i]!) * t.tz[i]!, b = a;
+  const dir = a >= 0 ? 1 : -1;
   for (let it = 0; it < 40; it++) {
-    const a = ((x - px[i]!) * t.tx[i]! + (z - pz[i]!) * t.tz[i]!) / t.ds;
-    if (a > 0.5001) i = i + 1 === n ? 0 : i + 1; else if (a < -0.5001) i = i === 0 ? n - 1 : i - 1; else break;
+    j = i + dir; if (j === n) j = 0; else if (j < 0) j = n - 1;
+    b = (x - px[j]!) * t.tx[j]! + (z - pz[j]!) * t.tz[j]!;
+    if (b * dir <= 0) break;
+    i = j; a = b;
   }
-  loc.i = i;
-  const dx = x - px[i]!, dz = z - pz[i]!;
-  const along = dx * t.tx[i]! + dz * t.tz[i]!;
-  const j = along >= 0 ? (i + 1 === n ? 0 : i + 1) : i === 0 ? n - 1 : i - 1;
-  const f = Math.min(1, Math.abs(along) / t.ds);
+  // Share of the way from one to the other, measured at the point's own distance from the centreline. On the inside of a bend
+  // the samples lie closer together; going by their spacing on the centreline would put a step into every slope.
+  const f = a === b ? 0 : clamp(a / (a - b), 0, 1);
   // Interpolated frame, for a smooth ride over the samples.
   let tx = lerp(t.tx[i]!, t.tx[j]!, f), tz = lerp(t.tz[i]!, t.tz[j]!, f);
   const l = 1 / Math.hypot(tx, tz); tx *= l; tz *= l;
@@ -230,8 +248,9 @@ export function locate(t: Track, x: number, z: number, loc: Loc): Loc {
   const d = (x - cx) * -tz + (z - cz) * tx;
   const hw = lerp(t.hw[i]!, t.hw[j]!, f), tanB = lerp(t.bank[i]!, t.bank[j]!, f), grade = lerp(t.grade[i]!, t.grade[j]!, f);
   crossHeight(d, hw, tanB, ch);
-  let h = lerp(t.py[i]!, t.py[j]!, f) + ch.h, gd = ch.g;
-  loc.s = mod(i * t.ds + along, t.length); loc.d = d; loc.tx = tx; loc.tz = tz;
+  // A cubic between the samples: straight pieces would knock on the suspension over every crest and dip.
+  let h = steadyAt(t.py[i]!, t.py[j]!, t.grade[i]!, t.grade[j]!, dir * t.ds, f) + ch.h, gd = ch.g;
+  loc.i = f < 0.5 ? i : j; loc.s = mod((i + dir * f) * t.ds, t.length); loc.d = d; loc.tx = tx; loc.tz = tz;
   const over = Math.abs(d) - hw;
   if (over <= 0) loc.surface = SURFACE.road;
   else {
@@ -271,11 +290,11 @@ export const sample = (t: Track, a: Float64Array, s: number): number => {
 export function trackProblems(spec: TrackSpec): string[] {
   const out: string[] = [];
   if (spec.nodes.length < 4) return ["Add at least four nodes."];
-  if (spec.nodes.length > 400) return ["Use 400 nodes or fewer."];
-  if (spec.nodes.some((q) => ![q.x, q.y, q.z, q.b, q.w].every(Number.isFinite) || Math.abs(q.x) > 6000 || Math.abs(q.z) > 6000)) return ["A node is outside the map."];
+  if (spec.nodes.length > LIMITS.nodes) return [`Use ${LIMITS.nodes} nodes or fewer.`];
+  if (spec.nodes.some((q) => ![q.x, q.y, q.z, q.b, q.w].every(Number.isFinite) || Math.abs(q.x) > LIMITS.reach || Math.abs(q.z) > LIMITS.reach)) return ["A node is outside the map."];
   const t = buildTrack(spec);
   if (t.length < 600) out.push(`The lap is ${t.length.toFixed(0)} m. Make it at least 600 m.`);
-  if (t.length > 12000) out.push("The lap is longer than 12 km.");
+  if (t.length > LIMITS.lap) out.push(`The lap is longer than ${LIMITS.lap / 1000} km.`);
   let tight = 0, steep = 0, bank = 0, cross = false;
   for (let i = 0; i < t.n; i++) {
     tight = Math.max(tight, Math.abs(t.k[i]!)); steep = Math.max(steep, Math.abs(t.grade[i]!)); bank = Math.max(bank, Math.abs(t.bank[i]!));

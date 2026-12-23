@@ -9,6 +9,7 @@ import { at, type TimeOfDay } from "../sim/track.ts";
 import { CARS } from "../sim/cars.ts";
 import { createVehicle, place, stepVehicle, noControls, FULL_ASSISTS } from "../sim/vehicle.ts";
 import { loadCar } from "./gfx/carfile.ts";
+import { airOf, loadPlace } from "./gfx/real.ts";
 import { Fleet, newPose, poseFrom } from "./gfx/fleet.ts";
 import { makeEnv, MOODS } from "./gfx/env.ts";
 import { aiLook } from "./gfx/looks.ts";
@@ -16,7 +17,7 @@ import { Post } from "./gfx/post.ts";
 import { buildWorld } from "./gfx/world.ts";
 const q = new URLSearchParams(location.search), n = (k: string, d: number) => Number(q.get(k) ?? d);
 const r = new THREE.WebGLRenderer(); r.setSize(innerWidth, innerHeight); document.body.append(r.domElement); r.shadowMap.enabled = true;
-const t = getTrack(q.get("track")!), car = q.get("car") ?? "gt", mood = MOODS[(q.get("time") as TimeOfDay) ?? t.spec.theme.time];
+const t = getTrack(q.get("track")!), car = q.get("car") ?? "gt"; await loadPlace(t.spec.id); const mood = airOf(MOODS[(q.get("time") as TimeOfDay) ?? t.spec.theme.time], t.spec.id);
 const s = new THREE.Scene(); s.environment = makeEnv(r, mood); s.fog = new THREE.FogExp2(new THREE.Color(mood.fog), mood.fogD);
 const t0 = performance.now(), field = leagueField(3, 0, 1, 0, { name: "Leo Brandt", num: 21 }, 1), P0 = q.get("pit") ? t.pit : null;
 const teams = field.map((e, i) => ({ look: aiLook(i + 3, e.num), name: e.name }));
@@ -33,7 +34,7 @@ if (n("guide", -1) >= 0) w.pits?.guide(0, n("guide", 0), 1);
 spot(n("s", 100) - n("back", 6.5), n("d", 0), P); cam.position.set(P.x, P.y + n("h", 1.9), P.z); spot(n("s", 100) + n("fwd", 12), n("ld", 0), P); cam.lookAt(P.x, P.y + n("lh", 0.8), P.z);
 if (q.get("top")) { const b = t.bounds; cam.position.set((b.minX + b.maxX) / 2, n("top", 900), (b.minZ + b.maxZ) / 2 + n("tz", 400)); cam.lookAt((b.minX + b.maxX) / 2, 0, (b.minZ + b.maxZ) / 2); }
 const post = new Post(r); post.size(innerWidth, innerHeight); post.state.exposure = mood.exposure * n("exp", 1); post.state.splash = n("splash", 0); post.state.glitch = n("glitch", 0);
-w.update(cam.position, new THREE.Vector3(P.x, P.y, P.z), 1.3);
+w.update(cam.position, new THREE.Vector3(P.x, P.y, P.z), 1.3); s.environmentIntensity = w.day;
 cam.updateMatrixWorld(); post.render(s, cam, 1.2, 1 / 60);
 if (q.get("move")) { const d = new THREE.Vector3(); cam.getWorldDirection(d); cam.position.addScaledVector(d, n("move", 1)); cam.updateMatrixWorld(); }
 dress(); r.info.autoReset = false; r.info.reset(); post.render(s, cam, 1.3, 1 / 60);

@@ -26,7 +26,7 @@ def scene(parts, cols):
         l = bpy.data.lights.new("a", "AREA"); l.shape = "RECTANGLE"; l.size, l.size_y = size; l.energy = e; o = bpy.data.objects.new("a", l); o.location = loc; o.rotation_euler = rot; sc.collection.objects.link(o)
     return sc
 
-def shoot(sc, out, az, el, d, tgt=(0, .55, 0), fov=26, res=(960, 540), spp=20):
+def shoot(sc, out, az, el, d, tgt=(0, .55, 0), fov=26, res=(int(os.environ.get("W", 960)), int(os.environ.get("H", 540))), spp=int(os.environ.get("SPP", 20))):
     from mathutils import Vector
     c = bpy.data.cameras.new("c"); c.angle = np.radians(fov * 1.6); o = bpy.data.objects.new("c", c); t = Vector((tgt[0], -tgt[2], tgt[1])); p = Vector((np.sin(az) * np.cos(el) * d, np.cos(az) * np.cos(el) * d, np.sin(el) * d)) + t
     o.location = p; o.rotation_euler = (t - p).to_track_quat("-Z", "Y").to_euler(); sc.collection.objects.link(o); sc.camera = o; r = sc.render; r.engine = "CYCLES"; sc.cycles.samples = spp; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 5; r.resolution_x, r.resolution_y = res; r.filepath = out; sc.view_settings.view_transform = "AgX"; r.threads_mode = "AUTO"; bpy.ops.render.render(write_still=True)

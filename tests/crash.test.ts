@@ -2,10 +2,11 @@
 import { describe, expect, it } from "vitest";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
 import { Race, type Entrant, type RaceConfig } from "../src/sim/race.ts";
+import { rollingStart } from "../src/sim/track.ts";
 import { condition, DT, noDamage, place } from "../src/sim/vehicle.ts";
 
 const me: Entrant = { id: "a", name: "A", num: 1, look: 0 }, other: Entrant = { id: "v", name: "V", num: 9, look: 0 };
-const race = (track: string, e: Entrant[], o: Partial<RaceConfig> = {}): Race => { const t = getTrack(track); return new Race(t, { car: "gt", laps: 9, seed: 11, mode: "race", damage: 1, wet: false, rolling: t.spec.kind === "oval", steward: true, ...o }, e, getLine(t, "gt", false)); };
+const race = (track: string, e: Entrant[], o: Partial<RaceConfig> = {}): Race => { const t = getTrack(track); return new Race(t, { car: "gt", laps: 9, seed: 11, mode: "race", damage: 1, wet: false, rolling: rollingStart(t), steward: true, ...o }, e, getLine(t, "gt", false)); };
 const run = (r: Race, sec: number): void => { for (let i = 0; i < sec / DT; i++) r.step(); };
 /** Into the wall again and again, 45 degrees at 160 km/h, until the car gives up. */
 const hits = (o: Partial<RaceConfig>): number => { const r = race("port-vellamy", [me], { steward: false, ...o }), c = r.cars[0]!; r.start(); run(r, 9); for (let k = 1; k < 12; k++) { const d = c.dmg; place(c, r.track, 100, 0, 44); c.dmg = d; const { x, z } = c.v, a = 0.8; c.v.x = x * Math.cos(a) - z * Math.sin(a); c.v.z = x * Math.sin(a) + z * Math.cos(a); run(r, 1.2); if (r.st[0]!.out) return k; } return 12; };
