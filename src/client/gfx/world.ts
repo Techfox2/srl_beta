@@ -42,7 +42,7 @@ export interface World {
   /** How much of the daylight reaches the camera: less in a tunnel. */ day: number;
   zones(kind: string): void;
   /** Puts water on a stretch of a kart track, in metres round the lap. */ puddle(from: number, to: number): void;
-  /** Null where there is no pit lane. */ pits: PitView | null; /** Light that passes overhead, null by day at a race track. */ lamps: Lamps | null; /** The people who watch, and how loud they are. */ crowd: Crowd; /** Where everything went. */ venue: Venue | null; /** Marshals and big screens; null at a kart track. */ side: Trackside | null; /** What flies over it. */ air: Air | null; /** Puts up a huge car made of light, out of these meshes; only in the league. */ statue(parts: readonly THREE.BufferGeometry[]): void; /** Its colours. */ tint(a: string, b: string): void;
+  /** Null where there is no pit lane. */ pits: PitView | null; /** Light that passes overhead, null by day at a race track. */ lamps: Lamps | null; /** The people who watch, and how loud they are. */ crowd: Crowd; /** What a mirror can leave out without anybody missing it. */ small: THREE.Object3D[]; /** Where everything went. */ venue: Venue | null; /** Marshals and big screens; null at a kart track. */ side: Trackside | null; /** What flies over it. */ air: Air | null; /** Puts up a huge car made of light, out of these meshes; only in the league. */ statue(parts: readonly THREE.BufferGeometry[]): void; /** Its colours. */ tint(a: string, b: string): void;
   dispose(): void;
 }
 /** A road with nobody on it: no stands, no lamps, no boards. `shape` forms the land from its height, the metres along and to the right of the road, and the height of the road there. */
@@ -400,8 +400,10 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
   group.add(sun, sun.target); const hemi = new THREE.HemisphereLight(new THREE.Color(mood.horizon).lerp(new THREE.Color(mood.zenith), 0.62).multiplyScalar(1.15), new THREE.Color(mood.ground).lerp(new THREE.Color(look.town), spot ? 0.6 : 0), mood.ambient * 1.2 * fill * open_); group.add(hemi);
   // Under a roof the lamps pass overhead.
   const bulbs = roofs.length ? [0, 1].map(() => { const l = new THREE.PointLight(0xffcf94, 0, 26, 2); group.add(l); return l; }) : [];
+  // Blades of grass, and things no bigger than a bush that stand about in small numbers. Full stands and tall trees stay.
+  const small: THREE.Object3D[] = turf ? [turf.root] : []; group.traverse((o) => { const m = o as THREE.InstancedMesh; if (!m.isMesh || o.parent === turf?.root) return; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere!.radius < 2.4 && (!m.isInstancedMesh || m.count < 100)) small.push(o); });
   const world: World = {
-    group, mood, sun, day: 1, pits, lamps: lampRowOf, crowd, side, venue, air,
+    group, mood, sun, day: 1, pits, lamps: lampRowOf, crowd, side, venue, air, small,
     statue(parts) { if (real || kart || !venue || o.detail < 0.5) return; const s = venue.fair ? venue.fair.s + 160 : t.length * 0.06; let best: THREE.Vector3 | null = null; for (let q = 0; q < 60 && !best; q++) { const j = Math.floor(mod(s + q * 45, t.length) / t.ds) % t.n, sd = q % 2 ? 1 : -1, d = (sd > 0 ? t.wallR : t.wallL)[j]! + 78, x = t.px[j]! - t.tz[j]! * sd * d, z = t.pz[j]! + t.tx[j]! * sd * d; if (free(x, z, 60)) best = new THREE.Vector3(x, soil(x, z) + 34, z); } if (!best) return; statue = hologram(parts, best, uTime, keep); group.add(statue.root); },
     tint(a, b) { statue?.colours(a, b); },
     puddle(a, b) { uPatch.value.set(a, b); },

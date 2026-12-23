@@ -21,7 +21,7 @@ export function poseFrom(v: Vehicle, o: Pose, dt: number): Pose {
 }
 
 export interface Debris { mesh: THREE.Mesh; v: THREE.Vector3; w: THREE.Vector3; life: number; floor: number }
-export interface CarView { group: THREE.Group; body: THREE.LOD; U: CarUniforms; driver: Driver | null; hidden: boolean; lost: boolean[]; /** What throws a shadow, unless somebody sits inside. */ casts: THREE.Mesh[] }
+export interface CarView { group: THREE.Group; body: THREE.LOD; U: CarUniforms; driver: Driver | null; hidden: boolean; /** Behind the camera, where only a mirror looks. */ back: boolean; lost: boolean[]; /** What throws a shadow, unless somebody sits inside. */ casts: THREE.Mesh[] }
 
 const Mtx = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V1 = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 
@@ -47,7 +47,7 @@ export class Fleet {
         body.addLevel(l, [0, NEAR, FAR][k]! * lod, 0.08);
       });
       body.position.y = -S.spec.cg; g.add(body); this.root.add(g);
-      this.views.push({ group: g, body, U, driver, hidden: false, lost: [false, false, false, false], casts });
+      this.views.push({ group: g, body, U, driver, hidden: false, back: false, lost: [false, false, false, false], casts });
     });
     this.wheelU = sharedUniforms(0, this.crush);
     const mk = (geo: THREE.BufferGeometry) => { const g = new THREE.BufferGeometry(); g.setIndex(geo.index); for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, a as THREE.BufferAttribute); const at = new THREE.InstancedBufferAttribute(new Float32Array(n * 2 * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aInst", at); const tint = new THREE.InstancedBufferAttribute(new Float32Array(n * 2 * 3), 3); tint.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aTint", tint); const m = new THREE.InstancedMesh(g, trimMaterial(this.wheelU, true), n * 2); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = m.receiveShadow = shadows; m.frustumCulled = false; m.count = 0; this.root.add(m); return [m, at, tint] as const; };
@@ -58,13 +58,17 @@ export class Fleet {
   private fresh = true; private level = -1;
   /** Keeps every car at one level of detail, for models seen in miniature. */
   fix(k: number): void { this.level = k; for (const v of this.views) { v.body.autoUpdate = false; v.body.levels.forEach((l, i) => { l.object.visible = i === k; }); } }
+  /** Nobody sees a car behind the camera except in a mirror, where it is as wide as a thumbnail. So it can be simpler, and so can its shadow. Null when it is not known who looks. */
+  look(from: THREE.Vector3 | null, ahead: THREE.Vector3): void {
+    if (this.level >= 0) return; for (const v of this.views) { const b = v.body, d = from ? V1.copy(v.group.position).sub(from) : null; v.back = !!d && d.dot(ahead) < -3; if (v.back) { const k = Math.min(b.levels.length - 1, d!.lengthSq() < 90 ? 1 : 2); b.autoUpdate = false; b.levels.forEach((l, i) => { l.object.visible = i === k; }); } else b.autoUpdate = true; }
+  }
   update(i: number, o: Pose, time: number): void {
     if (this.fresh) { this.fresh = false; for (const w of this.wheels) w.near.count = w.far.count = 0; }
     const v = this.views[i]!, S = this.shape.spec, U = v.U;
     v.group.position.copy(o.p); v.group.quaternion.copy(o.q); v.group.updateMatrixWorld();
     U.uBrake!.value = o.brake > 0.05 ? 1 : 0; U.uTime!.value = time; U.uFlap!.value = o.flap; U.uSteer!.value = -o.steer * 1.9; this.wheelU.uTime!.value = time;
     const reveal = U.uReveal!.value as number;
-    if (v.driver) { v.driver.show(reveal > 1.6 && !(U.uSeat!.value as number)); v.driver.steer(-o.steer * 1.9); } const near = (this.level < 0 ? v.body.getCurrentLevel() : this.level) === 0;
+    if (v.driver) { v.driver.show(reveal > 1.6 && !(U.uSeat!.value as number)); v.driver.steer(-o.steer * 1.9); } const near = !v.back && (this.level < 0 ? v.body.getCurrentLevel() : this.level) === 0;
     for (let w = 0; w < 4; w++) {
       const front = w < 2, side = w & 1 ? 1 : -1, r = front ? S.rf : S.rr, W = this.wheels[front ? 0 : 1], m = near ? W.near : W.far, a = near ? W.nearAt : W.farAt, tint = near ? W.nearTint : W.farTint, B = U.uB!.value as THREE.Color;
       if (v.lost[w]! || (v.hidden && !S.openWheel)) continue; const k = m.count++;

@@ -18,7 +18,7 @@ import { along, rental, Walk, Yard } from "../gfx/yard.ts";
 import { Hands } from "../hands.ts";
 import { activePad, bestDevice, ffb, isWheel, labelFor, lastDevice, mode, onNav, pads, rigReady, type Device } from "../input.ts";
 import { padName } from "../pads.ts";
-import { Session } from "../session.ts";
+import { openSession, type Session } from "../session.ts";
 import { persist, save } from "../store.ts";
 import { clear, el, ordinal, signed, text, time } from "../ui/dom.ts";
 import { ask, button, layer, type Layer } from "../ui/kit.ts";
@@ -64,7 +64,7 @@ async function lessons(again: boolean): Promise<"done" | "skipped"> {
   const t = getTrack(KART_TRACK); audio.score("off"); const queue: Word[] = [], times: number[] = []; let wake = (): void => {}, at = 0, pupil!: Pupil, over = false, quit: Way | null = null, menu: Layer | null = null, demo = false, robot: Hands | null = null, strip: Strip | null = null, driving = false, live = false; const send = (w: Word | null): void => { if (w) queue.push(w); wake(); };
   const session = await cover("Birch Lane Karting", async () => {
     await Promise.all([loadCar("kart"), loadInside("kart"), preloadDrivers()]); leaveRooms();
-    return new Session({ track: t, cfg: { car: "kart", laps: 99, seed: 7, mode: "practice", damage: 0, wet: false, rolling: false, steward: true, gentle: true }, entrants: [{ id: "me", name: save.driver.name || "You", num: 7, look: 0 }], looks: [rental(7)], players: [{ car: 0, device: bestDevice() }], real: true, banner: "HAPPY BIRTHDAY MIKA", onPause: () => pause(),
+    return openSession({ track: t, cfg: { car: "kart", laps: 99, seed: 7, mode: "practice", damage: 0, wet: false, rolling: false, steward: true, gentle: true }, entrants: [{ id: "me", name: save.driver.name || "You", num: 7, look: 0 }], looks: [rental(7)], players: [{ car: 0, device: bestDevice() }], real: true, banner: "HAPPY BIRTHDAY MIKA", onPause: () => pause(),
       onStep: (s) => { if (!driving || pupil.lesson.id === "laps") return; send(pupil.step(s.car(0), DT)); },
       onEvent: (e) => { if (!driving || demo || pupil.lesson.id !== "laps" || e.type !== "lap" || e.car !== 0) return; times.push(e.valid ? e.time : Infinity); send(times.length >= LAPS ? "done" : "part"); },
       onFrame: (s, dt) => { if (!live) return; yard.step(dt, s.poses[0]!.p); if (!s.paused) course.step(dt, s.race.cars); strip?.update(dt, s, pupil); } });

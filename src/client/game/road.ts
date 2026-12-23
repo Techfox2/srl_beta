@@ -15,7 +15,7 @@ import { preloadDrivers } from "../gfx/people.ts";
 import { dark, lonely, Roadside } from "../gfx/roadside.ts";
 import { playerLook } from "../gfx/showroom.ts";
 import { ffb, mode, onNav } from "../input.ts";
-import { Session } from "../session.ts";
+import { openSession } from "../session.ts";
 import { persist, save } from "../store.ts";
 import { el } from "../ui/dom.ts";
 import { button, layer, type Layer } from "../ui/kit.ts";
@@ -29,7 +29,7 @@ const at2 = (t: Track, s: number, d: number): { x: number; y: number; z: number 
 /** Returns true if you got to where it ends. `from`: development, metres along. */
 export async function theRoad(car: string, from: number = PLACES.start): Promise<boolean> {
   const t = getTrack(ROAD), L = lonely(t), mood = dark(t); let side: Roadside | null = null, menu: Layer | null = null, over: "home" | "there" | null = null, open = false, gone = false, stopping = false; audio.score("off");
-  const s = await cover("", async () => { await Promise.all([loadCar(car), loadInside(car), preloadDrivers()]); leaveRooms(); return new Session({ track: t, cfg: { car, laps: 99, seed: 4, mode: "practice", damage: 0, wet: false, rolling: false, steward: false, gentle: true, noContact: true }, entrants: [{ id: "me", name: save.driver.name || "You", num: save.driver.num, look: 0 }, { id: "wren", name: "Wren Halloway", num: 8, look: 501, ai: { skill: 0, nerve: 0.3, steady: 1 } }], looks: [playerLook(), aiLook(501, 8)], players: [{ car: 0, device: bestDevice() }], mood, lonely: L, real: true, onPause: () => pause(), onFrame: (q, dt) => { side?.step(dt, q.poses); if (open && dt > 0) lead(); } }); });
+  const s = await cover("", async () => { await Promise.all([loadCar(car), loadInside(car), preloadDrivers()]); leaveRooms(); return openSession({ track: t, cfg: { car, laps: 99, seed: 4, mode: "practice", damage: 0, wet: false, rolling: false, steward: false, gentle: true, noContact: true }, entrants: [{ id: "me", name: save.driver.name || "You", num: save.driver.num, look: 0 }, { id: "wren", name: "Wren Halloway", num: 8, look: 501, ai: { skill: 0, nerve: 0.3, steady: 1 } }], looks: [playerLook(), aiLook(501, 8)], players: [{ car: 0, device: bestDevice() }], mood, lonely: L, real: true, onPause: () => pause(), onFrame: (q, dt) => { side?.step(dt, q.poses); if (open && dt > 0) lead(); } }); });
   side = new Roadside(t, { value: 0 }, mood, engine.q.shadows); s.scene.add(side.root); s.also.push(side); side.beams.forEach((q, i) => s.fleet.views[i]!.group.add(q, q.target)); s.guide = false; const me = s.me, r = s.race, wait = { ...noControls(), hand: 1 }; me.hud.show(false); s.race.put(0, from, 0.4, 0); s.race.put(1, Math.max(PLACES.lead, from + 60), 0.2, 0); r.ai[1] = null; Object.assign(r.ctl[1]!, wait); s.hold = true; me.rig.snap(); s.world.lights(-2); s.slowmo = dev.speed; Object.assign(engine.post.state, { fade: 1, flash: 0, splash: 0, glitch: 0 }); engine.frame = (dt) => s.frame(dt);
   /** Always the same distance ahead: slower when you are slow, and slow at the water. */
   function lead(): void {

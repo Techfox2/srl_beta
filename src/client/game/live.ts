@@ -11,7 +11,7 @@ import { aiLook } from "../gfx/looks.ts";
 import { preloadDrivers } from "../gfx/people.ts";
 import { loadPlace } from "../gfx/real.ts";
 import { mode, onNav } from "../input.ts";
-import { Session } from "../session.ts";
+import { openSession, type Session } from "../session.ts";
 import { save } from "../store.ts";
 import { el, text } from "../ui/dom.ts";
 import { ask, button, layer, type Layer } from "../ui/kit.ts";
@@ -34,7 +34,7 @@ const SAY: Record<"go" | "pass" | "lead" | "hit" | "out" | "final" | "win" | "qu
 };
 export async function watchLive(): Promise<void> {
   const N = nowOn(), t = getTrack(N.track), rand = rng(N.seed), looks = N.F.map((e) => aiLook(e.look, e.num)); let over = false, end!: () => void, menu: Layer | null = null, tower: Tower | null = null, picked = 0, hold = 0, quiet = 0, done = false; const ended = new Promise<void>((r) => { end = r; }), used = new Set<string>(), name = (i: number): string => N.F[i]!.name.split(" ").at(-1)!;
-  audio.score("off"); const s = await cover(`League ${N.league}. ${t.spec.name}`, async () => { void loadCar("safety"); await Promise.all([loadCar(N.car), loadPlace(t.spec.id), preloadDrivers()]); leaveRooms(); return new Session({ track: t, cfg: { car: N.car, laps: N.laps, seed: N.seed, mode: "race", damage: 1, wet: N.wet, rolling: rollingStart(t), steward: true, gentle: false, safety: true }, entrants: N.F, looks, players: [], arrive: 3.2, spectate: true, onEvent: heard, /* The session draws its first frame while it is still being built. */ onFrame: (_, dt) => { if (!tower) return; tower.update(dt); direct(dt); } }); });
+  audio.score("off"); const s = await cover(`League ${N.league}. ${t.spec.name}`, async () => { void loadCar("safety"); await Promise.all([loadCar(N.car), loadPlace(t.spec.id), preloadDrivers()]); leaveRooms(); return openSession({ track: t, cfg: { car: N.car, laps: N.laps, seed: N.seed, mode: "race", damage: 1, wet: N.wet, rolling: rollingStart(t), steward: true, gentle: false, safety: true }, entrants: N.F, looks, players: [], arrive: 3.2, spectate: true, onEvent: heard, /* The session draws its first frame while it is still being built. */ onFrame: (_, dt) => { if (!tower) return; tower.update(dt); direct(dt); } }); });
   const words = el("p", { class: "on-say", "aria-live": "polite" }), strap = el("div", { class: "on-top" }, el("b", {}, "Live"), el("span", {}, `League ${N.league}`)), out = button("Back to your room", () => end(), { class: "btn on-out" }); document.getElementById("ui")!.append(words, strap, out); tower = new Tower(s, t.spec.name, "Left and right change car.");
   Object.assign(engine.post.state, { fade: 0, flash: 0, splash: save.settings.calm ? 0 : 0.5 }); void clearLens(1.1); engine.frame = (dt) => s.frame(dt); s.slowmo = dev.speed; mode.driving = false; audio.score("race", N.car); s.watching = Math.floor(rand() * 3);
   const say = (k: keyof typeof SAY, a = "", b = "", top = false): void => { if (!top && hold > 0) return; const l = SAY[k].filter((_, i) => !used.has(`${k}${i}`)), f = l[Math.floor(rand() * l.length)] ?? SAY[k][Math.floor(rand() * SAY[k].length)]!; used.add(`${k}${SAY[k].indexOf(f)}`); text(words, f(a, b)); words.classList.remove("on"); void words.offsetWidth; words.classList.add("on"); hold = 4.2; quiet = 0; };

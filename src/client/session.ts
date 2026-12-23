@@ -13,6 +13,7 @@ import { makeEnv, MOODS, type Mood } from "./gfx/env.ts";
 import { Crews, jackUp, wheelsOn, type Job } from "./gfx/crew.ts";
 import { Inside, insideOf, loadInside } from "./gfx/inside.ts";
 import { PaceCar } from "./gfx/pacecar.ts";
+import { loadCar } from "./gfx/carfile.ts";
 import { Rear } from "./gfx/rear.ts";
 import { Fleet, newPose, poseFrom, type Pose } from "./gfx/fleet.ts";
 import { Fx } from "./gfx/fx.ts";
@@ -73,14 +74,32 @@ export class Session {
   }
   /** Builds the cockpit a player looks at from inside, once its file has arrived. */
   private seat(p: LocalPlayer): void {
-    const I = insideOf(this.o.cfg.car); if (!I || p.cockpit) return; const S = this.fleet.shape, v = this.fleet.views[p.car]!, q = engine.q, low = save.settings.quality === "low", many = this.players.length > 1; p.cockpit = new Inside(I, S.spec, this.o.looks[p.car]!, S.seat, [S.lods[1]!.paint, S.lods[1]!.trim], q.shadows ? Math.min(2048, q.shadows >> (many ? 1 : 0)) : 0); p.cockpit.group.position.y = -S.spec.cg; v.group.add(p.cockpit.group);
-    const m = S.mirrors, z = S.spec.boxZ + S.spec.hz - 0.25; p.rear = new Rear(m ? new THREE.Vector3(m[1].x + m[1].z / 2, m[1].y + m[1].w / 2 - S.spec.cg, S.mirrorZ + 0.02) : null, new THREE.Vector3(0, (S.spec.openWheel ? 1.35 : 1.42) - S.spec.cg, z), low ? 512 : many ? 640 : 1024, low ? 3 : many || save.settings.quality === "medium" ? 2 : 1); if (m) (v.U.uMirAt!.value as THREE.Vector4[]).forEach((a, i) => { a.copy(m[i]!); (v.U.uMirTo!.value as THREE.Vector4[])[i]!.copy(p.rear!.at[i ? "right" : "left"]); });
+    const I = insideOf(this.o.cfg.car); if (!I || p.cockpit) return; const S = this.fleet.shape, v = this.fleet.views[p.car]!, q = engine.q, many = this.players.length > 1; p.cockpit = new Inside(I, S.spec, this.o.looks[p.car]!, S.seat, [S.lods[1]!.paint, S.lods[1]!.trim], q.shadows ? (many ? 768 : save.settings.quality === "ultra" ? 2048 : 1024) : 0); p.cockpit.group.position.y = -S.spec.cg; v.group.add(p.cockpit.group);
+    const m = S.mirrors, k = p.cockpit, g = k.mirrorAt; if (!m && !g) return;
+    p.rear = new Rear({ mirrors: m && new THREE.Vector3(m[1].x + m[1].z / 2, m[1].y + m[1].w / 2 - S.spec.cg, S.mirrorZ + 0.02), mid: g && { glass: g.clone().setY(g.y - S.spec.cg), tail: new THREE.Vector3(0, (S.spec.openWheel ? 1.35 : 1.42) - S.spec.cg, S.spec.boxZ + S.spec.hz - 0.25) }, hide: [k.group, ...this.world.small], across: innerWidth * engine.scale, quality: save.settings.quality, split: many });
+    if (m) (v.U.uMirAt!.value as THREE.Vector4[]).forEach((a, i) => { a.copy(m[i]!); (v.U.uMirTo!.value as THREE.Vector4[])[i]!.copy(p.rear!.at[i ? "right" : "left"]); });
   }
   /** Everything the driver sees from the seat, brought up to date for this picture. */
   private aboard(p: LocalPlayer, dt: number, inside: boolean): void {
     const k = p.cockpit, v = this.fleet.views[p.car]!; this.fleet.setInside(p.car, inside, inside && !!k); if (!k) return; k.group.visible = inside; p.hud.aboard(inside); if (!inside) return;
     const r = this.race, c = this.car(p.car), a = this.poses[p.car]!.steer * 1.9, m = this.world.mood, E = engine.post.state.exposure, day = clamp01(1 - m.lights) * this.world.day; k.update(this.time, a, { rev: clamp01((c.rpm / c.spec.redline - 0.45) / 0.53), day, exposure: E, stop: r.limited(p.car), rear: p.rear, lamps: this.overhead(p.car) }); k.dash.update(this.paused ? 0 : dt, r, p.car);
-    k.sun(engine.renderer, V.copy(this.world.sun.position).sub(this.world.sun.target.position), this.poses[p.car]!.q); if (!p.rear) return; p.rear.draw(engine.renderer, this.scene, v.group, [k.group, this.line]); v.U.uMir!.value = p.rear.tex; v.U.uMirOn!.value = p.rear.ready ? 1 : 0;
+    // The light in the cabin changes slowly: every other picture is enough.
+    if (this.beat++ % 2 === 0) k.sun(engine.renderer, V.copy(this.world.sun.position).sub(this.world.sun.target.position), this.poses[p.car]!.q); if (!p.rear) return; p.rear.draw(engine.renderer, this.scene, v.group, v.body, p.rig.cam, this.line, engine.fps < 50); v.U.uMir!.value = p.rear.tex; v.U.uMirOn!.value = p.rear.ready ? 1 : 0;
+  }
+  private beat = 0;
+  /**
+   * Prepares whatever may turn up later while the curtain is still closed: the view from the seat with its mirrors, the pit crew, the safety car.
+   * A shader is built the first time something is drawn with it, and with the cockpit that used to stop the picture for a moment.
+   */
+  async prime(): Promise<void> {
+    const r = engine.renderer, box = new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType }), cam = this.me?.rig.cam ?? this.tv.cam, late = new Promise((res) => setTimeout(res, 6000)), old = r.getRenderTarget();
+    try {
+      await Promise.race([Promise.all([this.crews?.gather(), this.race.safety ? loadCar("safety") : null, ...this.players.map((p) => p.cockpit?.ready)]), late]); if (this.disposed) return;
+      // The shaders depend on where the picture goes, so this is done for a small picture of the same kind.
+      r.setRenderTarget(box); const all = r.compileAsync(this.scene, cam); r.setRenderTarget(old); await Promise.race([all, late]); if (this.disposed) return;
+      // Then the real thing, once for each mirror, because the graphics driver also prepares itself only when it has to.
+      const seats = this.players.filter((p) => p.cockpit), was = seats.map((p) => p.rig.mode), show = this.watching; if (!seats.length) return; this.watching = -1; for (const p of seats) { p.rig.mode = "cockpit"; p.rig.snap(); } for (let i = 0; i < 3; i++) this.draw(0, 0); this.watching = show; seats.forEach((p, i) => { p.rig.mode = was[i]!; p.rig.snap(); }); this.draw(0, 0); engine.post.cut();
+    } catch (e) { console.warn("Warming up", e); } finally { r.setRenderTarget(old); box.dispose(); }
   }
   private over = [0, 1].map(() => ({ w: new THREE.Vector4(), at: new THREE.Vector3(), col: new THREE.Color(), k: 0 }));
   /** The two nearest lamps as somebody in the car sees them: places in the car's own space. */
@@ -203,10 +222,10 @@ export class Session {
     const T = this.ghostT; if (!T) return; const i = this.poses.length - 1, t = this.race.track, U = this.fleet.views[i]!.U; this.ghostAt += dt; const st = this.race.st[this.me.car]!, lapT = st.lap > 0 ? this.race.time - st.lapStart : -1; const o = this.poses[i]!; U.uReveal!.value = lapT < 0 || lapT > this.o.target! + 1 ? 0 : 0.75 + 0.15 * Math.sin(this.time * 3);
     if (lapT < 0) { o.p.set(0, -900, 0); return; } const tt = mod(lapT, this.o.target!); let a = 0, b = t.n; while (b - a > 1) { const m = (a + b) >> 1; if (T[m]! <= tt) a = m; else b = m; } const s = (a + (tt - T[a]!) / Math.max(1e-6, T[b]! - T[a]!)) * t.ds; const G = this.spare ??= structuredCloneCar(this.car(0)); place(G, t, s, sample(t, this.race.line.d, s), 60); o.p.set(G.p.x, G.p.y, G.p.z); o.q.set(G.q.x, G.q.y, G.q.z, G.q.w); o.om.fill(160); for (let w = 0; w < 4; w++) o.spin[w] = (o.spin[w]! + 160 * dt) % 6.283;
   }
-  private spare: Vehicle | null = null; private pacecar: PaceCar | null = null;
+  /** The camera of the last picture. */ private seenBy: THREE.Camera | null = null; private spare: Vehicle | null = null; private pacecar: PaceCar | null = null;
 
   private draw(dt: number, sim: number): void {
-    const r = this.race, n = r.cars.length, S = this.fleet.shape, lead = this.acc; this.ghost(sim); this.parts();
+    const r = this.race, n = r.cars.length, S = this.fleet.shape, lead = this.acc; this.ghost(sim); this.parts(); if (this.seenBy) this.fleet.look(this.players.length > 1 && this.watching < 0 ? null : this.seenBy.position, this.seenBy.getWorldDirection(V2));
     r.cars.forEach((c, i) => {
       const o = poseFrom(c, this.poses[i]!, sim); o.p.addScaledVector(V.set(c.v.x, c.v.y, c.v.z), lead); if (this.o.drive) { const e = this.errP[i]!, k = Math.exp(-dt * 9); e.multiplyScalar(k); o.p.add(e); this.errQ[i]!.slerp(IDENT, 1 - k); o.q.premultiply(this.errQ[i]!); }
       o.flap = r.sp[i]!.kind === "drs" && r.sp[i]!.active ? 1 : S.spec.quali && r.cfg.mode === "race" ? -1 : 0; const q = r.st[i]!.pit; o.on = 1; if (q.at === SERVICE) { const e = q.total - q.t; o.on = wheelsOn(e, q.total); o.p.y += jackUp(e, q.total); if (q.t < 1.3) o.tyre = q.want - 1; }
@@ -226,7 +245,7 @@ export class Session {
         const o = this.poses[p.car]!, vel = V2.set(c.v.x, c.v.y, c.v.z), ride: Ride = { p: o.p, q: o.q, v: vel, ax: c.ax, ay: c.ay, speed: c.speed, rough: c.surf.some((x) => x === 1) ? 0.5 : c.surf.some((x) => x === 2 || x === 3) ? 1 : 0 }; cam = p.rig.cam; cam.aspect = asp; p.rig.update(ride, p.cockpit?.eye ?? S.eye, S.hood, S.spec, Math.max(1e-4, dt), r.sp[p.car]!.active ? 1 : 0); this.aboard(p, dt, p.rig.mode === "cockpit" && !p.rig.back);
         if (!this.paused && !r.st[p.car]!.finished) { p.slot.feel(c, dt, p.hit); p.hit *= Math.exp(-dt * 9); }
       }
-      if (i === 0) { engine.eye.copy(cam.position); if (!this.paused) this.wheels(sim); this.fx.step(sim, this.time, cam.position, V2, save.settings.calm ? 0.12 : 0.34 * this.world.mood.lights + 0.05); if (p) this.updateLine(p); }
+      if (i === 0) { this.seenBy = cam; engine.view(p && this.watching < 0 && !this.film && p.rig.mode === "cockpit" ? "seat" : "road"); engine.eye.copy(cam.position); if (!this.paused) this.wheels(sim); this.fx.step(sim, this.time, cam.position, V2, save.settings.calm ? 0.12 : 0.34 * this.world.mood.lights + 0.05); if (p) this.updateLine(p); }
       if (i === 0) { this.audience(cam.position, sim); this.direct.update(this, sim); } this.world.update(cam.position, this.poses[Math.max(0, target)]!.p, this.time); this.scene.environmentIntensity = this.world.day;
       const st = engine.post.state, fast = p && this.watching < 0 ? clamp01((c.speed - 45) / 50) : 0; st.speed += (fast * (save.settings.calm ? 0.3 : 1) - st.speed) * Math.min(1, dt * 3);
       this.arrival(dt);
@@ -267,6 +286,7 @@ export class Session {
   get replaying(): boolean { return !!this.playing; }
   private rcam = new Rig(1);
   private replayFrame(dt: number): void {
+    this.fleet.look(null, V2); this.seenBy = null;
     const p = this.playing!; let c = p.clips[p.i]!; const mid = (c.from + c.to) / 2, slow = c.score > 6 && Math.abs(p.t - mid) < 0.55 ? 0.35 : 1, prev = p.t; p.speed += (slow - p.speed) * Math.min(1, dt * 7); const d = dt * p.speed; p.t += d;
     if (p.t > c.to) { p.i++; if (p.i >= p.clips.length) { this.stopReplay(); return; } c = p.clips[p.i]!; p.t = c.from; p.cap(c); engine.post.cut(); this.fx.clear(); this.rcam.snap(); }
     for (const h of this.rec.hits) if (h.t > prev && h.t <= p.t) { this.fleet.dent(h.car, { ...h, other: 0, slide: 0 }, this.race.cfg.damage); const o = this.poses[h.car]!; V.set(h.x, h.y, h.z).applyQuaternion(o.q).add(o.p); this.fx.sparks(V.x, V.y, V.z, 20, 1, 0, 12, 7); this.fx.shards(V.x, V.y, V.z, 10, 1, 0, 10); audio.impact(h.dv, 0, true, V, false); }
@@ -281,3 +301,5 @@ export class Session {
 const Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), IDENT = new THREE.Quaternion();
 const SPARE = { steer: 0, throttle: 0, brake: 0, hand: 0, boost: false, up: false, down: false, pit: 0 };
 const structuredCloneCar = (c: Vehicle): Vehicle => ({ ...structuredClone({ ...c, spec: null }), spec: c.spec }) as unknown as Vehicle;
+/** Builds a session and gets everything ready for it. The curtain can open when this is done. */
+export async function openSession(o: SessionOptions): Promise<Session> { const s = new Session(o); await s.prime(); return s; }

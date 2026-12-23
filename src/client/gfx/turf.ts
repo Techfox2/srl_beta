@@ -5,7 +5,7 @@ import { at, KERB_WIDTH, type Track } from "../../sim/track.ts";
 import { std, type Stage } from "./shade.ts";
 
 const TILE = 20;
-export interface Turf { update(cam: THREE.Vector3): void }
+export interface Turf { root: THREE.Group; update(cam: THREE.Vector3): void }
 /** `bare`: places where the ground is something else, by sample and side. */
 export function buildTurf(t: Track, o: Stage & { detail: number; colour: THREE.Color; near: (x: number, z: number) => readonly [number, number]; bare: (i: number, side: number, ed: number) => boolean }): Turf | null {
   if (o.detail < 0.5) return null;
@@ -24,7 +24,8 @@ vec2 q=position.xz*iB.y+aB.xy*(.0045+far_*.00042)+aB.zw*h_; q=vec2(q.x*c_+q.y*s_
   };
   interface Tile { k: number; used: number; mesh: THREE.Mesh; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; g: THREE.InstancedBufferGeometry }
   const pool: Tile[] = [], P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 }; let clock = 0;
-  const make = (): Tile => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute("aB", new THREE.Float32BufferAttribute(way, 4)); g.setIndex(idx); const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute("iA", a); g.setAttribute("iB", b); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); o.keep(g); const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; o.put(mesh); return { k: -1, used: 0, mesh, a, b, g }; };
+  const root = new THREE.Group(); o.put(root);
+  const make = (): Tile => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute("aB", new THREE.Float32BufferAttribute(way, 4)); g.setIndex(idx); const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute("iA", a); g.setAttribute("iB", b); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); o.keep(g); const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; root.add(mesh); return { k: -1, used: 0, mesh, a, b, g }; };
   const sow = (T: Tile, k: number): void => {
     const r = rng(k * 7919 + 17), A = T.a.array as Float32Array, B = T.b.array as Float32Array; let c = 0, lo = Infinity, hi = -Infinity; const s0 = (k * t.length) / n, len = t.length / n;
     for (const side of [-1, 1]) {
@@ -36,7 +37,7 @@ vec2 q=position.xz*iB.y+aB.xy*(.0045+far_*.00042)+aB.zw*h_; q=vec2(q.x*c_+q.y*s_
     }
     T.k = k; T.g.instanceCount = c; T.a.needsUpdate = T.b.needsUpdate = true; at(t, s0 + len / 2, 0, P); T.g.boundingSphere!.center.set(P.x, P.y, P.z); T.g.boundingSphere!.radius = 34 + TILE / 2 + (hi > lo ? hi - lo : 0);
   };
-  return { update(cam) {
+  return { root, update(cam) {
     clock++; const [i, d] = o.near(cam.x, cam.z), c = Math.floor((i * t.ds * n) / t.length); for (const T of pool) if (T.used !== clock) T.mesh.visible = false; if (d > 60) return; let fresh = 0;
     for (let q = -span; q <= span; q++) { const k = mod(c + q, n); let T = pool.find((x) => x.k === k); if (!T) { if (fresh > 2 && pool.length >= span * 2 + 1) continue; T = pool.length < (span * 2 + 1) * 2 + 2 ? undefined : pool.reduce((a, b) => (b.used < a.used ? b : a)); if (!T) { T = make(); pool.push(T); } sow(T, k); fresh++; } T.used = clock; T.mesh.visible = T.g.instanceCount > 0; }
   } };
