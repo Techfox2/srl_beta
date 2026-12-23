@@ -25,6 +25,7 @@ export class Hud {
   private flash = el("div", { class: "h-flash" }); private steward = el("div", { class: "h-steward", role: "status" }); private radio = el("div", { class: "h-radio", role: "status" }); private lights = el("div", { class: "h-lights" }); private near = [el("div", { class: "h-near l" }), el("div", { class: "h-near r" })]; private tq = 0; private sq = 0; private rq = 0;
   private bestTrace: Float32Array | null = null; private trace: Float32Array; private lapSeen = 0; private bestTime = Infinity; private wrong = el("div", { class: "h-wrong" }, "Wrong way");
   private pit = el("div", { class: "h-pit" }); private pitH = el("b"); private pitS = el("span"); private pitB = el("i"); private owe = el("div", { class: "h-owe" }); private oweT = el("span"); private oweK = el("kbd"); private fixing = false; private lane: Path2D | null = null;
+  private rear = el("div", { class: "h-rear" }); private rearN = el("b"); private rearG = el("span");
   extra = el("div", { class: "h-extra" }); private br = el("div", { class: "h-br" }); /** The buttons for thumbs, while a touchscreen is steering. */ thumbs: Touch | null = null;
 
   constructor(s: Session, car: number, index: number, of: number) {
@@ -33,7 +34,7 @@ export class Hud {
     const rev = el("div", { class: "h-revs" }); for (let i = 0; i < 15; i++) { const q = el("i"); this.revs.push(q); rev.append(q); }
     const car2 = el("div", { class: "h-car" }); for (const c of ["fl", "fr", "rl", "rr"]) { const q = el("i", { class: `ty ${c}` }); this.tyres.push(q); car2.append(q); } for (const c of ["front", "rear", "left", "right"]) { const q = el("i", { class: `bd ${c}` }); this.body.push(q); car2.append(q); }
     this.sp.append(el("div", { class: "h-sp-top" }, this.spN, this.spC, this.spK), el("div", { class: "h-bar" }, this.spBar)); for (let i = 0; i < 5; i++) this.lights.append(el("i"));
-    this.root.append(el("div", { class: "h-tl" }, race ? el("div", { class: "h-pos" }, this.pos, this.of) : null, this.lap, this.owe, race && of < 2 ? this.tower : null), el("div", { class: "h-tr" }, this.cur, this.delta, this.last, this.best, this.extra), el("div", { class: "h-bl" }, this.map, this.radio), this.br, this.lights, this.steward, this.flash, this.pit, this.wrong, ...this.near); this.br.append(el("div", { class: "h-dash" }, car2, el("div", { class: "h-main" }, rev, el("div", { class: "h-num" }, this.gear, this.speed, el("div", { class: "h-ped" }, this.pedB, this.pedT)))), this.sp); this.owe.append(this.oweT, this.oweK); this.pit.append(this.pitH, this.pitS, el("div", { class: "h-bar" }, this.pitB));
+    this.root.append(el("div", { class: "h-tl" }, race ? el("div", { class: "h-pos" }, this.pos, this.of) : null, this.lap, this.owe, race && of < 2 ? this.tower : null), el("div", { class: "h-tr" }, this.cur, this.delta, this.last, this.best, this.extra), el("div", { class: "h-bl" }, this.map, this.radio), this.br, this.lights, this.steward, this.flash, this.pit, this.wrong, this.rear, ...this.near); this.rear.append(this.rearN, this.rearG); this.br.append(el("div", { class: "h-dash" }, car2, el("div", { class: "h-main" }, rev, el("div", { class: "h-num" }, this.gear, this.speed, el("div", { class: "h-ped" }, this.pedB, this.pedT)))), this.sp); this.owe.append(this.oweT, this.oweK); this.pit.append(this.pitH, this.pitS, el("div", { class: "h-bar" }, this.pitB));
     document.getElementById("ui")!.append(this.root); text(this.of, `/${s.race.entrants.length}`); const kind = s.race.sp[car]!.kind; text(this.spN, SPECIAL[kind]!.name); this.drawMap(s.race.track); this.buildTower(); if (kind === "surge" && race) { const bar = el("i"), plan = el("b"), t = el("em"), box = el("div", { class: "h-en" }, el("span", {}, "Battery"), t, el("div", { class: "h-bar" }, bar, plan)); this.en = { bar, plan, text: t, box }; this.sp.append(box); } this.lights.hidden = true; this.wrong.hidden = true;
   }
   show(on: boolean): void { this.root.style.visibility = on ? "" : "hidden"; }
@@ -46,6 +47,9 @@ export class Hud {
     const c = this.map.getContext("2d")!, R = this.s.race; c.clearRect(0, 0, 420, 420); c.lineJoin = "round"; c.strokeStyle = "rgba(8,9,14,.75)"; c.lineWidth = 15; c.stroke(this.mapPath!); c.strokeStyle = "#e9e6df"; c.lineWidth = 5; c.stroke(this.mapPath!); if (this.lane) { c.lineWidth = 2.5; c.strokeStyle = R.st[this.car]!.pit.want ? "#fcf551" : "#9aa0b4"; c.stroke(this.lane); } const t = R.track; c.fillStyle = "#fcf551"; c.fillRect(t.px[0]! * this.mt.k + this.mt.x - 3, t.pz[0]! * this.mt.k + this.mt.z - 9, 6, 18);
     for (let q = R.order.length - 1; q >= 0; q--) { const i = R.order[q]!; if (R.st[i]!.out || i === this.car) continue; const v = R.cars[i]!; c.beginPath(); c.arc(v.p.x * this.mt.k + this.mt.x, v.p.z * this.mt.k + this.mt.z, 8, 0, 7); c.fillStyle = q === 0 ? "#fcf551" : R.entrants[i]!.ai ? "#9aa0b4" : "#75e8f1"; c.fill(); } const v = R.cars[this.car]!; c.beginPath(); c.arc(v.p.x * this.mt.k + this.mt.x, v.p.z * this.mt.k + this.mt.z, 13, 0, 7); c.fillStyle = "#d35faa"; c.fill(); c.lineWidth = 4; c.strokeStyle = "#fff"; c.stroke();
   }
+  /** The driver looks over the shoulder. */
+  behind(on: boolean): void { this.root.classList.toggle("looking", on); if (on) this.follower(); }
+  private follower(): void { const R = this.s.race, st = R.st[this.car]!, o = R.cfg.mode === "race" ? R.order[st.pos] : undefined; const there = o !== undefined && !R.st[o]!.out; text(this.rearN, there ? R.entrants[o]!.name : "Nobody behind you"); text(this.rearG, there && R.phase === "run" ? `+${Math.min(99, R.gap(this.car, -1)).toFixed(1)}` : ""); }
   /** Big word in the middle for a moment. */
   shout(s: string, cls = "", sec = 1.6): void { this.flash.className = `h-flash on ${cls}`; text(this.flash, s); this.flash.style.animation = "none"; void this.flash.offsetWidth; this.flash.style.animation = ""; this.tq = sec; }
   /** The Steward speaks. */
@@ -79,7 +83,7 @@ export class Hud {
       text(this.last, st.last ? `Last ${time(st.last)}` : ""); text(this.best, st.best < Infinity ? `Best ${time(st.best)}` : ""); this.spK.hidden = sp.kind === "surge"; text(this.spK, labelFor("boost", s.players.find((p) => p.car === this.car)!.slot.device)); const shut = race && ["push", "drs", "override", "surge"].includes(sp.kind) && !sp.active ? (R.cfg.wet ? "not in the rain" : st.lap < 2 ? "from lap 2" : "") : ""; text(this.spC, shut ? shut : sp.kind === "push" || sp.kind === "surge" ? `${sp.count} left` : sp.kind === "redline" && sp.charge > 0.98 ? "too hot" : sp.active ? "on" : sp.ready ? "ready" : "");
       this.tyres.forEach((x, i) => { const T = c.temp[i]!; x.style.background = c.dmg.susp[i]! >= 1 ? "#0b0c12" : T < 70 ? "#75e8f1" : T < 112 ? "#5cc2b0" : T < 128 ? "#fcf551" : "#e5352b"; x.style.opacity = String(1 - c.wear[i]! * 0.5); }); const D = c.dmg; [D.front, D.rear, D.left, D.right].forEach((x, i) => { this.body[i]!.style.background = x < 0.06 ? "rgba(233,230,223,.28)" : x < 0.4 ? "#fcf551" : "#e5352b"; }); if (race) this.towerUpdate(); this.wrong.hidden = !(st.wrongT > 1.2);
     }
-    this.paintMap(); this.sides(); this.pitUpdate();
+    this.paintMap(); this.sides(); this.pitUpdate(); if (this.root.classList.contains("looking")) this.follower();
   }
   /** The stop: what is owed, what the crew knows, how far to the entry and the box, how long the work takes. */
   private pitUpdate(): void {
@@ -95,10 +99,17 @@ export class Hud {
     }
     this.pit.className = `h-pit ${cls ? "on" : ""} ${cls}`; this.root.classList.toggle("pitting", !!cls); if (!cls) return; text(this.pitH, head); text(this.pitS, sub); this.pitB.parentElement!.style.visibility = bar < 0 ? "hidden" : ""; this.pitB.style.transform = `scaleX(${clamp01(bar).toFixed(3)})`;
   }
+  private fits = 0; private fitAt = 0;
+  /** How many rows of the board there is room for, down to the map or the thumbs. */
+  private fit(n: number): number {
+    if (this.fits && this.s.time < this.fitAt) return this.fits; this.fitAt = this.s.time + 1.5; const row = this.rows.find((r) => !r.li.hidden)?.li.getBoundingClientRect(), top = this.tower.getBoundingClientRect().top; if (!row?.height) return n;
+    const end = this.thumbs ? innerHeight * 0.66 : this.map.getBoundingClientRect().top || innerHeight; return (this.fits = Math.min(n, Math.max(this.thumbs ? 5 : 8, Math.floor((end - 10 - top) / (row.height + 1)))));
+  }
   private towerUpdate(): void {
-    const R = this.s.race, me = R.st[this.car]!.pos - 1; R.order.forEach((car, p) => {
+    // The first three always, and the rest as a window round the player.
+    const R = this.s.race, me = R.st[this.car]!.pos - 1, n = R.order.length, fit = this.fit(n), lead = fit < 8 ? 1 : 3, from = clamp(me - ((fit - lead) >> 1), lead, Math.max(lead, n - fit + lead)); R.order.forEach((car, p) => {
       const r = this.rows[p]; if (!r) return; const st = R.st[car]!, e = R.entrants[car]!; if (r.car !== car) { if (r.car >= 0) { r.li.classList.remove("moved"); void r.li.offsetWidth; r.li.classList.add("moved"); } r.car = car; text(r.n, abbr(e.name)); r.li.style.setProperty("--c", this.s.o.looks[car]?.b ?? "#fff"); }
-      text(r.p, String(p + 1)); const g = p === 0 ? "" : st.dq ? "DQ" : st.out ? "OUT" : st.pit.at !== ROAD ? "PIT" : R.phase === "run" && R.elapsed > 5 ? (R.gap(car, 1) > 90 ? "lap" : `+${R.gap(car, 1).toFixed(1)}`) : ""; text(r.g, st.penalty ? `${g} ⚑${st.penalty}` : g); r.li.dataset.t = R.stops ? `${R.cars[car]!.tyre}${st.pit.stops < R.stops ? "o" : ""}` : ""; r.li.className = `${car === this.car ? "me" : ""} ${st.out ? "out" : ""} ${!R.entrants[car]!.ai && car !== this.car ? "human" : ""} ${r.li.classList.contains("moved") ? "moved" : ""}`; r.li.hidden = this.thumbs ? p > 0 && (p < Math.min(me - 2, R.order.length - 4) || p > Math.max(4, me + 1)) : R.order.length > 14 && p > 2 && Math.abs(p - me) > 4;
+      text(r.p, String(p + 1)); const g = p === 0 ? "" : st.dq ? "DQ" : st.out ? "OUT" : st.pit.at !== ROAD ? "PIT" : R.phase === "run" && R.elapsed > 5 ? (R.gap(car, 1) > 90 ? "lap" : `+${R.gap(car, 1).toFixed(1)}`) : ""; text(r.g, st.penalty ? `${g} ⚑${st.penalty}` : g); r.li.dataset.t = R.stops ? `${R.cars[car]!.tyre}${st.pit.stops < R.stops ? "o" : ""}` : ""; r.li.className = `${car === this.car ? "me" : ""} ${st.out ? "out" : ""} ${!R.entrants[car]!.ai && car !== this.car ? "human" : ""} ${r.li.classList.contains("moved") ? "moved" : ""}`; r.li.hidden = p >= lead && (p < from || p >= from + fit - lead); r.li.classList.toggle("gap", p === from && from > lead);
     });
   }
   /** A bar at the edge of the screen when someone is alongside. */

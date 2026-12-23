@@ -1,6 +1,6 @@
 /**
- * The funnel: six series, eight leagues in each, twenty-one drivers per league, three go through.
- * Pure rules, no storage and no drawing. The player is always entrant 0.
+ * The funnel: six series, eight leagues in each, twenty-one drivers per league. A season is five or six nights. The best three go
+ * up; fourth to tenth meet once more for the last seats. Pure rules, no storage and no drawing. The player is always entrant 0.
  */
 import { newAi, paceOf } from "./ai.ts";
 import { getLine, getTrack } from "./catalog.ts";
@@ -11,14 +11,14 @@ import { DT } from "./vehicle.ts";
 
 export interface Round { track: string; car: string; laps: number; wet?: boolean; /** Pit stops everyone has to make. */ stops?: number }
 export interface Stage { id: string; name: string; short: string; line: string; special: string; rounds: Round[]; skill: number }
-export const LEAGUES = 8, GRID = 21, THROUGH = 3;
+export const LEAGUES = 8, GRID = 21, THROUGH = 3, /** Down to this place there is a last race for the last seats. */ CHANCE = 10;
 export const STAGES: Stage[] = [
-  { id: "stock", name: "SRL Stock", short: "Stock", line: "Heavy cars, steep banks, no secrets.", special: "slingshot", skill: 0.1, rounds: [{ track: "proving-oval", car: "stock", laps: 6 }, { track: "brinecliff-speedway", car: "stock", laps: 6 }, { track: "larkmoor-superspeedway", car: "stock", laps: 5 }] },
-  { id: "cup", name: "SRL Cup", short: "Cup", line: "One make, one mistake at a time.", special: "push", skill: 0.24, rounds: [{ track: "fernhallow-park", car: "cup", laps: 4 }, { track: "port-vellamy", car: "cup", laps: 4 }, { track: "copperbeck-ridge", car: "cup", laps: 4 }] },
-  { id: "gt", name: "SRL GT", short: "GT", line: "Downforce, boost, and nerves.", special: "redline", skill: 0.38, rounds: [{ track: "copperbeck-ridge", car: "gt", laps: 5, stops: 1 }, { track: "port-vellamy", car: "gt", laps: 5, stops: 1 }, { track: "nordlys-ring", car: "gt", laps: 3 }] },
-  { id: "formula", name: "SRL Formula", short: "Formula", line: "Two nights on ovals, two on the road.", special: "drs", skill: 0.52, rounds: [{ track: "larkmoor-superspeedway", car: "formula-oval", laps: 9, stops: 1 }, { track: "brinecliff-speedway", car: "formula-oval", laps: 13, stops: 1 }, { track: "fernhallow-park", car: "formula", laps: 7, stops: 1 }, { track: "nordlys-ring", car: "formula", laps: 4 }] },
-  { id: "volt", name: "SRL Volt", short: "Volt", line: "Silence, streets, and a battery that is always half empty.", special: "surge", skill: 0.64, rounds: [{ track: "port-vellamy", car: "volt", laps: 6, stops: 1 }, { track: "copperbeck-ridge", car: "volt", laps: 6, stops: 1 }, { track: "halden-docks", car: "volt", laps: 6, wet: true, stops: 1 }] },
-  { id: "proto", name: "SRL Prototype", short: "Prototype", line: "The last stage. Nothing sits above it.", special: "hybrid", skill: 0.76, rounds: [{ track: "copperbeck-ridge", car: "proto", laps: 8, stops: 1 }, { track: "halden-docks", car: "proto", laps: 8, wet: true, stops: 1 }, { track: "nordlys-ring", car: "proto", laps: 6, stops: 1 }] },
+  { id: "stock", name: "SRL Stock", short: "Stock", line: "Heavy cars, steep banks, no secrets.", special: "slingshot", skill: 0.1, rounds: [{ track: "proving-oval", car: "stock", laps: 6 }, { track: "dustvale-bowl", car: "stock", laps: 11 }, { track: "brinecliff-speedway", car: "stock", laps: 6 }, { track: "fernhallow-park", car: "stock", laps: 3 }, { track: "larkmoor-superspeedway", car: "stock", laps: 5 }] },
+  { id: "cup", name: "SRL Cup", short: "Cup", line: "One make, one mistake at a time.", special: "push", skill: 0.24, rounds: [{ track: "fernhallow-park", car: "cup", laps: 4 }, { track: "port-vellamy", car: "cup", laps: 4 }, { track: "copperbeck-ridge", car: "cup", laps: 4 }, { track: "halden-docks", car: "cup", laps: 4, wet: true }, { track: "nordlys-ring", car: "cup", laps: 3 }] },
+  { id: "gt", name: "SRL GT", short: "GT", line: "Downforce, boost, and nerves.", special: "redline", skill: 0.38, rounds: [{ track: "copperbeck-ridge", car: "gt", laps: 5, stops: 1 }, { track: "port-vellamy", car: "gt", laps: 5, stops: 1 }, { track: "larkmoor-superspeedway", car: "gt", laps: 6 }, { track: "fernhallow-park", car: "gt", laps: 5, stops: 1 }, { track: "halden-docks", car: "gt", laps: 5, wet: true, stops: 1 }, { track: "nordlys-ring", car: "gt", laps: 3 }] },
+  { id: "formula", name: "SRL Formula", short: "Formula", line: "Two nights on ovals, four on the road.", special: "drs", skill: 0.52, rounds: [{ track: "larkmoor-superspeedway", car: "formula-oval", laps: 9, stops: 1 }, { track: "fernhallow-park", car: "formula", laps: 6, stops: 1 }, { track: "brinecliff-speedway", car: "formula-oval", laps: 13, stops: 1 }, { track: "port-vellamy", car: "formula", laps: 6, stops: 1 }, { track: "copperbeck-ridge", car: "formula", laps: 6, stops: 1 }, { track: "nordlys-ring", car: "formula", laps: 4 }] },
+  { id: "volt", name: "SRL Volt", short: "Volt", line: "Silence, streets, and a battery that is always half empty.", special: "surge", skill: 0.64, rounds: [{ track: "port-vellamy", car: "volt", laps: 6, stops: 1 }, { track: "copperbeck-ridge", car: "volt", laps: 6, stops: 1 }, { track: "fernhallow-park", car: "volt", laps: 6, stops: 1 }, { track: "halden-docks", car: "volt", laps: 6, wet: true, stops: 1 }, { track: "nordlys-ring", car: "volt", laps: 4 }] },
+  { id: "proto", name: "SRL Prototype", short: "Prototype", line: "The last stage. Nothing sits above it.", special: "hybrid", skill: 0.76, rounds: [{ track: "copperbeck-ridge", car: "proto", laps: 7, stops: 1 }, { track: "port-vellamy", car: "proto", laps: 6, stops: 1 }, { track: "larkmoor-superspeedway", car: "proto", laps: 9, stops: 1 }, { track: "halden-docks", car: "proto", laps: 7, wet: true, stops: 1 }, { track: "fernhallow-park", car: "proto", laps: 7, stops: 1 }, { track: "nordlys-ring", car: "proto", laps: 5, stops: 1 }] },
 ];
 export const POINTS = [25, 20, 17, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 export const pointsFor = (pos: number): number => POINTS[pos - 1] ?? 0;
@@ -29,10 +29,17 @@ const LAST = "Halloway Brackett Marsh-Quayle Pettigrove Dunlevy Varnholt Kettleb
 export const RIVALS = [{ name: "Wren Halloway", num: 8 }, { name: "Casimir Dunlevy", num: 44 }];
 /** The three letters a driver has on the board. */
 const letters = (name: string): string => name.slice(name.lastIndexOf(" ") + 1).slice(0, 3);
-const cap = (v: number): number => clamp(v, 0.02, 1);
+const cap = (v: number): number => clamp(v, -0.4, 1);
 
-/** Difficulty 0..1 shifts the whole field; it never touches grip or power. */
-export const fieldSkill = (stage: number, difficulty: number): number => STAGES[stage]!.skill + (difficulty - 0.5) * 0.5;
+/**
+ * Five steps between a first evening and people who do nothing else. `at` is where a level sits between 0 and 1, `shift` what it
+ * adds to everybody's skill: one step is a little under three per cent of a lap. It never touches grip or power.
+ */
+export interface Level { at: number; name: string; what: string; shift: number }
+export const LEVELS: readonly Level[] = [{ at: 0.08, name: "Rookie", what: "They leave room and brake early.", shift: -0.36 }, { at: 0.3, name: "Club", what: "Quick enough to keep you honest.", shift: -0.17 }, { at: 0.5, name: "Pro", what: "They know what they're doing.", shift: 0 }, { at: 0.72, name: "Elite", what: "They count the tenths.", shift: 0.17 }, { at: 0.95, name: "Legend", what: "They wait for the one mistake you make.", shift: 0.38 }];
+export const levelOf = (difficulty: number): number => { let b = 0; LEVELS.forEach((l, i) => { if (Math.abs(l.at - difficulty) < Math.abs(LEVELS[b]!.at - difficulty)) b = i; }); return b; };
+function shiftOf(d: number): number { let i = 0; while (i < LEVELS.length - 2 && d > LEVELS[i + 1]!.at) i++; const a = LEVELS[i]!, b = LEVELS[i + 1]!; return a.shift + ((d - a.at) / (b.at - a.at)) * (b.shift - a.shift); }
+export const fieldSkill = (stage: number, difficulty: number): number => Math.min(0.95, STAGES[stage]!.skill + shiftOf(difficulty));
 export function leagueField(seed: number, stage: number, league: number, attempt: number, player: { name: string; num: number }, difficulty: number): Entrant[] {
   const r = rng(seed ^ hashString(`${stage}/${league}/${attempt}`)), base = fieldSkill(stage, difficulty), codes = new Set(RIVALS.map((q) => letters(q.name))), nums = new Set([player.num, ...RIVALS.flatMap((q) => [q.num, q.num + 1])]), out: Entrant[] = [{ id: "me", name: player.name || "You", num: player.num, look: 0 }];
   RIVALS.forEach((q, i) => out.push({ id: `r${i}`, name: q.name, num: q.num === player.num ? q.num + 1 : q.num, look: 501 + i, ai: { skill: cap(base + 0.17 - i * 0.03), nerve: 0.75 - i * 0.3, steady: 0.9 } }));
@@ -62,8 +69,27 @@ export const gridOrder = (times: readonly number[]): number[] => times.map((_, i
 export interface Row { i: number; points: number; pos: number }
 export function standings(points: readonly number[], lastOrder: readonly number[] = []): Row[] { return points.map((p, i) => ({ i, points: p, pos: 0 })).sort((a, b) => b.points - a.points || lastOrder.indexOf(a.i) - lastOrder.indexOf(b.i) || a.i - b.i).map((r, k) => ({ ...r, pos: k + 1 })); }
 export function addNight(points: readonly number[], order: readonly number[], out: ReadonlySet<number> = new Set()): number[] { const p = points.length ? points.slice() : new Array<number>(order.length).fill(0); order.forEach((i, k) => { if (!out.has(i)) p[i]! += pointsFor(k + 1); }); return p; }
-export type Verdict = "next" | "through" | "held" | "won";
-/** What a finished night means. */
-export function verdict(stage: number, round: number, pos: number): Verdict { if (round < STAGES[stage]!.rounds.length - 1) return "next"; if (pos > THROUGH) return "held"; return stage === STAGES.length - 1 ? "won" : "through"; }
+export type Verdict = "next" | "through" | "chance" | "held" | "won";
+/** What a finished night means, by the place in the league, or in the race itself when it was the last chance. */
+export function verdict(stage: number, round: number, pos: number, last = false): Verdict { if (!last && round < STAGES[stage]!.rounds.length - 1) return "next"; if (pos > THROUGH) return !last && pos <= CHANCE ? "chance" : "held"; return stage === STAGES.length - 1 ? "won" : "through"; }
+/** The night that is due: one of the season, or the race for the last three seats, on any circuit of the series but the last one. */
+export function nightOf(stage: number, round: number, last: boolean, attempt = 1): Round { const R = STAGES[stage]!.rounds; return last ? R[(stage + attempt) % (R.length - 1)]! : R[Math.min(round, R.length - 1)]!; }
+/** Nobody can push you out of the first three any more, whatever happens in the nights that are left. */
+export function settled(points: readonly number[], left: number): boolean { const mine = points[0] ?? 0, fourth = points.slice(1).sort((a, b) => b - a)[THROUGH - 1] ?? 0; return left > 0 && mine > fourth + left * POINTS[0]!; }
+/** What third place asks for: points behind it, or ahead of fourth when you are among the three. */
+export function toGo(points: readonly number[]): { ahead: boolean; by: number } { const mine = points[0] ?? 0, rest = points.slice(1).sort((a, b) => b - a), third = rest[THROUGH - 1] ?? 0; const inside = rest.filter((p) => p > mine).length < THROUGH; return inside ? { ahead: true, by: mine - third } : { ahead: false, by: third - mine }; }
+/**
+ * After a race: were the rivals too slow or too quick, and by how many levels? `gap` is in lap times per lap: how much every lap
+ * was faster than second place for the winner, and slower than the winner for everybody else.
+ */
+export function mismatch(r: { pos: number; of: number; out: boolean; gap: number }, difficulty: number): number {
+  const i = levelOf(difficulty), to = (n: number) => clamp(i + n, 0, LEVELS.length - 1) - i; if (r.out || r.of < 5) return 0; if (r.pos === 1) return r.gap > 0.04 ? to(2) : r.gap > 0.013 ? to(1) : 0; return r.pos > r.of * 0.7 && r.gap > 0.045 ? to(r.gap > 0.09 ? -2 : -1) : 0;
+}
+/** The race for the last three seats: you, the others from your league who came fourth to tenth, and the same kind of people from the other leagues. */
+export function chanceField(seed: number, stage: number, league: number, attempt: number, player: { name: string; num: number }, difficulty: number, points: readonly number[]): Entrant[] {
+  const mine = leagueField(seed, stage, league, attempt, player, difficulty), out = [mine[0]!, ...standings(points.length ? points : mine.map(() => 0)).filter((x) => x.i && x.pos > THROUGH && x.pos <= CHANCE).map((x) => mine[x.i]!)];
+  for (let l = 1; out.length < GRID && l < LEAGUES; l++) for (const e of leagueField(seed, stage, ((league + l - 1) % LEAGUES) + 1, attempt, player, difficulty).slice(1 + RIVALS.length)) { if (out.length >= GRID || out.some((q) => letters(q.name) === letters(e.name) || q.num === e.num)) continue; out.push({ ...e, id: `c${out.length}` }); }
+  return out;
+}
 /** The other seven leagues of a stage, for the league board: three names each that went through. */
 export function otherLeagues(seed: number, stage: number, league: number, attempt: number): { league: number; names: string[] }[] { return Array.from({ length: LEAGUES }, (_, i) => i + 1).filter((l) => l !== league).map((l) => { const r = rng(seed ^ hashString(`${stage}:${l}:${attempt}:o`)); return { league: l, names: Array.from({ length: THROUGH }, () => `${FIRST[Math.floor(r() * FIRST.length)]![0]}. ${LAST[Math.floor(r() * LAST.length)]}`) }; }); }

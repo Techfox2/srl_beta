@@ -73,6 +73,7 @@ export class Race {
   time = 0; tick = 0; startAt = 0; order: number[] = []; fastest = Infinity; winnerAt = 0;
   /** A client's copy of a race the server runs: no lights, no verdicts, no ending of its own. */ remote = false;
   private lights = 0; private marks: Float64Array[] = []; private nMarks: number; private lightTimes: number[]; private readonly raceEnergy: number;
+  /** Whoever brings a person's car home after the flag. The race is run, so nobody steers any more. */ private readonly pilot: (AiDriver | null)[] = [];
   readonly view: AiView; /** The lap each AI driver comes in on, per stop. */ readonly plan: number[][] = []; /** Seconds a stop costs against staying out, without repairs. */ readonly pitLoss: number;
 
   constructor(track: Track, cfg: RaceConfig, entrants: Entrant[], line?: Line) {
@@ -214,17 +215,17 @@ export class Race {
     if (this.tick % 8 === 0) wakes(this.cars);
     const think = this.tick % 4 === 0;
     for (let i = 0; i < n; i++) {
-      const c = this.cars[i]!, st = this.st[i]!, a = this.ai[i];
-      if (a && think) { if (t.pit) this.strategy(i); this.ctl[i] = pitting(i, V) ? drivePit(i, V, a.out) : driveAi(a, i, V, DT * 4); }
-      let u = this.ctl[i]!; const q = st.pit;
+      const c = this.cars[i]!, st = this.st[i]!, a = this.ai[i], home = !a && st.finished > 0 && !st.out, p = home ? (this.pilot[i] ??= newAi(cfg.seed + i, 0.35, 0.2, 1)) : a;
+      if (p && think) { if (a && t.pit) this.strategy(i); const out = pitting(i, V) ? drivePit(i, V, p.out) : driveAi(p, i, V, DT * 4); if (a) this.ctl[i] = out; }
+      let u = home ? p!.out : this.ctl[i]!; const q = st.pit;
       if (t.pit && !a) { this.book(i, u.pit); if (this.assists[i]!.pit && running && !st.finished && pitting(i, V)) u = drivePit(i, V, { ...u }); }
       if (!running || st.out || q.at === SERVICE) u = HOLD;
       else if (q.at !== ROAD && this.limited(i) && c.vx > PIT_LIMIT - 0.4) u = { ...u, throttle: 0, brake: Math.max(u.brake, c.vx > PIT_LIMIT + 0.5 ? 0.3 : 0) };
-      else if (st.finished && a) { u.throttle = Math.min(u.throttle, 0.35); }
+      else if (st.finished && p) { u.throttle = Math.min(u.throttle, 0.35); }
       if (c.dmg.engine >= 1) u = { ...u, throttle: 0 };
       const before = st.lastS;
       c.impacts.length = 0;
-      stepVehicle(c, t, u, this.assists[i]!);
+      stepVehicle(c, t, u, home ? FULL_ASSISTS : this.assists[i]!);
       if (!running) continue;
       const crossed = this.progress(i, before); if (t.pit && !st.out) this.pitStep(i);
       if (st.pos === 1 && !st.finished && !st.out) st.led += DT;

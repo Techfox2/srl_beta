@@ -13,7 +13,7 @@ import { KEYS_L, KEYS_R, save, type Action, type Keys, type Rig, type Source } f
 export type Device = "keys" | "keysL" | "keysR" | "wheel" | "touch" | `pad${number}`;
 export type Nav = "up" | "down" | "left" | "right" | "ok" | "back" | "menu" | "alt" | "prev" | "next";
 /** What a controller's buttons do until the driver changes it. */
-export const PAD1: Partial<Record<Action, number[]>> = { throttle: [PB.rt], brake: [PB.lt], boost: [PB.south], hand: [PB.east], up: [PB.rb, PB.west], down: [PB.lb], look: [PB.r3], camera: [PB.north], rescue: [PB.view], pause: [PB.menu], pit: [PB.up] };
+export const PAD1: Partial<Record<Action, number[]>> = { throttle: [PB.rt], brake: [PB.lt], boost: [PB.south], hand: [PB.east], up: [PB.rb, PB.west], down: [PB.lb], look: [PB.r3, PB.down], camera: [PB.north], rescue: [PB.view], pause: [PB.menu], pit: [PB.up] };
 const padKeys = (a: Action): number[] => save.settings.pad[a] ?? PAD1[a] ?? [];
 
 const down = new Set<string>(); const hits = new Set<string>();

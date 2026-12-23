@@ -38,11 +38,24 @@ Tilda and the Steward notice too. The Steward finds your father's way with route
 | 5 | SRL Volt | Surge: fetch more power from a lit zone off the line |
 | 6 | SRL Prototype | Hybrid: braking fills it, you spend it |
 
-- 21 drivers in a league, eight leagues in a stage. The top three on points go up.
-- Each night: five minutes of qualifying against a target time, then the race.
-- Fourth or worse: a new league in the same series, with the same car.
+- 21 drivers in a league, eight leagues in a stage. A season is five or six nights, each on another circuit.
+- Each night: five minutes of qualifying against a target time, then the race. Nothing breaks in qualifying.
+- The top three on points go up.
+- Fourth to tenth get one last race against the same kind of people from the other leagues. Its first three go up as well, and the points no longer count.
+- Everybody else starts a new season: another league, the same car.
+- Nobody loses a season to one bad evening. Retiring leaves the night open, with your place on the grid, and a race that ended in the wall can be driven again. The Steward only writes down the one you finish.
 - Rivals gain skill with every stage. They never get more grip or power than you.
 - Two rivals, Wren Halloway and Casimir Dunlevy, climb with you.
+
+How this is told: the first time the laptop opens, the Steward explains the league with eight boards of lights and the next series above them. "How it works" keeps the same picture. After every night the table shows the points coming in and everybody moving to a new place, with what each place is worth beside it. Whoever can't be caught any more may go up at once.
+
+**Going up** is a scene of its own. Three names, then the old car dissolves into the light it was made of and the next one takes shape, wakes up and says what it can do.
+
+## How hard it is
+
+Five levels, the same in the career, quick races, split screen, private lobbies and the professional season: Rookie, Club, Pro, Elite, Legend. One step is a little under three per cent of a lap, for everybody in the field.
+
+After a race that was none, the game asks. Win by far and it offers faster rivals; finish near the back, far behind, and it offers slower ones. The answer is one button, and the question can be switched off.
 
 ## The Volt
 

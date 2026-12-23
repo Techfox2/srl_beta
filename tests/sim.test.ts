@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
 import { CARS } from "../src/sim/cars.ts";
-import { newAi } from "../src/sim/ai.ts";
+import { driveAi, newAi } from "../src/sim/ai.ts";
 import { faultShare, Race, type Entrant } from "../src/sim/race.ts";
 import { rollingStart, trackProblems } from "../src/sim/track.ts";
 import { BUILT_IN } from "../src/sim/tracks.data.ts";
@@ -25,5 +25,13 @@ describe("the Steward", () => {
   });
   it("lights go out at a time the seed decides", () => { const go = (seed: number) => { const r = race("fernhallow-park", "cup", grid(2), { seed }); r.start(); run(r, 9); return r.events.find((e) => e.type === "go")!.t; }; expect(go(1)).not.toBe(go(2)); expect(go(3)).toBe(go(3)); });
 });
-describe("a league night", () => { it("21 stock cars finish six laps without the field destroying itself", () => { const r = race("proving-oval", "stock", grid(21), { laps: 6 }); r.start(); let n = 0; while (r.phase !== "done" && n++ < 240 * 400) r.step(); expect(r.phase).toBe("done"); expect(r.st.filter((s) => s.out).length).toBeLessThan(5); expect(new Set(r.order).size).toBe(21); expect(r.events.filter((e) => e.type === "pass").length).toBeGreaterThan(5); }, 60000); });
+describe("after the flag", () => {
+  it("the car goes home by itself, whatever the driver does with the wheel", () => {
+    const r = race("proving-oval", "stock", grid(6, true), { laps: 1 }), bot = newAi(4, 0.7, 0.4, 1); r.start(); let n = 0; while (!r.st[0]!.finished && n++ < 240 * 120) { if (!(n % 4)) r.ctl[0] = { ...driveAi(bot, 0, r.view, DT * 4) }; r.step(); } expect(r.st[0]!.finished).toBeGreaterThan(0); const v = r.cars[0]!.speed;
+    for (let i = 0; i < 240 * 8; i++) { Object.assign(r.ctl[0]!, { steer: 1, throttle: 1, brake: 0, boost: true }); r.step(); expect(Math.abs(r.cars[0]!.loc.d)).toBeLessThan(r.track.hw[r.cars[0]!.loc.i]! + 0.5); } expect(r.cars[0]!.speed).toBeLessThan(v);
+  });
+});
+describe("a league night", () => {
+  it("the bowl is no wall of death: cars that run side by side out of the corner come back from the outside", () => { const r = race("dustvale-bowl", "stock", grid(21), { laps: 6 }); r.start(); let n = 0, wall = 0; while (r.phase !== "done" && n++ < 240 * 200) { r.step(); for (const e of r.events) if (e.type === "hit" && e.other < 0 && e.dv > 4) wall++; r.events.length = 0; } expect(r.phase).toBe("done"); expect(wall).toBeLessThan(15); }, 60000);
+  it("21 stock cars finish six laps without the field destroying itself", () => { const r = race("proving-oval", "stock", grid(21), { laps: 6 }); r.start(); let n = 0; while (r.phase !== "done" && n++ < 240 * 400) r.step(); expect(r.phase).toBe("done"); expect(r.st.filter((s) => s.out).length).toBeLessThan(5); expect(new Set(r.order).size).toBe(21); expect(r.events.filter((e) => e.type === "pass").length).toBeGreaterThan(5); }, 60000); });
 void newAi;

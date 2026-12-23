@@ -1,6 +1,7 @@
 /** All sound: buses, cars, impacts, interface, voices. Starts on the first click, as browsers require. */
 import * as THREE from "three";
 import { clamp, clamp01, lerp } from "../../sim/math.ts";
+import { CARS } from "../../sim/cars.ts";
 import { SERVICE } from "../../sim/pit.ts";
 import type { Race, RaceEvent } from "../../sim/race.ts";
 import { engine } from "../engine.ts";
@@ -17,7 +18,7 @@ export function pick(id: Line): Line { const all = [id]; for (let i = 2; `${id}~
 export const line = (id: Line): { who: string; text: string } => ({ who: LINES[id][0]!, text: LINES[id][1]! });
 const files = import.meta.glob("./voice/*.mp3", { query: "?url", import: "default", eager: true }) as Record<string, string>;
 interface Bank { rpm: number[]; on: AudioBuffer[]; off: AudioBuffer[] }
-interface EngineVoice { src: AudioBufferSourceNode[]; g: GainNode[]; out: GainNode; lp: BiquadFilterNode; pan: PannerNode | null; bank: Bank; whine: OscillatorNode | null; wg: GainNode | null; car: number; rpm: number; dist: number }
+interface EngineVoice { id: string; src: AudioBufferSourceNode[]; g: GainNode[]; out: GainNode; lp: BiquadFilterNode; pan: PannerNode | null; bank: Bank; whine: OscillatorNode | null; wg: GainNode | null; car: number; rpm: number; dist: number }
 const V = new THREE.Vector3(), F = new THREE.Vector3(), U = new THREE.Vector3();
 
 class Audio {
@@ -47,7 +48,7 @@ class Audio {
     const c = this.ctx!, bank = this.bank(id), out = c.createGain(), lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 9000; out.gain.value = 0; let pan: PannerNode | null = null;
     if (spatial) { pan = c.createPanner(); pan.panningModel = "equalpower"; pan.distanceModel = "inverse"; pan.refDistance = 7; pan.rolloffFactor = 1.15; lp.connect(out).connect(pan).connect(this.bEng); } else { lp.connect(out).connect(this.bEng); const s = c.createGain(); s.gain.value = 0.25; out.connect(s).connect(this.room); }
     const bufs = spatial ? [bank.on[Math.min(2, bank.on.length - 1)]!] : [...bank.on, ...bank.off], src = bufs.map((b) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.start(0, Math.random() * b.duration); return s; }), g = src.map((s) => { const q = c.createGain(); q.gain.value = spatial ? 1 : 0; s.connect(q).connect(lp); return q; }); let whine: OscillatorNode | null = null, wg: GainNode | null = null;
-    if (!spatial && (ENGINES[id]?.whine ?? 0) > 0) { whine = c.createOscillator(); whine.type = "sine"; wg = c.createGain(); wg.gain.value = 0; whine.connect(wg).connect(out); whine.start(); } return { src, g, out, lp, pan, bank, whine, wg, car, rpm: 0, dist: 0 };
+    if (!spatial && (ENGINES[id]?.whine ?? 0) > 0) { whine = c.createOscillator(); whine.type = "sine"; wg = c.createGain(); wg.gain.value = 0; whine.connect(wg).connect(out); whine.start(); } return { id, src, g, out, lp, pan, bank, whine, wg, car, rpm: 0, dist: 0 };
   }
   private kill(v: EngineVoice): void { const t = this.ctx!.currentTime; v.out.gain.setTargetAtTime(0, t, 0.06); for (const s of v.src) s.stop(t + 0.5); v.whine?.stop(t + 0.5); setTimeout(() => { v.out.disconnect(); v.pan?.disconnect(); }, 700); }
   enter(r: Race, me: number[]): void { this.race = r; this.players = me; this.gear = 1; this.tension = 0; this.lastPos = 0; this.excite = 0; if (!this.ctx) return; for (const v of [...this.me, ...this.others]) this.kill(v); this.me = me.map((i) => this.voice(r.cfg.car, i, false)); this.others = Array.from({ length: Math.min(6, r.cars.length - me.length) }, () => this.voice(r.cfg.car, -1, true)); }
@@ -57,7 +58,7 @@ class Audio {
     if (B.off.length === 0) { v.src[0]!.playbackRate.setTargetAtTime(clamp(rpm / B.rpm[0]!, 0.01, 1.2) * 1.3, t, 0.02); v.g[0]!.gain.setTargetAtTime(0.1 + 0.55 * clamp01(rpm / 9000) * (0.5 + 0.5 * thr), t, 0.03); v.out.gain.setTargetAtTime(level * 0.55, t, 0.04); return; }
     if (v.src.length === 1) { const b = B.rpm[Math.min(2, B.rpm.length - 1)]!; v.src[0]!.playbackRate.setTargetAtTime(clamp(rpm / b, 0.3, 3), t, 0.03); }
     else B.rpm.forEach((r, i) => { const lo = B.rpm[i - 1] ?? -1, hi = B.rpm[i + 1] ?? 1e9; let k = rpm <= r ? (lo < 0 ? 1 : clamp01((rpm - lo) / (r - lo))) : hi > 9e8 ? 1 : clamp01((hi - rpm) / (hi - r)); k = Math.sin((k * Math.PI) / 2); v.g[i]!.gain.setTargetAtTime(k * (0.18 + 0.82 * thr), t, 0.025); v.src[i]!.playbackRate.setTargetAtTime(clamp(rpm / r, 0.4, 2.2), t, 0.02); if (i % 2) { const j = B.rpm.length + (i >> 1); v.g[j]!.gain.setTargetAtTime(k * (1 - thr) * 0.55, t, 0.03); v.src[j]!.playbackRate.setTargetAtTime(clamp(rpm / r, 0.4, 2.2), t, 0.02); } });
-    if (v.whine && v.wg) { v.whine.frequency.setTargetAtTime(900 + rpm * 0.62, t, 0.05); v.wg.gain.setTargetAtTime((ENGINES[this.race!.cfg.car]?.whine ?? 0) * 0.13 * (0.3 + 0.7 * thr), t, 0.08); } v.out.gain.setTargetAtTime(level, t, 0.03);
+    if (v.whine && v.wg) { v.whine.frequency.setTargetAtTime(900 + rpm * 0.62, t, 0.05); v.wg.gain.setTargetAtTime((ENGINES[v.id]?.whine ?? 0) * 0.13 * (0.3 + 0.7 * thr), t, 0.08); } v.out.gain.setTargetAtTime(level, t, 0.03);
   }
   frame(s: Session, dt: number): void {
     const c = this.ctx; if (!c || c.state !== "running" || !this.race) return; const t = c.currentTime, r = s.race, i0 = this.players[0] ?? 0, me = s.car(s.watching >= 0 ? s.watching : i0), solid = s.arrive >= 1, off = s.paused ? 0 : 1;
@@ -89,6 +90,11 @@ class Audio {
   private blip(f: number, d: number, type: OscillatorType, v: number, to = f, bus = this.bFx, at = 0): void { const c = this.ctx; if (!c || c.state !== "running") return; const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(bus); o.start(t); o.stop(t + d + 0.05); }
   event(e: RaceEvent, s: Session): void {
     if (e.type === "lights" && e.n > 0) this.blip(520, 0.28, "square", 0.16); if (e.type === "go") { this.blip(1040, 0.7, "square", 0.2); this.excite = 1; } const me = "car" in e && this.players.includes(e.car); if (!me) return; if (e.type === "pass") { this.excite = Math.min(1, this.excite + 0.5); this.three(0.1); } if (e.type === "lap" && e.best) this.three(0.14); if (e.type === "finish") this.excite = 1; if (e.type === "penalty" || e.type === "warning" || e.type === "dq") this.blip(196, 0.6, "sawtooth", 0.16, 98); if (e.type === "limits") this.blip(300, 0.2, "square", 0.08, 220); if (e.type === "pit") { if (e.what === "in") { this.blip(740, 0.07, "square", 0.09); this.blip(740, 0.07, "square", 0.09, 740, this.bFx, 0.11); } if (e.what === "go") this.three(0.18); } void s;
+  }
+  /** An engine nobody has driven yet wakes up: it catches, two blips on the throttle, and it goes quiet again. */
+  ignite(id: string): void {
+    const c = this.ctx, S = CARS[id]; if (!c || c.state !== "running" || this.race || !S) return; const v = this.voice(id, 0, false), t0 = c.currentTime, idle = Math.max(S.idle, S.redline * 0.1), K: [number, number, number, number][] = [[0, 0.02, 0, 0], [0.35, 0.16, 0.5, 0.5], [0.7, 0, 0.1, 0.45], [1.1, 0, 0.1, 0.45], [1.45, 0.72, 1, 0.85], [1.9, 0.1, 0, 0.5], [2.3, 0, 0.1, 0.45], [2.65, 0.95, 1, 0.95], [3.3, 0.2, 0, 0.55], [4, 0, 0.1, 0.4], [5.6, 0, 0.1, 0.22], [6.6, 0, 0, 0]];
+    const step = window.setInterval(() => { const t = c.currentTime - t0, j = K.findIndex((k) => k[0] > t); if (j < 1 || this.race) { clearInterval(step); this.kill(v); return; } const a = K[j - 1]!, b = K[j]!, f = (t - a[0]) / (b[0] - a[0]), m = (q: 1 | 2 | 3) => a[q] + (b[q] - a[q]) * f; this.rev(v, idle + (S.redline - idle) * m(1), m(2), m(3), c.currentTime, S); }, 25);
   }
   /** Three rising notes: the sign that something went right. */
   three(v = 0.12): void { [587, 880, 1319].forEach((f, i) => this.blip(f, 0.32, "triangle", v, f, this.bUi, i * 0.07)); }

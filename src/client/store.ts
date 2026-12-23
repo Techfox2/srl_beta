@@ -11,7 +11,7 @@ export interface Rig { steerL: Source | null; steerR: Source | null; throttle: S
 export const noRig = (): Rig => ({ steerL: null, steerR: null, throttle: null, brake: null, hand: null, up: null, down: null, boost: null, look: null, camera: null, pause: null, rescue: null, pit: null });
 export type Action = "steerL" | "steerR" | "throttle" | "brake" | "hand" | "boost" | "up" | "down" | "look" | "camera" | "rescue" | "pause" | "pit";
 export type Keys = Record<Action, string[]>;
-export const KEYS1: Keys = { steerL: ["KeyA", "ArrowLeft"], steerR: ["KeyD", "ArrowRight"], throttle: ["KeyW", "ArrowUp"], brake: ["KeyS", "ArrowDown"], hand: ["Space"], boost: ["ShiftLeft", "ShiftRight"], up: ["KeyE"], down: ["KeyQ"], look: ["KeyB"], camera: ["KeyC"], rescue: ["KeyR"], pause: ["Escape"], pit: ["KeyF"] };
+export const KEYS1: Keys = { steerL: ["KeyA", "ArrowLeft"], steerR: ["KeyD", "ArrowRight"], throttle: ["KeyW", "ArrowUp"], brake: ["KeyS", "ArrowDown"], hand: ["Space"], boost: ["ShiftLeft", "ShiftRight"], up: ["KeyE"], down: ["KeyQ"], look: ["KeyX", "KeyB"], camera: ["KeyC"], rescue: ["KeyR"], pause: ["Escape"], pit: ["KeyF"] };
 /** Split screen halves the keyboard. */
 export const KEYS_L: Keys = { ...KEYS1, steerL: ["KeyA"], steerR: ["KeyD"], throttle: ["KeyW"], brake: ["KeyS"], boost: ["ShiftLeft"] };
 export const KEYS_R: Keys = { steerL: ["ArrowLeft"], steerR: ["ArrowRight"], throttle: ["ArrowUp"], brake: ["ArrowDown"], hand: ["Enter"], boost: ["ShiftRight"], up: ["Period"], down: ["Comma"], look: ["Slash"], camera: ["KeyP"], rescue: ["Backspace"], pause: ["Escape"], pit: ["KeyO"] };
@@ -25,12 +25,12 @@ export interface Settings {
   /** Controller buttons the driver has changed, in the standard order. */ pad: Partial<Record<Action, number[]>>; padStick: "left" | "right"; /** The set-up under `rig` is a controller with a stick, not a wheel. */ rigStick: boolean;
   /** Steering help for keys and pads, 0..1. */ help: number; deadzone: number; curve: number; rumble: number; ffb: number; wheelRange: number;
   /** Fingers: a sliding thumb, turning the phone, or two arrows. */ touch: "slide" | "tilt" | "arrows"; /** How far to slide or turn for full lock, 1 is normal. */ reach: number; /** The car accelerates by itself. */ autoGas: boolean; /** Steering right, pedals left. */ lefty: boolean;
-  keys: Keys; rig: Rig; difficulty: number; damage: number;
+  keys: Keys; rig: Rig; difficulty: number; /** Ask after a race that was too easy or too hard. */ askLevel: boolean; damage: number;
 }
 export const defaults = (): Settings => ({
   quality: phone && !apple && ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) < 8 ? "low" : touchy ? "medium" : "high", autoQuality: true, blur: touchy ? 0.3 : 0.6, shake: 0.7, fov: 66, bloom: 0.55, calm: typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
   master: 0.85, music: 0.7, engine: 0.75, effects: 0.8, voice: 1, captions: true, units: "kmh", camera: "chase", line: true, hud: "full", textSize: 1,
-  abs: 1, tc: 1, stability: 0.6, auto: true, pit: true, pad: {}, padStick: "left", rigStick: false, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, touch: "slide", reach: 1, autoGas: false, lefty: false, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, damage: 1,
+  abs: 1, tc: 1, stability: 0.6, auto: true, pit: true, pad: {}, padStick: "left", rigStick: false, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, touch: "slide", reach: 1, autoGas: false, lefty: false, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, askLevel: true, damage: 1,
 });
 
 export interface Driver {
@@ -48,11 +48,12 @@ export interface Career {
   begun: boolean; /** 0..5 */ stage: number; /** 1..8 */ league: number; round: number; attempt: number;
   /** Points per entrant index; 0 is the player. */ points: number[]; nights: NightResult[]; seed: number;
   /** Grid position from qualifying for this round; 0 = not done. */ grid: number; qualiTime: number;
+  /** The season is over, and one race for the last seats is left. */ last: boolean; /** Leagues won outright, by stage. */ cups: number[]; /** Nights of this season that were driven a second time. */ again: number;
   done: boolean; ended: boolean; totalNights: number; seen: string[]; hold: number;
   /** The phone: conversations, chats that have not been opened (id and its details), people with something new, and what was said that still matters. */ chat: Record<string, [me: 0 | 1, text: string][]>; inbox: string[][]; fresh: string[]; mem: string[];
   /** The seasons after the call. */ pro: Pro;
 }
-export const newCareer = (): Career => ({ begun: false, stage: 0, league: 1, round: 0, attempt: 1, points: [], nights: [], seed: Math.floor(Math.random() * 1e9), grid: 0, qualiTime: 0, done: false, ended: false, totalNights: 0, seen: [], hold: 0, chat: {}, inbox: [], fresh: [], mem: [], pro: newPro(Math.floor(Math.random() * 1e9)) });
+export const newCareer = (): Career => ({ begun: false, stage: 0, league: 1, round: 0, attempt: 1, points: [], nights: [], seed: Math.floor(Math.random() * 1e9), grid: 0, qualiTime: 0, last: false, cups: [], again: 0, done: false, ended: false, totalNights: 0, seen: [], hold: 0, chat: {}, inbox: [], fresh: [], mem: [], pro: newPro(Math.floor(Math.random() * 1e9)) });
 
 export interface Stats { firstSeen: number; lastSeen: number; sessions: number; seconds: number; metres: number; races: number; wins: number; crashes: number; topSpeed: number; warnings: number; rescues: number; bests: Record<string, number> }
 const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {} });
@@ -62,7 +63,7 @@ export interface Save { v: 1; ranks: Record<string, KnownRank>; settings: Settin
 
 const KEY = "srl.save";
 /** Older saves lack the newer actions. A new default never takes a key the driver already uses for something else. */
-function keysFrom(old: Partial<Keys> = {}): Keys { const taken = new Set(Object.values(old).flat()), k = structuredClone(KEYS1); for (const a of Object.keys(k) as Action[]) k[a] = old[a] ?? k[a].filter((x) => !taken.has(x)); return k; }
+function keysFrom(old: Partial<Keys> = {}): Keys { const taken = new Set(Object.values(old).flat()), k = structuredClone(KEYS1); for (const a of Object.keys(k) as Action[]) k[a] = old[a] ?? k[a].filter((x) => !taken.has(x)); /* Looking back used to be out of reach of the hand on W A S D. */ if (old.look?.join() === "KeyB" && !taken.has("KeyX")) k.look = ["KeyX", "KeyB"]; return k; }
 function read(): Save {
   const fresh: Save = { v: 1, ranks: {}, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), tracks: [], token: "", account: "", server: "" };
   try {

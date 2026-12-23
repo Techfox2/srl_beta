@@ -30,7 +30,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 
 ## What is in it
 
-- **Career:** the first night, qualifying against a hologram, six series with eight leagues each. The top three of 21 go up. It has an ending, and a family downstairs that knows nothing about any of it.
+- **Career:** the first night, qualifying against a hologram, six series with eight leagues each. The top three of 21 go up, and seven more get a last race for it. It has an ending, and a family downstairs that knows nothing about any of it.
 - **After the ending:** professional seasons in real cars, with sponsors you choose, their names on the car and their wishes to meet.
 - **Six series, seven cars**, each with its own trick: slingshot, push, redline, DRS, override, surge, hybrid.
 - **36 circuits:** nine of the league's own, and 27 from the real world with their hills, houses and trees: eleven race tracks, eight street circuits, two ovals and six speedways with a road course inside. Each one by day, at dusk, at night, at dawn or in the rain. Plus the ones you build.

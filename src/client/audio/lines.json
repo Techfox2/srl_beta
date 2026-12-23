@@ -50,8 +50,10 @@
   "e_ok~2": ["eng", "Decent. Not pretty, but decent. I'll take it."],
   "e_bad": ["eng", "Long night. Those are the ones you learn from."],
   "e_bad~2": ["eng", "Well. Nobody saw that. Apart from everyone."],
-  "e_through": ["eng", "Top three. You're through! I need to go and find you a faster car."],
-  "e_held": ["eng", "Fourth or worse doesn't travel. New league, same car. And you know the car better now."],
+  "e_through": ["eng", "Top three. You're through! I need to go and find you a new car."],
+  "e_held": ["eng", "Not this season. New league, same car. And you know the car better now."],
+  "e_chance": ["eng", "Not in the top three, but you're not done. There's one last race, for three more seats."],
+  "e_settled": ["eng", "Nobody can catch you any more. You're going up. The rest is for fun."],
   "e_slingshot": ["eng", "Your trick here is the tow. Sit behind someone, let it charge, then pull out and fire the slingshot."],
   "e_push": ["eng", "You get six pushes a race. Eight seconds each. Spend them on straights, not on temper."],
   "e_redline": ["eng", "Hold the redline button for more boost. Watch the heat. Go past the line and you pay with the engine."],
@@ -163,5 +165,11 @@
   "w_kitchen": ["stw", "I can wait two minutes. The others cannot."],
   "w_kitchen2": ["stw", "You were in the kitchen. The others were on the grid. You start last."],
   "w_router": ["stw", "Your father has unplugged me. It was dark. Please ask him not to do it again."],
-  "w_fair": ["stw", "You went out. I kept your place. I would like to know what the wheel was like."]
+  "w_fair": ["stw", "You went out. I kept your place. I would like to know what the wheel was like."],
+  "w_l1": ["stw", "This is your league. Twenty-one drivers, and you are one of them."],
+  "w_l2": ["stw", "A season is a handful of nights. Every one of them gives points."],
+  "w_l3": ["stw", "At the end the best three go up, to the next series."],
+  "w_l4": ["stw", "Fourth to tenth get one last race. Its best three go up as well."],
+  "w_l5": ["stw", "Everybody else stays and starts again. You can lose a season here. You cannot lose your seat."],
+  "w_redo": ["stw", "Drive it again, as often as you like. I only write down the one you finish."]
 }

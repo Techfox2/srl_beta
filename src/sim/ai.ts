@@ -123,7 +123,7 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
   if (v > 25) for (let q = 0.5; q < 1.9; q += 0.45) { const y = s + v * q, e = sample(t, t.hw, y) - half - 0.2, l = sample(t, L.d, y); right = Math.min(right, Math.max(e - l + 2 * q, lo - lineD)); left = Math.max(left, Math.min(-e - l - 2 * q, hi - lineD)); }
   const goal = clamp(ai.want, left, right);
   const rate = clamp(v * 0.075, 0.6, 4.2);
-  const run = v > 50 ? (sample(t, L.d, s + v * 0.5) - lineD) * 2 : 0;
+  const run = v > 35 ? (sample(t, L.d, s + v * 0.5) - lineD) * 2 : 0;
   ai.off += clamp(goal - ai.off, -Math.max(0.3, Math.min(rate, 5 + Math.min(0, run))) * dt, Math.max(0.3, Math.min(rate, 5 - Math.max(0, run))) * dt);
 
   // --- Steering: chase a point ahead on the path, then lean on the tyres no further than their peak. ---
@@ -151,7 +151,8 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
   // Unless it is much too fast: then slower and wide beats faster and wide.
   let most = 0.12 + Math.sqrt(1 - used * used) + Math.max(0, v / Math.max(vs, 4) - 1.02) * 5;
   if (corner && wide > 0.35) { target = Math.min(target, vs * (1 - Math.min(0.1, (wide - 0.35) * 0.05))); if (v < vs * 1.03) most = Math.min(most, 0.2); }
-  if (corner && Math.max(c.slip[0]!, c.slip[1]!) > 1.06) target = Math.min(target, v - 0.2);
+  // Also on the way out, where the bend is nearly over but the car still slides towards the wall.
+  if ((corner || Math.abs(c.vy) > 1.5) && Math.max(c.slip[0]!, c.slip[1]!) > 1.06) target = Math.min(target, v - 0.2);
   const err = target - v;
   if (err < -0.4) { u.throttle = 0; u.brake = cap < vs ? clamp01(-err * 0.5) : Math.min(clamp01(-err * 0.28), most); }
   else { u.brake = 0; u.throttle = clamp01(0.35 + err * 0.6); }

@@ -34,6 +34,7 @@ They steer and brake a car with the same physics as yours and see the same state
 
 - `line.ts` works out the racing line and two speeds for every metre of it. `v` is what the car reaches with its own engine, `m` is what corners and brakes would allow. With a tow or a boost they follow `m`, otherwise the extra power would be wasted on them.
 - To pass, they take a lane beside the line. First they look two seconds ahead: is the road wide enough there for line and lane together? On an oval the line runs out to the wall by itself.
+- Somebody who still slides on the way out of a corner stays off the gas until the front tyres hold again. Without that, half a grid leans on the wall of a short oval.
 - Worn tyres, bent bodywork and lost wings make them slower (`fit`).
 - In the Volt they decide once per lap whether to fetch a surge, so that everyone gets theirs, but not all at once. They lift early when the battery is behind plan. The plan is counted in seconds of full race power, and only what reaches the road is taken off (`Vehicle.power`).
 
@@ -95,6 +96,8 @@ Cars collide as oriented boxes with real impulses. Each hit then does three thin
 
 ## Career, home and the professional season
 
+- `src/sim/career.ts` has the rules of the league: rounds, points, what a place is worth (`verdict`), the last race (`chanceField`), the five levels (`LEVELS`) and when to ask about them (`mismatch`). `src/client/game/story.ts` walks through a night, `league.ts` draws the season, the explanation, the board and the way up, `level.ts` the choice of level.
+- `/?dev=league&show=board` shows one of these screens on its own, only in development; `src/client/devscene.ts` lists the others.
 - `src/client/game/life.ts` holds the people, their messages and the knocks on the door. Each message is a small script with answers. An answer can set a flag, and later scripts ask for it.
 - `src/client/gfx/kitchen.ts` is the kitchen, `src/client/gfx/garage.ts` the garage. In development: `/?dev=kitchen&meal=soup&on=1` and `/?dev=title&menu=gt&real=1`.
 - `src/sim/pro.ts` has the rules of the professional season: dates, sponsors, wishes, trust, money. Pure functions without storage. `src/client/game/pro.ts` is the garage around it.
