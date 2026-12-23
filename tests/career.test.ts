@@ -3,7 +3,7 @@ import { addNight, CHANCE, chanceField, cutTime, fieldSkill, GRID, gridOrder, le
 import { REFLAPS } from "../src/sim/reflaps.ts";
 import { decodeTrack, encodeTrack, cleanTrack } from "../src/sim/share.ts";
 import { BUILT_IN } from "../src/sim/tracks.data.ts";
-const me = { name: "Leo", num: 8 };
+const me = { name: "Robin", num: 8 };
 it("every league has 21 drivers with their own names and numbers, and you first", () => { for (let s = 0; s < 6; s++) for (let l = 1; l < 9; l++) { const f = leagueField(77, s, l, 1, me, 0.5); expect(f.length).toBe(GRID); expect(new Set(f.map((e) => e.name)).size).toBe(GRID); expect(new Set(f.slice(1).map((e) => e.name.split(" ")[0])).size).toBe(GRID - 1); const out = strangers(f, 34); expect(new Set(out).size).toBe(34); expect(out.some((n) => f.some((e) => e.name.split(" ").some((w) => n.split(" ").includes(w))))).toBe(false); expect(new Set(f.map((e) => e.name.split(" ").at(-1)!.slice(0, 3))).size).toBe(GRID); expect(new Set(f.map((e) => e.num)).size).toBe(GRID); expect(f[0]!.ai).toBeUndefined(); } });
 it("rivals get better with every series", () => { for (let s = 1; s < 6; s++) expect(fieldSkill(s, 0.5)).toBeGreaterThan(fieldSkill(s - 1, 0.5)); });
 it("the cut can be made by an average lap, and never by nobody", () => { STAGES.forEach((s, i) => s.rounds.forEach((r) => { const f = leagueField(5, i, 1, 1, me, 0.5), ref = referenceLap(r.track, r.car, !!r.wet), cut = cutTime(f, ref); expect(cut).toBeGreaterThan(ref); expect(cut).toBeLessThan(ref * 1.15); expect(qualiTimes(f, ref, 1).slice(1).filter((t) => t > cut).length).toBeLessThan(3); })); });
