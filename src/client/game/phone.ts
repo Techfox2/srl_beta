@@ -8,7 +8,7 @@ import { save } from "../store.ts";
 import { clear, el, ordinal } from "../ui/dom.ts";
 import { ask, layer, type Layer } from "../ui/kit.ts";
 import { APPS } from "./apps.ts";
-import { at, icon } from "./feed.ts";
+import { at, battery, icon } from "./feed.ts";
 import { messages, send, unread, type Who } from "./life.ts";
 import { feedApp } from "./social.ts";
 
@@ -26,10 +26,9 @@ export const waiting = (): number => unread() + (C().social.news > 0 ? 1 : 0);
 let used = 0, seen = 0;
 /** The battery empties while you look at it, and is charged between the nights. Red means empty. */
 export const charge = (): number => Math.max(4, 58 + ((C().seed + C().totalNights * 37) % 41) - Math.floor(used / 75));
-export const battery = (k: number): HTMLElement => el("span", { class: "p-bat" }, el("small", {}, `${k} %`), el("i", { class: `bat ${k <= 20 ? "low" : ""}`, style: { "--k": String(k / 100) } }));
 /** What lies behind the icons. */
-export const WALLS: Record<string, string> = { stripes: "linear-gradient(rgba(10,12,20,.30), rgba(10,12,20,.72) 40%, rgba(10,12,20,.55)), linear-gradient(-64deg, transparent 0 34%, #d35faa 34% 41%, transparent 41% 44%, #75e8f1 44% 51%, transparent 51% 54%, #fcf551 54% 61%, transparent 61%), #0c0e16", dusk: "linear-gradient(#24346e, #7a4d86 45%, #f09a6a 78%, #241a2c 78.4%)", rain: "linear-gradient(#0c1420, #26394a 60%, #101820)", night: "radial-gradient(circle at 72% 22%, #dfe8ff 0 3.2%, #2c3a66 3.6%, #0a0e1e 34%)" };
-const backdrop = (): string => { const w = C().wall, p = w.startsWith("p:") ? photo(w.slice(2)) : undefined; return p ? `linear-gradient(rgba(6,8,14,.42), rgba(6,8,14,.55)), center / cover url("${p.src}")` : WALLS[w] ?? WALLS.stripes!; };
+export const WALLS: Record<string, string> = { stripes: "linear-gradient(rgba(10,12,20,.86), rgba(10,12,20,.82) 4%, rgba(10,12,20,.34) 11%, rgba(10,12,20,.72) 40%, rgba(10,12,20,.55)), linear-gradient(-64deg, transparent 0 34%, #d35faa 34% 41%, transparent 41% 44%, #75e8f1 44% 51%, transparent 51% 54%, #fcf551 54% 61%, transparent 61%), #0c0e16", dusk: "linear-gradient(#24346e, #7a4d86 45%, #f09a6a 78%, #241a2c 78.4%)", rain: "linear-gradient(#0c1420, #26394a 60%, #101820)", night: "radial-gradient(circle at 72% 22%, #dfe8ff 0 3.2%, #2c3a66 3.6%, #0a0e1e 34%)" };
+const backdrop = (): string => { const w = C().wall, p = w.startsWith("p:") ? photo(w.slice(2)) : undefined; return p ? `linear-gradient(rgba(6,8,14,.7), rgba(6,8,14,.42) 11%, rgba(6,8,14,.55)), center / cover url("${p.src}")` : WALLS[w] ?? WALLS.stripes!; };
 
 /** Opens the phone: the home screen, one conversation, or an app. */
 export function phone(open: Who | AppId | null = null): Promise<void> {

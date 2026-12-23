@@ -92,7 +92,7 @@ export class Session {
 
   /** Advances and draws one frame. */
   frame(dt: number): void {
-    if (this.disposed) return; const wait = waitForTurn(!this.paused && !this.playing && !this.film && this.hold !== true && this.me?.slot.device === "touch"); if (wait !== this.waiting) { this.waiting = wait; audio.muffle(wait); } if (wait && !this.o.drive) dt = 0; const sim = this.paused ? 0 : dt * this.slowmo; this.time += sim;
+    if (this.disposed) return; const wait = waitForTurn(!this.paused && !this.playing && !this.film && this.watching < 0 && this.hold !== true && this.me?.slot.device === "touch"); if (wait !== this.waiting) { this.waiting = wait; audio.muffle(wait); } if (wait && !this.o.drive) dt = 0; const sim = this.paused ? 0 : dt * this.slowmo; this.time += sim;
     if (this.playing) { this.replayFrame(dt); return; }
     if (!this.paused) {
       this.adopt(); if (this.arrive < 1) { this.arrive = Math.min(1, this.arrive + dt / this.arriveFor); if (this.arrive >= 1 && this.o.real) { this.watching = -1; for (const p of this.players) p.rig.snap(); engine.post.cut(); } }
