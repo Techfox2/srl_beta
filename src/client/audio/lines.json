@@ -103,7 +103,7 @@
   "e_tyre": ["eng", "Front tyre's cooking. Give it one lap with less steering and it'll come back."],
   "e_tyre~2": ["eng", "That front tyre's getting hot. Less steering, a bit more patience."],
   "e_tyre~3": ["eng", "You're leaning on the front too much. Let it cool for a lap."],
-  "e_win": ["eng", "You won it. You actually won it!"],
+  "e_win": ["eng", "You did it! You actually did it! That's a win!"],
   "e_win~2": ["eng", "Yes! Oh, you beauty! That's a win!"],
   "e_win~3": ["eng", "First! First! I'm going to need a minute."],
   "e_win~4": ["eng", "You've done it! First! Listen to that crowd!"],

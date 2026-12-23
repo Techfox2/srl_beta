@@ -30,7 +30,7 @@ MOOD = {
     "happy, excited, smiling": "e_in e_in~2 e_win e_win~2 e_win~3 e_pod e_pod~2 e_through r_pole e_p3~2 h_wheel e_scgo e_scgo~2 e_scgo~3 e_in~3 e_in~4 e_in~6 e_win~4 e_win~5 e_win~6 e_win~7 e_pod~3 e_pod~4 e_pod~5 e_p1~4 e_p1~5 e_p3~3 e_ups e_ups~2 e_ups~3 e_ten~3 e_fast v_wrenup k_slide_ok k_calm_ok i_win i_fair2 d_cable2 d_found",
     "quick, awake, clear": "e_go~4 e_go~6 e_go~8 e_final~3 e_final~4 e_pitgo~3 e_pitgo~4 e_pitgo~5 e_pitslow~2 e_sc~4 e_sc~5 e_scin~3 h_bad~3 e_up~6 e_losts~2 e_box~3 e_go~2 e_final e_final~2 e_pitgo e_pitgo~2 e_pitslow e_sc e_sc~2 e_box e_scin~2 h_bad h_bad~2 h_ok h_wheelno e_drop i_brake e_near~2 c_mika2",
     "quiet, gentle, caring": "e_bad~3 e_bad~4 e_bad~5 e_fail~3 e_fail~4 e_losts~3 l_far n_out n_bad z_07 z_10 z_13 z_15 z_18 z_19 z_20 z_24 z_27 e_out e_out~2 h_care e_bad e_fail e_fail~2 e_held e_quiet r_hello r_hello2 c_tilda1 m_call d_call p_3 k_late k_close m_ball",
-    "very quiet, a little sad": "w_last w_end w_s6 w_r2 w_r4", "cold, quiet, firm": "w_dq w_pen w_warn w_rule", "calling up the stairs, friendly": "m_chicken m_notnow m_lasagne m_soup m_light m_bang m_phone m_quiet d_screw d_screw2 d_router d_router2 d_race d_ball",
+    "very quiet, a little sad": "w_last w_end w_s6 w_r2 w_r4", "cold, quiet, firm": "w_dq w_pen w_warn w_rule", "calling up the stairs, friendly": "m_parcel m_box m_box~2 m_box~3 m_box~4 d_hum m_chicken m_notnow m_lasagne m_soup m_light m_bang m_phone m_quiet d_screw d_screw2 d_router d_router2 d_race d_ball",
 }
 MOODS = {i: m for m, ids in MOOD.items() for i in ids.split()}
 # Where the caption is written for the eye and the mouth needs other spelling.
