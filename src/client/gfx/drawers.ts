@@ -39,7 +39,7 @@ const STUFF: Record<string, { name: string; says: string; wide?: boolean; make: 
 };
 /** What is in each drawer, from the bottom up. The searched one gets its place at random. */
 const PLAN: string[][] = [["cutlery", "peeler", "batteries", "string", "corks", "tyres", "towel"], ["tape", "scissors", "pen", "keys", "dice", "matches", "menu"], ["bands", "candles", "matches", "tyres", "string", "pen", "manual"], ["bulb", "measure", "boat", "batteries", "clips", "tape", "menu"], ["scissors", "keys", "pen", "bands", "corks", "clips", "towel"], ["tape", "candles", "bulb", "peeler", "dice", "string", "manual"]];
-const WIDE: Shot = { p: [0, 1.42, 1.12], l: [0, 0.7, 0.05], fov: 40 };
+const WIDE: Shot = { p: [0, 1.42, 1.12], l: [0, 0.7, 0.05], fov: 40, wide: 1.12 };
 export class Drawers extends Stage {
   readonly all: Drawer[] = []; now = -1; private r: () => number; private flying: Find[] = [];
   constructor(seed: number) {

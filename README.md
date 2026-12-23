@@ -32,7 +32,8 @@ Then open http://localhost:8787. That one command builds the game and starts the
 ## What is in it
 
 - **Karting:** nine lessons at a small kart track, from the first metre to catching a slide, with a teacher who shows it first if you like. The game starts here, and it can be skipped.
-- **Career:** the first night, qualifying against a hologram, six series with eight leagues each. The top three of 21 go up, and seven more get a last race for it. It has an ending, and a family downstairs that knows nothing about any of it.
+- **Career:** the first night, qualifying against a hologram, six series with eight leagues each. The top three of 21 go up, and seven more get a last race for it. It has an ending, and a family downstairs that knows nothing about any of it. Six careers fit side by side.
+- **A life around it:** a phone and a laptop that work, letters, a local paper, things for your room, chores while the race clock runs, a fair, a tennis ball, and a road that is on no map.
 - **After the ending:** professional seasons in real cars, with sponsors you choose, their names on the car and their wishes to meet.
 - **Six series, seven cars**, each with its own trick: slingshot, push, redline, DRS, override, surge, hybrid.
 - **36 circuits:** nine of the league's own, and 27 from the real world with their hills, houses and trees, all with crowds on the banks, marshals with flags, campsites and a sky with something in it: eleven race tracks, eight street circuits, two ovals and six speedways with a road course inside. Each one by day, at dusk, at night, at dawn or in the rain. Plus the ones you build.

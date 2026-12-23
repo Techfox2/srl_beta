@@ -12,7 +12,7 @@ export async function takeAlong(): Promise<void> {
   await ask<void>((done) => {
     const a = el("textarea", { class: "share", readonly: "", "aria-label": "Your save" }); a.value = code; const file = `srl-save-${save.driver.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "driver"}.txt`;
     // The single-file version runs where pages may not start a download.
-    const l = layer("dialog", el("h2", {}, "Your save"), el("p", { class: "dim" }, "Driver, career, tracks and settings. Load it under Settings, Data in another browser, on another device or at the game's new address. Your online account isn't in it, so sign in again there."), a, el("nav", { class: "row-nav" }, button("Copy", () => copy(a), { class: "btn main", first: true }), import.meta.env.MODE === "single" ? null : button("Save as a file", () => download(file, code, "text/plain")), backButton(() => done(), "Close"))); l.back = () => done(); return l;
+    const l = layer("dialog", el("h2", {}, "Your save"), el("p", { class: "dim" }, "Every driver and career, tracks and settings. Load it under Settings, Data in another browser, on another device or at the game's new address. Your online account isn't in it, so sign in again there."), a, el("nav", { class: "row-nav" }, button("Copy", () => copy(a), { class: "btn main", first: true }), import.meta.env.MODE === "single" ? null : button("Save as a file", () => download(file, code, "text/plain")), backButton(() => done(), "Close"))); l.back = () => done(); return l;
   });
 }
 export async function bringBack(): Promise<void> {
@@ -21,6 +21,6 @@ export async function bringBack(): Promise<void> {
     const read = async (t: string): Promise<void> => { try { done(await unpack(t, save, touchy)); } catch (e) { text(msg, (e as Error).message); audio.ui("bad"); } }; file.addEventListener("change", () => { const f = file.files?.[0]; if (f) void f.text().then(read, () => text(msg, "That file can't be read.")); file.value = ""; });
     const l = layer("dialog", el("h2", {}, "Load a save"), msg, a, file, el("nav", { class: "row-nav" }, button("Load it", () => void read(a.value), { class: "btn main" }), button("Choose a file", () => file.click()), backButton(() => done(null)))); l.back = () => done(null); return l;
   });
-  if (!p) return; const day = p.at ? `It is from ${new Date(p.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. ` : ""; if (!(await confirm(`Load the save of ${p.name}?`, "Load it", "Not now", `${day}It replaces the driver, career, tracks and settings you have here.`))) return;
+  if (!p) return; const day = p.at ? `It is from ${new Date(p.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. ` : ""; if (!(await confirm(`Load the save of ${p.name}?`, "Load it", "Not now", `${day}It replaces every driver and career, the tracks and the settings you have here.`))) return;
   if (replace(p.save)) location.reload(); else toast("This browser doesn't let the game keep anything.");
 }

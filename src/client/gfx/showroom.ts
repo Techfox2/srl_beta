@@ -57,7 +57,7 @@ export class Showroom {
   /** Moves the camera to the car, the driver, the driver's face or the helmet. */
   watch(f: Focus): void { if (f === this.focus) return; this.focus = f; this.turn = { x: 0, y: 0, vx: 0, near: 1 }; if (f !== "car") this.people(); }
   private people(): void {
-    if (!this.person) { const p = (this.person = new Person(this.dressed, save.driver.name)); p.U.uLit!.value = 0.62; p.group.visible = false; this.scene.add(p.group); void p.set(figureOf(save.driver)); }
+    if (!this.person) { const p = (this.person = new Person(this.dressed, this.who.name)); p.U.uLit!.value = 0.62; p.group.visible = false; this.scene.add(p.group); void p.set(figureOf(this.who)); }
     if (!this.helm) void loadHelmet().then((H) => {
       if (this.gone || this.helm) return; const U = lookUniforms(this.dressed, ""), stand = new THREE.Group(), turn = makeHelmet(H, U, 0); U.uLit!.value = 0.75; turn.position.y = 1.36;
       const dark = new THREE.MeshStandardMaterial({ color: 0x14161d, roughness: 0.35, metalness: 0.6 }), post = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.19, 0], [0.19, 0.018], [0.045, 0.045], [0.028, 0.10], [0.028, 1.16], [0.06, 1.2], [0.075, 1.25], [0, 1.25]].map(([x, y]) => new THREE.Vector2(x, y)), 48), dark); stand.add(turn, post); stand.visible = false; this.scene.add(stand); this.helm = { stand, turn, U };
@@ -74,14 +74,16 @@ export class Showroom {
   /** While the cars wait each one gets a lamp of its own, which jumps on when its engine catches. */
   private spot(l: THREE.SpotLight, i: number): void { const c = this.state === "wait" ? this.burn - at(i) - CAUGHT : 9, q = this.fleets[i]!.p.p, d = curve.getTangent(0), k = c < 0 ? 0 : c < 0.42 ? (Math.sin(c * 57) > 0.1 ? 0.75 : 0.06) : 1; l.intensity = this.t < 1.9 ? 165 * k * (1 - smooth(0.7, 1.9, this.t)) : 0; if (l.intensity) { l.color.set(COL[i]!).lerp(WHITE, 0.62); l.position.set(q.x - d.x * 2.6, 5.4, q.z - d.z * 2.6); l.target.position.set(q.x + d.x * 0.9, 0.3, q.z + d.z * 0.9); } }
   /** The car that is there comes apart, and another one takes its place. */ swap(id: string): void { this.next = id; void loadCar(id); }
-  private gone = false; private bay: Garage | null = null; /** What the car and driver wear instead of the player's own paint. */ wear: Look | null = null;
-  private get dressed(): Look { return this.wear ?? playerLook(); }
+  private gone = false; private bay: Garage | null = null; /** What the car and driver wear instead of the player's own paint. */ wear: Look | null = null; /** Somebody else than the player, standing in the light. */ guest: Driver | null = null;
+  private get who(): Driver { return this.guest ?? save.driver; } private get dressed(): Look { return this.wear ?? lookOf(this.who); }
   /** Moves the floor out of the league and into a real garage, or back. `names` go on the wall. */
   real(on: boolean, names: string[] = []): void {
     if (on && !this.bay) { this.bay = new Garage(engine.renderer); this.bay.group.position.set(0, -0.015, 240); this.scene.add(this.bay.group); this.scene.environment = this.bay.env; this.blend = 1; this.at.set = false; engine.post.cut(); } if (!on && this.bay) { this.scene.remove(this.bay.group); this.bay.dispose(); this.bay = null; this.scene.environment = this.env; engine.post.cut(); } this.bay?.names(names);
     const m = this.floor.mesh.material as THREE.MeshStandardMaterial; m.color.set(on ? 0x565a61 : 0x08090e); m.metalness = on ? 0 : 0.5; m.roughness = on ? 0.42 : 0.34; m.envMapIntensity = on ? 0.5 : 0.32; this.floor.stripes.p.value.z = on ? 0 : 0.45; this.key.intensity = on ? 0 : 1.6; for (const l of this.rig) l.color.set(on ? 0xfff6ea : l.userData.c); if (!on) this.wear = null;
   }
-  relook(): void { const l = this.dressed; this.show?.setLook(0, l); if (this.person) { this.person.setLook(l, save.driver.name); void this.person.set(figureOf(save.driver)); } if (this.helm) dress(this.helm.U, l, ""); }
+  relook(): void { this.show?.setLook(0, this.dressed); this.redress(); }
+  /** Only the driver and the helmet, while the car is on its way out. */ redress(): void { const l = this.dressed; if (this.person) { this.person.setLook(l, this.who.name); void this.person.set(figureOf(this.who)); } if (this.helm) dress(this.helm.U, l, ""); }
+  /** What stands there, or will in a moment. */ get car(): string { return this.next || this.showCar; }
   /** A short smile, when something was chosen. */
   cheer(): void { if (this.person) { this.person.mood = 0.7; setTimeout(() => { if (this.person) this.person.mood = 0.12; }, 1400); } }
   /** From the beginning: cars standing in the dark. `fire` turns the key. */
@@ -96,7 +98,7 @@ export class Showroom {
     }
     const t = this.t, G = GEARS[i]!, n = Math.max(0, G.findIndex((x) => x > t) - 1), a = G[n]!, k = clamp01((t - a) / (G[n + 1]! - a)) ** 0.8; return { f: lerp(n ? 0.68 : 0.6, 0.97, k), thr: n && t - a < 0.07 ? 0.2 : 1, level: 1.15 };
   }
-  toMenu(): void { this.side = 1; this.zoom = 1; if (this.state === "menu") return; audio.perform(null, null, 0); this.state = "menu"; if (!this.bay) this.key.intensity = 1.6; for (const l of this.rig) { l.position.copy(l.userData.p); l.target.position.set(0, 0.4, 240); l.color.set(this.bay ? 0xfff6ea : l.userData.c); } this.blend = 0; this.from.p.copy(this.cam.position); this.from.l.copy(this.look); this.show!.views[0]!.U.uReveal!.value = 0; }
+  toMenu(): void { this.side = 1; this.zoom = 1; this.guest = null; if (this.state === "menu") return; audio.perform(null, null, 0); this.state = "menu"; if (!this.bay) this.key.intensity = 1.6; for (const l of this.rig) { l.position.copy(l.userData.p); l.target.position.set(0, 0.4, 240); l.color.set(this.bay ? 0xfff6ea : l.userData.c); } this.blend = 0; this.from.p.copy(this.cam.position); this.from.l.copy(this.look); this.show!.views[0]!.U.uReveal!.value = 0; }
   frame(dt: number, draw = true): void {
     this.clock += dt; if (this.state === "wait") { if (this.burn >= 0) { const was = this.burn; this.burn += dt; CAST.forEach((_, i) => { if (was <= at(i) && this.burn > at(i)) audio.crank(this.fleets[i]!.p.p, [0.86, 1.22, 1][i]!); }); if (this.burn >= KEY) this.state = "title"; } } else this.t += dt;
     const s = this.scene, t = this.t, asp = innerWidth / innerHeight, c = this.cam; c.aspect = asp; const x01 = clamp01((t - 0.05) / 5), u = x01 ** 1.5, lit = this.state === "wait" ? 0.42 * smooth(0.3, KEY, this.burn) : 0.42 + 0.58 * smooth(0, 1.6, t);

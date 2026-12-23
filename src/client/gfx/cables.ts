@@ -20,7 +20,7 @@ interface Cable { /** Which end it belongs to. */ end: number; pts: THREE.Vector
 export class Cables extends Stage {
   readonly plugs: Cable[] = []; readonly sockets: { at: THREE.Vector3; led: THREE.MeshBasicMaterial; hot: boolean; frame: THREE.MeshStandardMaterial }[] = []; private toast: THREE.Group; private jump = -1; private light: "off" | "try" | "on" = "off"; held = -1;
   constructor(seed: number) {
-    super({ p: [0, 1.3, 1.62], l: [0, 1.2, 0], fov: 46 }); this.exposure = 1.55; const s = this.scene, r = rng(seed * 7 + 3); s.background = new THREE.Color(0x05060a);
+    super({ p: [0, 1.3, 1.62], l: [0, 1.2, 0], fov: 46, wide: 1.46 }); this.exposure = 1.55; const s = this.scene, r = rng(seed * 7 + 3); s.background = new THREE.Color(0x05060a);
     const paper = drawn(512, 512, (c) => { c.fillStyle = "#6a7568"; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 8; i++) { c.fillStyle = "rgba(226,222,196,.13)"; c.fillRect(i * 64, 0, 26, 512); for (let j = 0; j < 8; j++) { c.fillStyle = "rgba(230,214,160,.28)"; c.save(); c.translate(i * 64 + 13, j * 64 + (i % 2) * 32 + 12); c.rotate(0.785); c.fillRect(-5, -5, 10, 10); c.restore(); } } }); paper.wrapS = paper.wrapT = THREE.RepeatWrapping; paper.repeat.set(4, 2.6); into(s, new THREE.PlaneGeometry(4.6, 3), std(0xffffff, 0.92, { map: paper }), 0, 1.3, -0.09);
     const wood = std(0x7a5234, 0.55), black = std(0x17181e, 0.42), grey = std(0x2b2e38, 0.5); into(s, box(1.5, 0.035, 0.3, 0.005), wood, 0, 0.76, 0.05); for (const x of [-0.6, 0.6]) into(s, box(0.03, 0.16, 0.2, 0.004), wood, x, 0.67, 0.02);
     // The board with the names of things. Dad made it. It is not quite straight.

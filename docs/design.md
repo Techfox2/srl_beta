@@ -93,6 +93,8 @@ Tilda and the Steward notice too. The Steward finds your father's way with route
 
 How this is told: the first time the laptop opens, the Steward explains the league with eight boards of lights and the next series above them. "How it works" keeps the same picture. After every night the table shows the points coming in and everybody moving to a new place, with what each place is worth beside it. Whoever can't be caught any more may go up at once.
 
+**Several careers.** Up to six people can live in the same save, each with a face, a number, a phone, a room and a place in the league. "Careers" in the single player menu shows them, with the car and the driver of each standing in the light while you go through the list. A new career starts with the first night and leaves the others alone, with somebody new or with the same face again. A series that one of them has reached is open to all of them outside the career. The Steward notices: "We have met. Your name was Robin then."
+
 **Going up** is a scene of its own. Three names, then the old car dissolves into the light it was made of and the next one takes shape, wakes up and says what it can do.
 
 ## How hard it is

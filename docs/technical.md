@@ -192,6 +192,8 @@ Rules that keep both healthy:
 
 - **In the browser** (`src/client/store.ts`): settings, driver, career, own tracks and the sign-in, as one JSON text in the browser's storage. The storage belongs to the web address, so a new address starts empty.
 - **Photographs** (`src/client/photos.ts`): up to twelve small pictures for each career, beside the save under a key of their own. `Session.photograph()` takes them after a race from the replay data: a long lens at the fence, three frames for the blur. They are not part of a packed save, and a post whose picture is gone shows its words.
+- **Several careers** (`src/client/slots.ts`): the open one is `save.driver`, `save.career` and `save.stats`, as everywhere in the code. The others wait in `save.parked` and change places with it. Only the main menu does that, so nothing in the game has to know. Settings, tracks, the sign-in and online ranks belong to the browser and not to a career.
+- **When the browser has no room left**, the oldest photographs go first (`room.make`), then the save is written.
 - **On the server** (`server/db.ts`): accounts, sign-ins, ratings, results, reports.
 - **A save to take along** (`src/client/pack.ts`): the browser's part without the sign-in, compressed into text. What comes back may be written by anybody, so every field is checked against its own rule and dropped if it doesn't fit; tracks go through `cleanTrack()`. A new field in the save needs a rule there too. `tests/save.test.ts` fails if one is forgotten.
 - After "Erase everything" or loading a save, nothing more is written until the page is loaded anew. Otherwise the page would put the old state back on its way out.
@@ -211,7 +213,7 @@ Rules that keep both healthy:
 
 ## Things you do by hand
 
-- **Sets.** Everything away from the desk is a `Stage` (`src/client/gfx/stage.ts`): its own scene, light and camera, the same picture pipeline. `drawers.ts`, `cables.ts`, `bins.ts` and `fair.ts` build one each. What happens in them is in `src/client/game/chores.ts`, which also has the race clock.
+- **Sets.** Everything away from the desk is a `Stage` (`src/client/gfx/stage.ts`): its own scene, light and camera, the same picture pipeline. A shot can say how many metres have to fit across the picture (`wide`); on a narrow screen the lens gets wider first, then the camera steps back. `drawers.ts`, `cables.ts`, `bins.ts` and `fair.ts` build one each. What happens in them is in `src/client/game/chores.ts`, which also has the race clock.
 - **Pins.** Objects in a 3D picture get real buttons that follow them on the screen (`src/client/ui/pins.ts`). So a mouse, a finger, the keyboard, a controller and a screen reader all work without extra code.
 - **The cans** (`gfx/cans.ts`) are rigid bodies with eight contact points and no drawing, so that `tests/fair.test.ts` can throw at them. A can sleeps until something hits it or what it stands on is gone.
 - **The room** (`game/around.ts`): four views and the marks in them, `lieDown()` for the bed, and `idle()`, which counts the seconds since anybody touched anything. The hand is made by `tools/people/palm.py`, open and closed round a ball, and goes from one to the other in the vertex shader.
@@ -231,6 +233,6 @@ Rules that keep both healthy:
 
 Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`. After changes to physics or cars also `npm run figures`: the table in `src/sim/figures.ts` is what the data sheet in the game shows, and it is driven, not claimed.
 
-`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver school first race league retire pause pit builder copy split ending wet online smoke pad life desk room chores road pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race school first night builder circuits data online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
+`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver school first race league retire pause pit builder copy split ending wet online smoke pad life desk room chores road careers pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race school first night builder circuits data online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 
 `cssMinify` is off on purpose: the minifier writes `font-stretch` percentages into `font`, and browsers then drop the whole rule.

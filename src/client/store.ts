@@ -71,28 +71,34 @@ export interface Career {
 export const newCareer = (): Career => ({ begun: false, stage: 0, league: 1, round: 0, attempt: 1, points: [], nights: [], seed: Math.floor(Math.random() * 1e9), grid: 0, qualiTime: 0, last: false, cups: [], again: 0, done: false, ended: false, totalNights: 0, seen: [], hold: 0, chat: {}, inbox: [], fresh: [], mem: [], pro: newPro(Math.floor(Math.random() * 1e9)), social: newSocial(), wall: "stripes", lights: 0, paper: [], mail: [], purse: 30, things: [] });
 
 export interface Stats { firstSeen: number; lastSeen: number; sessions: number; seconds: number; metres: number; races: number; wins: number; crashes: number; topSpeed: number; warnings: number; rescues: number; bests: Record<string, number>; /** Best lap in the kart, 0 for none. */ kart: number; /** Your best laps, place by place. */ laps: Record<string, Lap> }
-const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {}, kart: 0, laps: {} });
+export const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {}, kart: 0, laps: {} });
 /** What the server last said about your rank, for the menu. Never sent back. */
 export interface KnownRank { tier: number; rating: number; races: number; placed: boolean }
-export interface Save { v: 1; ranks: Record<string, KnownRank>; settings: Settings; driver: Driver; career: Career; stats: Stats; tracks: TrackSpec[]; token: string; account: string; server: string }
+/** A career that waits while another one is played, with its own driver and numbers. See slots.ts. */
+export interface Parked { driver: Driver; career: Career; stats: Stats; /** When it was last played. */ at: number }
+export interface Save { v: 1; ranks: Record<string, KnownRank>; settings: Settings; driver: Driver; career: Career; stats: Stats; parked: Parked[]; tracks: TrackSpec[]; token: string; account: string; server: string }
 
 const KEY = "srl.save";
 /** Older saves lack the newer actions. A new default never takes a key the driver already uses for something else. */
 function keysFrom(old: Partial<Keys> = {}): Keys { const taken = new Set(Object.values(old).flat()), k = structuredClone(KEYS1); for (const a of Object.keys(k) as Action[]) k[a] = old[a] ?? k[a].filter((x) => !taken.has(x)); /* Looking back used to be out of reach of the hand on W A S D. */ if (old.look?.join() === "KeyB" && !taken.has("KeyX")) k.look = ["KeyX", "KeyB"]; return k; }
+/** Older saves lack what is newer; every gap gets its default. */
+export function mend(p: { driver?: Partial<Driver> | undefined; career?: Partial<Career> | undefined; stats?: Partial<Stats> | undefined; at?: number | undefined }): Parked { const c = newCareer(); return { driver: driverFrom(p.driver), career: { ...c, ...p.career, pro: { ...c.pro, ...p.career?.pro }, social: { ...c.social, ...p.career?.social } }, stats: { ...newStats(), ...p.stats }, at: p.at ?? 0 }; }
 function read(): Save {
-  const fresh: Save = { v: 1, ranks: {}, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), tracks: [], token: "", account: "", server: "" };
+  const fresh: Save = { v: 1, ranks: {}, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), parked: [], tracks: [], token: "", account: "", server: "" };
   try {
     const raw = localStorage.getItem(KEY); if (!raw) return fresh; const s = JSON.parse(raw) as Partial<Save>;
-    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, driver: driverFrom(s.driver), career: { ...fresh.career, ...s.career, pro: { ...fresh.career.pro, ...s.career?.pro }, social: { ...fresh.career.social, ...s.career?.social } }, stats: { ...fresh.stats, ...s.stats } };
+    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, ...(({ driver, career, stats }) => ({ driver, career, stats }))(mend(s)), parked: (Array.isArray(s.parked) ? s.parked : []).map(mend) };
   } catch { return fresh; }
 }
 export const save = read();
 /** Seconds since the last visit, measured before this one is noted. */
-export const awayFor = save.stats.lastSeen ? (Date.now() - save.stats.lastSeen) / 1000 : 0;
+export let awayFor = save.stats.lastSeen ? (Date.now() - save.stats.lastSeen) / 1000 : 0; export const cameBack = (sec: number): void => { awayFor = sec; };
 save.stats.sessions++; save.stats.lastSeen = Date.now();
 let timer = 0, over = false;
+/** Gives up something less important when the browser has no room left. False when there is nothing more to give. */
+export const room: { make: () => boolean } = { make: () => false };
 export function persist(now = false): void {
-  const go = () => { timer = 0; if (over) return; save.stats.lastSeen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private window: the game still runs, it just forgets */ } };
+  const go = () => { timer = 0; if (over) return; save.stats.lastSeen = Date.now(); const text = JSON.stringify(save); for (;;) { try { localStorage.setItem(KEY, text); return; } catch { /* In a private window the game still runs, it just forgets. */ if (!room.make()) return; } } };
   if (now) go(); else if (!timer) timer = window.setTimeout(go, 400);
 }
 /** Both of these need the page to be loaded anew. Until then nothing is written, or the page would save the old state on its way out. */
