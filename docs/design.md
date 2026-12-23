@@ -57,7 +57,15 @@ The career happens in a house with other people in it. **Mika** is the best frie
   - *Mail.* The application that Mum keeps asking about, which you can really fill in. A boy of nine with a question. A neighbour with a complaint, who later moves the chair closer to the wall. A formula car that you have won, and the ten windows that come with it.
   - *Live.* Another league is always racing. The cameras go where something is about to happen, and two people who have been awake for too long say something about it.
   - *Attic.* Other people's things, for vouchers that the league pays after each race. They stand in your room from then on: a goldfish that does laps, a cactus that grows with your race nights, a neon number, a frame for one of your own photographs. Presents from friends stand there too. Nothing on Attic makes the car faster, and vouchers cannot be bought.
-- **The door.** Before some races somebody knocks. Mum wants you to warm up the chicken while the grid is already forming: you set the microwave yourself, the race clock keeps running, and whoever is not back in time starts last. Later there are a lasagne, a soup, a missing screwdriver, Gran on the phone, and a router that gets switched off in the middle of a race. Mika watches one race from your bed and talks.
+- **The door.** Before some races somebody knocks, and what they want has to be done by hand while the race clock runs. Whoever is not back in time starts last.
+  - *The microwave.* Chicken, lasagne, soup. You set the time yourself. Dad comes in for a glass of water and has six different things to say about it.
+  - *The drawers.* Six of them, full of things that nobody will ever throw away. In one lies a small screwdriver with a yellow handle.
+  - *The router.* Five cables, one tangle. You follow each from its picture down to its plug. If you get it wrong, the toaster starts.
+  - *The bins.* One week of this family in four colours, and a cat that sees everything.
+  - Gran is on the phone, the router gets switched off in the middle of a race, and Mika watches one race from your bed and talks.
+- **The fair.** If you promised Mika to come, Saturday is a day without a race: three balls, ten cans, real physics, and a pigeon called Gerald.
+- **The room.** Closing the laptop means getting up. You can look round, listen at the door, switch on the lamp, look at your things, and lie down on the bed with a tennis ball. If nobody touches anything for five minutes, you lie down by yourself and throw the ball at the ceiling until somebody does.
+- **The road.** Wren writes about a road behind the last stand. Late in the career a letter without a sender comes, and you can drive it: no grid, no clock, only your headlights and hers ahead of you. A lake, a kart track that is closed, a street. It ends where you live. The rest is not explained, here or anywhere.
 - Every door can be turned down, except that the people behind it have an opinion about it.
 - None of this changes the car, the rivals or the points. The one thing you can lose is your place on the grid, and only by leaving the microwave running too long.
 

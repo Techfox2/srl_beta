@@ -23,12 +23,12 @@ def bar(p, a=.0150, b=.0190, n=2.6):
 
 class Hand:
     """The right hand and a piece of the forearm, posed."""
-    def __init__(self, way, palm, fore, shape=None):
+    def __init__(self, way, palm, fore, shape=None, reach=.062):
         self.P = P = human(female=.3, muscle=.62, weight=.45) if shape is None else shape; self.r = r = poses.Rig(P); s = "R"
         A, B, C = r.j(f"upperarm01.{s}"), r.j(f"lowerarm01.{s}"), r.j(f"wrist.{s}"); src = lambda v: unit(np.asarray(v, float) * [-1, 1, -1]); w, pl, f = src(way), src(palm), src(fore)
         r.aim(f"lowerarm01.{s}", C - B, r.j(f"metacarpal1.{s}", "tail") - r.j(f"metacarpal4.{s}", "tail"), f, src((0, 1, .3))); r.hand(s, w, unit(pl - w * (pl @ w)))
         el, wr = joint(P, f"lowerarm01.{s}____head"), joint(P, f"wrist.{s}____head"); along = ((P - wr) @ unit(el - wr)) * .1; side = P[:, 0] < 0
-        near = side & (((REGION == HAND) & (along < .03)) | (((REGION == FOREARM) | (REGION == HAND)) & (along < .062))); q = QUADS[near[QUADS].all(1)]; self.ids, inv = np.unique(q, return_inverse=True); self.F = inv.reshape(-1, 4); self.along = along[self.ids]; self.W = WEIGHTS[self.ids]; self.palm, self.way = unit(np.asarray(palm, float)), unit(np.asarray(way, float)); self.shift = np.zeros(3); self.t = {}
+        near = side & (((REGION == HAND) & (along < .03)) | (((REGION == FOREARM) | (REGION == HAND)) & (along < reach))); q = QUADS[near[QUADS].all(1)]; self.ids, inv = np.unique(q, return_inverse=True); self.F = inv.reshape(-1, 4); self.along = along[self.ids]; self.W = WEIGHTS[self.ids]; self.palm, self.way = unit(np.asarray(palm, float)), unit(np.asarray(way, float)); self.shift = np.zeros(3); self.t = {}
         self.bone = {f"{f}{k}": BI[f"finger{f}-{k}.{s}"] for f in range(1, 6) for k in (1, 2, 3)}
     def turns(self): return expand(self.P, {**self.r.t, **self.t})
     def points(self):

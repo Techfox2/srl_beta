@@ -209,6 +209,15 @@ Rules that keep both healthy:
 - **Pictures behind "Tonight"** are taken by the game: `node tools/postcards.mjs <python>` drives all 33 combinations of circuit and car to the same spot and photographs them. Run it again when a circuit changes its looks. Both tools need the development server and a Python with Pillow.
 - **To look at a page:** `/?dev=league&show=data` (or `news mail live attic tonight`), with `&nights=12&stage=2`, and `&tap=Emil|trolley` to press buttons. `show=room` is the room with everything in it, `show=thing&id=fish` one of the things.
 
+## Things you do by hand
+
+- **Sets.** Everything away from the desk is a `Stage` (`src/client/gfx/stage.ts`): its own scene, light and camera, the same picture pipeline. `drawers.ts`, `cables.ts`, `bins.ts` and `fair.ts` build one each. What happens in them is in `src/client/game/chores.ts`, which also has the race clock.
+- **Pins.** Objects in a 3D picture get real buttons that follow them on the screen (`src/client/ui/pins.ts`). So a mouse, a finger, the keyboard, a controller and a screen reader all work without extra code.
+- **The cans** (`gfx/cans.ts`) are rigid bodies with eight contact points and no drawing, so that `tests/fair.test.ts` can throw at them. A can sleeps until something hits it or what it stands on is gone.
+- **The room** (`game/around.ts`): four views and the marks in them, `lieDown()` for the bed, and `idle()`, which counts the seconds since anybody touched anything. The hand is made by `tools/people/palm.py`, open and closed round a ball, and goes from one to the other in the vertex shader.
+- **The road** is a track like any other (`src/sim/road.ts`), built by `buildWorld` with `lonely`: no stands, lamps or boards, and a function that shapes the land. `gfx/roadside.ts` has the lake, the hut, the street and the headlights, `game/road.ts` the drive.
+- **To look at them:** `/?dev=league&show=chore&id=searchDrawers` (or `plugCables sortBins throwCans`), `show=around&side=2`, `show=room&v=lie&ball=1.3&still`, `show=road&from=700`. `HOUR=23` before `node tools/shot.mjs` makes it night. `node tools/play.mjs <folder> chores`, `room` and `road` play them to the end.
+
 ## Phones and tablets
 
 - `src/client/ui/touch.ts` lays the controls over the race display and writes to `finger` in `input.ts`. From there on, touch is a device like any other, so physics and server see no difference. `ui/thumb.ts` and `tilt.ts` hold the arithmetic, tested in `tests/touch.test.ts`.
@@ -222,6 +231,6 @@ Rules that keep both healthy:
 
 Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`. After changes to physics or cars also `npm run figures`: the table in `src/sim/figures.ts` is what the data sheet in the game shows, and it is driven, not claimed.
 
-`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver school first race league retire pause pit builder copy split ending wet online smoke pad life desk pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race school first night builder circuits data online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
+`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver school first race league retire pause pit builder copy split ending wet online smoke pad life desk room chores road pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race school first night builder circuits data online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 
 `cssMinify` is off on purpose: the minifier writes `font-stretch` percentages into `font`, and browsers then drop the whole rule.

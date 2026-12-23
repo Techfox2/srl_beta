@@ -7,6 +7,7 @@ import { persist, save } from "../store.ts";
 import { clear, el, ordinal, text, time } from "../ui/dom.ts";
 import { ask, button, layer } from "../ui/kit.ts";
 import { bedroom, clearLens, cover, dev, kitchen, narrate, seconds, tween } from "./app.ts";
+import { away, mmss, plugCables, raceClock, searchDrawers, sortBins } from "./chores.ts";
 import { face, pic } from "./feed.ts";
 import type { Ui } from "./phone.ts";
 import type { Scene } from "./play.ts";
@@ -67,6 +68,7 @@ export const CHATS = {
   wren2: S("wren", () => ["Are you awake?", "I stayed in after the race. After everybody had gone.", "The lights go out one after the other. Then it asked whether I wanted to see the rest.", { pick: [{ say: "What rest?", then: ["A road. It leaves the circuit behind the last stand.", "It doesn't come back round."] }, { say: "Get out of there, Wren", then: ["I did.", "It said: another time."] }] }]),
   wren3: S("wren", () => ["I took the road.", "It was about an hour. Woods, a lake, a kart track that was closed.", "Then a street. One house had a light on upstairs. There was a laptop on a desk, and a yellow mug.", { pick: [{ say: "...I have a yellow mug", flag: "mug", then: ["I know.", "It was still warm."] }, { say: "You're making this up", then: ["Go and close your curtain, then."] }] }, "I turned round. The next race starts at eight. Don't be late."]),
   wren4: S("wren", () => ["Somebody rang me last night. A woman. Unknown number.", "She asked if I'd drive for her. I said I'd think about it.", { pick: [{ say: "And? What did you think?", then: ["That I'd like to know whether she rings you as well.", "I don't want to be the only one out there who still hears it."] }, { say: "Real cars?", then: ["She said Tuesday. She said it as if I knew which one."] }] }, "If it rings, pick up."]),
+  road: S("wren", () => ["You followed me.", "I had your lights in the mirror the whole way. I was glad about that.", { pick: [{ say: "That was my street", flag: "street", then: ["I know.", "I didn't want to be the only one who has seen it from outside."] }, { say: "Where does it end?", then: ["At a house with a light on.", "I've tried it three times. It always stops there."] }] }, "Go to sleep. One of us should."]),
   up: S("mika", (name) => [`you went UP. it says ${name} now. i had to look up what that even is`, { pick: [{ say: "Faster. Everything's faster", then: ["good. i'll scream faster"] }, { say: "I don't think I'm ready", then: ["you said that about the kart", "and then arno had to turn off the clock to get you out of it"] }] }]),
   chance: S("tilda", () => ["One race. Three seats. Everybody who just missed it.", "I know you're reading this instead of sleeping.", { pick: [{ say: "What do I have to do?", then: ["Nothing you haven't done before", "Just all of it on the same night"] }, { say: "And if it doesn't work?", then: ["Then we do the season again and we're better at it", "I'm not going anywhere. I've got a contract with a chair that turns"] }] }]),
   held: S("mika", () => ["so you stay in the league", "good. i'd only just learned the names", { pick: [{ say: "I wanted it so much", then: ["i know", "want it again. you're good at that part"] }, { say: "Next season", then: ["next season", "i'm getting it printed on something"] }] }]),
@@ -130,7 +132,7 @@ export function afterRace(o: Night): void {
   const c = C(), n = c.totalNights, how = o.out ? "out" : o.pos === 1 ? "win" : o.pos <= 3 ? "pod" : o.pos <= 12 ? "ok" : "bad", place = ordinal(o.pos), did = (k: string) => c.seen.includes(k);
   const beats: [string, boolean, () => void][] = [
     ["last", c.stage === 5 && c.round === 1, () => send("last")],
-    ["first", n >= 1, () => send("first", how === "ok" || how === "bad" ? place : how)], ["chicken", did("door:chicken"), () => send("chicken", c.mem.find((x) => x.startsWith("food:"))?.slice(5) ?? "no")], ["after", knows("came"), () => send("after", how)], ["app", n >= 2, () => send("app")], ["bang", o.bang && n >= 2, () => send("bang")], ["over", n >= 4, () => send("over")], ["truth", n >= 5 && did("app"), () => send("truth")], ["bday", n >= 6, () => send("bday")], ["wren", n >= 8, () => send("wren")], ["cake", n >= 9 && did("bday"), () => send("cake")], ["power", n >= 10, () => send("power")], ["watch", n >= 11 && o.best < 1e6, () => send("watch", time(o.best), o.track)], ["fair", n >= 12, () => send("fair")], ["wheel", n >= 13 && did("fair"), () => send("wheel")], ["bins", n >= 14, () => send("bins")], ["proud", n >= 15, () => send("proud")], ["grown", n >= 17, () => send("grown")],
+    ["first", n >= 1, () => send("first", how === "ok" || how === "bad" ? place : how)], ["chicken", did("door:chicken"), () => send("chicken", c.mem.find((x) => x.startsWith("food:"))?.slice(5) ?? "no")], ["after", knows("came"), () => send("after", how)], ["app", n >= 2, () => send("app")], ["bang", o.bang && n >= 2, () => send("bang")], ["over", n >= 4, () => send("over")], ["truth", n >= 5 && did("app"), () => send("truth")], ["bday", n >= 6, () => send("bday")], ["wren", n >= 8, () => send("wren")], ["cake", n >= 9 && did("bday"), () => send("cake")], ["power", n >= 10, () => send("power")], ["watch", n >= 11 && o.best < 1e6, () => send("watch", time(o.best), o.track)], ["fair", n >= 12, () => send("fair")], ["wheel", n >= 13 && did("fair") && (!knows("fair") || did("fairday")), () => send("wheel")], ["bins", n >= 14, () => send("bins")], ["proud", n >= 15, () => send("proud")], ["grown", n >= 17, () => send("grown")],
   ];
   // Friends have their own pace, so that two people may write on one evening.
   const f = c.social, side: [string, boolean][] = [["up", !!o.up], ["chance", !!o.chance], ["held", !!o.held], ["jonah", n >= 2], ["arno", n >= 3 && save.stats.kart > 0], ["tom", n >= 5], ["casimir", n >= 6], ["gran2", n >= 7], ["annika", n >= 8], ["fans1", f.fans >= 300], ["spy", n >= 11 && f.bins >= 3], ["apex", f.apex >= 5], ["wren2", n >= 13 && did("wren")], ["binned", knows("bins")], ["tom2", n >= 16], ["jonah2", n >= 18], ["fans2", f.fans >= 3000], ["wren3", n >= 20 && did("wren2")], ["annika2", n >= 23], ["casimir2", n >= 25], ["arno2", n >= 27], ["wren4", c.stage === 5 && did("wren3")]];
@@ -139,7 +141,7 @@ export function afterRace(o: Night): void {
   const pool = REACT[how].map((x, i) => [x, `${how}${i}`] as const).filter(([, k]) => !did(k)); if (pool.length && n % 3 !== 2) { const [[w, t], k] = pool[(c.seed + n) % pool.length]!; c.seen.push(k); word(w, t); }
 }
 /** The Steward knows you were out. */
-export const stewardOn = (): Line | null => { if (knows("fair") && C().seen.includes("wheel") && !C().seen.includes("w_fair")) { C().seen.push("w_fair"); return "w_fair"; } return null; };
+export const stewardOn = (): Line | null => { const c = C(), new_ = (k: Line, ok: boolean): Line | null => { if (!ok || c.seen.includes(k)) return null; c.seen.push(k); return k; }; return new_("w_fair", knows("fair") && c.seen.includes("wheel")) ?? new_("w_mug", knows("mug")) ?? new_("w_feed", c.social.posts.length > 0 && c.totalNights > 1) ?? new_("w_five", c.lights > 0 && c.totalNights > 2) ?? new_("w_road", c.seen.includes("wren2") && !c.inbox.some(([id]) => id === "wren2") && !(c.chat.wren ?? []).some(([, t]) => t === "I took the road.")); };
 
 // --- Before a race: somebody is at the door -----------------------------------------------------------------
 export interface Door { intro: Line[]; scenes: Scene[]; late: boolean; /** Somebody in the room has something to say at the end. */ after: ((pos: number) => Line) | null }
@@ -149,16 +151,16 @@ const PLATES: Record<Meal, Plate> = {
   lasagne: { id: "lasagne", call: "m_lasagne", clock: 150, times: [90, 120, 150], good: [96, 138], lines: ["The outside is lava. The inside is Tuesday.", "Every layer. All six.", "You can hear it."] },
   soup: { id: "soup", call: "m_soup", clock: 100, times: [40, 60, 90], good: [46, 78], lines: ["Room temperature. The room is cold.", "Mushroom. Better than four out of ten.", "Half of it is on the ceiling."] },
 };
-const mmss = (s: number): string => { const q = Math.max(0, Math.ceil(s)); return `${Math.floor(q / 60)}:${String(q % 60).padStart(2, "0")}`; };
 
+/** Dad comes in for a glass of water. He never says the same thing twice until he has said everything. */
+const dadSays = (m: Meal): Line => { const l: Line[] = m === "chicken" ? ["d_kitchen", "d_cook4", "d_kitchen2", "d_cook2", "d_cook1", "d_cook3"] : ["d_cook3", "d_cook1", "d_cook2", "d_cook4"], n = C().mem.filter((x) => x.startsWith("dad:")).length, fresh = l.filter((x) => !knows(`dad:${x}`)), pick = fresh.length ? fresh[m === "chicken" ? C().seed % Math.min(2, fresh.length) : 0]! : l[(C().seed + n) % l.length]!; note(`dad:${pick}`); return pick; };
 /** Two minutes in the kitchen while twenty others sit on the grid. */
 async function cook(P: Plate): Promise<"cold" | "warm" | "hot" | "late"> {
-  audio.score("off"); const K = await cover("", () => kitchen(P.id)); void clearLens(0.8); let clock = P.clock, rate = 1, hot = 0, stop = false; K.show = mmss(0); const at0 = el("b", {}, mmss(clock)), race = el("div", { class: "k-clock" }, el("span", {}, "Lights out in"), at0);
-  const tick = (dt: number) => { const d = dt * dev.speed; clock -= d * rate; text(at0, clock > 0 ? mmss(clock) : "0:00"); race.classList.toggle("hurry", clock < 25); }; engine.each.add(tick); document.getElementById("ui")!.append(race);
+  audio.score("off"); const K = await cover("", () => kitchen(P.id)); void clearLens(0.8); let hot = 0, stop = false; K.show = mmss(0); const clock = raceClock(P.clock);
   const pickTime = await ask<number>((done) => layer("k-pick", el("p", { class: "k-say" }, "How long?"), el("nav", { class: "row-nav" }, ...P.times.map((t, i) => button(mmss(t), () => done(t), { class: `btn ${i === 1 ? "main" : ""}`, first: i === 1 })))));
-  K.on = true; audio.oven(true); rate = 7; let left = pickTime; const total = pickTime; let talked = false; const run = (dt: number) => { const d = dt * dev.speed * 7; left -= d; hot += d; K.show = mmss(left); K.heat = Math.min(1, hot / 100); if (left <= 0) stop = true; };
-  engine.each.add(run); const L = layer("k-pick aside", el("nav", { class: "row-nav" }, button("Open the door", () => { stop = true; }, { class: "btn main", first: true, note: "Before it wakes everybody" }))); while (!stop) { await seconds(0.05); if (!talked && hot > total * 0.45) { talked = true; void narrate(C().mem.includes("dad:who") ? "d_kitchen2" : "d_kitchen"); note("dad:who"); } } L.close(); engine.each.delete(run); K.on = false; K.open = true; audio.oven(false); rate = 1; const full = left <= 0.5; K.show = mmss(left); audio.ding(full ? 3 : 0);
-  const how = hot < P.good[0] ? "cold" : hot > P.good[1] ? "hot" : "warm"; await seconds(0.7); await narrate({ who: "you", text: P.lines[how === "cold" ? 0 : how === "warm" ? 1 : 2], sec: 2 }); rate = 9; void narrate("m_light"); await seconds(1.7); const late = clock <= 0; rate = 0; engine.each.delete(tick); await tween(0.5, (k) => { engine.post.state.fade = k; }); race.remove(); return late ? "late" : how;
+  K.on = true; audio.oven(true); clock.rate = 7; let left = pickTime; const total = pickTime; let talked = false; const run = (dt: number) => { const d = dt * dev.speed * 7; left -= d; hot += d; K.show = mmss(left); K.heat = Math.min(1, hot / 100); if (left <= 0) stop = true; };
+  engine.each.add(run); const L = layer("k-pick aside", el("nav", { class: "row-nav" }, button("Open the door", () => { stop = true; }, { class: "btn main", first: true, note: "Before it wakes everybody" }))); while (!stop) { await seconds(0.05); if (!talked && hot > total * 0.45) { talked = true; void narrate(dadSays(P.id)); } } L.close(); engine.each.delete(run); K.on = false; K.open = true; audio.oven(false); clock.rate = 1; const full = left <= 0.5; K.show = mmss(left); audio.ding(full ? 3 : 0);
+  const how = hot < P.good[0] ? "cold" : hot > P.good[1] ? "hot" : "warm"; await seconds(0.7); await narrate({ who: "you", text: P.lines[how === "cold" ? 0 : how === "warm" ? 1 : 2], sec: 2 }); clock.rate = 9; void narrate("m_light"); await seconds(1.7); const late = clock.left <= 0; clock.rate = 0; await away(); clock.end(); return late ? "late" : how;
 }
 
 type Caller = (room: Room, D: Door) => Promise<Room>;
@@ -167,16 +169,31 @@ const meal = (m: Meal): Caller => async (room, D) => {
   const P = PLATES[m]; audio.knock(); await narrate(P.call); const go = await ask<boolean>((done) => layer("dialog door", el("h2", {}, `Lights out in ${mmss(P.clock)}`), el("nav", { class: "row-nav" }, button(m === "soup" ? "Go and eat the soup" : "Go and warm it up", () => done(true), { class: "btn main", first: true }), button("Not now, Mum!", () => done(false))))); if (!go) { if (m === "chicken") { C().mem = C().mem.filter((x) => !x.startsWith("food:")); note("food:no"); } await narrate("m_notnow"); return room; }
   await narrate("w_kitchen"); const how = await cook(P); C().mem = C().mem.filter((x) => !x.startsWith("food:")); note(`food:${how}`); D.late = how === "late"; D.intro.push(how === "late" ? "w_kitchen2" : how === "warm" ? "e_chew" : "e_chew2"); return again();
 };
+/** Something in this house needs two hands, and yours are the nearest. */
+const chore = (title: string, yes: string, work: () => Promise<"done" | "no" | "late">, after: Line): Caller => async (room, D) => {
+  audio.knock(); const go = await ask<boolean>((done) => layer("dialog door", el("h2", {}, title), el("nav", { class: "row-nav" }, button(yes, () => done(true), { class: "btn main", first: true }), button("Not now, Dad!", () => done(false))))); if (!go) return room;
+  const how = await work(); if (how === "done") { note(work === plugCables ? "plugged" : "sorted"); D.intro.push(after); } D.late = how === "late"; if (D.late) D.intro.unshift("w_late2"); return again();
+};
+const screw: Caller = async (room, D) => {
+  audio.knock(); await narrate("d_screw"); const on = await ask<"help" | "shelf" | "no">((done) => layer("dialog door", el("h2", {}, "The one with the yellow handle"), el("nav", { class: "row-nav" }, button("I'll help you look", () => done("help"), { class: "btn main", first: true }), button("On the shelf, Dad!", () => done("shelf")), button("I'm a bit busy!", () => done("no"))))); if (on === "shelf") await narrate("d_screw2"); if (on !== "help") { D.intro.push("e_man"); return room; }
+  const how = await searchDrawers(); if (how === "done") { note("found"); D.intro.push("e_found"); } D.late = how === "late"; if (D.late) D.intro.unshift("w_kitchen2"); return again();
+};
 const DOORS: { id: string; from: number; if?: () => boolean; run: Caller }[] = [
   { id: "family", from: 0, if: () => C().stage === 5 && C().round === 2, run: async (room, D) => { audio.knock(); await narrate("m_quiet"); D.intro.push("e_quiet"); D.scenes.push({ at: 0.86, run: (_, r) => void r.say("d_race", 6) }); return room; } },
   { id: "chicken", from: 0, run: meal("chicken") },
-  { id: "screw", from: 2, run: async (room, D) => { audio.knock(); await narrate("d_screw"); const on = await ask<boolean>((done) => layer("dialog door", el("h2", {}, "The one with the yellow handle"), el("nav", { class: "row-nav" }, button("On the shelf, Dad!", () => done(true), { class: "btn main", first: true }), button("I'm a bit busy!", () => done(false))))); if (on) await narrate("d_screw2"); D.intro.push("e_man"); return room; } },
+  { id: "screw", from: 2, run: screw },
   { id: "guest", from: 4, if: () => knows("guest"), run: async (room, D) => { audio.knock(); await narrate("i_sit"); note("came"); D.after = (pos) => (pos === 1 ? "i_win" : "i_end"); D.intro.push("e_plus"); D.scenes.push({ at: 0.22, run: (_, r) => void r.say("i_brake", 4) }, { at: 0.5, run: (_, r) => void r.say("i_who", 4) }, { at: 0.74, run: (_, r) => void r.say("i_breathe", 4) }); return room; } },
   { id: "router", from: 5, run: async (room, D) => { D.scenes.push({ at: 0.42, run: (s, r) => { r.say("d_router", 9); void (async () => { await seconds(3.4); if (s.disposed) return; const p = engine.post.state, calm = save.settings.calm; audio.muffle(true); await tween(0.25, (k) => { p.glitch = calm ? 0 : k * 0.8; p.fade = k * (calm ? 0.35 : 0.45); }); r.say("e_drop", 10); await seconds(1.5); await tween(0.5, (k) => { p.glitch = calm ? 0 : 0.8 * (1 - k); p.fade = (calm ? 0.35 : 0.45) * (1 - k); }); audio.muffle(false); await seconds(3); if (s.disposed) return; await r.wait(); r.say("d_router2", 9); await seconds(1); await r.wait(); r.say("w_router", 9); })(); } }); return room; } },
   { id: "lasagne", from: 7, run: meal("lasagne") },
+  { id: "cables", from: 8, if: () => C().seen.includes("door:router"), run: chore("The internet has five ends", "Go and plug it in", plugCables, "e_cable") },
   { id: "gran", from: 9, run: async (room) => { audio.knock(); await narrate("m_phone"); await narrate("g_vest"); await ask<void>((done) => layer("dialog door", el("h2", {}, "Are you wearing a vest?"), el("nav", { class: "row-nav" }, button("Yes, Gran", () => done(), { class: "btn main", first: true }), button("Two, Gran", () => done())))); await narrate("g_vest2"); return room; } },
+  { id: "bins", from: 10, run: chore("It's Wednesday", "Take the bins out", sortBins, "e_bins") },
+  { id: "screw2", from: 11, if: () => !knows("found"), run: screw },
   { id: "soup", from: 12, run: meal("soup") },
   { id: "shout", from: 14, run: async (room, D) => { D.scenes.push({ at: 0.88, run: (_, r) => void r.say("d_race", 6) }); return room; } },
+  { id: "bins2", from: 18, run: chore("It's Wednesday. Again", "Take the bins out", sortBins, "e_bins") },
+  { id: "cables2", from: 22, if: () => knows("plugged"), run: chore("He has found another cable", "Go and plug it in", plugCables, "e_cable") },
+  { id: "chicken2", from: 25, run: meal("chicken") },
 ];
 /** One thing at most happens between closing the laptop and the lights. */
 export async function beforeRace(room: Room): Promise<Door> {

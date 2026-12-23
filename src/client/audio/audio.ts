@@ -136,6 +136,12 @@ class Audio {
   ding(times = 3): void { this.blip(140, 0.05, "square", 0.12); for (let i = 0; i < times; i++) this.blip(2050, 0.38, "sine", 0.17, 2045, this.bFx, 0.2 + i * 0.55); }
   /** A traffic cone being hit: hollow plastic. */
   tock(): void { this.blip(210, 0.12, "triangle", 0.34, 120); this.blip(520, 0.05, "square", 0.05, 260); }
+  /** A tennis ball: against the ceiling, into a hand, onto a nose. */
+  bounce(on: "ceiling" | "hand" | "face" | "lamp"): void { if (on === "ceiling") { this.blip(128, 0.11, "sine", 0.42, 58); this.blip(610, 0.035, "triangle", 0.12, 240); this.blip(74, 0.2, "sine", 0.16, 46, this.bFx, 0.012); } else if (on === "hand") { this.blip(330, 0.035, "triangle", 0.16, 150); this.blip(120, 0.06, "sine", 0.16, 70); } else if (on === "face") { this.blip(240, 0.07, "triangle", 0.26, 110); this.blip(95, 0.12, "sine", 0.22, 55); } else this.blip(880, 0.12, "triangle", 0.05, 520); }
+  /** A drawer on old runners. */
+  slide(open: boolean): void { const c = this.ctx; if (!c || c.state !== "running") return; const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.wn; s.loop = true; f.type = "bandpass"; f.Q.value = 1.4; f.frequency.setValueAtTime(open ? 340 : 520, t); f.frequency.linearRampToValueAtTime(open ? 560 : 300, t + 0.3); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.05); g.gain.setTargetAtTime(0.0001, t + 0.26, 0.05); s.connect(f).connect(g).connect(this.bFx); s.start(t); s.stop(t + 0.6); this.blip(open ? 190 : 130, 0.08, "sine", open ? 0.1 : 0.3, 70, this.bFx, open ? 0.02 : 0.27); }
+  /** A tin can that has been hit, 0..1. */
+  clank(v: number): void { const p = 0.86 + Math.random() * 0.3; for (const [f, d, g] of [[640, 0.16, 0.13], [1490, 0.11, 0.1], [2380, 0.08, 0.07], [3710, 0.05, 0.05]] as const) this.blip(f * p, d, "triangle", g * (0.3 + v), f * p * 0.97); this.blip(190, 0.05, "square", 0.07 * v, 90); }
   /** Two knocks on a bedroom door. */
   knock(): void { for (const t of [0, 0.19]) { this.blip(150, 0.09, "sine", 0.5, 62, this.bFx, t); this.blip(420, 0.03, "triangle", 0.16, 180, this.bFx, t); } }
   /** Loads a spoken line and plays it over ducked music. Resolves with its length, or an estimate when silent. */

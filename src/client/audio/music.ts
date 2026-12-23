@@ -5,14 +5,17 @@
 import { clamp01 } from "../../sim/math.ts";
 import { drum, space } from "./synth.ts";
 
-export type Scene = "off" | "title" | "room" | "beam" | "quali" | "race" | "podium" | "loss" | "ending";
+export type Scene = "off" | "title" | "room" | "beam" | "quali" | "race" | "podium" | "loss" | "ending" | "fair";
 interface Song { bpm: number; root: number; /** Semitone offsets of each bar's chord root, and chord quality. */ prog: [number, "min" | "maj" | "sus"][]; floor: number }
 const CH = { min: [0, 3, 7, 10, 14], maj: [0, 4, 7, 11, 14], sus: [0, 5, 7, 10, 14] } as const;
 const SONGS: Record<Exclude<Scene, "off">, Song> = {
   title: { bpm: 92, root: 38, prog: [[0, "min"], [-4, "maj"], [3, "maj"], [-2, "sus"]], floor: 0.3 }, room: { bpm: 72, root: 41, prog: [[0, "maj"], [-3, "min"], [5, "maj"], [-5, "sus"]], floor: 0 }, beam: { bpm: 120, root: 38, prog: [[0, "sus"], [0, "sus"]], floor: 0.3 },
   quali: { bpm: 126, root: 40, prog: [[0, "min"], [0, "min"], [-4, "maj"], [-2, "sus"]], floor: 0.25 }, race: { bpm: 138, root: 38, prog: [[0, "min"], [-4, "maj"], [-7, "min"], [-2, "maj"], [0, "min"], [3, "maj"], [-4, "maj"], [-5, "sus"]], floor: 0.35 },
   podium: { bpm: 112, root: 45, prog: [[0, "maj"], [5, "maj"], [-3, "min"], [-5, "maj"]], floor: 0.75 }, loss: { bpm: 66, root: 38, prog: [[0, "min"], [-4, "maj"], [-2, "sus"], [0, "min"]], floor: 0 }, ending: { bpm: 84, root: 43, prog: [[0, "maj"], [-5, "maj"], [-3, "min"], [5, "maj"]], floor: 0.45 },
+  fair: { bpm: 176, root: 43, prog: [[0, "maj"], [-5, "maj"], [5, "maj"], [0, "maj"], [2, "min"], [0, "maj"], [-5, "maj"], [0, "maj"]], floor: 0.5 },
 };
+/** What the merry-go-round plays, three beats to a bar; 99 is a breath. */
+const TURN = [[7, 12, 16, 14, 12, 11, 12, 9, 12, 7, 99, 7, 9, 14, 17, 16, 14, 12, 11, 14, 19, 12, 99, 99], [16, 19, 24, 23, 19, 14, 21, 17, 12, 16, 99, 12, 14, 17, 21, 19, 16, 12, 14, 11, 7, 12, 99, 99]] as const;
 /** Each series has its own key and pace. */
 const SERIES: Record<string, [number, number]> = { stock: [124, 40], cup: [132, 38], gt: [138, 41], "formula-oval": [146, 38], formula: [150, 38], volt: [128, 43], proto: [142, 36] };
 const hz = (m: number): number => 440 * 2 ** ((m - 69) / 12);
@@ -44,7 +47,11 @@ export class Music {
   private bell(at: number, n: number, dur: number, v: number): void { const g = this.env(at, 0.012, v, 0.03, dur * 0.42); g.connect(this.bus); g.connect(this.rev); g.connect(this.delay); this.osc("sine", hz(n), at, at + dur * 3, g); const h = this.env(at, 0.003, v * 0.35, 0.02, dur * 0.12); h.connect(g); this.osc("triangle", hz(n + 12), at, at + dur, h, 3); }
   private bass(at: number, n: number, dur: number, v: number, cut: number): void { const f = this.c.createBiquadFilter(); f.type = "lowpass"; f.Q.value = 7; f.frequency.setValueAtTime(cut * 2.4, at); f.frequency.setTargetAtTime(cut * 0.6, at, 0.06); const g = this.env(at, 0.004, v, dur * 0.65, 0.03); f.connect(g).connect(this.bus); this.osc("sawtooth", hz(n), at, at + dur + 0.2, f); this.osc("square", hz(n - 12), at, at + dur + 0.2, f, 3); }
 
+  /** A pipe of a fairground organ, a little out of tune with its neighbour. */
+  private pipe(at: number, n: number, dur: number, v: number): void { const g = this.env(at, 0.018, v, dur * 0.8, 0.05); g.connect(this.bus); const w = this.c.createGain(); w.gain.value = 0.5; g.connect(w).connect(this.rev); this.osc("triangle", hz(n), at, at + dur + 0.4, g, -6); this.osc("square", hz(n), at, at + dur + 0.4, (() => { const q = this.c.createGain(); q.gain.value = 0.22; q.connect(g); return q; })(), 7); this.osc("triangle", hz(n + 12), at, at + dur + 0.4, (() => { const q = this.c.createGain(); q.gain.value = 0.35; q.connect(g); return q; })(), 4); }
+  private waltz(t: number, i: number, six: number): void { const k = i % 12, bar = Math.floor(i / 12), s = this.song, [off, q] = s.prog[bar % 8]!, C = CH[q], r = s.root + off; if (k % 4) return; const beat = k / 4, tune = TURN[Math.floor(bar / 8) % 4 === 3 ? 1 : Math.floor(bar / 8) % 2]!, n = tune[(bar % 8) * 3 + beat]!; if (!beat) { this.pipe(t, r - 12, six * 3.4, 0.11); this.hit("kick", t, 0.22, 1.1); } else { for (const c of [C[0], C[1], C[2]]) this.pipe(t, r + 12 + c, six * 1.5, 0.028); this.hit("hat", t, 0.13, 1.2); } if (n < 99) this.pipe(t, s.root + 24 + n, six * (tune[(bar % 8) * 3 + beat + 1] === 99 ? 7 : 3.5), 0.075); if (bar % 8 === 7 && beat === 2) this.hit("snare", t, 0.14, 1.2, 0.1); }
   private beat(t: number, i: number, six: number): void {
+    if (this.scene === "fair") { this.waltz(t, i, six); return; }
     const s = this.song, L = clamp01(this.level), bar = Math.floor(i / 16), k = i % 16, [off, q] = s.prog[bar % s.prog.length]!, r = s.root + off, C = CH[q], up = r + 24, sc = this.scene, motif = [C[0], C[2], C[4]!] as const, h = (n: number) => ((Math.imul(i + n * 97, 2654435761) >>> 0) % 1000) / 1000;
     if (k === 0) this.pad(t, sc === "room" || sc === "loss" ? [r + 12, r + 12 + C[1], r + 12 + C[2], r + 12 + C[3]!] : [r + 12, r + 12 + C[2], r + 12 + C[3]!, r + 12 + C[4]!], six * 16, sc === "race" ? 0.022 + 0.012 * L : 0.036, 400 + 2300 * L);
     if (sc === "room") { if ([0, 3, 6, 10, 13].includes(k) && h(1) < 0.72) this.bell(t + h(2) * 0.02, up + C[Math.floor(h(3) * 5)]! + (h(4) < 0.2 ? 12 : 0), 1.1, 0.055); if (k === 0) this.bell(t, r + 12, 2.2, 0.07); if (bar % 4 === 3 && k >= 8 && k % 2 === 0 && k < 14) this.bell(t, up + 12 + motif[(k - 8) / 2]!, 1.4, 0.05); return; }

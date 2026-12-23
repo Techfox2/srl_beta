@@ -2,7 +2,7 @@
 import { type Letter, persist, save } from "../store.ts";
 
 export interface Reply { say: string; flag?: string; /** What comes of it, under your answer. */ then: string }
-export type Task = "things" | "data" | "live" | "form" | "talk" | "prize";
+export type Task = "things" | "data" | "live" | "form" | "talk" | "prize" | "road";
 export interface Mail { from: string; addr: string; sub: string; text: string[]; sign?: string; pick?: Reply[]; go?: [label: string, to: Task] }
 const C = () => save.career, knows = (k: string): boolean => C().mem.includes(k), did = (k: string): boolean => C().seen.includes(k), note = (k: string): void => { if (!knows(k)) C().mem.push(k); };
 
@@ -30,6 +30,7 @@ export const MAIL: Record<string, (a: string[]) => Mail> = {
   club: () => ({ from: "Section 14", addr: "supporters", sub: "We would like to be your fan club", text: ["We are eleven people and a flag. The flag is from another sport.", "We sit in section 14 because nobody checks tickets there. We would like your permission to be official."], sign: "Section 14 (eleven signatures, one paw print)", pick: [{ say: "You're official", flag: "club", then: "There was a noise like a kettle and a train. That was us." }, { say: "Only if the flag stays", flag: "club", then: "The flag stays. It has cried a little." }] }),
   sleeves: () => ({ from: "Gran", addr: "margaret_80", sub: "PARCEL", text: ["IT IS FINISHED. IT HAS SLEEVES.", `IT ALSO HAS YOUR NUMBER. THE ${save.driver.num} WAS DIFFICULT. I HAD TO LEARN IT IN WOOL.`, "IT IS ON YOUR CHAIR. YOUR MOTHER HAS A KEY. GRAN"], sign: "GRAN" }),
   nobody: () => ({ from: "(no sender)", addr: "", sub: "(no subject)", text: ["You are up late.", "She sat in front of your house for eleven minutes. I counted. You had the light on.", "I did not tell her where you live. I would like you to know that."], sign: "" }),
+  road: () => ({ from: "(no sender)", addr: "", sub: "(no subject)", text: ["It is open tonight.", "Don't race me. There's nothing to win. Just stay behind my lights.", "Leave the phone at home."], sign: "W.", go: ["Take the road", "road"] }),
   lamp: () => ({ from: "Circuit maintenance", addr: "tools@srl", sub: "Lamp 14", text: ["Lamp 14 flickers. It has flickered in every race so far, on every circuit.", "We have replaced the bulb, the cable, the pole and the electrician.", "If it looks at you, please look back. It seems to help."], sign: "Maintenance, night shift" }),
 };
 
@@ -43,7 +44,7 @@ export const POPS: [string, string][] = [["CONGRATULATIONS", "Your formula car i
 
 /** Who writes when. Two at most after one race; the rest wait for the next. */
 const DUE: [string, (n: number, how: string) => boolean, ((how: string) => string[])?][] = [
-  ["seat", () => true], ["prize2", () => knows("prize"), () => [C().mem.find((x) => x.startsWith("prize:"))?.slice(6) ?? "9.9"]], ["tilda1", (n) => n >= 1], ["future", (n) => n >= 1 && !did("truth")], ["emil", (n) => n >= 2], ["noise", (n) => n >= 3], ["future2", () => knows("applied")], ["prize", (n) => n >= 4], ["chain", (n) => n >= 5], ["ask", (n) => n >= 6], ["chain2", () => knows("chain") || knows("nochain"), (how) => [how]], ["arno", (n) => n >= 7 && (save.stats.kart > 0 || did("arno"))], ["noise2", (n) => n >= 8 && (knows("phones") || knows("neighbour"))], ["ask2", () => did("printed")], ["emil2", (n) => n >= 9 && knows("emil")], ["book", (n) => n >= 10], ["test", (n) => n >= 11], ["lamp", (n) => n >= 12], ["boat", (n) => n >= 13], ["club", (n) => n >= 14 || C().social.fans >= 1200], ["sleeves", (n) => n >= 15 && did("gran2")], ["emil3", () => did("apex") && knows("emil")], ["nobody", () => did("wren3")],
+  ["seat", () => true], ["prize2", () => knows("prize"), () => [C().mem.find((x) => x.startsWith("prize:"))?.slice(6) ?? "9.9"]], ["tilda1", (n) => n >= 1], ["future", (n) => n >= 1 && !did("truth")], ["emil", (n) => n >= 2], ["noise", (n) => n >= 3], ["future2", () => knows("applied")], ["prize", (n) => n >= 4], ["chain", (n) => n >= 5], ["ask", (n) => n >= 6], ["chain2", () => knows("chain") || knows("nochain"), (how) => [how]], ["arno", (n) => n >= 7 && (save.stats.kart > 0 || did("arno"))], ["noise2", (n) => n >= 8 && (knows("phones") || knows("neighbour"))], ["ask2", () => did("printed")], ["emil2", (n) => n >= 9 && knows("emil")], ["book", (n) => n >= 10], ["test", (n) => n >= 11], ["lamp", (n) => n >= 12], ["boat", (n) => n >= 13], ["club", (n) => n >= 14 || C().social.fans >= 1200], ["sleeves", (n) => n >= 15 && did("gran2")], ["emil3", () => did("apex") && knows("emil")], ["nobody", () => did("wren3")], ["road", (n) => { const l = C().mail.find((m) => m.id === "nobody"); return !!l && n > l.n; }],
 ];
 export const unopened = (): number => C().mail.filter((m) => !m.read).length;
 /** The postman comes after every race, and once before the first. */

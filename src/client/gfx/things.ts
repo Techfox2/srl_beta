@@ -1,23 +1,16 @@
 /** Things that end up in your room: bought from somebody's attic, or brought by a friend. Each knows where it stands and what it does when nobody looks. */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { clamp, lerp, rng, smooth } from "../../sim/math.ts";
 import { photo, photos } from "../photos.ts";
 import { save } from "../store.ts";
+import { box, drawn, into, lathe, std, tube, type V3 } from "./bits.ts";
 import { PAL } from "./looks.ts";
 import { loadHelmet, lookUniforms, makeHelmet } from "./people.ts";
 import { playerLook } from "./showroom.ts";
 import strangers from "../assets/feed/fair.webp?url";
 
 export interface Placed { root: THREE.Object3D; /** Called on every frame. */ live?: (t: number, dt: number) => void; /** Where to stand and where to look, for a closer look. */ from: [number, number, number]; to: [number, number, number]; fov?: number }
-type V3 = [number, number, number];
-const std = (color: THREE.ColorRepresentation, roughness = 0.8, o: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness, ...o });
-const into = (g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
-const box = (w: number, h: number, d: number, r = 0.004): THREE.BufferGeometry => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1));
-const lathe = (p: [number, number][], n = 40): THREE.BufferGeometry => new THREE.LatheGeometry(p.map(([x, y]) => new THREE.Vector2(x, y)), n);
-const tube = (p: V3[], r: number, n = 40, closed = false): THREE.BufferGeometry => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(...q)), closed), n, r, 10, closed);
-export function drawn(w: number, h: number, f: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture { const c = document.createElement("canvas"); c.width = w; c.height = h; f(c.getContext("2d")!); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 const num = (): string => String(save.driver.num);
 /** Strokes of the digits in a box one high and 0.6 wide, for a glass tube. */
 const DIGIT: Record<string, V3[][]> = {

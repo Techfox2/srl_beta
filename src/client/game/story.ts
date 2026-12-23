@@ -16,14 +16,16 @@ import { afterRace, beforeRace, drop, stewardOn, unread, type Door } from "./lif
 import { gotIn } from "./phone.ts";
 import { deliver, wages } from "./post.ts";
 import { told } from "./fame.ts";
-import { lookAt } from "./around.ts";
+import { around, lieDown, lookAt } from "./around.ts";
 import { type Act, laptop, lastTab } from "./desk.ts";
 import { boardAfter, company, outlook, rise } from "./league.ts";
 import { watchLive } from "./live.ts";
 import { print } from "./paper.ts";
 import { bestDevice, highlights, results, run } from "./play.ts";
 import { pro } from "./pro.ts";
+import { theRoad } from "./road.ts";
 import { school } from "./school.ts";
+import { throwCans } from "./chores.ts";
 import { PRESETS, settings, usePreset } from "./settings.ts";
 import { C, field, once, round, safe } from "./tonight.ts";
 
@@ -44,8 +46,8 @@ function greeting(): Line | { who: string; text: string } | null {
 export async function career(): Promise<void> {
   const c = C(); if (!c.begun) { if (!c.seen.includes("school") && !save.stats.races) { leaveRooms(); await school(); } if (!(await driver(true))) return; await helpLevel(); await firstNight(save.stats.races > 0); await quali(true); }
   let stay: ReturnType<typeof lastTab> | undefined; for (;;) {
-    if (c.done && !c.ended) { await ending(); return; } audio.score("room"); const fresh = engine.post.state.flash > 0.3 || engine.post.state.fade > 0.3 || engine.post.state.splash > 0.3; const room = await cover("", () => { const r = bedroom(); r.shelf(); void r.go("sit", 0); return r; }); if (fresh) void clearLens(1.6); if (c.grid && !c.totalNights && !c.seen.includes("in")) await gotIn(room, nameOf(), c.grid); void room.go("desk", 3.2); buzz(); const g = greeting(); if (g) await narrate(g); else await seconds(1.1);
-    let act: Act = await laptop(room, stay); stay = undefined; while (act === "settings" || act.startsWith("look:")) { if (act === "settings") await settings(); else await lookAt(room, act.slice(5)); act = await laptop(room, lastTab()); } if (act === "leave") { void room.go("sit", 1); return; } if (act === "driver") { await driver(); continue; } if (act === "up") { await verdictOf(standings(c.points), "through"); continue; } if (act === "watch") { await room.go("desk", 0.6); await dissolve(); await watchLive(); stay = "live"; continue; } await room.go("desk", 0.8); const door = act === "race" ? await beforeRace(room) : null; await dissolve(); if (act === "practice") await practice(); else if (act === "quali") await quali(false); else await night(door!);
+    if (c.done && !c.ended) { await ending(); return; } if (c.mem.includes("fair") && !c.done && once("fairday")) await throwCans(); audio.score("room"); const fresh = engine.post.state.flash > 0.3 || engine.post.state.fade > 0.3 || engine.post.state.splash > 0.3; const room = await cover("", () => { const r = bedroom(); r.shelf(); void r.go("sit", 0); return r; }); if (fresh) void clearLens(1.6); if (c.grid && !c.totalNights && !c.seen.includes("in")) await gotIn(room, nameOf(), c.grid); void room.go("desk", 3.2); buzz(); const g = greeting(); if (g) await narrate(g); else await seconds(1.1);
+    let act: Act = await laptop(room, stay); stay = undefined; while (act === "settings" || act === "leave" || act === "idle" || act.startsWith("look:")) { if (act === "settings") await settings(); else if (act === "idle") { await room.go("desk", 0.9); await lieDown(room, true); await room.go("desk", 1.8); } else if (act === "leave") { if ((await around(room)) === "leave") { void room.go("sit", 1); return; } } else await lookAt(room, act.slice(5)); act = await laptop(room, lastTab()); } if (act === "driver") { await driver(); continue; } if (act === "up") { await verdictOf(standings(c.points), "through"); continue; } if (act === "road") { await room.go("window", 2.2); await dissolve(); /* Something with doors and headlamps. */ await theRoad("gt"); continue; } if (act === "watch") { await room.go("desk", 0.6); await dissolve(); await watchLive(); stay = "live"; continue; } await room.go("desk", 0.8); const door = act === "race" ? await beforeRace(room) : null; await dissolve(); if (act === "practice") await practice(); else if (act === "quali") await quali(false); else await night(door!);
   }
 }
 /** Somebody has written while you were away. */

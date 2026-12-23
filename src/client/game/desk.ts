@@ -8,8 +8,9 @@ import { lapKey } from "../laps.ts";
 import { photo, photos } from "../photos.ts";
 import { type Letter, persist, save } from "../store.ts";
 import { clear, el, ordinal, text } from "../ui/dom.ts";
-import { ask, button, layer } from "../ui/kit.ts";
+import { ask, button, layer, top } from "../ui/kit.ts";
 import { seconds } from "./app.ts";
+import { BORED, idle } from "./around.ts";
 import { ATTIC, GIFTS } from "./attic.ts";
 import { dataPage, type Page } from "./data.ts";
 import { at, face, icon } from "./feed.ts";
@@ -19,7 +20,7 @@ import { phone, waiting } from "./phone.ts";
 import { buy, deliver, fill, FORM, MAIL, owns, POPS, reply, type Sheet, TALK, type Task, unopened } from "./post.ts";
 import { C, field, once, round, safe } from "./tonight.ts";
 
-export type Act = "quali" | "race" | "practice" | "leave" | "settings" | "driver" | "up" | "watch" | `look:${string}`;
+export type Act = "quali" | "race" | "practice" | "leave" | "settings" | "driver" | "up" | "watch" | "idle" | "road" | `look:${string}`;
 type Tab = "tonight" | "league" | "how" | "ladder" | "data" | "news" | "mail" | "live" | "attic";
 const SRL: Tab[] = ["tonight", "league", "how", "ladder"], ALL: Tab[] = [...SRL, "data", "news", "mail", "live", "attic"];
 
@@ -55,15 +56,15 @@ export async function laptop(room: Room, open?: Tab): Promise<Act> {
       data() { page = dataPage(main, lapKey(r.track, r.car, !!r.wet), () => done("practice")); },
       news() { news(main, issue, (i) => { issue = i; paint(); first(); }); if (c.paper[0]) { c.seen = c.seen.filter((x) => !x.startsWith("read:")); c.seen.push(`read:${c.paper[0].n}`); persist(); } },
       mail() { mail(main, letter, (l, focus) => { letter = l; if (l && !l.read) { l.read = true; persist(); } clear(main); PAGES.mail(); badges(); if (focus) first(); }, task); },
-      live() { const n = nowOn(), pic = postcard(n.track, n.car); if (pic) main.style.setProperty("--pic", `url("${pic}")`); main.append(el("div", { class: "g-hero" }, el("p", { class: "g-where on-air" }, `On now, league ${n.league} of ${LEAGUES}`), el("h1", {}, trackSpec(n.track).name), el("p", { class: "g-line" }, `${n.F.length} drivers, ${n.laps} laps${n.wet ? ", wet" : ""}. None of them is you, so you can sit back.`), el("ol", { class: "lv-names" }, ...n.F.slice(0, 5).map((f) => el("li", {}, el("i", {}, String(f.num)), f.name)))), el("nav", { class: "g-go" }, button("Watch the race", () => done("watch"), { class: "btn main", first: true }))); },
+      live() { const n = nowOn(), pic = postcard(n.track, n.car); if (pic) main.style.setProperty("--pic", `url("${pic}")`); main.append(el("div", { class: "g-hero" }, el("p", { class: "g-where on-air" }, `On now, league ${n.league} of ${LEAGUES}`), el("h1", {}, trackSpec(n.track).name), el("p", { class: "g-line" }, `${n.F.length} drivers, ${n.laps} laps${n.wet ? ", wet" : ""}. None of them is you, so you can sit back.`), el("ol", { class: "on-names" }, ...n.F.slice(0, 5).map((f) => el("li", {}, el("i", {}, String(f.num)), f.name)))), el("nav", { class: "g-go" }, button("Watch the race", () => done("watch"), { class: "btn main", first: true }))); },
       attic() { attic(main, (id) => done(`look:${id}`), () => { const s = main.scrollTop, f = [...main.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement); clear(main); PAGES.attic(); main.scrollTop = s; main.querySelectorAll("button")[f]?.focus({ preventScroll: true }); }); },
     };
     /** Things a letter can lead to. */
-    const task = async (t: Task, l: Letter): Promise<void> => { if (t === "things") go("attic", true); else if (t === "data") go("data", true); else if (t === "live") go("live", true); else if (t === "prize") { const sec = await formulaCar(glass); if (!glass.isConnected) return; c.mem.push("prize", `prize:${sec.toFixed(1)}`); l.said = [0]; persist(true); go("mail", true); } else { const s = t === "form" ? FORM : TALK; sheet(main, s, () => { clear(main); PAGES.mail(); first(); }, (a) => { fill(l, a, t === "form" ? "applied" : "talked"); clear(main); PAGES.mail(); first(); }); } };
+    const task = async (t: Task, l: Letter): Promise<void> => { if (t === "things") go("attic", true); else if (t === "data") go("data", true); else if (t === "live") go("live", true); else if (t === "road") done("road"); else if (t === "prize") { const sec = await formulaCar(glass); if (!glass.isConnected) return; c.mem.push("prize", `prize:${sec.toFixed(1)}`); l.said = [0]; persist(true); go("mail", true); } else { const s = t === "form" ? FORM : TALK; sheet(main, s, () => { clear(main); PAGES.mail(); first(); }, (a) => { fill(l, a, t === "form" ? "applied" : "talked"); clear(main); PAGES.mail(); first(); }); } };
     const prog = (t: Tab, n: string, i: Parameters<typeof icon>[0]): HTMLElement => { const b = el("button", { type: "button", onclick: () => go(t) }, icon(i), el("span", {}, n), el("em", { hidden: "" })); b.dataset.p = t; return b; }, bar = el("nav", { class: "g-bar", "aria-label": "Programs" }, prog("tonight", "SRL", "flag"), prog("data", "Data", "chart"), prog("news", "The Apex", "paper"), prog("mail", "Mail", "mail"), prog("live", "Live", "tv"), prog("attic", "Attic", "tag"), el("span", { class: "grow" }), clock);
     const nav = el("nav", { class: "g-nav" }, el("span", { class: "mini-logo" }, "SRL"), tabs, el("span", { class: "grow" }), talk, button("Driver", () => done("driver"), { class: "g-small" }), button("Settings", () => done("settings"), { class: "g-small" }), button("Close laptop", () => done("leave"), { class: "g-small back" })); glass.append(nav, main, bar); paint(); const l = layer("glass-layer", glass); requestAnimationFrame(first);
-    l.back = () => { if (main.querySelector(".pop")) return; if (tab === "mail" && letter) { letter = null; clear(main); PAGES.mail(); first(); } else done("leave"); }; l.nav = (n) => { if ((n === "left" || n === "right") && page?.step(n === "left" ? -1 : 1)) return true; if (n !== "prev" && n !== "next") return false; go(ALL[(ALL.indexOf(tab) + (n === "next" ? 1 : ALL.length - 1)) % ALL.length]!, true); return true; };
-    track = () => { const q = room.rect(); Object.assign(glass.style, { left: `${q.x - 1.5}px`, top: `${q.y - 1.5}px`, width: `${q.w + 3}px`, height: `${q.h + 3}px` }); }; engine.each.add(track); const tick = setInterval(() => { if (glass.isConnected) text(clock, at(0)); else clearInterval(tick); }, 5000); return l;
+    l.back = () => { if (glass.querySelector(".pops")) return; if (tab === "mail" && letter) { letter = null; clear(main); PAGES.mail(); first(); } else done("leave"); }; l.nav = (n) => { if ((n === "left" || n === "right") && page?.step(n === "left" ? -1 : 1)) return true; if (n !== "prev" && n !== "next") return false; go(ALL[(ALL.indexOf(tab) + (n === "next" ? 1 : ALL.length - 1)) % ALL.length]!, true); return true; };
+    track = () => { const q = room.rect(); Object.assign(glass.style, { left: `${q.x - 1.5}px`, top: `${q.y - 1.5}px`, width: `${q.w + 3}px`, height: `${q.h + 3}px` }); }; engine.each.add(track); const tick = setInterval(() => { if (!glass.isConnected) { clearInterval(tick); return; } text(clock, at(0)); if (idle() > BORED && top() === l) done("idle"); }, 1000); return l;
   });
   (page as Page | null)?.stop(); engine.each.delete(track); audio.hush(); return act;
 }
@@ -85,7 +86,7 @@ function mail(main: HTMLElement, now: Letter | null, open: (l: Letter | null, fo
   pane.append(back, el("header", {}, face0, el("div", {}, el("b", {}, m.from), el("small", {}, m.addr))), el("h2", {}, m.sub), ...m.text.map((t) => el("p", {}, t)), m.sign ? el("p", { class: "m-sign" }, m.sign) : "");
   if (m.pick && said) { const p = m.pick[said[0]!]!; pane.append(el("div", { class: "m-said" }, el("p", {}, el("b", {}, "You"), p.say), el("p", {}, el("b", {}, m.from.split(",")[0]!), p.then))); }
   else if (m.pick) pane.append(el("nav", { class: "m-pick" }, ...m.pick.map((p, i) => button(p.say, () => { if (reply(now, i)) { audio.ui("type"); open(now, true); } }, { class: "btn", first: !i }))));
-  if (m.go) { const [label, to] = m.go, over = said && (to === "form" || to === "talk" || to === "prize"); if (over && to !== "prize") { const s = to === "form" ? FORM : TALK; pane.append(el("div", { class: "m-said" }, ...s.qs.map(([q, a], i) => el("p", {}, el("b", {}, q), a[said[i] ?? 0]!)), el("p", { class: "dim" }, s.done))); } else if (over) pane.append(el("p", { class: "dim" }, "You closed all of them. The formula car has gone to somebody else.")); else pane.append(el("nav", { class: "m-pick" }, button(label, () => task(to, now), { class: "btn main", first: true }))); }
+  if (m.go) { const [label, to] = m.go, over = (said && (to === "form" || to === "talk" || to === "prize")) || (to === "road" && C().mem.includes("road")); if (over && to === "road") pane.append(el("p", { class: "dim" }, "You took it. It ends where you live.")); else if (over && to !== "prize") { const s = to === "form" ? FORM : TALK; pane.append(el("div", { class: "m-said" }, ...s.qs.map(([q, a], i) => el("p", {}, el("b", {}, q), a[said![i] ?? 0]!)), el("p", { class: "dim" }, s.done))); } else if (over) pane.append(el("p", { class: "dim" }, "You closed all of them. The formula car has gone to somebody else.")); else pane.append(el("nav", { class: "m-pick" }, button(label, () => task(to, now), { class: "btn main", first: true }))); }
 }
 /** Three questions, one answer each. */
 function sheet(main: HTMLElement, s: Sheet, back: () => void, send: (a: number[]) => void): void {
@@ -98,7 +99,7 @@ async function formulaCar(glass: HTMLElement): Promise<number> {
   return new Promise((res) => {
     const spawn = (i: number): void => {
       if (!glass.isConnected) return; const [h, t] = POPS[i]!, last = i === POPS.length - 1; open++; audio.ui(i % 3 ? "type" : "bad"); let runs = i % 4 === 2 ? 2 : 0;
-      const x = el("button", { type: "button", "aria-label": `Close: ${h}` }, "×"), w = el("div", { class: `pop k${i % 5}`, style: { left: `${R(3, 58)}%`, top: `${R(4, 56)}%` } }, el("header", {}, el("b", {}, h), x), el("p", {}, t), last ? el("nav", {}, button("Yes", () => shut(), { class: "btn" }), button("Also yes", () => shut(), { class: "btn" })) : null);
+      const x = el("button", { type: "button", "aria-label": `Close: ${h}` }, "×"), w = el("div", { class: `adw k${i % 5}`, style: { left: `${R(3, 58)}%`, top: `${R(4, 56)}%` } }, el("header", {}, el("b", {}, h), x), el("p", {}, t), last ? el("nav", {}, button("Yes", () => shut(), { class: "btn" }), button("Also yes", () => shut(), { class: "btn" })) : null);
       // Some of them don't want to go.
       x.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse" && runs-- > 0) { w.style.left = `${R(3, 58)}%`; w.style.top = `${R(4, 56)}%`; } }); const shut = (): void => { w.remove(); open--; audio.ui("ok"); if (!open && sent >= POPS.length - 1) { if (sent === POPS.length - 1) { sent++; spawn(POPS.length - 1); return; } root.remove(); res((performance.now() - t0) / 1000); return; } (root.lastElementChild?.querySelector("button") as HTMLElement | null)?.focus({ preventScroll: true }); }; x.addEventListener("click", shut); root.append(w); x.focus({ preventScroll: true });
     };

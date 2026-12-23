@@ -260,5 +260,12 @@
   "w_feed": ["stw", "I read what you wrote about last night. You left out the part where you smiled."],
   "e_cable": ["eng", "There you are! You dropped out for a minute. The whole grid was asking whether you'd run away."],
   "e_bins": ["eng", "Were you just... taking the bins out? With twenty cars waiting? I love this job."],
-  "w_five": ["stw", "You practise the lights on your telephone. I can see that. Mine are slower than yours."]
+  "w_five": ["stw", "You practise the lights on your telephone. I can see that. Mine are slower than yours."],
+  "w_late2": ["stw", "The others were on the grid, and you were somewhere else. You start last."],
+  "e_found": ["eng", "You're out of breath, and you're holding a screwdriver. I'm not going to ask."],
+  "w_r0": ["stw", "You did not ask me. You came anyway. Good."],
+  "w_r1": ["stw", "There is no grid here, and nobody is counting. Follow her lights."],
+  "w_r2": ["stw", "She always slows down at the water. I have never asked her why."],
+  "w_r3": ["stw", "You know this place. I built it from the way you drive. It was all in there."],
+  "w_r4": ["stw", "This is as far as it goes. I could not get any further in. There is somebody at home."]
 }

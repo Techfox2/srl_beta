@@ -10,14 +10,17 @@ import { save } from "../store.ts";
 import { el } from "../ui/dom.ts";
 import { ui } from "../ui/kit.ts";
 
-let show: Showroom | null = null, room: Room | null = null, stove: Kitchen | null = null;
+/** Some other place, for a few minutes. */
+interface Set { frame(dt: number): void; dispose(): void; mouse: { set(x: number, y: number): unknown } }
+let show: Showroom | null = null, room: Room | null = null, stove: Set | null = null;
 /** Development switches: a bot at the wheel, and time running faster. */
 export const dev = { bot: false, speed: 1, /** Where the karting begins. */ lesson: 0 };
 export const seconds = (s: number): Promise<void> => new Promise((r) => setTimeout(r, (s * 1000) / dev.speed));
 export function tween(sec: number, f: (k: number) => void): Promise<void> { return new Promise((res) => { let t = 0; const step = (dt: number) => { t += dt * dev.speed; const k = Math.min(1, t / sec); f(k); if (k >= 1) { engine.each.delete(step); res(); } }; engine.each.add(step); }); }
 export function showroom(): Showroom { cold(); if (room) { room.dispose(); room = null; } mode.driving = false; sideways(false); if (!show) { engine.post.cut(); show = new Showroom(); } const s = show; engine.frame = (dt) => s.frame(dt); return s; }
 /** Down the hall, for two minutes. */
-export function kitchen(m: Meal): Kitchen { leaveRooms(); engine.post.cut(); stove = new Kitchen(m); addEventListener("pointermove", look); const k = stove; engine.frame = (dt) => k.frame(dt); return k; }
+export const kitchen = (m: Meal): Kitchen => stage(() => new Kitchen(m));
+export function stage<T extends Set>(make: () => T): T { leaveRooms(); engine.post.cut(); const k = make(); stove = k; addEventListener("pointermove", look); engine.frame = (dt) => k.frame(dt); return k; }
 const cold = (): void => { stove?.dispose(); stove = null; };
 export function bedroom(): Room { cold(); if (show) { show.dispose(); show = null; } mode.driving = false; sideways(false); if (!room) { engine.post.cut(); room = new Room(); addEventListener("pointermove", look); } const r = room; engine.frame = (dt) => r.frame(dt); return r; }
 const look = (e: PointerEvent): void => { (room ?? stove)?.mouse.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };

@@ -9,7 +9,7 @@ import { at, sample, type TimeOfDay, type Track } from "../sim/track.ts";
 import { DT, place, type Impact, type Vehicle } from "../sim/vehicle.ts";
 import { engine } from "./engine.ts";
 import { Rig, Tv, type Ride } from "./gfx/camera.ts";
-import { makeEnv, MOODS } from "./gfx/env.ts";
+import { makeEnv, MOODS, type Mood } from "./gfx/env.ts";
 import { Crews, jackUp, wheelsOn, type Job } from "./gfx/crew.ts";
 import { Inside, insideOf, loadInside } from "./gfx/inside.ts";
 import { PaceCar } from "./gfx/pacecar.ts";
@@ -19,7 +19,7 @@ import { Fx } from "./gfx/fx.ts";
 import type { Look } from "./gfx/looks.ts";
 import { Direction } from "./direction.ts";
 import { airOf, placeOf } from "./gfx/real.ts";
-import { buildWorld, type World } from "./gfx/world.ts";
+import { buildWorld, type Lonely, type World } from "./gfx/world.ts";
 import { bestDevice, Slot, type Device } from "./input.ts";
 import { Recorder, type Clip } from "./replay.ts";
 import { save } from "./store.ts";
@@ -37,6 +37,7 @@ export interface SessionOptions {
   /** After every step of the physics. */ onStep?: (s: Session) => void;
   /** Runs the physics itself (online play). */ drive?: (s: Session, dt: number) => void;
   spectate?: boolean;
+  /** Another sky than the usual one, and a road without a race on it. */ mood?: Mood; lonely?: Lonely;
   /** Racing in reality: no beam, no holograms, race control instead of the Steward. */ real?: boolean; /** What hangs on the hut of the kart track. */ banner?: string;
 }
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), M = new THREE.Matrix4(), R = new THREE.Vector3();
@@ -55,9 +56,9 @@ export class Session {
   /** Somebody else holds the camera for a while. */ film: { cam: THREE.PerspectiveCamera; update(dt: number): void } | null = null;
 
   constructor(o: SessionOptions) {
-    this.o = o; const t = o.track, q = engine.q, mood = airOf(MOODS[o.time ?? (o.cfg.wet ? "rain" : t.spec.theme.time)], t.spec.id);
+    this.o = o; const t = o.track, q = engine.q, mood = o.mood ?? airOf(MOODS[o.time ?? (o.cfg.wet ? "rain" : t.spec.theme.time)], t.spec.id);
     this.race = new Race(t, o.cfg, o.entrants, getLine(t, o.cfg.car, o.cfg.wet, o.cfg.mode)); const n = o.entrants.length, ghost = o.target ? 1 : 0;
-    this.world = buildWorld(t, { mood, detail: q.detail, line: this.race.line, zones: this.race.zones, shadows: q.shadows, teams: o.entrants.map((e, i) => ({ look: o.looks[i]!, name: e.name })), real: !!o.real, banner: o.banner ?? "", sheet: o.real ? "IS THAT MY CHICKEN?" : undefined }); this.direct = new Direction(o.looks, o.real || placeOf(t.spec.id) ? t.spec.name : "SRL"); this.env = makeEnv(engine.renderer, mood); this.scene.environment = this.env; this.scene.fog = new THREE.FogExp2(new THREE.Color(mood.fog), mood.fogD); this.scene.add(this.world.group);
+    this.world = buildWorld(t, { mood, detail: q.detail, line: this.race.line, zones: this.race.zones, shadows: q.shadows, teams: o.entrants.map((e, i) => ({ look: o.looks[i]!, name: e.name })), real: !!o.real, lonely: o.lonely, banner: o.banner ?? "", sheet: o.real ? "IS THAT MY CHICKEN?" : undefined }); this.direct = new Direction(o.looks, o.real || placeOf(t.spec.id) ? t.spec.name : "SRL"); this.env = makeEnv(engine.renderer, mood); this.scene.environment = this.env; this.scene.fog = new THREE.FogExp2(new THREE.Color(mood.fog), mood.fogD); this.scene.add(this.world.group);
     this.fleet = new Fleet(o.cfg.car, ghost ? [...o.looks, { ...o.looks[0]!, a: "#75e8f1", num: 0 }] : o.looks, q.shadows > 0, engine.lod); this.scene.add(this.fleet.root); { const L = this.fleet.shape.lods[engine.lod > 0.9 ? 1 : 2]!; if (o.cfg.mode === "race") this.world.statue([L.paint, L.trim]); } this.fx = new Fx(mood, n + 1, q.detail); this.scene.add(this.fx.group); if (t.pit && o.cfg.mode !== "quali") { this.crews = new Crews(q.detail > 0.6 ? 3 : 2, q.detail > 0.6 ? 1 : 2, !!o.real); this.scene.add(this.crews.root); }
     this.poses = Array.from({ length: n + ghost }, newPose); this.errP = this.poses.map(() => new THREE.Vector3()); this.errQ = this.poses.map(() => new THREE.Quaternion()); this.rec = new Recorder(n); if (this.race.safety) { this.pacecar = new PaceCar(t, !!o.real, q.shadows > 0, engine.lod, n); this.scene.add(this.pacecar.root); } this.lost = o.entrants.map(() => ({ wF: false, wR: false, s: [false, false, false, false] })); this.tv = new Tv(t);
     if (o.target) { const L = this.race.line, T = (this.ghostT = new Float64Array(t.n + 1)); for (let i = 0; i < t.n; i++) T[i + 1] = T[i]! + t.ds / Math.max(6, (L.v[i]! + L.v[(i + 1) % t.n]!) / 2); const k = o.target / T[t.n]!; for (let i = 0; i <= t.n; i++) T[i]! *= k; }

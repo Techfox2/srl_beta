@@ -17,7 +17,7 @@ export interface Ground {
 }
 /** Is a building or water of a real place within `room` metres? */
 export function occupied(p: Place | null, block = p ? built(p) : () => false): (x: number, z: number, room: number) => boolean { return (x, z, room) => { if (!p) return false; if (block(x, z, room)) return true; for (const [a, b] of [[0, 0], [room, 0], [-room, 0], [0, room], [0, -room]] as const) if (coverAt(p, x + a, z + b) >= WATER) return true; return false; }; }
-export interface GroundOptions extends Stage { mood: Mood; detail: number; /** No lines of light: the land goes on. */ real: boolean; accent: string; accent2: string; rnd: () => number }
+export interface GroundOptions extends Stage { mood: Mood; detail: number; /** No lines of light: the land goes on. */ real: boolean; accent: string; accent2: string; rnd: () => number; /** Forms the made-up land by hand: see Lonely in world.ts. */ shape?: ((x: number, z: number, y: number, s: number, d: number, road: number) => number) | undefined }
 const PAD = 620;
 
 /** Height of the coarse country, exactly on the faces that are drawn. */
@@ -38,7 +38,7 @@ export function buildGround(t: Track, p: Place | null, look: Look, o: GroundOpti
     const d = loc.d, R = t.wallR[loc.i]!, L = t.wallL[loc.i]!, w = d > 0 ? R : L, over = Math.abs(d) < dist * 0.7 ? dist - w : Math.abs(d) - w;
     // A scratch point of its own: callers are still holding theirs.
     at(t, loc.s, d > 0 ? R : -L, G); const edge = G.y; at(t, loc.s, -L, G); const lowL = G.y; at(t, loc.s, R, G); const low = Math.min(lowL, G.y, t.py[loc.i]!), base = !p ? (over < 5 ? low - 1.3 : edge - 0.45) : over < (street ? 1 : 2.5) ? low - 0.9 : edge - 0.25;
-    if (!p) { let wild = hill(x, z) + lerp(edge, (B.minY + B.maxY) / 2, smooth(60, 380, over)); if (setting === "coast") wild -= smooth(120, 330, x - B.maxX + 60) * 46; return { y: lerp(base, wild, smooth(8, 150, over)), far: over }; }
+    if (!p) { let wild = hill(x, z) + lerp(edge, (B.minY + B.maxY) / 2, smooth(60, 380, over)); if (setting === "coast") wild -= smooth(120, 330, x - B.maxX + 60) * 46; const y = lerp(base, wild, smooth(8, 150, over)); return { y: o.shape && over > 1.5 ? o.shape(x, z, y, loc.s, d, t.py[loc.i]!) : y, far: over }; }
     const out = Math.max(B.minX - x, x - B.maxX, B.minZ - z, z - B.maxZ), c = coverAt(p, x, z); let wild = heightAt(p.near, x, z); if (c === WOOD) wild += 7 * smooth(130, 220, over);
     if (out > PAD - 240) wild = lerp(wild, onFaces(p.far, x, z), smooth(PAD - 240, PAD - 40, out));
     let y = lerp(base, wild, smooth(street ? 3 : 6, street ? 34 : 75, over));
@@ -138,7 +138,7 @@ diffuseColor.rgb=c;`)
   o.add(F.done(), m, false, false).frustumCulled = false;
 }
 
-function waterMaterial(colour: string, uTime: { value: number }, mood: Mood, hole?: THREE.Vector4): THREE.Material {
+export function waterMaterial(colour: string, uTime: { value: number }, mood: Mood, hole?: THREE.Vector4): THREE.Material {
   const m = std({ color: colour, roughness: 0.1, metalness: 0.1, envMapIntensity: 1 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime, uHole: { value: hole ?? new THREE.Vector4() }, uNight: { value: mood.lights } });
