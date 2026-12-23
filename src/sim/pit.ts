@@ -93,8 +93,9 @@ export const HARD = 0, SOFT = 1, WET = 2;
 const LIFE: Record<string, number> = { stock: 0.0126, cup: 0.0044, gt: 0.0047, "formula-oval": 0.0036, formula: 0.0049, volt: 0.0037, proto: 0.0046 };
 /** The league mixes its rubber for the night: when stops are due, a hard set is well worn by the flag however short the race, and a soft one lasts less than half of it. */
 export const wearFor = (car: string, km: number, stops: number): number => (stops ? clamp((0.31 * (stops + 1)) / ((LIFE[car] ?? 0.0045) * km), 1, 8) : 1);
-/** What a driver may ask for: 0 nothing, otherwise tyre + 1. */
-export const orders = (wet: boolean): number[] => (wet ? [0, WET + 1] : [0, HARD + 1, SOFT + 1]);
+/** What a driver may ask for: 0 nothing, otherwise tyre + 1. The Volt has one tread for everything short of a flood. */
+export const orders = (wet: boolean, car = ""): number[] => (wet ? [0, WET + 1] : car === "volt" ? [0, HARD + 1] : [0, HARD + 1, SOFT + 1]);
+export const tyreName = (car: string, i: number): string => (car === "volt" ? (i === WET ? "Full wet" : "All-weather") : TYRES[i]!.name);
 
 /** Where a car is in its stop: on the road, in the lane, being worked on, on the way out. */
 export const ROAD = 0, LANE_IN = 1, SERVICE = 2, LEAVING = 3;

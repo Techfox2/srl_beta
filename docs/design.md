@@ -85,11 +85,14 @@ After a race that was none, the game asks. Win by far and it offers faster rival
 
 ## The Volt
 
-The electric car follows the fourth generation of the real ones: its photographs for the shape, its data sheet for the numbers. 450 kW in a race, 600 with a surge, up to 700 back under braking, four driven wheels, 954 kg without a driver. In the game it needs 1.8 seconds to 100 km/h and 4.4 to 200, and reaches 337 km/h. On paper it is 1.8, 4.4 and more than 335.
+The electric car follows the fourth generation of the real ones: its photographs for the shape, its data sheet for the numbers. 450 kW in a race, 600 with a surge and in every other session, up to 700 back under braking, four driven wheels whose split follows the weight on them, 954 kg without a driver, 5.54 by 1.79 metres on a wheelbase of 3.08. With the 600 kW it needs 1.8 seconds to 100 km/h and 4.4 to 200, and reaches 336 km/h. On paper it is 1.8, 4.4 and more than 335. A test drives these numbers, so they stay true.
 
 - **Surge.** Two in a race, 24 seconds each. The zone glows at the outside of a slow corner, so fetching one costs time or a place. It is closed on the first lap and in the rain, and the display says so.
-- **Battery.** It is a little too small to drive flat out. The mark on the gauge shows where the charge should be by now. Bar short of the mark: lift before the corners. Braking fills it.
+- **Practice and qualifying** run on full power all the time, as in reality. There is no zone then, and the display says "Full power, 600 kW".
+- **Battery.** 55 kWh at the start, whatever the distance: a short race uses it up faster, the way it wears its tyres faster. It is a little too small to drive flat out. The mark on the gauge shows where the charge should be by now. Bar short of the mark: lift before the corners. Braking fills it.
 - **Two trims.** High downforce for qualifying, low drag for the race. The rear flap shows which.
+- **Tyres.** One grooved tread for everything short of a flood, and full wets. A stop is about charge and repairs, not about soft or hard.
+- **On the displays:** kilowatts as they flow, out to the wheels and back, and the battery in kWh.
 - Rivals have the same two surges and the same battery, and they have to plan with them too.
 
 ## The seat
@@ -169,6 +172,8 @@ Everything can be done with a controller, from the title to the track builder, a
 ## The look
 
 Photoreal circuits that fall apart into a holographic grid. Three stripes (yellow, cyan, pink) are the logo, the cursor, the loading screen and the first thing you see. The palette comes from CFT Academy. Headlines are Archivo, wide and italic. Every flash and beam gets softer with "Calm the light" in settings.
+
+**The first minute.** Three cars stand in the dark. Browsers keep a page silent until somebody touches it, so the first press is the key: three starter motors, three engines that catch one after another, a lamp over each, and then they leave, up through the gears, and paint the three stripes behind them. The music waits for the name on the floor. A second press skips it.
 
 **Lamps.** Streets have street lamps, with an arm over the kerb, warm in old towns and white in new ones; where a house stands at the barrier the arm comes out of its wall. Race tracks have tall floodlight masts behind the barrier. Every lamp puts a pool of light on the road under it, and its reflection runs over the cars and through the cockpit as they pass.
 

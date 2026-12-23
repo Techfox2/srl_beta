@@ -4,6 +4,7 @@ import type { CarSpec } from "../../sim/cars.ts";
 import { clamp, clamp01 } from "../../sim/math.ts";
 import { SERVICE } from "../../sim/pit.ts";
 import type { Race } from "../../sim/race.ts";
+import { flow, VOLT } from "../../sim/special.ts";
 import { save } from "../store.ts";
 import { time } from "../ui/dom.ts";
 
@@ -16,7 +17,7 @@ let idle: THREE.CanvasTexture | null = null;
 export function idleScreen(): THREE.CanvasTexture { if (!idle) { const c = document.createElement("canvas"); c.width = c.height = 320; const x = c.getContext("2d")!; x.fillStyle = "#05070b"; x.fillRect(0, 0, 320, 320); for (const y of [80, 240]) write(x, "SRL", 160, y, 64, "#3f7f88"); idle = new THREE.CanvasTexture(c); idle.colorSpace = THREE.SRGBColorSpace; idle.anisotropy = 4; } return idle; }
 
 /** Everything a page can show, worked out once per picture. */
-interface Now { rev: number; rpm: number; v: number; unit: string; gear: string; lap: number; last: number; best: number; delta: number | null; pos: number; of: number; lapNo: string; ahead: number | null; behind: number | null; race: boolean; temp: readonly number[]; wear: readonly number[]; share: number; active: boolean; count: number; plan: number; power: number; damage: boolean; pit: boolean; limiter: boolean }
+interface Now { rev: number; rpm: number; v: number; unit: string; gear: string; lap: number; last: number; best: number; delta: number | null; pos: number; of: number; lapNo: string; ahead: number | null; behind: number | null; race: boolean; temp: readonly number[]; wear: readonly number[]; share: number; active: boolean; count: number; plan: number; /** Kilowatts through the motors, below zero on the way back. */ kw: number; damage: boolean; pit: boolean; limiter: boolean }
 const tyre = (T: number): string => (T < 65 ? COLD : T < 112 ? GOOD : T < 128 ? WARM : HOT);
 const gap = (g: number | null): string => (g === null ? "–" : g > 99 ? ">99" : g.toFixed(1)), diff = (d: number | null): string => (d === null ? "–.––" : `${d < 0 ? "−" : "+"}${Math.min(99, Math.abs(d)).toFixed(2)}`);
 
@@ -37,7 +38,7 @@ export class Dash {
   }
   private read(R: Race, i: number): Now {
     const c = R.cars[i]!, st = R.st[i]!, sp = R.sp[i]!, race = R.cfg.mode === "race", volt = sp.kind === "surge", kmh = save.settings.units === "kmh", near = (d: 1 | -1): number | null => { if (!race || R.phase !== "run") return null; const o = R.order[st.pos - 1 - d]; return o === undefined || R.st[o]!.out ? null : R.gap(i, d); };
-    return { rev: clamp01((c.rpm / c.spec.redline - 0.45) / 0.53), rpm: c.rpm, v: Math.round(c.speed * (kmh ? 3.6 : 2.23694)), unit: kmh ? "km/h" : "mph", gear: c.gear < 0 ? "R" : c.spec.gears.length === 1 ? "D" : c.gear === 0 ? "N" : String(c.gear), lap: st.lap > 0 && R.phase !== "grid" ? R.time - st.lapStart : 0, last: st.last, best: st.best, delta: this.d, pos: st.pos, of: R.order.length, lapNo: race ? `${Math.max(1, Math.min(st.lap, R.cfg.laps))}/${R.cfg.laps}` : String(Math.max(0, st.lap)), ahead: near(1), behind: near(-1), race, temp: c.temp, wear: c.wear, share: volt && race ? sp.energy : sp.charge, active: sp.active, count: sp.count, plan: volt && race ? R.left(i) : 0, power: (c.throttle * 1 - c.brake * 0.9) * clamp01(c.speed / 20), damage: c.dmg.engine > 0.4 || c.dmg.susp.some((s) => s > 0.5), pit: st.pit.at !== 0, limiter: R.limited(i) && st.pit.at !== SERVICE };
+    return { rev: clamp01((c.rpm / c.spec.redline - 0.45) / 0.53), rpm: c.rpm, v: Math.round(c.speed * (kmh ? 3.6 : 2.23694)), unit: kmh ? "km/h" : "mph", gear: c.gear < 0 ? "R" : c.spec.gears.length === 1 ? "D" : c.gear === 0 ? "N" : String(c.gear), lap: st.lap > 0 && R.phase !== "grid" ? R.time - st.lapStart : 0, last: st.last, best: st.best, delta: this.d, pos: st.pos, of: R.order.length, lapNo: race ? `${Math.max(1, Math.min(st.lap, R.cfg.laps))}/${R.cfg.laps}` : String(Math.max(0, st.lap)), ahead: near(1), behind: near(-1), race, temp: c.temp, wear: c.wear, share: volt && race ? sp.energy : sp.charge, active: sp.active, count: sp.count, plan: volt && race ? R.left(i) : 0, kw: volt ? Math.round(flow(c) / 5) * 5 : 0, damage: c.dmg.engine > 0.4 || c.dmg.susp.some((s) => s > 0.5), pit: st.pit.at !== 0, limiter: R.limited(i) && st.pit.at !== SERVICE };
   }
   /** Twenty pictures a second are more than any real one manages. */
   update(dt: number, R: Race, i: number): void {
@@ -77,10 +78,10 @@ export class Dash {
     write(x, "TYRES", 20, z - 2, 24, DIM, "left", FONT, 650); this.tyres(16, z + 18, 236, q - 18, n); this.cell(772, z, 236, q * 0.46, "LAP TIME", n.lap > 0 ? time(n.lap, 1) : "0:00.0", WARM, 46); this.cell(772, z + q * 0.52, 236, q * 0.48, "BEST", Number.isFinite(n.best) ? time(n.best) : "–:––.–––", BEST, 38);
   }
   private volt(n: Now, H: number): void {
-    const x = this.x, G = "#3dffb0", low = n.race && n.share - n.plan < -0.02, E = low ? HOT : G; write(x, `${Math.round(n.share * 100)}`, 300, 148, 236, E, "right", FONT, 880); write(x, "%", 312, 190, 84, DIM, "left"); write(x, n.race ? "BATTERY" : "SURGE", 24, 34, 28, DIM, "left", FONT, 650);
-    box(x, 20, 276, 984, 60, "#101a19", 12); x.fillStyle = E; x.fillRect(26, 282, 972 * clamp01(n.share), 48); if (n.race) { x.fillStyle = "#fff"; x.fillRect(24 + 972 * clamp01(n.plan), 266, 7, 80); }
-    write(x, String(n.v), 1004, 112, 190, INK, "right", FONT, 850); write(x, n.unit, 1004, 214, 36, DIM, "right"); write(x, n.gear, 520, 120, 130, "#33413f", "center", FONT, 900);
-    const mid = 512, p = n.power, y = 362; box(x, 20, y, 984, 54, "#101418", 12); x.fillStyle = p > 0 ? (n.active ? BEST : WARM) : COLD; x.fillRect(Math.min(mid, mid + p * 480), y + 7, Math.abs(p) * 480, 40); x.fillStyle = "#fff"; x.fillRect(mid - 3, y - 4, 6, 62); write(x, `${Math.round(p > 0 ? p * (n.active ? 600 : 450) : p * 700)} kW`, p > 0 ? 40 : 984, y + 29, 32, INK, p > 0 ? "left" : "right", MONO, 600);
+    const x = this.x, G = "#3dffb0", low = n.race && n.share - n.plan < -0.02, E = low ? HOT : G; const top = n.race ? (n.share * VOLT.battery).toFixed(1) : String(VOLT.surge), level = n.race ? n.share : 1; write(x, top, 384, 148, 168, E, "right", FONT, 880); write(x, n.race ? "kWh" : "kW", 396, 182, 52, DIM, "left"); write(x, n.race ? "BATTERY" : "FULL POWER", 24, 34, 28, DIM, "left", FONT, 650);
+    box(x, 20, 276, 984, 60, "#101a19", 12); x.fillStyle = E; x.fillRect(26, 282, 972 * clamp01(level), 48); if (n.race) { x.fillStyle = "#fff"; x.fillRect(24 + 972 * clamp01(n.plan), 266, 7, 80); }
+    write(x, String(n.v), 1004, 112, 190, INK, "right", FONT, 850); write(x, n.unit, 1004, 214, 36, DIM, "right"); write(x, n.gear, 556, 112, 118, "#33413f", "center", FONT, 900);
+    const mid = 512, p = n.kw / (n.kw > 0 ? VOLT.surge : VOLT.back), y = 362; box(x, 20, y, 984, 54, "#101418", 12); x.fillStyle = p > 0 ? (n.active ? BEST : WARM) : COLD; x.fillRect(Math.min(mid, mid + p * 480), y + 7, Math.abs(p) * 480, 40); x.fillStyle = "#fff"; x.fillRect(mid - 3, y - 4, 6, 62); write(x, `${n.kw} kW`, p > 0 ? 40 : 984, y + 29, 32, INK, p > 0 ? "left" : "right", MONO, 600);
     const z = 436, q = H - z - 14; this.cell(20, z, 184, q, "POS", n.race ? String(n.pos) : "–", INK, q * 0.5); this.cell(214, z, 212, q, "LAP", n.lapNo, INK, q * 0.42); this.cell(436, z, 330, q, "LAP TIME", n.lap > 0 ? time(n.lap, 1) : "0:00.0", G, q * 0.40); box(x, 776, z, 228, q, n.active ? "#4a1260" : "#10151f"); write(x, "SURGE", 790, z + 20, 22, DIM, "left", FONT, 650); for (let i = 0; i < 2; i++) box(x, 800 + i * 98, z + q * 0.40, 84, q * 0.42, i < n.count ? BEST : "#241a2c", 8);
   }
   private proto(n: Now, H: number): void {

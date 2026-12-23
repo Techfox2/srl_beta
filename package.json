@@ -14,6 +14,7 @@
     "test": "vitest run",
     "bench": "node --experimental-strip-types --no-warnings tools/bench.ts",
     "reflaps": "node --experimental-strip-types --no-warnings tools/ref.ts",
+    "figures": "node --experimental-strip-types --no-warnings tools/figures.ts",
     "deploy": "node --experimental-strip-types --no-warnings tools/deploy.ts",
     "hostcheck": "node --experimental-strip-types --no-warnings tools/hostcheck.ts",
     "feel": "node --experimental-strip-types --no-warnings tools/feel.ts"

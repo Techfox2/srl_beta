@@ -89,7 +89,7 @@ export class Race {
     entrants.forEach((e, i) => {
       const c = createVehicle(this.spec);
       c.grip = cfg.wet ? 0.8 : 1; c.damageScale = cfg.damage; c.tough = cfg.gentle && !e.ai ? 1.8 : 1; c.spare = e.ai || cfg.mode !== "race" ? 0 : cfg.gentle ? 2 : 1; c.tyre = cfg.wet ? WET : 0; c.wearMul = wearFor(cfg.car, (cfg.laps * track.length) / 1000, this.stops);
-      this.cars.push(c); this.ctl.push(noControls()); this.sp.push(newSpecial(this.spec.special)); this.assists.push({ ...FULL_ASSISTS });
+      this.cars.push(c); this.ctl.push(noControls()); const own = newSpecial(this.spec.special); if (own.kind === "surge" && cfg.mode !== "race") own.count = 0; this.sp.push(own); this.assists.push({ ...FULL_ASSISTS });
       this.ai.push(e.ai ? newAi(cfg.seed ^ hashString(e.id), e.ai.skill, e.ai.nerve, e.ai.steady) : null);
       this.ghost.push(!!cfg.noContact); this.marks.push(new Float64Array(this.nMarks).fill(-1));
       this.st.push({
@@ -157,14 +157,14 @@ export class Race {
   repair(i: number): void { const c = this.cars[i]!; c.dmg = noDamage(); c.wear = [0, 0, 0, 0]; c.wreck = false; this.st[i]!.out = false; }
 
   /** Tells the crew (0 cancels). Only while the car is still on the road. */
-  private book(i: number, want: number): void { const q = this.st[i]!.pit; if (q.at === ROAD && this.track.pit) q.want = orders(this.cfg.wet).includes(want) ? want : 0; }
+  private book(i: number, want: number): void { const q = this.st[i]!.pit; if (q.at === ROAD && this.track.pit) q.want = orders(this.cfg.wet, this.cfg.car).includes(want) ? want : 0; }
   /** The AI's race: the planned stop, or an extra one when the car is too broken to be worth driving. */
   private strategy(i: number): void {
     const st = this.st[i]!, q = st.pit, c = this.cars[i]!, left = this.cfg.laps - st.lap; if (q.at !== ROAD || q.want || this.cfg.mode !== "race" || st.lap < 1 || left < 1) return;
     const due = q.stops < this.stops && st.lap >= this.plan[i]![q.stops]!, D = c.dmg, slow = this.line.time * (0.1 * D.front + 0.05 * D.rear + 0.03 * (D.left + D.right) + (D.wingF ? 0.03 : 0) + (D.wingR ? 0.04 : 0) + 0.05 * D.susp.reduce((a, x) => a + x, 0));
     if (!due && slow * left < this.pitLoss + 12) return;
     // Soft tyres as long as they will last to the flag or the next stop.
-    const until = q.stops + 1 < this.stops ? this.plan[i]![q.stops + 1]! - st.lap : left, used = Math.max(Math.max(...c.wear) / Math.max(1, st.lap - 0.5), (0.31 * (this.stops + 1)) / this.cfg.laps); q.want = this.cfg.wet ? WET + 1 : until * used < 0.28 ? 2 : 1;
+    const until = q.stops + 1 < this.stops ? this.plan[i]![q.stops + 1]! - st.lap : left, used = Math.max(Math.max(...c.wear) / Math.max(1, st.lap - 0.5), (0.31 * (this.stops + 1)) / this.cfg.laps); q.want = this.cfg.wet ? WET + 1 : until * used < 0.28 && this.cfg.car !== "volt" ? 2 : 1;
   }
   /** One car's way through the pits, for one tick. */
   private pitStep(i: number): void {

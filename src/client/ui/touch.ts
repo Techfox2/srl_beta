@@ -1,6 +1,6 @@
 /** What two thumbs can reach while racing: steering on one side, pedals on the other, a few buttons along the top. */
 import { clamp } from "../../sim/math.ts";
-import { ROAD, TYRES, type PitStatus } from "../../sim/pit.ts";
+import { ROAD, tyreName, type PitStatus } from "../../sim/pit.ts";
 import type { Vehicle } from "../../sim/vehicle.ts";
 import { finger } from "../input.ts";
 import { save, type Action } from "../store.ts";
@@ -57,6 +57,6 @@ export class Touch {
     if (this.root.classList.contains("tilted")) { this.dot.style.transform = `translateX(${(tilt.steer(save.settings.reach) * 46).toFixed(1)}px)`; if (Math.abs(tilt.steer(1)) > 0.5) this.hint.classList.add("gone"); }
     // Stuck, facing the wrong way, or on the roof: then the way out is one tap, in the middle of the screen.
     const lost = on.running && on.pit.at === ROAD && (v.speed < 2 || on.wrong || v.onGround === 0); this.stuck = lost ? this.stuck + dt : v.speed > 9 || !on.running || on.pit.at !== ROAD ? 0 : this.stuck; this.rescue.hidden = this.stuck < 2.2;
-    if (!this.pit.hidden) { text(this.pit, on.order ? TYRES[on.order - 1]!.name : on.pit.at === ROAD ? "Pit stop" : "In the pits"); this.pit.classList.toggle("set", on.order > 0); }
+    if (!this.pit.hidden) { text(this.pit, on.order ? tyreName(v.spec.id, on.order - 1) : on.pit.at === ROAD ? "Pit stop" : "In the pits"); this.pit.classList.toggle("set", on.order > 0); }
   }
 }

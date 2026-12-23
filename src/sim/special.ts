@@ -5,7 +5,7 @@
  *  redline   (GT)      overboost for as long as you dare: heat builds, and past the line the engine pays
  *  drs       (Formula, ovals)  flaps open on the straights within a second of the car ahead
  *  override  (Formula, road)   within a second at the line, extra electric power for that lap
- *  surge     (Volt)    a race energy budget, and an off-line zone that arms a power surge
+ *  surge     (Volt)    a race energy budget, and an off-line zone that arms a power surge. Outside a race: full power, no zone
  *  hybrid    (Prototype) braking fills the battery, the front motor empties it
  */
 import type { CarSpec, SpecialKind } from "./cars.ts";
@@ -22,10 +22,12 @@ export interface Special {
   /** Volt: share of the race energy left. */ energy: number;
   held: boolean;
 }
-/** The Volt's figures, kW: power in a race, with the surge, and the most its four wheels win back under braking. */
-export const VOLT = { race: 450, surge: 600, back: 700 } as const;
+/** The Volt's figures. kW: power in a race, with the surge (and in every other session), and the most its four wheels win back under braking. kWh: what the battery holds for a race. A short race uses it up faster, the way it wears its tyres faster. */
+export const VOLT = { race: 450, surge: 600, back: 700, battery: 55 } as const;
 /** Share of the braking power that comes back into the battery. */
 const REGAIN = 0.62;
+/** What goes through the Volt's motors right now, kW: out to the wheels, or, below zero, back into the battery. */
+export const flow = (c: Vehicle): number => (c.brake > 0.04 && c.vx > 5 ? -Math.min(VOLT.back, (Math.max(0, -c.ax) * c.spec.mass * c.vx) / 1000) : c.power / 930);
 export const newSpecial = (kind: SpecialKind): Special => ({
   kind, charge: kind === "hybrid" ? 0.7 : 0, ready: false, active: false, count: kind === "push" ? 6 : kind === "surge" ? 2 : 0, timer: 0, energy: 1, held: false,
 });
@@ -132,7 +134,7 @@ export function stepSpecial(x: Special, c: Vehicle, z: SpecialZones, button: boo
       x.ready = open && x.count > 0; x.charge = x.active ? x.timer / 24 : 0;
       if (raceEnergy > 0) {
         // Everything in seconds of full race power: what the motors draw, and what they win back.
-        const use = c.power / (930 * VOLT.race), back = c.brake > 0.04 && c.vx > 5 ? (Math.min(VOLT.back, (Math.max(0, -c.ax) * c.spec.mass * c.vx) / 1000) / VOLT.race) * REGAIN : 0;
+        const use = c.power / (930 * VOLT.race), back = c.brake > 0.04 && c.vx > 5 ? (-flow(c) / VOLT.race) * REGAIN : 0;
         x.energy = clamp01(x.energy + ((back - use) / raceEnergy) * dt);
         if (x.energy <= 0) power = 0.35;
       }

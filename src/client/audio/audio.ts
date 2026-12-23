@@ -9,7 +9,7 @@ import type { Session } from "../session.ts";
 import { save } from "../store.ts";
 import LINES from "./lines.json";
 import { Music } from "./music.ts";
-import { airJack, crash, engineLoop, ENGINES, motorLoop, noise, space, SR, wheelGun } from "./synth.ts";
+import { airJack, crash, engineLoop, ENGINES, motorLoop, noise, space, SR, starterMotor, wheelGun } from "./synth.ts";
 
 export type Line = keyof typeof LINES;
 /** Some lines exist in several wordings: "e_win", "e_win~2" and so on. Never the same one twice in a row. */
@@ -44,10 +44,11 @@ class Audio {
     const known = this.banks.get(id); if (known) return known; const c = this.ctx!; if (id === "volt") { const b = { rpm: [23000], on: [motorLoop(c)], off: [] }; this.banks.set(id, b); return b; }
     const e = ENGINES[id]!, rpm = [0, 0.16, 0.34, 0.54, 0.76, 1].map((k) => lerp(e.low, e.top, k)), b = { rpm, on: rpm.map((r) => engineLoop(c, e, r, true)), off: rpm.filter((_, i) => i % 2 === 1).map((r) => engineLoop(c, e, r, false)) }; this.banks.set(id, b); return b;
   }
-  private voice(id: string, car: number, spatial: boolean): EngineVoice {
+  /** A car near you gets one loop with a place in space; your own gets every loop there is. `rich` gives a car both. */
+  private voice(id: string, car: number, spatial: boolean, rich = !spatial): EngineVoice {
     const c = this.ctx!, bank = this.bank(id), out = c.createGain(), lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 9000; out.gain.value = 0; let pan: PannerNode | null = null;
     if (spatial) { pan = c.createPanner(); pan.panningModel = "equalpower"; pan.distanceModel = "inverse"; pan.refDistance = 7; pan.rolloffFactor = 1.15; lp.connect(out).connect(pan).connect(this.bEng); } else { lp.connect(out).connect(this.bEng); const s = c.createGain(); s.gain.value = 0.25; out.connect(s).connect(this.room); }
-    const bufs = spatial ? [bank.on[Math.min(2, bank.on.length - 1)]!] : [...bank.on, ...bank.off], src = bufs.map((b) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.start(0, Math.random() * b.duration); return s; }), g = src.map((s) => { const q = c.createGain(); q.gain.value = spatial ? 1 : 0; s.connect(q).connect(lp); return q; }); let whine: OscillatorNode | null = null, wg: GainNode | null = null;
+    const bufs = !rich ? [bank.on[Math.min(2, bank.on.length - 1)]!] : [...bank.on, ...bank.off], src = bufs.map((b) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.start(0, Math.random() * b.duration); return s; }), g = src.map((s) => { const q = c.createGain(); q.gain.value = rich ? 0 : 1; s.connect(q).connect(lp); return q; }); let whine: OscillatorNode | null = null, wg: GainNode | null = null;
     if (!spatial && (ENGINES[id]?.whine ?? 0) > 0) { whine = c.createOscillator(); whine.type = "sine"; wg = c.createGain(); wg.gain.value = 0; whine.connect(wg).connect(out); whine.start(); } return { id, src, g, out, lp, pan, bank, whine, wg, car, rpm: 0, dist: 0 };
   }
   private kill(v: EngineVoice): void { const t = this.ctx!.currentTime; v.out.gain.setTargetAtTime(0, t, 0.06); for (const s of v.src) s.stop(t + 0.5); v.whine?.stop(t + 0.5); setTimeout(() => { v.out.disconnect(); v.pan?.disconnect(); }, 700); }
@@ -91,6 +92,17 @@ class Audio {
   event(e: RaceEvent, s: Session): void {
     if (e.type === "lights" && e.n > 0) this.blip(520, 0.28, "square", 0.16); if (e.type === "go") { this.blip(1040, 0.7, "square", 0.2); this.excite = 1; } const me = "car" in e && this.players.includes(e.car); if (!me) return; if (e.type === "pass") { this.excite = Math.min(1, this.excite + 0.5); this.three(0.1); } if (e.type === "lap" && e.best) this.three(0.14); if (e.type === "finish") this.excite = 1; if (e.type === "penalty" || e.type === "warning" || e.type === "dq") this.blip(196, 0.6, "sawtooth", 0.16, 98); if (e.type === "limits") this.blip(300, 0.2, "square", 0.08, 220); if (e.type === "pit") { if (e.what === "in") { this.blip(740, 0.07, "square", 0.09); this.blip(740, 0.07, "square", 0.09, 740, this.bFx, 0.11); } if (e.what === "go") this.three(0.18); } void s;
   }
+  // --- The opening: engines on a stage instead of in a race. ---
+  private stage: (EngineVoice | undefined)[] = []; private cranks: AudioBuffer | null = null;
+  /** Every frame: where each engine is and what it does. Null takes them all away. */
+  perform(cars: readonly { id: string; p: THREE.Vector3; rpm: number; thr: number; level: number }[] | null, cam: THREE.Camera | null, dt: number): void {
+    const c = this.ctx; if (!c || c.state !== "running") return; if (!cars) { for (const v of this.stage) if (v) this.kill(v); this.stage = []; return; } const t = c.currentTime; this.listen(cam, engine.eye);
+    cars.forEach((q, i) => { if (q.rpm <= 0) return; let v = this.stage[i]; if (!v) { v = this.stage[i] = this.voice(q.id, i, true, true); v.pan!.refDistance = 17; v.dist = engine.eye.distanceTo(q.p); const s = c.createGain(); s.gain.value = 0.3; v.out.connect(s).connect(this.room); } const d = engine.eye.distanceTo(q.p), rate = dt > 0 ? (d - v.dist) / dt : 0; v.dist = d; this.place(v.pan!, q.p.x, q.p.y, q.p.z, t); this.rev(v, q.rpm * clamp(340 / (340 + clamp(rate, -110, 110)), 0.74, 1.4), q.thr, q.level, t, specOf(q.id)!); });
+  }
+  /** A starter motor somewhere in the dark; `rate` makes it a smaller or a bigger one. */
+  crank(p: THREE.Vector3, rate: number): void { const c = this.ctx; if (!c || c.state !== "running") return; const s = c.createBufferSource(), g = c.createGain(), n = c.createPanner(); s.buffer = this.cranks ??= starterMotor(c); s.playbackRate.value = rate; g.gain.value = 0.85; n.panningModel = "equalpower"; n.refDistance = 17; s.connect(g).connect(n).connect(this.bEng); n.positionX.value = p.x; n.positionY.value = p.y; n.positionZ.value = p.z; g.connect(this.room); s.start(); }
+  /** Something very large is switched on: the floor drops, and three notes stand where it was. */
+  boom(): void { const c = this.ctx; if (!c || c.state !== "running") return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(), s = c.createBufferSource(), f = c.createBiquadFilter(), a = c.createGain(); o.frequency.setValueAtTime(104, t); o.frequency.exponentialRampToValueAtTime(31, t + 1.1); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 2); o.connect(g).connect(this.bFx); o.start(t); o.stop(t + 2.1); s.buffer = this.wn; f.type = "lowpass"; f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(90, t + 1.4); a.gain.setValueAtTime(0.5, t); a.gain.exponentialRampToValueAtTime(0.0001, t + 1.5); s.connect(f).connect(a).connect(this.bFx); a.connect(this.room); s.start(t); s.stop(t + 1.6); [587, 880, 1319].forEach((q, i) => this.blip(q, 1.1, "triangle", 0.1, q, this.bUi, 0.05 + i * 0.13)); }
   /** An engine nobody has driven yet wakes up: it catches, two blips on the throttle, and it goes quiet again. */
   ignite(id: string): void {
     const c = this.ctx, S = specOf(id); if (!c || c.state !== "running" || this.race || !S) return; const v = this.voice(id, 0, false), t0 = c.currentTime, idle = Math.max(S.idle, S.redline * 0.1), K: [number, number, number, number][] = [[0, 0.02, 0, 0], [0.35, 0.16, 0.5, 0.5], [0.7, 0, 0.1, 0.45], [1.1, 0, 0.1, 0.45], [1.45, 0.72, 1, 0.85], [1.9, 0.1, 0, 0.5], [2.3, 0, 0.1, 0.45], [2.65, 0.95, 1, 0.95], [3.3, 0.2, 0, 0.55], [4, 0, 0.1, 0.4], [5.6, 0, 0.1, 0.22], [6.6, 0, 0, 0]];

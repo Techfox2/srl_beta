@@ -25,6 +25,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 | `npm run deploy -- user@server` | Puts the game on your own Linux server over SSH, or updates it there |
 | `npm run hostcheck -- <address>` | Tries a running server from outside: page, files, accounts, one race |
 | `npm run reflaps` | Measures the reference laps again. Needed after any change to physics, cars or built-in circuits. |
+| `npm run figures` | Measures power, acceleration, top speed and braking of every car again, for the data sheet in the game. Needed after any change to physics or cars. |
 | `npm run bench` | Lap times, braking distances and race statistics for every car |
 | `npm run feel` | How calm every car is with a keyboard: spins, swing-back, line under power |
 

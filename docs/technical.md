@@ -69,6 +69,10 @@ What other people see through the glass is a rough cabin. Whoever sits in it get
 
 `PY=… tools/cars/all.sh` builds the cars, `python tools/cars/inside.py gt src/client/assets/inside` one cockpit.
 
+## The opening
+
+`src/client/gfx/showroom.ts` is the title and the floor of the menus. `restart()` puts three cars into the dark, `fire()` turns the key, `act(i)` says what each engine does from then on, and `audio.perform()` plays it, with every loop an engine has, a place in space and the Doppler shift. In development: `/?dev=title&key=1.2` shows the picture 1.2 seconds after the key, `/?dev=title&t=3` three seconds after the start.
+
 ## The kart track (`src/sim/school.ts`, `src/client/game/school.ts`)
 
 The kart is a car like any other for the physics, but it is not in `CARS`: the server, the online menus and the tests that go through every series don't know it. `specOf()` finds it by name. The track is one constant in `src/sim/kart.ts` with a kind of its own, and `gfx/kartpark.ts` builds tyres, blocks, hut and birches where other circuits get steel and grandstands.
@@ -190,7 +194,7 @@ Rules that keep both healthy:
 
 ## Working on it
 
-Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`.
+Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`. After changes to physics or cars also `npm run figures`: the table in `src/sim/figures.ts` is what the data sheet in the game shows, and it is driven, not claimed.
 
 `node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver school first race league retire pause pit builder copy split ending wet online smoke pad life pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race school first night builder circuits data online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 

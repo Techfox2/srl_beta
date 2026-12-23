@@ -1,5 +1,5 @@
 /** The front of the game: title, main menu, quick race and split screen. */
-import { phone } from "../device.ts";
+import { phone, touchy } from "../device.ts";
 import { fieldSkill, leagueField, STAGES } from "../../sim/career.ts";
 import { getTrack } from "../../sim/catalog.ts";
 import { CARS } from "../../sim/cars.ts";
@@ -15,7 +15,7 @@ import { awayFor, persist, save } from "../store.ts";
 import { clear, el, time } from "../ui/dom.ts";
 import { SPECIAL } from "../ui/hud.ts";
 import { ask, backButton, button, layer, pick, slider } from "../ui/kit.ts";
-import { accountBox, pressStart } from "../ui/title.ts";
+import { accountBox, anyPress, pressStart } from "../ui/title.ts";
 import { clearLens, nameOf, showroom } from "./app.ts";
 import { allTracks, circuits, SKIES, specFor, under, type Sky } from "./circuits.ts";
 import { driver } from "./driver.ts";
@@ -24,6 +24,7 @@ import { bestDevice, results, run, type RunOptions } from "./play.ts";
 import { pro } from "./pro.ts";
 import { school } from "./school.ts";
 import { settings } from "./settings.ts";
+import { sheet } from "./sheet.ts";
 import { career, firstNight, restartCareer } from "./story.ts";
 import { confirm } from "./settings.ts";
 
@@ -35,7 +36,11 @@ export const unlocked = (car: string): boolean => { const i = STAGES.findIndex((
 const rankLine = (): string => { const all = Object.entries(save.ranks), best = all.filter(([, r]) => r.placed).sort((a, b) => b[1].rating - a[1].rating)[0], n = (c: string) => CLASSES.find((x) => x[0] === c)?.[1] ?? c; if (best) return `${n(best[0])}: ${TIERS[best[1].tier]}, ${best[1].rating}`; const some = all.sort((a, b) => b[1].races - a[1].races)[0]; return some ? `${n(some[0])}: placement race ${Math.min(PLACEMENTS, some[1].races + 1)} of ${PLACEMENTS}` : `${PLACEMENTS} placement races to your first rank`; };
 const proLine = (): string => { const p = save.career.pro; return p.signed && !seasonOver(p) ? `${SERIES[p.series]!.name}, weekend ${p.round + 1} of ${ROUNDS}` : "Real cars, real sponsors, six weekends"; };
 type Go = "pro" | "ranked" | "career" | "quick" | "practice" | "split" | "online" | "builder" | "settings" | "driver" | "again" | "story" | "kart";
-export async function title(): Promise<void> { const s = showroom(); s.restart(); audio.score("title"); await pressStart(() => { s.toLogo(); s.toMenu(); }, awayFor ? `You came back${save.driver.name ? `, ${nameOf()}` : ""}.` : "I have kept a place for you."); void audio.speak(awayFor ? "w_back" : "w_new"); }
+/** Three cars in the dark, one press, three engines. The music waits for the name on the floor. A second press skips to the menu. */
+export async function title(): Promise<void> {
+  const s = showroom(); s.restart(); audio.score("off"); await pressStart(awayFor ? `You came back${save.driver.name ? `, ${nameOf()}` : ""}.` : "I have kept a place for you."); s.fire(); let over = false; const until = (sec: number) => new Promise<void>((r) => { const look = () => (over || s.t >= sec ? r() : setTimeout(look, 60)); look(); });
+  void until(5.35).then(() => { if (!over) audio.score("title"); }); await anyPress(layer("title", el("p", { class: "whisper skip-line" }, touchy ? "Tap to skip" : "Press again to skip")), undefined, until(8.2)); over = true; s.toLogo(); s.toMenu(); audio.score("title"); void audio.speak(awayFor ? "w_back" : "w_new");
+}
 export async function mainMenu(): Promise<void> {
   let sub = "";
   for (;;) {
@@ -59,9 +64,9 @@ export function choose(kind: "race" | "practice" | "split" | "lobby", start = la
     const c: Choice = { ...start }; if (!allTracks().some((t) => t.id === c.track)) c.track = "fernhallow-park"; const head = el("h3", {}), title = () => { head.textContent = `Circuit: ${specFor(c.track).name}`; }, list = circuits(c.track, (t) => { c.track = t.id; title(); lanes(); }); title();
     // Circuits without room for a pit lane say so instead of offering a stop nobody could make.
     const stops = el("div"), lanes = () => { clear(stops); if (kind === "practice") return; const t = getTrack(specFor(c.track)); if (!t.pit) { stops.append(el("p", { class: "dim" }, `No pit lane here. ${t.noPit}`)); return; } stops.append(pick("Pit stops to make", Math.min(c.stops, 3), [[0, "None"], [1, "One"], [2, "Two"], [3, "Three"]], (v) => { c.stops = v; }, "With stops, the tyres are made to wear out during the race.")); }; lanes();
-    const fin = (ok: boolean) => { s.side = 1; s.zoom = 1; if (ok) last = { ...c }; done(ok ? c : null); }; const cars = CLASSES.map(([id, n]) => [id, n] as const);
-    const trick = el("p", { class: "trick", role: "status" }), tell = () => { const x = SPECIAL[CARS[c.car]!.special]!; clear(trick); trick.append(el("b", {}, x.name), ` ${x.how}`); }; tell();
-    const l = layer("sheet left choose", el("header", {}, el("h1", {}, kind === "practice" ? "Practice" : kind === "split" ? "Split screen" : kind === "lobby" ? "Race settings" : "Quick race"), backButton(() => fin(false))), el("div", { class: "scroll set-body" }, pick("Car", c.car, cars, (v) => { c.car = v; s.setCar(v); tell(); }), trick, head, list.root, kind === "practice" ? null : slider("Laps", c.laps, 1, 30, 1, String, (v) => { c.laps = v; }), kind === "race" || kind === "split" ? slider("Rivals", Math.min(c.rivals, 20), kind === "split" ? 0 : 1, 20, 1, String, (v) => { c.rivals = v; }) : null, kind === "race" || kind === "split" ? levelRow("How fast they are", save.settings.difficulty, (d) => { save.settings.difficulty = d; persist(); }) : null, pick("Light and weather", c.sky, SKIES, (v) => { c.sky = v; }, "Rain takes grip away. The rest is only for the eyes."), stops), el("nav", { class: "row-nav" }, button(kind === "lobby" ? "Use these" : "Drive", () => fin(true), { class: "btn main", first: true }))); l.back = () => fin(false); l.nav = (n) => { if (n !== "prev" && n !== "next") return false; list.turn(n === "next" ? 1 : -1); return true; }; return l;
+    const paper = sheet(), fin = (ok: boolean) => { s.side = 1; s.zoom = 1; if (ok) last = { ...c }; done(ok ? c : null); }; const cars = CLASSES.map(([id, n]) => [id, n] as const);
+    const trick = el("p", { class: "trick", role: "status" }), tell = () => { const x = SPECIAL[CARS[c.car]!.special]!; clear(trick); trick.append(el("b", {}, x.name), ` ${x.how}`); paper.show(c.car, cars.find(([id]) => id === c.car)![1]); }; tell();
+    const l = layer("sheet left choose", el("header", {}, el("h1", {}, kind === "practice" ? "Practice" : kind === "split" ? "Split screen" : kind === "lobby" ? "Race settings" : "Quick race"), backButton(() => fin(false))), el("div", { class: "scroll set-body" }, pick("Car", c.car, cars, (v) => { c.car = v; s.setCar(v); tell(); }), trick, head, list.root, kind === "practice" ? null : slider("Laps", c.laps, 1, 30, 1, String, (v) => { c.laps = v; }), kind === "race" || kind === "split" ? slider("Rivals", Math.min(c.rivals, 20), kind === "split" ? 0 : 1, 20, 1, String, (v) => { c.rivals = v; }) : null, kind === "race" || kind === "split" ? levelRow("How fast they are", save.settings.difficulty, (d) => { save.settings.difficulty = d; persist(); }) : null, pick("Light and weather", c.sky, SKIES, (v) => { c.sky = v; }, "Rain takes grip away. The rest is only for the eyes."), stops), el("nav", { class: "row-nav" }, button(kind === "lobby" ? "Use these" : "Drive", () => fin(true), { class: "btn main", first: true })), paper.root); l.back = () => fin(false); l.nav = (n) => { if (n !== "prev" && n !== "next") return false; list.turn(n === "next" ? 1 : -1); return true; }; return l;
   });
 }
 /** Rivals for a one-off race: two league rivals and a mixed field, at the difficulty in settings. */

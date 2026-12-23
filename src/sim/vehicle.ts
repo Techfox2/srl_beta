@@ -188,8 +188,9 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     let s = 0; for (let i = S.driveF > 0 ? 0 : 2; i < 4; i++) if (c.spinK[i]! > 0) s = Math.max(s, Math.hypot(c.spinK[i]! / S.peakK, c.sa[i]! / S.peakA));
     tcMul = 1 - 0.94 * clamp01((s - lerp(1.8, 0.94, as.tc)) * 2.2) * as.tc;
   }
-  // extraF is the prototype's front hybrid motor (a force at the tyres).
-  const frontT = axle * S.driveF * tcMul + c.extraF * S.rf, rearT = axle * (1 - S.driveF) * tcMul; c.power = Math.max(0, axle * tcMul * wr);
+  // An active split looks at the weight each axle carried a moment ago. extraF is the prototype's front hybrid motor (a force at the tyres).
+  const onF = c.load[0]! + c.load[1]!, onAll = onF + c.load[2]! + c.load[3]!, split = S.active && drive > 0 && onAll > 1000 ? clamp(onF / onAll, 0.2, 0.55) : S.driveF;
+  const frontT = axle * split * tcMul + c.extraF * S.rf, rearT = axle * (1 - split) * tcMul; c.power = Math.max(0, axle * tcMul * wr);
   let align = 0;
   for (let i = 0; i < 4; i++) {
     const front = i < 2, side = i & 1 ? 1 : -1, rad0 = front ? S.rf : S.rr;

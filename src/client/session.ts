@@ -65,7 +65,7 @@ export class Session {
     if (o.cfg.mode !== "race" && this.arriveFor > 0) for (const p of this.players) { place(this.race.cars[p.car]!, t, t.length - Math.min(780, t.length * 0.42), sample(t, this.race.line.d, t.length - Math.min(780, t.length * 0.42)), Math.min(38, sample(t, this.race.line.v, t.length - Math.min(780, t.length * 0.42)) * 0.8)); const st = this.race.st[p.car]!; st.lastS = this.race.cars[p.car]!.loc.s; st.prog = st.lastS - t.length; p.auto = newAi(7, 0.35, 0.3, 1); }
     if (save.settings.line && this.players.length === 1) this.buildLine();
     if (this.arrive >= 1 || o.real) for (const v of this.fleet.views) v.U.uReveal!.value = 2; if (ghost) this.fleet.views[n]!.U.uReveal!.value = 0.95;
-    this.fleet.views.forEach((v) => { v.U.uRain!.value = o.cfg.wet || o.cfg.car === "formula" ? (o.cfg.wet ? 1 : 0) : 0; }); this.world.zones(o.cfg.mode === "race" && o.cfg.wet ? "" : this.race.spec.special); audio.enter(this.race, o.players.map((p) => p.car));
+    this.fleet.views.forEach((v) => { v.U.uRain!.value = o.cfg.wet || o.cfg.car === "formula" ? (o.cfg.wet ? 1 : 0) : 0; }); this.world.zones((o.cfg.mode === "race" && o.cfg.wet) || (o.cfg.mode !== "race" && this.race.spec.special === "surge") ? "" : this.race.spec.special); audio.enter(this.race, o.players.map((p) => p.car));
     this.frame(0);
   }
   /** Builds the cockpit a player looks at from inside, once its file has arrived. */
@@ -117,7 +117,7 @@ export class Session {
     const s = p.slot, back = s.held("look") && !p.auto; if (back !== p.rig.back) { p.rig.back = back; p.rig.snap(); engine.post.cut(); p.hud.behind(back); } if (s.pressed("camera")) { const m = ["chase", "close", "hood", "cockpit"] as const; p.rig.mode = m[(m.indexOf(p.rig.mode) + 1) % 4]!; p.rig.snap(); engine.post.cut(); if (p === this.me) { save.settings.camera = p.rig.mode; } }
     if (s.pressed("rescue") && !p.auto && this.race.phase === "run") { if (this.o.drive) this.o.onFrame?.(this, -1); else { this.race.rescue(p.car); save.stats.rescues++; } p.rig.snap(); }
     const st = this.race.st[p.car]!, q = st.pit, C = this.race.cfg; if (q.at > LANE_IN || st.finished) s.order = 0;
-    if (s.pressed("pit") && this.race.track.pit && C.mode !== "quali" && q.at === ROAD && !p.auto && !st.finished && !st.out && this.race.phase === "run") { if (C.mode === "race" && st.lap >= C.laps) p.hud.shout("Too late to stop", "", 1.4); else { const o = orders(C.wet); s.order = o[(o.indexOf(s.order) + 1) % o.length]!; this.o.onCall?.(s.order, p.car); } }
+    if (s.pressed("pit") && this.race.track.pit && C.mode !== "quali" && q.at === ROAD && !p.auto && !st.finished && !st.out && this.race.phase === "run") { if (C.mode === "race" && st.lap >= C.laps) p.hud.shout("Too late to stop", "", 1.4); else { const o = orders(C.wet, C.car); s.order = o[(o.indexOf(s.order) + 1) % o.length]!; this.o.onCall?.(s.order, p.car); } }
     if (s.pressed("pause") && (p.slot.device === "wheel" || p.slot.device === "touch" || p.slot.device.startsWith("pad"))) this.o.onPause?.();
   }
   /** Alone at the wheel, whatever you touched last is what you drive with. */
