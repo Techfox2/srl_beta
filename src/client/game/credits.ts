@@ -38,7 +38,7 @@ export const PHOTOS: readonly (readonly [string, string, string, string])[] = [
 ];
 const PARTS: readonly (readonly [string, string, string])[] = [
   ["3D in the browser: three.js", "three.js authors, MIT licence", "https://github.com/mrdoob/three.js"],
-  ["Faces, hair, and the clothes of the spectators", "MakeHuman and its community, CC0", "https://static.makehumancommunity.org"],
+  ["Faces, hands, hair, and the clothes of the spectators", "MakeHuman and its community, CC0", "https://static.makehumancommunity.org"],
   ["Voices, all machine-made with Supertonic 3", "Supertone, OpenRAIL-M", "https://huggingface.co/Supertone/supertonic-3"],
   ["Archivo, the headlines", "Omnibus-Type, SIL Open Font License", "https://github.com/Omnibus-Type/Archivo"],
   ["Martian Mono, the Steward's hand", "Evil Martians, SIL Open Font License", "https://github.com/evilmartians/mono"],

@@ -7,7 +7,7 @@ Cars, race suits, helmets, the league's circuits, pit lanes, trees, tents and ev
 | Three.js | three.js authors | https://github.com/mrdoob/three.js | MIT |
 | ws | Einar Otto Stangvik and contributors | https://github.com/websockets/ws | MIT |
 | meshoptimizer (only when building the car models) | Arseny Kapoulkine and contributors | https://github.com/zeux/meshoptimizer | MIT |
-| Faces, skin and eye pictures, short, bob, braid and ponytail hair (`src/client/assets/people/`), reshaped and repainted for this game | MakeHuman: Data Collection AB, Joel Palmius, Jonas Hauquier | https://static.makehumancommunity.org, taken from the npm package ara3d-data 1.4.0 | CC0 1.0 |
+| Faces, bodies, hands, skin and eye pictures, short, bob, braid and ponytail hair (`src/client/assets/people/`), reshaped and repainted for this game | MakeHuman: Data Collection AB, Joel Palmius, Jonas Hauquier | https://static.makehumancommunity.org, taken from the npm package ara3d-data 1.4.0 | CC0 1.0 |
 | Hair styles Crop, Messy, Bun, Bob and Fringe | culturalibre, RehmanPolanski, Margaret Toigo (MakeHuman community asset packs) | https://static.makehumancommunity.org/assets/assetpacks.html | CC0 1.0 |
 | Bodies, faces, hair and clothes of the people in the stands (`src/client/assets/scenery/crowd.webp`), posed and rendered small for this game, makers' marks removed | MakeHuman team; clothes and hair from the community packs by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront and wdg | https://static.makehumancommunity.org/assets/assetpacks.html, base data as above | CC0 1.0 |
 | Archivo (font) | The Archivo Project Authors, Omnibus-Type | https://github.com/Omnibus-Type/Archivo | SIL OFL 1.1 |
