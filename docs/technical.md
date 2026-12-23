@@ -6,7 +6,7 @@ TypeScript, Three.js (WebGL 2), Vite. The server is Node with `ws` and the built
 src/sim/      Physics, AI, race rules, career, netcode. No browser code. Server and client run the same files.
 src/client/   gfx (cars, worlds, light), audio, ui, game (screens and flow)
 server/       main (HTTP and WebSocket), hub (people, lobbies, queues), room (one race), db
-tools/        bench, reference laps, circuit drafting, browser playthroughs, voices
+tools/        bench, reference laps, real circuits from open maps, browser playthroughs, voices
 tests/        Vitest
 ```
 
@@ -39,6 +39,21 @@ Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on)
 Numbers and sponsor names are drawn by the paint shader from the lists in `src/client/gfx/carfile.ts`. On closed cars the marks for the flanks only land on surfaces at least 0.55 m out from the middle, so that fins and wing mounts don't pick up slices of a number.
 
 The wet road reflects the same surroundings as the cars, with the bright lamps turned down. Floodlights have a glow but no light cone: over a road a cone reads as a stray beam.
+
+## Circuits (`src/sim/track.ts`)
+
+A circuit is a closed loop of nodes: position, height, banking, width. Everything else is worked out from them when it is loaded: the smooth line, kerbs, run-off, barriers, pit lane, racing line. Two optional marks turn a road course into a speedway for a while: `o` puts the wall right beside the road, with a wide apron on the other side, and `m` changes the room to the barrier at one node.
+
+**The real ones** (`src/sim/real.data.ts`) are written by the scripts in `tools/places/`, from open map data. The README there explains each step and how to add another circuit. Heights are fitted: as close to the terrain model as possible, but no crest or dip may push a car harder than the speed there allows.
+
+**What stands around them** is one file of 5 to 52 KB per place in `src/client/assets/places/`: ground heights near and far, a map of what covers the ground, buildings with their real outline and height, single trees. It holds only what can be seen from the road. In `src/client/gfx/`:
+
+- `real.ts` reads the file and knows how each place looks: stone, roofs, haze, kerbs.
+- `ground.ts` builds the land and its waters, `town.ts` the houses, `stands.ts` grandstands, `bridge.ts` bridges and tunnels, `boats.ts` the yachts in a harbour.
+- `place.ts` decides where trees and grandstands may stand: clear of every barrier, of the garages and of each other. It is free of browser code, so the tests check every circuit.
+- `near.ts` finds the road next to any point of the land. `shade.ts` holds what all surfaces share: noise, the grain of tarmac, soft glows.
+
+`/dev.html?track=monaco&s=1200&car=formula&time=dusk` shows a circuit at a given metre; `src/client/devworld.ts` lists the options.
 
 ## Drivers (`tools/people/`)
 
@@ -113,6 +128,6 @@ The lane is worked out from the shape of a circuit, so home-made tracks get one 
 
 Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`.
 
-`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus driver first race pit builder split ending wet online smoke pad life pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race first night builder online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
+`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver first race pit builder copy split ending wet online smoke pad life pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race first night builder online pro`. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 
 `cssMinify` is off on purpose: the minifier writes `font-stretch` percentages into `font`, and browsers then drop the whole rule.

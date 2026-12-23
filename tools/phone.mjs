@@ -32,7 +32,7 @@ const see = async (k) => { await shot(k); await audit(k); }, S = {
     for (const k of ["call", "lane", "work"]) await p.waitForSelector(`.h-pit.${k}`, { timeout: 170000, state: "attached" }).then(() => shot(k), () => console.log("never saw", k)); await p.waitForSelector(".results .table", { timeout: 170000 }); await wait(1200); await see("results"); if (up) { await turn(true); await see("results-up"); }
   },
   async builder() {
-    await saveWith({ driver: { name: "Robin" } }); await p.goto(url + bot); await wait(2500); await tap("Track builder"); await wait(800); await see("starts"); await p.getByText("Road course").tap(); await wait(1800); await see("editor"); const q = await p.locator(".plan canvas").boundingBox(), x = q.x + q.width / 2, y = q.y + q.height / 2; await touch("touchStart", [[x - 30, y], [x + 30, y]]); for (let i = 1; i <= 10; i++) { await touch("touchMove", [[x - 30 - i * 8, y], [x + 30 + i * 8, y]]); await wait(20); } await touch("touchEnd", []); await wait(500); await see("zoomed");
+    await saveWith({ driver: { name: "Robin" } }); await p.goto(url + bot); await wait(2500); await tap("Track builder"); await wait(800); await see("starts"); await p.getByText("Road course", { exact: true }).tap(); await wait(1800); await see("editor"); const q = await p.locator(".plan canvas").boundingBox(), x = q.x + q.width / 2, y = q.y + q.height / 2; await touch("touchStart", [[x - 30, y], [x + 30, y]]); for (let i = 1; i <= 10; i++) { await touch("touchMove", [[x - 30 - i * 8, y], [x + 30 + i * 8, y]]); await wait(20); } await touch("touchEnd", []); await wait(500); await see("zoomed");
   },
   /** The garage after the call, the sponsors, and Ranked. */
   async pro() {

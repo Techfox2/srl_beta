@@ -44,6 +44,19 @@ Tilda and the Steward notice too. The Steward finds your father's way with route
 - Rivals gain skill with every stage. They never get more grip or power than you.
 - Two rivals, Wren Halloway and Casimir Dunlevy, climb with you.
 
+## The circuits
+
+The league's nine circuits exist only inside the simulation, and the career stays on them. Everything outside it happens on real ground.
+
+- **Race tracks:** Francorchamps, Monza, Suzuka, Silverstone, Zandvoort, São Paulo, Bathurst, Monterey, Spielberg, Imola and the whole Nordschleife.
+- **Streets:** Monaco, Macau, Baku, Singapore, Las Vegas, Long Beach, Nuremberg and Pau. The walls stand where they stand in reality, and so do the houses.
+- **Speedways:** the ovals at Daytona Beach and Speedway, and six that send you from the banking into the infield and back: Daytona Beach, Speedway, Concord, Klettwitz, Loudon and Monza as it was in 1955, with both loops.
+- They are named after the place, never after a company, an event or a sponsor. Roads, hills, houses, woods and water come from open maps; the advertising is invented.
+- Light and weather can be chosen for every circuit: dawn, day, dusk, night or rain. Only rain changes the grip.
+- Quick races, private lobbies, split screen, the professional season and public online races use them. In the track builder every circuit can be copied and changed. A copy keeps the road and the hills, but not the town around it.
+
+What is not quite like the original: the chicane on the front straight at Concord is missing because a pit lane needs the room, and the Nordschleife starts on its long straight. Where the survey shows bumps that no car could take at speed, the road is smoother than the map.
+
 ## Turning professional
 
 After the last race Ida Halden calls. From then on "Professional season" stands in the menu: real cars, real circuits, no simulation around them. The career ends there and every series is open. Until the call the menu does not mention it. Whoever wants to skip the league finds "Skip the career" under Settings, Data.
@@ -107,6 +120,6 @@ Photoreal circuits that fall apart into a holographic grid. Three stripes (yello
 
 ## Rules for new content
 
-- No names, logos, car shapes, layouts, sounds or texts from real series or other games.
+- No names, logos, car shapes, layouts, sounds or texts from real series or other games. There are two exceptions: the layouts of real circuits, named after places, and the shape of the Volt, which follows the Gen4 car of electric racing without its names or logos.
 - Level is time at the wheel, rank is skill. Neither ever feeds the other.
 - The Steward never claims to know something the game does not store.

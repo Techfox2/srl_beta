@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import WebSocket from "ws";
 import { encodeInputs, groupOf, PROTOCOL, snapshotTick, type LobbySettings, type ServerMsg } from "../src/sim/net.ts";
 import { noControls } from "../src/sim/vehicle.ts";
+import { cleanSettings } from "../server/hub.ts";
 import { serve } from "../server/main.ts";
 let S: Awaited<ReturnType<typeof serve>>; beforeAll(async () => { S = await serve({ port: 0, db: ":memory:", dist: "nowhere", origins: [], trustProxy: false, patience: 1 }); }); afterAll(() => S.stop());
 const paint = { a: "#101219", b: "#75e8f1", c: "javascript:alert(1)", pattern: 99, helmet: "#fcf551", helmet2: "#d35faa" }, assists = { abs: 1, tc: 1, stability: 1, auto: true };
@@ -28,3 +29,4 @@ it("ranked: two drivers are matched, the winner gains, the one who leaves loses 
 }, 60000);
 it("events are fixed: no bots, full damage, tier limits hold", async () => { const a = new Bot(); await a.open("Org"); a.say({ type: "create", settings: set({ event: true, bots: 9, damage: 0, rounds: 4, minTier: 3 }) }); const l = (await a.wait("lobby", (m) => !!m.lobby)).lobby!; expect(l.settings).toMatchObject({ bots: 0, damage: 1, contact: true, rounds: 4 }); a.say({ type: "start" }); expect((await a.wait("error")).text).toMatch(/two drivers/); a.ws.close(); });
 it("rubbish does not hurt the server", async () => { const a = new Bot(); await a.open("Zed"); a.ws.send("{not json"); a.ws.send("null"); a.ws.send(new Uint8Array([9, 9, 9])); a.say({ type: "create", settings: { track: { nodes: "x" } } }); expect((await a.wait("error")).text).toMatch(/nodes/); a.say({ type: "create", settings: { track: "../../etc" } }); await a.wait("error"); a.say({ type: "ping", t: 4 }); expect((await a.wait("pong")).t).toBe(4); const h = await (await fetch(`http://127.0.0.1:${S.port}/api/health`)).json() as { ok: boolean }; expect(h.ok).toBe(true); expect((await fetch(`http://127.0.0.1:${S.port}/..%2f..%2fpackage.json`)).status).toBe(404); a.ws.close(); });
+it("a lobby keeps the light it was given, unless it rains or the light is nonsense", () => { const of = (o: object) => cleanSettings({ track: "monaco", car: "volt", laps: 3, ...o }); expect(of({ time: "night" }).time).toBe("night"); expect(of({ time: "night", wet: true }).time).toBeUndefined(); expect(of({ time: "<b>noon</b>" }).time).toBeUndefined(); expect(of({}).track).toBe("monaco"); expect(() => of({ track: "nowhere" })).toThrow(); });

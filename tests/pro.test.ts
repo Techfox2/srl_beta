@@ -2,7 +2,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { getTrack } from "../src/sim/catalog.ts";
-import { beginSeason, buy, endSeason, fameFor, GOALS, met, newPro, proField, type ProResult, proRound, ROUNDS, seasonOver, SERIES, settle, sign, SPONSORS, standing, TREATS, TRUST } from "../src/sim/pro.ts";
+import { beginSeason, buy, endSeason, fameFor, GOALS, meets, met, newPro, proField, type ProResult, proRound, ROUNDS, seasonOver, SERIES, settle, sign, SPONSORS, standing, TREATS, TRUST } from "../src/sim/pro.ts";
+import { CARS } from "../src/sim/cars.ts";
+import { REAL_IDS } from "../src/sim/real.data.ts";
 import { REFLAPS } from "../src/sim/reflaps.ts";
 
 const res = (o: Partial<ProResult> = {}): ProResult => ({ pos: 8, of: 21, grid: 9, out: false, dq: false, penalty: 0, warnings: 0, fastest: false, ahead: false, led: 0, late: 0, condition: "fine", ...o });
@@ -10,6 +12,9 @@ const order = (pos: number): number[] => { const o = Array.from({ length: 20 }, 
 describe("the professional season", () => {
   it("has six series with six dates each, all on circuits that exist and have a reference lap", () => { expect(SERIES.length).toBe(6); SERIES.forEach((s, i) => { expect(s.dates.length).toBe(ROUNDS); for (let r = 0; r < ROUNDS; r++) { const q = proRound(i, r); expect(getTrack(q.track).length).toBeGreaterThan(700); expect(REFLAPS[`${q.track}/${q.car}/${q.wet}`]).toBeGreaterThan(10); expect(q.laps).toBeGreaterThan(1); } }); });
   it("puts 21 different drivers on the grid, and no rival above the limit", () => { for (const n of [1, 4, 12]) { const f = proField(5, n, { name: "Robin", num: 27 }, 1); expect(new Set(f.map((e) => e.name)).size).toBe(21); expect(f[0]!.ai).toBeUndefined(); for (const e of f.slice(1)) expect(e.ai!.skill).toBeLessThanOrEqual(1); } });
+});
+describe("races for strangers", () => {
+  it("exist for every car, on the league's circuits and on real ones, with stops only where there is a pit lane", () => { for (const car of Object.keys(CARS)) { const m = meets(car); expect(m.length, car).toBeGreaterThan(2); expect(m.some((r) => REAL_IDS.has(r.track)), car).toBe(true); expect(m.some((r) => !REAL_IDS.has(r.track)), car).toBe(true); for (const r of m) { expect(r.car).toBe(car); expect(r.laps).toBeGreaterThan(1); if (r.stops) expect(getTrack(r.track).pit, r.track).toBeTruthy(); if (r.wet) expect(r.time).toBeUndefined(); } } });
 });
 describe("sponsors", () => {
   it("someone calls on the first day, bigger names wait, and every wish can be met", () => { const p = beginSeason(newPro(), 3); expect(SPONSORS.filter((s) => standing(p, s.id) === "open").length).toBeGreaterThanOrEqual(3); expect(standing(p, "vantry")).toBe("early"); expect(sign(p, 0, "vantry")).toBe(p); const best = res({ pos: 1, grid: 5, fastest: true, ahead: true, led: 300, late: 1 }); for (const s of SPONSORS) { expect(GOALS[s.want]).toBeTruthy(); expect(met(s.want, best)).toBe(true); expect(met(s.want, { ...best, dq: true })).toBe(false); } });

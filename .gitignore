@@ -5,3 +5,6 @@ data
 *.log
 .env*
 __pycache__/
+tools/places/cache
+tools/places/out
+tools/places/venv

@@ -1,0 +1,8 @@
+numpy
+scipy
+osqp
+shapely
+pyarrow
+pillow
+requests
+osmium
