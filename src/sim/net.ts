@@ -1,13 +1,16 @@
 /** What travels between client and server while cars are moving: inputs one way, the state of every car the other. */
+import type { Licence, Verdict } from "./licence.ts";
 import { clamp } from "./math.ts";
 import { rail } from "./pace.ts";
 import type { Race } from "./race.ts";
 import { locate, type TimeOfDay, type TrackSpec } from "./track.ts";
 import { DT, type Assists, type Controls } from "./vehicle.ts";
 
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 /** Inputs are sampled every 4 physics ticks (60 Hz); snapshots go out every 12 (20 Hz). */
 export const GROUP = 4, SNAP = 12;
+/** Seconds between the moment everybody is there and the lights, while the cars arrive. */
+export const START_DELAY = 5.2;
 export const groupOf = (tick: number): number => Math.floor(tick / GROUP);
 
 const flags = (u: Controls): number => (u.boost ? 1 : 0) | (u.up ? 2 : 0) | (u.down ? 4 : 0) | ((u.pit & 3) << 4);
@@ -25,7 +28,7 @@ const PHASE = ["grid", "lights", "run", "done"] as const;
 export function encodeSnapshot(r: Race): Uint8Array<ArrayBuffer> {
   const n = r.cars.length, b = new Uint8Array(HEAD + n * CAR + PACE), d = new DataView(b.buffer); d.setUint8(0, 2); d.setUint32(1, r.tick); d.setUint8(5, PHASE.indexOf(r.phase)); d.setFloat64(6, r.startAt); d.setFloat32(14, r.fastest); d.setUint8(18, n); d.setInt16(20, 0); let o = HEAD; const f = (v: number) => { d.setFloat32(o, v); o += 4; }, u8 = (v: number) => { d.setUint8(o, clamp(Math.round(v), 0, 255)); o++; }, u16 = (v: number) => { d.setUint16(o, clamp(Math.round(v), 0, 65535)); o += 2; };
   for (let i = 0; i < n; i++) {
-    const c = r.cars[i]!, s = r.st[i]!, q = r.sp[i]!, D = c.dmg; for (const v of [c.p.x, c.p.y, c.p.z, c.v.x, c.v.y, c.v.z, c.w.x, c.w.y, c.w.z, c.q.x, c.q.y, c.q.z, c.q.w, ...c.om, ...c.comp, ...c.sa, c.steer, c.rpm, c.shift, c.throttle, c.brake]) f(v); u8(c.gear); o = putCtl(d, o, quantize(r.ctl[i]!));
+    const c = r.cars[i]!, s = r.st[i]!, q = r.sp[i]!, D = c.dmg; for (const v of [c.p.x, c.p.y, c.p.z, c.v.x, c.v.y, c.v.z, c.w.x, c.w.y, c.w.z, c.q.x, c.q.y, c.q.z, c.q.w, ...c.om, ...c.comp, ...c.sa, c.steer, c.rpm, c.shift, c.throttle, c.brake]) f(v); /* Reverse is -1, and a byte knows no minus. */ u8(c.gear + 1); o = putCtl(d, o, quantize(r.ctl[i]!));
     for (const v of c.temp) u16(v * 100); for (const v of c.wear) u16(v * 65535); f(q.charge); f(q.energy); f(q.timer); u8(q.count); u8((q.ready ? 1 : 0) | (q.active ? 2 : 0) | (q.held ? 4 : 0));
     f(s.prog); f(s.lapStart); f(s.last); f(s.best); f(s.finished); f(s.ghostUntil); f(s.penalty); f(s.blame); u8(s.lap); u8(s.pos); u8(s.offs); u8((s.out ? 1 : 0) | (s.dq ? 2 : 0) | (s.valid ? 4 : 0) | (r.ghost[i] ? 8 : 0) | (c.wreck ? 16 : 0)); u16(Math.max(0, s.touchedT * 20)); for (const v of [D.front, D.rear, D.left, D.right, ...D.susp, D.engine]) u8(v * 255); u8((D.wingF ? 1 : 0) | (D.wingR ? 2 : 0)); const P = s.pit; u8(P.want | (P.at << 2) | (c.tyre << 4) | (P.late ? 64 : 0)); u8(P.stops); f(P.t); u8(P.total * 10);
   }
@@ -38,7 +41,7 @@ export const readMargin = (b: Uint8Array): number => new DataView(b.buffer, b.by
 export function applySnapshot(r: Race, b: Uint8Array): boolean {
   const d = new DataView(b.buffer, b.byteOffset, b.byteLength), n = r.cars.length; if (b[0] !== 2 || d.getUint8(18) !== n || b.length !== HEAD + n * CAR + PACE) return false; r.tick = d.getUint32(1); r.time = r.tick * DT; r.phase = PHASE[d.getUint8(5)]!; r.startAt = d.getFloat64(6); r.fastest = d.getFloat32(14); let o = HEAD; const f = () => { const v = d.getFloat32(o); o += 4; return v; }, u8 = () => d.getUint8(o++), u16 = () => { const v = d.getUint16(o); o += 2; return v; }, order = new Array<number>(n);
   for (let i = 0; i < n; i++) {
-    const c = r.cars[i]!, s = r.st[i]!, q = r.sp[i]!, D = c.dmg; c.p.x = f(); c.p.y = f(); c.p.z = f(); c.v.x = f(); c.v.y = f(); c.v.z = f(); c.w.x = f(); c.w.y = f(); c.w.z = f(); c.q.x = f(); c.q.y = f(); c.q.z = f(); c.q.w = f(); for (const a of [c.om, c.comp, c.sa]) for (let k = 0; k < 4; k++) a[k] = f(); c.steer = f(); c.rpm = f(); c.shift = f(); c.throttle = f(); c.brake = f(); c.gear = u8(); r.ctl[i] = getCtl(d, o); o += 5;
+    const c = r.cars[i]!, s = r.st[i]!, q = r.sp[i]!, D = c.dmg; c.p.x = f(); c.p.y = f(); c.p.z = f(); c.v.x = f(); c.v.y = f(); c.v.z = f(); c.w.x = f(); c.w.y = f(); c.w.z = f(); c.q.x = f(); c.q.y = f(); c.q.z = f(); c.q.w = f(); for (const a of [c.om, c.comp, c.sa]) for (let k = 0; k < 4; k++) a[k] = f(); c.steer = f(); c.rpm = f(); c.shift = f(); c.throttle = f(); c.brake = f(); c.gear = u8() - 1; r.ctl[i] = getCtl(d, o); o += 5;
     for (let k = 0; k < 4; k++) c.temp[k] = u16() / 100; for (let k = 0; k < 4; k++) c.wear[k] = u16() / 65535; q.charge = f(); q.energy = f(); q.timer = f(); q.count = u8(); const qf = u8(); q.ready = !!(qf & 1); q.active = !!(qf & 2); q.held = !!(qf & 4);
     s.prog = f(); s.lapStart = f(); s.last = f(); const best = f(); s.best = best > 1e20 ? Infinity : best; s.finished = f(); s.ghostUntil = f(); s.penalty = f(); s.blame = f(); s.lap = u8(); s.pos = u8(); s.offs = u8(); const sf = u8(); s.out = !!(sf & 1); s.dq = !!(sf & 2); s.valid = !!(sf & 4); r.ghost[i] = !!(sf & 8); c.wreck = !!(sf & 16); s.touchedT = u16() / 20; D.front = u8() / 255; D.rear = u8() / 255; D.left = u8() / 255; D.right = u8() / 255; for (let k = 0; k < 4; k++) D.susp[k] = u8() / 255; D.engine = u8() / 255; const w = u8(); D.wingF = !!(w & 1); D.wingR = !!(w & 2); const P = s.pit, pf = u8(); P.want = pf & 3; P.at = (pf >> 2) & 3; c.tyre = Math.min(2, (pf >> 4) & 3); P.late = !!(pf & 64); P.stops = u8(); P.t = f(); P.total = u8() / 10;
     locate(r.track, c.p.x, c.p.z, c.loc); s.lastS = c.loc.s; c.speed = Math.hypot(c.v.x, c.v.y, c.v.z); if (s.pos >= 1 && s.pos <= n) order[s.pos - 1] = i;
@@ -50,20 +53,20 @@ export function applySnapshot(r: Race, b: Uint8Array): boolean {
 // --- Messages ----------------------------------------------------------------------------------------
 export interface Paint { a: string; b: string; c: string; pattern: number; helmet: string; helmet2: string; finish?: number; /** Helmet pattern and visor coating. */ design?: number; visor?: number; /** Which body, by class. */ bodies?: Record<string, number> }
 export interface LobbySettings { track: TrackSpec | string; car: string; laps: number; wet: boolean; /** Light to race in, if not the circuit's own. */ time?: TimeOfDay; bots: number; botSkill: number; damage: number; contact: boolean; /** Pit stops everyone has to make. */ stops: number; /** A safety car comes out after crashes. */ safetyCar: boolean; /** Esports: fixed driving help, no bots, points over several races. */ event: boolean; rounds: number; /** Lowest rank tier allowed in, 0..5 (events). */ minTier: number }
-export interface Member { id: string; name: string; num: number; paint: Paint; ready: boolean; spectator: boolean; host: boolean; level: number; safety: number; tier: number; points: number; here: boolean }
-export interface LobbyState { code: string; kind: "private" | "public" | "ranked"; settings: LobbySettings; members: Member[]; round: number; racing: boolean; log: { at: number; name: string; text: string }[] }
+export interface Member { id: string; name: string; num: number; paint: Paint; ready: boolean; spectator: boolean; host: boolean; level: number; /** The letter on the licence, 0 for none, and the penalty points on it. */ letter: number; pen: number; tier: number; points: number; here: boolean }
+export interface LobbyState { code: string; kind: "private" | "public" | "ranked" | "exam"; settings: LobbySettings; members: Member[]; round: number; racing: boolean; log: { at: number; name: string; text: string }[] }
 export interface Racer { id: string; name: string; num: number; paint: Paint | null; look: number; ai: boolean; assists: Assists }
-export interface RaceStart { type: "race"; id: string; kind: LobbyState["kind"]; track: TrackSpec | string; car: string; laps: number; wet: boolean; time?: TimeOfDay; damage: number; contact: boolean; stops: number; safetyCar: boolean; racers: Racer[]; /** Your car, or -1 to watch. */ you: number; round: number; rounds: number }
-export interface ResultRow { car: number; id: string; name: string; pos: number; total: number; best: number; out: boolean; dq: boolean; penalty: number; points: number; faults: number; rating?: number; change?: number; tier?: number; safety?: number; safetyChange?: number; xp?: number; note?: string }
-export interface Profile { id: string; name: string; guest: boolean; level: number; xp: number; safety: number; banned: number; strikes: number; ratings: Record<string, { rating: number; tier: number; races: number; wins: number; placed: boolean }> }
+export interface RaceStart { type: "race"; id: string; kind: LobbyState["kind"]; track: TrackSpec | string; car: string; laps: number; wet: boolean; time?: TimeOfDay; damage: number; contact: boolean; stops: number; safetyCar: boolean; racers: Racer[]; /** Your car, or -1 to watch. */ you: number; round: number; rounds: number; /** A licence test: which one. */ exam?: string }
+export interface ResultRow { car: number; id: string; name: string; pos: number; total: number; best: number; out: boolean; dq: boolean; penalty: number; points: number; faults: number; rating?: number; change?: number; tier?: number; /** What the race did to the licence. */ card?: { letter: number; pen: number; change: number; clean: boolean; up: boolean; lost: boolean }; xp?: number; note?: string }
+export interface Profile { id: string; name: string; guest: boolean; level: number; xp: number; licence: Licence; banned: number; strikes: number; ratings: Record<string, { rating: number; tier: number; races: number; wins: number; placed: boolean }> }
 export type ServerMsg =
   | { type: "hello"; protocol: number; you: Profile; token: string; online: number; queues: Record<string, number>; /** Input groups to put into one message, if not one. */ pace?: number } | { type: "gone" } | { type: "profile"; you: Profile; token?: string } | { type: "lobby"; lobby: LobbyState | null } | RaceStart
-  | { type: "events"; list: unknown[] } | { type: "result"; id: string; rows: ResultRow[]; round: number; rounds: number; standings: { id: string; name: string; points: number }[] } | { type: "queue"; car: string; ranked: boolean; waiting: number; since: number } | { type: "unqueue" }
+  | { type: "events"; list: unknown[] } | { type: "result"; id: string; rows: ResultRow[]; round: number; rounds: number; standings: { id: string; name: string; points: number }[]; /** How a licence test ended. */ exam?: Verdict } | { type: "queue"; car: string; ranked: boolean; waiting: number; since: number } | { type: "unqueue" }
   | { type: "status"; online: number; queues: Record<string, number>; /** No room for another race right now. */ full?: boolean } | { type: "board"; car: string; rows: { name: string; rating: number; tier: number; races: number; wins: number }[] } | { type: "error"; text: string } | { type: "note"; text: string } | { type: "pong"; t: number };
 export type ClientMsg =
   | { type: "hello"; protocol: number; token?: string; name: string; num: number; paint: Paint; assists: Assists } | { type: "register" | "login"; name: string; pass: string } | { type: "logout" } | { type: "forget"; pass: string } | { type: "look"; name: string; num: number; paint: Paint; assists: Assists }
   | { type: "create"; settings: LobbySettings } | { type: "join"; code: string } | { type: "leave" } | { type: "set"; settings: LobbySettings } | { type: "ready"; on: boolean } | { type: "watch"; on: boolean } | { type: "start" } | { type: "kick"; id: string } | { type: "chat"; text: string }
-  | { type: "queue"; car: string; ranked: boolean; stage: number } | { type: "unqueue" } | { type: "loaded" } | { type: "rescue" } | { type: "report"; race: string; id: string } | { type: "board"; car: string } | { type: "ping"; t: number };
+  | { type: "queue"; car: string; ranked: boolean; stage: number } | { type: "unqueue" } | { type: "exam"; id: string; stage: number } | { type: "loaded" } | { type: "rescue" } | { type: "report"; race: string; id: string } | { type: "board"; car: string } | { type: "ping"; t: number };
 export const TIERS = ["Street", "Club", "National", "International", "World", "Apex"] as const;
 export const TIER_FROM = [0, 1000, 1200, 1400, 1600, 1800] as const;
 export const tierOf = (rating: number): number => { let t = 0; TIER_FROM.forEach((f, i) => { if (rating >= f) t = i; }); return t; };

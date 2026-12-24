@@ -11,6 +11,7 @@ import { boxU, inLane, LANE_IN, LEAVING, newPit, orders, pathO, PIT_LIMIT, pitO,
 import { CALLED, capFor, drivePace, findGate, GREEN, HOME, inFile, LEADING, newPace, ownSpeed, rail, type Pace } from "./pace.ts";
 import { findZones, lapEnergy, newSpecial, stepSpecial, type Special, type SpecialZones } from "./special.ts";
 import { KERB_WIDTH, sample, type Track } from "./track.ts";
+import type { Remark, Why } from "./licence.ts";
 import { createVehicle, DT, FULL_ASSISTS, noControls, noDamage, place, stepVehicle, type Assists, type Controls, type Vehicle } from "./vehicle.ts";
 
 export interface Entrant {
@@ -31,6 +32,8 @@ export interface RaceConfig {
   /** Racing in reality: a lost wheel stays lost until the pits. */ real?: boolean;
   /** Pit stops every driver has to make. */ stops?: number;
   /** A safety car stands by. */ safety?: boolean;
+  /** Who stands where on the grid, from the front, if not in the order of the list. */ grid?: readonly number[]; /** Metres from one place on it to the next, if not the usual ones. */ gap?: number;
+  /** Practice only: until this second all cars stay on their brakes. */ hold?: number;
 }
 /** What a missing stop costs, s. More than any stop takes. */
 export const NO_STOP = 40;
@@ -50,6 +53,8 @@ export type RaceEvent =
   | { t: number; type: "pit"; car: number; what: "in" | "box" | "go" | "out"; /** Length of the work. */ sec: number; /** Tyres going on. */ tyre: number }
   /** The safety car goes out, starts for home, or is gone. `at`: where the accident is, or where the race starts again. */
   | { t: number; type: "safety"; what: "out" | "in" | "green"; at: number }
+  /** The examiner of a licence test has seen something. */
+  | { t: number; type: "exam"; what: Remark; n: number; why?: Why }
   | { t: number; type: "end" };
 export type Fault = "contact" | "limits" | "wrong-way" | "ramming" | "jump" | "speeding" | "no-stop";
 
@@ -99,11 +104,11 @@ export class Race {
       this.ghost.push(!!cfg.noContact); this.marks.push(new Float64Array(this.nMarks).fill(-1));
       this.st.push({
         prog: 0, lastS: 0, lap: 0, lapStart: 0, last: 0, best: Infinity, valid: true, bestAt: 0, sectors: [], sector: 0, bestSectors: [Infinity, Infinity, Infinity],
-        finished: 0, out: false, dq: false, pos: i + 1, startPos: i + 1, offs: 0, offT: 0, wrongT: 0, penalty: 0, blame: 0, faults: 0, clean: 0, ghostUntil: 0, stuckT: 0, touchedT: -9, top: 0, pit: newPit(), led: 0, late: 0,
+        finished: 0, out: false, dq: false, pos: this.place(i) + 1, startPos: this.place(i) + 1, offs: 0, offT: 0, wrongT: 0, penalty: 0, blame: 0, faults: 0, clean: 0, ghostUntil: 0, stuckT: 0, touchedT: -9, top: 0, pit: newPit(), led: 0, late: 0,
       });
       const h = rng(cfg.seed ^ hashString(`${e.id}/stops`)); this.plan.push(Array.from({ length: this.stops }, (_, q) => clamp(Math.ceil((cfg.laps * (q + 0.35 + 0.4 * h())) / this.stops), 1, cfg.laps - 1)));
-      this.order.push(i);
     });
+    this.order = entrants.map((_, i) => i).sort((a, b) => this.place(a) - this.place(b));
     this.safety = cfg.safety && cfg.mode === "race" && !cfg.noContact ? createVehicle(SAFETY) : null; this.caps = entrants.map(() => Infinity); this.dice = rng(cfg.seed ^ 0x5afec4); this.fate = this.doom();
     this.pitLoss = track.pit ? this.lossOf() : 0;
     this.view = { track, line: this.line, cars: this.cars, sp: this.sp, zones: this.zones, ghost: this.ghost, pit: this.st.map((s) => s.pit), time: 0, lapsLeft: cfg.laps, racing: false, laps: cfg.laps, wet: cfg.wet };
@@ -120,15 +125,17 @@ export class Race {
     return lane - road + 2 + stopTime(this.cfg.car, noDamage());
   }
 
+  /** Where a car stands on the grid, counted from 0. */
+  private place(i: number): number { return this.cfg.grid ? this.cfg.grid.indexOf(i) : i; }
   /** Grid slot of position p: [metres behind the line, lateral]. */
   slot(p: number): [number, number] {
-    const gap = this.cfg.rolling ? 9.5 : 8.2, w = this.track.hw[0]!;
-    return [8 + p * gap * (this.cfg.rolling ? 0.62 : 1), (p % 2 === 0 ? -1 : 1) * Math.min(w * 0.45, 3.2)];
+    const gap = this.cfg.gap ?? (this.cfg.rolling ? 9.5 * 0.62 : 8.2), w = this.track.hw[0]!;
+    return [8 + p * gap, (p % 2 === 0 ? -1 : 1) * Math.min(w * 0.45, 3.2)];
   }
   private grid(): void {
     this.entrants.forEach((_, i) => {
       if (this.cfg.mode !== "race") { this.enter(i, this.track.length - 320 - i * 0.01, 45); return; }
-      const [back, d] = this.slot(i);
+      const [back, d] = this.slot(this.place(i));
       this.enter(i, this.track.length - back, 0, d);
     });
     if (this.cfg.mode !== "race") { this.phase = "run"; this.startAt = 0; }
@@ -229,7 +236,7 @@ export class Race {
       if (p && think) { if (a && t.pit) this.strategy(i); const out = pitting(i, V) ? drivePit(i, V, p.out) : driveAi(p, i, V, DT * 4); if (a) this.ctl[i] = out; }
       let u = home ? p!.out : this.ctl[i]!; const q = st.pit;
       if (t.pit && !a) { this.book(i, u.pit); if (this.assists[i]!.pit && running && !st.finished && pitting(i, V)) u = drivePit(i, V, { ...u }); }
-      if (!running || st.out || q.at === SERVICE) u = HOLD;
+      if (!running || st.out || q.at === SERVICE || (cfg.hold && this.time < cfg.hold)) u = HOLD;
       else if (q.at !== ROAD && this.limited(i) && c.vx > PIT_LIMIT - 0.4) u = { ...u, throttle: 0, brake: Math.max(u.brake, c.vx > PIT_LIMIT + 0.5 ? 0.3 : 0) };
       else if (st.finished && p) { u.throttle = Math.min(u.throttle, 0.35); }
       else if (slow && q.at === ROAD && !st.finished) u = rein(u, c, this.caps[i]!);

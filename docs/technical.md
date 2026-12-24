@@ -189,8 +189,17 @@ The lane is worked out from the shape of a circuit, so home-made tracks get one 
 - The server runs the whole race. Clients send controls, never positions, times or results.
 - The client drives a little ahead of the server. Each correct state (20 a second) rewinds it, replays the remembered inputs and smooths the difference (`src/sim/predict.ts`).
 - Rating is Weng-Lin (Plackett-Luce), one per car class, shown after five placement races.
-- Safety starts at 70. Clean distance raises it, contact you cause lowers it. Below 45, ranked is closed. Disqualification and ramming in public races suspend the account: 10 minutes, then an hour, a day, a week, a month. A strike is forgiven after two clean weeks.
-- A report counts only if the Steward blamed that driver for a contact with you.
+- Conduct is the racing licence (`src/sim/licence.ts`): points for contact, suspension at twelve, a letter that caps the tier (`Store.tier`). Disqualification and ramming in public races also shut an account out: 10 minutes, then an hour, a day, a week, a month. A strike is forgiven after two clean weeks. For somebody whose licence is already gone, two contacts in a race are enough for one.
+- A report counts only if the Steward blamed that driver for a contact with you. It adds one point.
+
+### Licence tests
+
+`src/sim/licence.ts` holds the tests, the letters and the `Examiner`, who looks at a race after every step and writes down what happened. He runs wherever the race is decided:
+
+- **On the server** for an account: `{type: "exam", id}` opens a room with one driver (`Hub.examine`), and what comes back is the verdict. The client never says how it went. If the line breaks or the driver leaves, the test doesn't count, because an autopilot would drive it to the end.
+- **In the game** for everybody else (`RunOptions.exam` in `game/play.ts`), with the result in `save.stats.licence`.
+
+His remarks travel as race events of the type `exam`, so `game/exam.ts` shows the same strip in both cases. `raceOf` builds the same race on both ends: `RaceConfig.grid` and `gap` put the driver last with the others spread along the road, `hold` keeps the car on its brakes until it has arrived. `show()` drives a test the way it is meant, for the unit tests, for `/?menu&bot` and for a check over the line.
 - Tracks from players are checked and rebuilt before use (`cleanTrack`).
 
 ### Two homes for the server

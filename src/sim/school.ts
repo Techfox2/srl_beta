@@ -96,7 +96,7 @@ export class Pupil {
   }
 }
 /** Radians between where the car points and where the road goes, to the right. */
-function askew(c: Vehicle): number { const q = c.q, fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)); return Math.atan2(fz * c.loc.tx - fx * c.loc.tz, fx * c.loc.tx + fz * c.loc.tz); }
+export function askew(c: Vehicle): number { const q = c.q, fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)); return Math.atan2(fz * c.loc.tx - fx * c.loc.tz, fx * c.loc.tx + fz * c.loc.tz); }
 /** The same in degrees, whichever way. */
 export const facing = (c: Vehicle): number => (Math.abs(askew(c)) * 180) / Math.PI;
 /** Turns towards a sideways position some metres ahead. */

@@ -13,7 +13,7 @@ These parts were built without the hardware to check them.
 - Online races over the real internet, with a full grid of people
 - Hosting. The game runs on a real Cloudflare account, and a race with two pretend players over the internet went well. The server script ran on a fresh Ubuntu 24.04. Building from GitHub, a rented server, Debian and ARM are still to come.
 - The real circuits as the people who know them see them. Layout and heights come from open map data, and nobody has driven them against a video yet.
-- Balance: how hard each series feels to a person
+- Balance: how hard each series feels to a person, and whether the marks of the licence tests are fair. They were set with robots, one of them with a slow and clumsy keyboard.
 
 ## Next
 

@@ -14,8 +14,10 @@ export class Course {
   readonly root = new THREE.Group(); private pieces: Piece[] = []; private rings: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial }[] = []; private paint: THREE.Mesh | null = null; private own: { dispose(): void }[] = []; private track: Track;
   /** Somebody has hit one. */ onHit: (() => void) | null = null;
   private cone: THREE.BufferGeometry; private skin: THREE.MeshStandardMaterial; private disc: THREE.BufferGeometry; private stick: THREE.BufferGeometry; private arrows: [THREE.MeshStandardMaterial, THREE.MeshStandardMaterial]; private shadows: boolean;
-  constructor(track: Track, shadows: boolean) {
-    this.track = track; this.shadows = shadows; const keep = <T extends { dispose(): void }>(x: T): T => { this.own.push(x); return x; };
+  private size: number;
+  /** `size`: cars need bigger cones than karts. */
+  constructor(track: Track, shadows: boolean, size = 1) {
+    this.track = track; this.size = size; this.shadows = shadows; const keep = <T extends { dispose(): void }>(x: T): T => { this.own.push(x); return x; };
     const slope = (y: number) => 0.128 - (y - 0.035) * 0.222, ring = (a: number, b: number, c: string) => tint(new THREE.CylinderGeometry(slope(b), slope(a), b - a, 22, 1, true).translate(0, (a + b) / 2, 0), c);
     this.cone = keep(mergeGeometries([tint(new THREE.BoxGeometry(0.33, 0.035, 0.33).translate(0, 0.0175, 0).toNonIndexed() as THREE.BufferGeometry, "#26221f"), ...[ring(0.035, 0.17, "#e2511a"), ring(0.17, 0.27, "#ebe7dd"), ring(0.27, 0.36, "#e2511a"), ring(0.36, 0.42, "#ebe7dd"), ring(0.42, 0.5, "#e2511a"), tint(new THREE.CylinderGeometry(0.0, 0.0245, 0.012, 22).translate(0, 0.506, 0), "#c74312")].map((g) => g.toNonIndexed() as THREE.BufferGeometry)])!);
     this.skin = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide })); this.disc = keep(new THREE.CircleGeometry(0.27, 40)); this.stick = keep(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 8).translate(0, 0.72, 0));
@@ -32,11 +34,11 @@ export class Course {
   private put(s: number, d: number, side: number): void {
     const g = new THREE.Group(), p = this.spot(s, d), yaw = Math.atan2(-P.tx, -P.tz) , body = new THREE.Mesh(this.cone, this.skin); body.castShadow = this.shadows; body.receiveShadow = true; g.add(body);
     if (side) { const pole = new THREE.Mesh(this.stick, this.skin), face = new THREE.Mesh(this.disc, this.arrows[side > 0 ? 1 : 0]!); face.position.y = 1.06; face.castShadow = pole.castShadow = this.shadows; g.add(pole, face); }
-    g.position.copy(p); g.rotation.y = yaw; this.root.add(g); this.pieces.push({ mesh: g, v: new THREE.Vector3(), w: new THREE.Vector3(), floor: p.y, down: 0, home: p.clone(), turn: yaw });
+    g.position.copy(p); g.rotation.y = yaw; g.scale.setScalar(this.size); this.root.add(g); this.pieces.push({ mesh: g, v: new THREE.Vector3(), w: new THREE.Vector3(), floor: p.y, down: 0, home: p.clone(), turn: yaw });
   }
   /** A white box across the road with a hatched floor, drawn on the surface itself. */
   private mark(a: number, b: number): THREE.Mesh {
-    const pos: number[] = [], uv: number[] = [], idx: number[] = [], w = 2.6, n = 10; for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { const s = a + ((b - a) * i) / n, q = this.spot(s, e * w); pos.push(q.x, q.y + 0.012, q.z); uv.push(((b - a) * i) / n, e * w); } for (let i = 0; i < n; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [], w = this.size > 1 ? 2.3 : 2.6, n = 10; for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { const s = a + ((b - a) * i) / n, q = this.spot(s, e * w); pos.push(q.x, q.y + 0.012, q.z); uv.push(((b - a) * i) / n, e * w); } for (let i = 0; i < n; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx);
     const m = new THREE.MeshStandardMaterial({ color: 0xece8de, roughness: 0.7, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, side: THREE.DoubleSide }), len = b - a; m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vB;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvB=uv;"); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vB;").replace("#include <color_fragment>", `{ float e=min(min(vB.x,${len.toFixed(2)}-vB.x),${w.toFixed(2)}-abs(vB.y)), f=fwidth(e)+1e-4, rim=smoothstep(.16+f,.16-f,e); float h=abs(fract((vB.x+vB.y)*.62)-.5)-.42, k=fwidth(h)+1e-4; diffuseColor.a=max(rim*.92,smoothstep(-k,k,h)*.34); if(diffuseColor.a<.01) discard; }`); };
     const q = new THREE.Mesh(g, m); q.receiveShadow = true; q.renderOrder = 2; this.root.add(q); return q;

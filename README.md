@@ -39,7 +39,8 @@ Then open http://localhost:8787. That one command builds the game and starts the
 - **Six series, seven cars**, each with its own trick: slingshot, push, redline, DRS, override, surge, hybrid.
 - **36 circuits:** nine of the league's own, and 27 from the real world with their hills, houses and trees, all with crowds on the banks, marshals with flags, campsites and a sky with something in it: eleven race tracks, eight street circuits, two ovals and six speedways with a road course inside. Each one by day, at dusk, at night, at dawn or in the rain. Plus the ones you build.
 - **Track builder** with height, banking, width, checks, test drives and share codes.
-- **Ranked** on the first page of the menu: six tiers per series, five placement races.
+- **The SRL racing licence:** three tests for every class of car, a letter that grows with clean races, and points for hitting people. A card with your face on it.
+- **Ranked** on the first page of the menu: six tiers per series, five placement races. The licence opens it, and its letter says how high you can go.
 - **Online:** private lobbies with a code, public races, events with spectators and a results export.
 - **Split screen** for two.
 - **Input:** keyboard, controllers, wheels with separate pedals and shifters. Settings has a guide that maps any wheel.

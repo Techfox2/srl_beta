@@ -201,9 +201,39 @@ After the last race Ida Halden calls. From then on "Professional season" stands 
 - **Trust** goes up and down by one per race. At zero they leave and don't come back this season. Gran's Vests never leaves.
 - **Money** buys nothing that makes the car faster. It pays the electricity bill, a train ticket for Mika, and one day a new roof.
 
+## The racing licence
+
+A plastic card with your face on it, issued by the Steward. It is the one record of how you drive, and ranked is built on it. "Racing licence" stands on the first page of the menu.
+
+**Three tests for every class of car,** on circuits of the league. A pass is for anybody who drives with care, distinction is for the quick ones, and the marks stand on a line in front of you while you drive.
+
+| | What it asks | Pass, merit, distinction |
+| --- | --- | --- |
+| **Cones** | Five cones on alternate sides, a gate, and a stop in a painted box | Seconds. A cone costs two, the third ends it |
+| **Pace** | Two clean laps, four to try. The Prototype drives them in the rain | The average: 10 to 14, 6 to 9 and 2 to 4 per cent slower than an average league driver |
+| **Traffic** | From the back past nine others, the slowest nearest | 3, 5 and 7 places. The second contact of your own making ends it |
+
+Merit and distinction also want every cone standing and nobody touched. The clock starts when the car moves, and the best mark stays, whatever comes later. The Steward sits beside you and has remarks.
+
+**The letter** on the card grows with classes and with clean races. A clean race is one of four kilometres or more, driven to the flag, without contact you caused.
+
+| Letter | Classes | Clean races | Highest rank |
+| --- | --- | --- | --- |
+| D | 1 | | Club |
+| C | 1 | 5 | National |
+| B | 2 | 12 | International |
+| A | 4 | 25 | World |
+| S, the super licence | all 6, merit in every test | 40 | Apex |
+
+**Points** are for hitting people: one for a contact that earns a warning, three for one that costs seconds, six for being thrown out or for ramming, two for leaving a ranked race. Six is the most one race can cost. A clean race takes one away. At twelve the licence is suspended, and only a test in traffic brings it back, with six points still on it. Crossing the white line or speeding in the pits is paid for in seconds and never written on the card.
+
+**Two copies.** With an account the league keeps the licence: its server drives along in every test, and only public and ranked races count for it. Without one, the licence stays on the device and counts your races against the league as well. The second kind looks the same and opens nothing online.
+
+Points from open races decide who stands in front on a public grid, and from eight on you meet others like you.
+
 ## Ranked
 
-Ranked stands on the first page of the menu, with your best rank below it. Every series has its own rank with six tiers, from Street to Apex, after five placement races. A rank needs an account and a safety rating of 45 or more. Without a server the page still shows the ranks it last saw and says why there is no race. The number in the menu is only a copy; the server never reads it.
+Ranked stands on the first page of the menu, with your best rank below it. Every series has its own rank with six tiers, from Street to Apex, after five placement races. It needs an account and the licence for the car, and nobody is shown a higher tier than their letter carries. The rating itself keeps moving, so nothing is lost while the licence catches up. Without a server the page still shows the ranks it last saw and says why there is no race. The number in the menu is only a copy; the server never reads it.
 
 ## How hard it is to be thrown out
 

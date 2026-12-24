@@ -3,11 +3,13 @@ import { globalAgent } from "node:https";
 import WebSocket from "ws";
 import { driveAi, newAi } from "../src/sim/ai.ts";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
-import { PROTOCOL, type ClientMsg, type LobbySettings, type LobbyState, type Paint, type Profile, type RaceStart, type ServerMsg } from "../src/sim/net.ts";
+import { Examiner, raceOf, show, testOf } from "../src/sim/licence.ts";
+import { PROTOCOL, START_DELAY, type ClientMsg, type LobbySettings, type LobbyState, type Paint, type Profile, type RaceStart, type ServerMsg } from "../src/sim/net.ts";
 import { Predictor } from "../src/sim/predict.ts";
 import { Race, type RaceEvent } from "../src/sim/race.ts";
 import { rollingStart } from "../src/sim/track.ts";
-import { noControls, type Assists } from "../src/sim/vehicle.ts";
+import { Hands } from "../src/client/hands.ts";
+import { noControls, type Assists, type Controls } from "../src/sim/vehicle.ts";
 
 const PAINT: Paint = { a: "#101219", b: "#75e8f1", c: "#d35faa", pattern: 2, helmet: "#fcf551", helmet2: "#d35faa" }, ASSISTS: Assists = { abs: 1, tc: 1, stability: 0.6, auto: true, pit: true };
 const now = (): number => performance.now() / 1000;
@@ -22,12 +24,14 @@ export class Driver {
     this.timers.push(setInterval(() => { if (ws.readyState === WebSocket.OPEN && this.you) this.say({ type: "ping", t: performance.now() }); }, 1000));
     this.timers.push(setInterval(() => {
       const n = now(), dt = n - was; was = n; const P = this.P, R = this.race; if (!P || !R || this.result) return; const r = P.race;
-      const u = P.started ? driveAi(bot, R.you, { track: r.track, line: r.line, cars: r.cars, sp: r.sp, zones: r.zones, ghost: r.ghost, pit: r.view.pit, time: r.time, lapsLeft: 2, racing: r.phase === "run" }, dt) : noControls(), c = P.corrections, b = P.frame(n, dt, u); if (P.corrections > c && r.phase === "run") { this.slips.push(P.slip); this.margins.push(P.margin); } if (b && ws.readyState === WebSocket.OPEN) { this.sent++; ws.send(b); }
+      const u = P.started && this.exam ? this.sit(this.exam) : P.started ? driveAi(bot, R.you, { track: r.track, line: r.line, cars: r.cars, sp: r.sp, zones: r.zones, ghost: r.ghost, pit: r.view.pit, time: r.time, lapsLeft: 2, racing: r.phase === "run" }, dt) : noControls(), c = P.corrections, b = P.frame(n, dt, u); if (P.corrections > c && r.phase === "run") { this.slips.push(P.slip); this.margins.push(P.margin); } if (b && ws.readyState === WebSocket.OPEN) { this.sent++; ws.send(b); }
     }, 16));
   }
+  /** A licence test, driven the way it is meant. */ private exam: Examiner | null = null; private hands = new Hands(); private own = noControls();
+  private sit(x: Examiner): Controls { const u = this.own, c = x.race.cars[0]!; show(x, u, 16); if (x.course) u.steer = this.hands.move(c, "stick", u.steer, u.throttle, u.brake, 0.8, 0.016); return u; }
   private read(m: ServerMsg): void {
     this.heard.push(m.type); if (m.type === "hello") { this.you = m.you; this.token = m.token; this.pace = m.pace ?? 1; } else if (m.type === "profile") { this.you = m.you; if (m.token) this.token = m.token; } else if (m.type === "lobby") this.lobby = m.lobby; else if (m.type === "result") this.result = m; else if (m.type === "error") this.errors.push(m.text); else if (m.type === "pong") this.pings.push(performance.now() - m.t); else if (m.type === "events") this.events.push(...(m.list as RaceEvent[]));
-    else if (m.type === "race") { this.race = m; this.result = null; const t = getTrack(m.track), r = new Race(t, { car: m.car, laps: m.laps, seed: 1, mode: "race", damage: m.damage, wet: m.wet, rolling: rollingStart(t), steward: false, noContact: !m.contact, stops: m.stops }, m.racers.map((x) => ({ id: x.id, name: x.name, num: x.num, look: 0, ...(x.ai ? { ai: { skill: 0.5, nerve: 0.5, steady: 0.5 } } : {}) })), getLine(t, m.car, m.wet)); m.racers.forEach((x, i) => Object.assign(r.assists[i]!, x.assists)); this.P = new Predictor(r, m.you); this.P.pace = this.pace; this.say({ type: "loaded" }); }
+    else if (m.type === "race") { this.race = m; this.result = null; const t = getTrack(m.track), T = testOf(m.exam ?? ""), r = new Race(t, T ? { ...raceOf(T, m.racers[0]!, START_DELAY).cfg, steward: false } : { car: m.car, laps: m.laps, seed: 1, mode: "race", damage: m.damage, wet: m.wet, rolling: rollingStart(t), steward: false, noContact: !m.contact, stops: m.stops }, m.racers.map((x) => ({ id: x.id, name: x.name, num: x.num, look: 0, ...(x.ai ? { ai: { skill: 0.5, nerve: 0.5, steady: 0.5 } } : {}) })), getLine(t, m.car, m.wet, T && T.kind !== "traffic" ? "practice" : "race")); this.exam = T ? new Examiner(T, r) : null; m.racers.forEach((x, i) => Object.assign(r.assists[i]!, x.assists)); this.P = new Predictor(r, m.you); this.P.pace = this.pace; this.say({ type: "loaded" }); }
   }
   say(m: ClientMsg): void { this.ws.send(JSON.stringify(m)); }
   /** Waits for something to become true; `null` in the answer means the time was up. */

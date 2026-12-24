@@ -1,4 +1,4 @@
-/** Skill and conduct. Skill: Weng and Lin's Plackett-Luce update for races with many drivers. Conduct: the Steward's ledger. */
+/** Skill and conduct. Skill: Weng and Lin's Plackett-Luce update for races with many drivers. Conduct: what the Steward wrote down in a race. What it costs is in licence.ts. */
 export interface Skill { mu: number; sigma: number }
 export const START: Skill = { mu: 25, sigma: 25 / 3 };
 const BETA = 25 / 6, TAU = 25 / 300;
@@ -11,11 +11,9 @@ export function rate(s: readonly Skill[], rank: readonly number[]): Skill[] {
 export const shown = (s: Skill): number => Math.max(100, Math.round(1000 + (s.mu - 25) * 42 + (25 / 3 - s.sigma) * 16));
 export const PLACEMENTS = 5;
 
-export interface Drive { metres: number; warnings: number; penalties: number; dq: boolean; ramming: boolean; quit: boolean; ranked: boolean }
-/** Change in safety rating (0..100, everyone starts at 70). Clean distance earns, contact you caused costs. */
-export function safetyChange(d: Drive): number { return Math.max(-30, Math.min(2.5, d.metres / 9000) - d.warnings * 0.7 - d.penalties * 3 - (d.dq ? 14 : 0) - (d.ramming ? 8 : 0) - (d.quit ? (d.ranked ? 4 : 1) : 0)); }
+export interface Drive { metres: number; /** Contact somebody caused: a word from the Steward, or seconds. */ warnings: number; penalties: number; dq: boolean; ramming: boolean; quit: boolean; /** The car did not make it. */ out?: boolean; ranked: boolean }
 /** Time away from public races, seconds. Each strike is longer; one is forgiven after two clean weeks. */
 export const SUSPENSIONS = [600, 3600, 86400, 7 * 86400, 30 * 86400];
 export const suspension = (strikes: number): number => SUSPENSIONS[Math.min(SUSPENSIONS.length - 1, Math.max(0, strikes - 1))]!;
-export const deservesStrike = (d: Drive, safetyAfter: number): boolean => d.dq || d.ramming || safetyAfter < 20;
-export const SAFE_FOR_RANKED = 45;
+/** Being thrown out, driving into somebody on purpose, or hitting people while the licence is already gone. */
+export const deservesStrike = (d: Drive, held: boolean): boolean => d.dq || d.ramming || (held && d.warnings + d.penalties > 1);
