@@ -44,7 +44,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 - **Split screen** for two.
 - **Input:** keyboard, controllers, wheels with separate pedals and shifters. Settings has a guide that maps any wheel.
 - **A save you can take along** to another browser, device or address, as a file or as text.
-- **Phones and tablets:** steer with a thumb, by turning the phone or with arrows. Pedals with pressure, a layout for both ways of holding it, home-screen install, starts without a connection.
+- **Phones and tablets:** steer with a thumb, by turning the phone or with arrows. Pedals with pressure, an interface of their own for both ways of holding them, graphics that need about a third of the work, home-screen install, starts without a connection.
 
 ## Read more
 
@@ -52,4 +52,5 @@ Then open http://localhost:8787. That one command builds the game and starts the
 - [docs/technical.md](docs/technical.md): how the code is laid out, physics, crashes, online play
 - [docs/hosting.md](docs/hosting.md): putting the game on Cloudflare or on your own server, and running an event
 - [docs/roadmap.md](docs/roadmap.md): what is missing and what comes next
+- [docs/apps.md](docs/apps.md): how the game could become an iPhone app and a Windows program, and what comes first
 - [CREDITS.md](CREDITS.md): everything that was not made for this game

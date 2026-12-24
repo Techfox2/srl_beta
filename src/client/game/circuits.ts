@@ -30,7 +30,8 @@ const groupOf = (t: TrackSpec): Group => (save.tracks.some((x) => x.id === t.id)
 /** Once round, metres, straight from corner to corner: close enough for a label. */
 const around = (t: TrackSpec): number => t.nodes.reduce((s, n, i) => { const m = t.nodes[(i + 1) % t.nodes.length]!; return s + Math.hypot(m.x - n.x, m.z - n.z); }, 0);
 const KIND = { oval: "Oval", street: "Street", road: "Road", kart: "Kart" } as const;
-const note = (t: TrackSpec): string => `${WHERE[t.id] ?? (save.tracks.some((x) => x.id === t.id) ? `By ${t.author || "you"}` : KIND[t.kind])}, ${(around(t) / 1000).toFixed(1)} km`;
+/** What stands below the name: where it is, and how long. */
+export const where = (t: TrackSpec): string => `${WHERE[t.id] ?? (save.tracks.some((x) => x.id === t.id) ? `By ${t.author || "you"}` : KIND[t.kind])}, ${(around(t) / 1000).toFixed(1)} km`;
 
 /** A flat map of a circuit, for buttons and boards. */
 export function mapSvg(t: TrackSpec): SVGSVGElement {
@@ -46,7 +47,7 @@ export function circuits(now: string | null, go: (t: TrackSpec) => void, skip: r
   const list = allTracks(), shown = GROUPS.filter(([g]) => !skip.includes(g) && list.some((t) => groupOf(t) === g)), tabs = el("div", { class: "tabs", role: "tablist" }), hint = el("p", { class: "dim" }), grid = el("div", { class: "tracks" }), map = el("small", { class: "dim" }, "Map data © OpenStreetMap contributors. More under Settings, Credits."); let at: Group = now ? groupOf(specFor(now)) : shown[0]![0], picked = now;
   const paint = (g: Group): void => {
     at = g; for (const b of tabs.children) b.setAttribute("aria-selected", String((b as HTMLElement).dataset.v === g)); hint.textContent = GROUPS.find((x) => x[0] === g)![2]; clear(grid);
-    for (const t of list) { if (groupOf(t) !== g) continue; const b = el("button", { type: "button", "aria-pressed": String(t.id === picked) }, mapSvg(t), el("b", {}, t.name), el("small", {}, note(t))); b.addEventListener("click", () => { if (now !== null) { picked = t.id; for (const x of grid.children) x.setAttribute("aria-pressed", String(x === b)); } go(t); }); grid.append(b); }
+    for (const t of list) { if (groupOf(t) !== g) continue; const b = el("button", { type: "button", "aria-pressed": String(t.id === picked) }, mapSvg(t), el("b", {}, t.name), el("small", {}, where(t))); b.addEventListener("click", () => { if (now !== null) { picked = t.id; for (const x of grid.children) x.setAttribute("aria-pressed", String(x === b)); } go(t); }); grid.append(b); }
     map.hidden = g === "league" || g === "mine";
   };
   const root = el("div", { class: "circuits" }, tabs, hint, grid, map);

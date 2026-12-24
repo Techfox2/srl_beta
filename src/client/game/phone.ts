@@ -2,6 +2,8 @@
 import { trackSpec } from "../../sim/catalog.ts";
 import { nightOf } from "../../sim/career.ts";
 import { audio } from "../audio/audio.ts";
+import { small, upright } from "../device.ts";
+import { engine } from "../engine.ts";
 import type { Room } from "../gfx/room.ts";
 import { photo } from "../photos.ts";
 import { save } from "../store.ts";
@@ -33,6 +35,7 @@ const backdrop = (): string => { const w = C().wall, p = w.startsWith("p:") ? ph
 /** Opens the phone: the home screen, one conversation, or an app. */
 export function phone(open: Who | AppId | null = null): Promise<void> {
   for (const d of document.querySelectorAll(".drop.out-here")) d.remove(); seen = performance.now();
+  /* Held upright, a phone shows nothing but the phone. Elsewhere it lies over half of the room. */ engine.veil = small() && upright() ? 10 : 2;
   return ask<void>((done) => {
     const wrap = el("div", { class: "phone chat" }); let live = 0, back: () => void = done, l!: Layer; const only = open !== null && !(open in APPS) && open !== "messages" && open !== "feed", off = (): void => { used += (performance.now() - seen) / 1000; seen = performance.now(); done(); };
     const bar = (): HTMLElement => { const now = performance.now(); used += (now - seen) / 1000; seen = now; return el("div", { class: "p-status" }, el("b", {}, at(0)), battery(charge())); };
@@ -56,7 +59,7 @@ export function phone(open: Who | AppId | null = null): Promise<void> {
     }
     l = layer("phone-layer", wrap); l.back = () => back();
     if (open === null) home(); else if (open === "messages") messages(ui); else if (open === "feed") feedApp(ui); else if (open in APPS) APPS[open as keyof typeof APPS].open(ui); else messages(ui, open as Who, off); return l;
-  });
+  }).finally(() => { engine.veil = 1; });
 }
 /** The first evening: you have just got in, and one person has noticed. */
 export async function gotIn(room: Room, name: string, place: number): Promise<void> { C().seen.push("in"); send("in", name, ordinal(Math.min(place, 21))); room.phoneOn = 1; audio.ui("type"); await room.go("phone", 1.6); await phone("mika"); room.phoneOn = 0; }

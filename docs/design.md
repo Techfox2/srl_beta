@@ -42,7 +42,7 @@ Later the kart track is always open under Single player: any lesson, the board w
 - **The helmet.** The rig has no screens. You sit down, the helmet comes down from its tail over your eyes, it shuts, and three lines of light appear where others have a visor. That is how every race of the league begins, and how you come home.
 - **The light.** The lines open, the world comes apart into colour, a beam draws the car as a hologram, and the car drives itself in while Tilda explains the target.
 
-After each session you are back in your room, at the laptop. The window, the clock and the shelf change as you progress. The first time you make the grid, your phone buzzes: it is Mika, and Mika can't believe it either.
+After each session you are back in your room, at the laptop. The window, the clock and the shelf change as you progress. Outside is a street in the rain, with a bakery, a bus stop and a sign on a roof that has lost a letter. It has the light of the hour it is where you are, and somebody drives past now and then. Until you are in the league the poster at the bus stop advertises one seat. After that it has your number on it. The first time you make the grid, your phone buzzes: it is Mika, and Mika can't believe it either.
 
 ## The rig
 
@@ -221,8 +221,9 @@ The first night fits a phone better than any other device: you hold it upright a
 - **Steering.** A thumb that slides: where it comes down is straight ahead. Or turn the phone like a wheel, or use two arrows. How far you slide or turn for full lock is a setting.
 - **Pedals.** Brake left, gas right, both with pressure: the higher the finger, the more. Sliding from one to the other works without lifting. The special power sits above the gas, so you push up into it.
 - **Help.** The car can accelerate by itself, and the sides can be swapped.
-- **Reading.** The lower corners belong to the thumbs. Position, map and messages sit at the top, speed and gear in the middle.
-- **Buttons.** Pit stop, camera, look back and pause along the top. "Back on track" appears only when you are stuck.
+- **Reading.** The road comes first. At the top left are your place, the lap, the one ahead and the one behind. In the middle at the bottom are speed and gear. Tilda, race control and the pits take turns at the top. A tap on your place shows everybody and the map for seven seconds.
+- **Buttons.** One: pause. The one for the pits comes when there is a reason, "Back on track" when you are stuck, a small picture of the car when it is bent. The names of the pedals go once you know them. Another view is two taps on the sky, looking back is a finger held there, and the pause menu has both in words.
+- **Pages.** One thing at a time. The laptop has five entries at the thumb, and the button that starts the race is always in sight. A quick race is one page with what you have chosen, and a page of its own for each choice.
 
 Every screen has a layout for both ways of holding the phone. Split screen is hidden on phones unless two controllers are connected.
 

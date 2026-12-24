@@ -2,6 +2,7 @@ import "@fontsource-variable/archivo/standard.css";
 import "@fontsource-variable/archivo/standard-italic.css";
 import "@fontsource-variable/martian-mono/index.css";
 import "./ui/style.css";
+import "./ui/phone.css";
 import { engine } from "./engine.ts";
 import { keepCopies } from "./offline.ts";
 import { loadCar, loadCars } from "./gfx/carfile.ts";
@@ -11,6 +12,7 @@ await Promise.all([document.fonts.load('italic 900 40px "Archivo Variable"'), do
 engine.start(document.getElementById("view") as HTMLCanvasElement);
 engine.onStep = (q) => void import("./ui/kit.ts").then((k) => k.toast(`Picture quality is now ${q}, to keep the frame rate.`, 4000));
 const q = new URLSearchParams(location.search), boot = document.getElementById("boot");
+if (import.meta.env.DEV && q.has("dots")) { engine.dots = Number(q.get("dots")); engine.resize(); }
 /** The three cars of the title come first, the others follow while you watch it. */
 const first = loadCars(["stock", "formula", "gt"]);
 try { await first; } catch (e) { console.error(e); if (boot) boot.dataset.failed = "The cars could not be downloaded. Check your connection and reload the page."; throw e; }

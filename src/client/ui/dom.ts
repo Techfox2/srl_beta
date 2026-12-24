@@ -8,6 +8,10 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<
 export const clear = (e: Element): void => { while (e.firstChild) e.firstChild.remove(); };
 /** Writes text only when it changed: the HUD runs every frame. */
 export const text = (e: HTMLElement, s: string): void => { if (e.textContent !== s) e.textContent = s; };
+/** The same for classes, and for what moves: asking the page is slower than remembering. */
+export const cls = (e: HTMLElement, s: string): void => { if (e.className !== s) e.className = s; };
+const moved = new WeakMap<HTMLElement, string>();
+export const move = (e: HTMLElement, s: string): void => { if (moved.get(e) !== s) { moved.set(e, s); e.style.transform = s; } };
 export const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 export const time = (s: number, dp = 3): string => { if (!Number.isFinite(s) || s <= 0) return "–:––.–––".slice(0, 5 + dp); if (dp === 0) s = Math.ceil(s); const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(dp).padStart(dp ? 3 + dp : 2, "0")}`; };
 export const signed = (s: number, dp = 3): string => (s < 0 ? "−" : "+") + Math.abs(s).toFixed(dp);

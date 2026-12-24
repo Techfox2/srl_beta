@@ -1,5 +1,6 @@
 /** Everything with writing or a meaning: boards and bed sheets on fences, big screens, and the flags and lamps of the marshals. */
 import * as THREE from "three";
+import { fit } from "./bits.ts";
 import { rng } from "../../sim/math.ts";
 import { NOISE, std, type Stage } from "./shade.ts";
 
@@ -34,7 +35,7 @@ export function bedSheets(fans: readonly Fan[], seed: number, own?: string): THR
   for (let i = 0; i < 16; i++) {
     const X = (i % 2) * 512, Y = Math.floor(i / 2) * 128, f = i % 3 !== 2 ? fans[Math.floor(i / 3) * 2 + (i % 3)] : undefined, text = i === 5 && own ? own : f ? (r() < 0.5 ? `${f.name.split(" ").at(-1)!.toUpperCase()} ${f.num}` : r() < 0.5 ? `GO ${f.name.split(" ")[0]!.toUpperCase()}!` : `${f.num} ${f.name.split(" ").at(-1)!.toUpperCase()} ${f.num}`) : pool.splice(Math.floor(r() * pool.length), 1)[0]!, ground = f && r() < 0.45 ? f.a : ["#ece7da", "#f1efe6", "#e4dfcf", "#d9dfe2"][Math.floor(r() * 4)]!, dark = ((n: number) => (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255)(parseInt(ground.slice(1), 16)) < 0.5, ink = dark ? "#f4f1e8" : f ? (r() < 0.6 ? "#17181d" : f.b) : ["#17181d", "#a3201a", "#1d3f8c", "#22593a"][Math.floor(r() * 4)]!;
     x.save(); x.beginPath(); x.rect(X, Y, 512, 128); x.clip(); x.fillStyle = ground; x.fillRect(X, Y, 512, 128); x.fillStyle = "rgba(0,0,0,.05)"; for (let k = 0; k < 7; k++) x.fillRect(X + r() * 512, Y, 2 + r() * 10, 128); if (f) { x.fillStyle = f.b; x.fillRect(X, Y + 116, 512, 12); }
-    let size = 92; do { x.font = `900 ${size--}px "Archivo Variable", sans-serif`; } while (x.measureText(text).width > 455); let at = X + 256 - x.measureText(text).width / 2; x.fillStyle = ink; x.strokeStyle = ink; x.lineJoin = "round"; x.lineWidth = 3;
+    fit(x, text, (s) => `900 ${s}px "Archivo Variable", sans-serif`, 92, 455); let at = X + 256 - x.measureText(text).width / 2; x.fillStyle = ink; x.strokeStyle = ink; x.lineJoin = "round"; x.lineWidth = 3;
     // Letter by letter, none quite straight.
     for (const l of text) { const w = x.measureText(l).width; x.save(); x.translate(at + w / 2, Y + 64 + (r() - 0.5) * 9); x.rotate((r() - 0.5) * 0.11); x.scale(0.96 + r() * 0.08, 0.94 + r() * 0.14); x.fillText(l, 0, 0); x.strokeText(l, 0, 0); x.restore(); at += w; } x.restore();
   }

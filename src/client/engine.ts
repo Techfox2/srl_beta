@@ -8,10 +8,10 @@ import { phone, win } from "./device.ts";
 import { lean } from "./path.ts";
 import { persist, save, type Quality } from "./store.ts";
 
-interface Level { /** Dots of the picture for each unit of the page. */ scale: number; samples: number; shadows: number; detail: number; /** How far away cars keep their detail. */ lod: number }
+interface Level { /** Dots of the picture for each unit of the page. */ scale: number; /** Dots of the whole picture at most, in millions. A phone never gets there, a tablet and the window of a slow PC do. */ most?: number; samples: number; shadows: number; detail: number; /** How far away cars keep their detail. */ lod: number }
 const FULL: Record<Quality, Level> = { low: { scale: 0.7, samples: 0, shadows: 0, detail: 0.35, lod: 0.5 }, medium: { scale: 0.9, samples: 2, shadows: 1024, detail: 0.6, lod: 0.75 }, high: { scale: 1.25, samples: 4, shadows: 2048, detail: 0.85, lod: 1 }, ultra: { scale: 2, samples: 4, shadows: 4096, detail: 1.2, lod: 1.5 } };
 /** On a phone one unit covers three dots, held close to the eyes. Smooth edges cost its chip next to nothing, dots cost a lot. */
-const LEAN: Record<Quality, Level> = { low: { scale: 1.1, samples: 0, shadows: 0, detail: 0.3, lod: 0.3 }, medium: { scale: 1.5, samples: 4, shadows: 1024, detail: 0.45, lod: 0.45 }, high: { scale: 2, samples: 4, shadows: 1024, detail: 0.6, lod: 0.7 }, ultra: { scale: 2.6, samples: 4, shadows: 2048, detail: 0.85, lod: 1 } };
+const LEAN: Record<Quality, Level> = { low: { scale: 1.1, most: 0.8, samples: 0, shadows: 0, detail: 0.3, lod: 0.3 }, medium: { scale: 1.5, most: 1.3, samples: 4, shadows: 1024, detail: 0.45, lod: 0.45 }, high: { scale: 2, most: 2.4, samples: 4, shadows: 1024, detail: 0.6, lod: 0.7 }, ultra: { scale: 2.6, most: 4.2, samples: 4, shadows: 2048, detail: 0.85, lod: 1 } };
 export const LEVELS = lean ? LEAN : FULL;
 const LEAST = lean ? 0.6 : 0.5;
 
@@ -20,7 +20,7 @@ class Engine {
   /** Something covers most of the picture: this many times fewer pictures will do. Whoever draws says so again with each picture. */ lazy = 1; /** The same, said once by something that lies on top, until it goes. */ veil = 1; private skipped = 0; private owed = 0; private beat = 0; private at0 = 0;
   /** Seconds from one refresh of the screen to the next, found out before there is anything to draw. */ private screen = 1 / 60; private idle: number[] = []; /** Half the pace, because the full one could not be held. */ private half = false;
   start(canvas: HTMLCanvasElement): void {
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: "high-performance", antialias: false, alpha: false, stencil: false, depth: false })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = true; if (lean) layers(r);
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: "high-performance", antialias: false, alpha: false, stencil: false, depth: false })); /* Asking whether a shader is all right makes the page wait for the driver. That was found out before the game was built. */ r.debug.checkShaderErrors = !!import.meta.env?.DEV; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = true; layers(r);
     this.apply(); const loop = (now: number) => {
       requestAnimationFrame(loop); const raw = (now - this.at0) / 1000; this.at0 = now; if (!this.frame && raw > 0.002 && raw < 0.05 && this.idle.length < 40 && this.idle.push(raw) > 11) this.screen = [...this.idle].sort((a, b) => a - b)[this.idle.length >> 2]!; if (++this.beat % this.turns) return;
       const dt = Math.min(0.1, Math.max(0.0005, (now - this.last) / 1000)); this.last = now; this.time += dt; this.fps += (1 / dt - this.fps) * 0.05; this.tune(dt); pollMenus(now); for (const f of [...this.each]) f(dt); this.owed += dt; if (++this.skipped < Math.max(this.lazy, this.veil)) return; const all = Math.min(0.12, this.owed); this.skipped = this.owed = 0; this.lazy = 1; this.frame?.(all, now);
@@ -28,11 +28,12 @@ class Engine {
   }
   /** Every how many refreshes a phone draws. A screen that refreshes 120 times a second would have it draw twice as much for nothing but warmth. */
   private get turns(): number { return !lean ? 1 : Math.max(1, Math.round((save.settings.pace === "steady" || this.half ? 1 / 30 : 1 / 60) / this.screen - 0.17)); }
+  /** For the scripts that play the game on a machine without a graphics chip: a part of the dots is enough there. */ dots = 1;
   /** A small screen hides simpler cars sooner. */
   get lod(): number { return this.q.lod * (phone && !lean ? 0.7 : 1); }
   apply(): void { const S = save.settings; this.q = LEVELS[S.quality]; const old = this.post; if (!old || old.samples !== this.q.samples) { this.post = lean ? new LeanFilm(this.renderer, this.q.samples) : new Post(this.renderer, this.q.samples); if (old) { Object.assign(this.post.state, old.state); old.dispose(); } } this.post.state.blur = S.blur * 0.9; this.post.state.bloom = S.bloom; this.post.state.grain = 0.3; this.renderer.shadowMap.enabled = this.q.shadows > 0; this.adapt = 1; this.half = false; this.vain = this.tried = this.rest = 0; this.known.clear(); this.resize(); }
   resize(): void {
-    const dpr = devicePixelRatio || 1, most = Math.min(dpr, lean ? 3 : 2), want = this.q.scale; this.scale = (lean ? Math.min(most, want) : Math.min(most, Math.max(0.5, want * (dpr > 1 ? 1 : Math.min(1, want))))) * this.adapt; const r = this.renderer, c = r.domElement, on = lean ? this.scale : most; /* A phone paints straight at the size of the picture and leaves stretching it to the screen. */
+    const dpr = devicePixelRatio || 1, most = Math.min(dpr, lean ? 3 : 2), want = this.q.scale; this.scale = (lean ? Math.min(most, want, Math.sqrt(((this.q.most ?? 4) * 1e6) / (win.w * win.h))) : Math.min(most, Math.max(0.5, want * (dpr > 1 ? 1 : Math.min(1, want))))) * this.adapt * this.dots; const r = this.renderer, c = r.domElement, on = lean ? this.scale : most; /* A phone paints straight at the size of the picture and leaves stretching it to the screen. */
     /* Setting its size empties the canvas, even when it stays the same. */ if (r.getPixelRatio() !== on || c.width !== Math.floor(win.w * on) || c.height !== Math.floor(win.h * on)) { r.setPixelRatio(on); r.setSize(win.w, win.h, false); } this.post?.size(win.w * this.scale, win.h * this.scale);
   }
   private known = new Map<string, number>(); private at = "";

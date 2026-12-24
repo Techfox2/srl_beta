@@ -16,6 +16,7 @@ import { dark, lonely, Roadside } from "../gfx/roadside.ts";
 import { playerLook } from "../gfx/showroom.ts";
 import { ffb, mode, onNav } from "../input.ts";
 import { openSession } from "../session.ts";
+import { seats } from "./seat.ts";
 import { persist, save } from "../store.ts";
 import { el } from "../ui/dom.ts";
 import { button, layer, type Layer } from "../ui/kit.ts";
@@ -37,7 +38,7 @@ export async function theRoad(car: string, from: number = PLACES.start): Promise
     else { r.ai[1] ??= newAi(4, 0, 0.3, 1); let v = Math.max(11, a.speed) + (62 - gap) * 0.3; if (Math.abs(sb - PLACES.lake) < 70) v = Math.min(v, 13); v = Math.min(v, Math.sqrt(2 * 2.4 * Math.max(0.2, left)) + 1.2); r.ai[1].skill = (clamp(v / Math.max(8, top), 0.05, 1) - 0.85) / 0.15; }
     if (!stopping && (sa > PLACES.house - 10 - (a.speed * a.speed) / 13 || (sa > PLACES.house - 60 && a.speed < 1.2)) && sa < PLACES.house + 200 && sa > PLACES.street[0]) { stopping = true; s.hold = true; mode.driving = false; ffb.rest(); over = "there"; }
   }
-  function pause(): void { if (over || menu || !mode.driving) return; s.paused = true; mode.driving = false; audio.muffle(true); audio.hush(); ffb.rest(); const back = (): void => { menu?.close(); menu = null; s.paused = false; mode.driving = true; audio.muffle(false); }; menu = layer("pause", el("h2", {}, "The road"), el("p", { class: "dim" }, "It will be there tomorrow, too."), el("nav", { class: "list" }, button("Drive on", back, { class: "item", first: true }), button("Settings", () => void settings(), { class: "item" }), button("Go home", () => { menu?.close(); menu = null; s.paused = false; audio.muffle(false); over = "home"; }, { class: "item" }))); menu.back = back; }
+  function pause(): void { if (over || menu || !mode.driving) return; s.paused = true; mode.driving = false; audio.muffle(true); audio.hush(); ffb.rest(); const back = (): void => { menu?.close(); menu = null; s.paused = false; mode.driving = true; audio.muffle(false); }; menu = layer("pause", el("h2", {}, "The road"), el("p", { class: "dim" }, "It will be there tomorrow, too."), el("nav", { class: "list" }, button("Drive on", back, { class: "item", first: true }), button("Settings", () => void settings(), { class: "item" }), button("Go home", () => { menu?.close(); menu = null; s.paused = false; audio.muffle(false); over = "home"; }, { class: "item" })), seats(s)); menu.back = back; }
   const off = onNav((n) => { if (n === "menu") pause(); }), hidden = (): void => { if (document.hidden) pause(); }, lost = onPadLost(pause); document.addEventListener("visibilitychange", hidden);
   const at = async (m: number): Promise<boolean> => { while (!over && (r.cars[0]!.loc.s < m || r.cars[0]!.loc.s > PLACES.house + 300)) await seconds(0.1); return !over; }, say = async (id: "w_r1" | "w_r2" | "w_r3"): Promise<void> => { await narrate(id); };
   audio.score("loss"); await tween(2.4, (k) => { engine.post.state.fade = 1 - k; }); if (from === PLACES.start) await narrate("w_r0"); s.hold = false; mode.driving = true; open = true; if (dev.bot) r.ai[0] = newAi(3, -1.6, 0.3, 1);

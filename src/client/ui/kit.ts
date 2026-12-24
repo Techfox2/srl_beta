@@ -1,6 +1,7 @@
 /** Screens: layers, focus that follows any device, and the few controls the menus are made of. */
 import { audio } from "../audio/audio.ts";
 import { onNav, type Nav } from "../input.ts";
+import { touchy } from "../device.ts";
 import { save } from "../store.ts";
 import { tilt } from "../tilt.ts";
 import { clear, el } from "./dom.ts";
@@ -22,7 +23,7 @@ function move(r: HTMLElement, n: "up" | "down" | "left" | "right"): boolean {
   if (!best) return false; best.focus(); best.scrollIntoView({ block: "nearest", behavior: "smooth" }); return true;
 }
 /** Browsers light up what has the focus only while they think of a keyboard. After a click they stop, and somebody with a controller would be choosing in the dark. So the game marks it by itself. */
-let byHand = false; const light = (e: Element | null, on = true): void => { if (e instanceof HTMLElement && e !== document.body) e.classList.toggle("chosen", on); };
+let byHand = touchy; const light = (e: Element | null, on = true): void => { if (e instanceof HTMLElement && e !== document.body) e.classList.toggle("chosen", on); };
 document.addEventListener("focusin", (e) => { if (!byHand) light(e.target as Element); }); document.addEventListener("focusout", (e) => light(e.target as Element, false)); addEventListener("pointerdown", () => { byHand = true; light(document.activeElement, false); }, true); addEventListener("keydown", () => { if (byHand) { byHand = false; light(document.activeElement); } }, true);
 /** Text fields picked with a controller need letters on the screen; ui/pad.ts brings them. */
 let padType: ((f: HTMLInputElement) => void) | null = null; export const onPadType = (f: (i: HTMLInputElement) => void): void => { padType = f; };

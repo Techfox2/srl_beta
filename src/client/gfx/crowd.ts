@@ -4,6 +4,7 @@
  * Far away the stands show rows of a picture put together from the same people.
  */
 import * as THREE from "three";
+import { lean } from "../path.ts";
 import { rng } from "../../sim/math.ts";
 import { picture } from "./pictures.ts";
 import { NOISE, std, type Stage } from "./shade.ts";
@@ -72,13 +73,13 @@ ${o.real ? "" : "if(vHow.x>.5&&vHow.z>.45&&vHow.y>.86) totalEmissiveRadiance+=vW
 
 /** Rows of people for stands in the distance: four rows, two metres high and about thirty long, out of the same sheet. Null without it. */
 export function rowsOfPeople(look: CrowdLook): HTMLCanvasElement | null {
-  const img = picture("crowd"); if (!img) return null; const W = 2048, H = 1024, RH = H / 4, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d")!, one = document.createElement("canvas"); one.width = 96; one.height = 192; const p = one.getContext("2d", { willReadFrequently: true })!, r = rng(77), col = new THREE.Color();
-  const stock = Array.from({ length: 72 }, (_, k) => { p.clearRect(0, 0, 96, 192); p.drawImage(img, (k % COLS) * 96, Math.floor(k / COLS) * 192, 96, 192, 0, 0, 96, 192); return p.getImageData(0, 0, 96, 192); });
+  const img = picture("crowd"); if (!img) return null; const K = lean ? 0.5 : 1, W = 2048 * K, H = 1024 * K, PW = 96 * K, PH = 192 * K, RH = H / 4, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d")!, one = document.createElement("canvas"); one.width = PW; one.height = PH; const p = one.getContext("2d", { willReadFrequently: true })!, r = rng(77), col = new THREE.Color();
+  const stock = Array.from({ length: 72 }, (_, k) => { p.clearRect(0, 0, PW, PH); p.drawImage(img, (k % COLS) * 96, Math.floor(k / COLS) * 192, 96, 192, 0, 0, PW, PH); return p.getImageData(0, 0, PW, PH); });
   // Hands in the air stay inside their own row.
   for (let row = 0; row < 4; row++) { x.save(); x.beginPath(); x.rect(0, row * RH, W, RH); x.clip(); for (let i = 0; i < 62; i++) {
-    if (r() < 0.08) continue; const q = stock[Math.floor(r() * 36) * 2 + (r() < 0.34 ? 1 : 0)]!, d = new ImageData(new Uint8ClampedArray(q.data), 96, 192), a = d.data; col.set(r() < look.loyal ? look.colours[Math.floor(r() * look.colours.length)]! : look.cloth[Math.floor(r() * look.cloth.length)]!); const [R, G, B] = [col.r, col.g, col.b].map((v) => 1.12 * v ** (1 / 2.2)) as [number, number, number];
+    if (r() < 0.08) continue; const q = stock[Math.floor(r() * 36) * 2 + (r() < 0.34 ? 1 : 0)]!, d = new ImageData(new Uint8ClampedArray(q.data), PW, PH), a = d.data; col.set(r() < look.loyal ? look.colours[Math.floor(r() * look.colours.length)]! : look.cloth[Math.floor(r() * look.cloth.length)]!); const [R, G, B] = [col.r, col.g, col.b].map((v) => 1.12 * v ** (1 / 2.2)) as [number, number, number];
     for (let k = 0; k < a.length; k += 4) { if (a[k + 3]! > 150 && a[k + 3]! < 215) { a[k] = a[k]! * R; a[k + 1] = a[k + 1]! * G; a[k + 2] = a[k + 2]! * B; } a[k + 3] = a[k + 3]! > 105 ? 255 : 0; } p.putImageData(d, 0, 0);
-    const wide = (1.18 * W) / 30.8, high = (SPAN * RH) / 1.95; x.drawImage(one, i * (W / 62) + (r() - 0.5) * 9 - wide / 2, row * RH + RH - high, wide, high);
+    const wide = (1.18 * W) / 30.8, high = (SPAN * RH) / 1.95; x.drawImage(one, i * (W / 62) + (r() - 0.5) * 9 * K - wide / 2, row * RH + RH - high, wide, high);
   } x.restore(); }
   return c;
 }

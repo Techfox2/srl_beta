@@ -5,7 +5,7 @@
 These parts were built without the hardware to check them.
 
 - Frame rate on real graphics cards, and the automatic quality setting
-- Phones and tablets. Touch, layout and offline start were checked on pretend devices in a desktop browser. Frame rate, heat, tilt steering, vibration and full screen need real ones.
+- Phones and tablets. Touch, layout and offline start were checked on pretend devices in a desktop browser. The lean graphics path needs about a third of the work there, but frame rate, heat, tilt steering, vibration and full screen need real ones.
 - Wheels, pedals and force feedback. Browsers only pass simple forces to a wheel, and some pass none.
 - Controllers. The whole game was played with pretend ones; real sticks, triggers and vibration are still to be felt.
 - How the engines, music and voices sound on speakers and headphones. The voices were chosen by measurement and by a speech recogniser, not by ear.
@@ -25,6 +25,5 @@ These parts were built without the hardware to check them.
 
 ## Later
 
-- An app for the phone stores, if the version from the home screen is not enough
-- A desktop version, which also opens up full force feedback
+- An iPhone app, and a Windows program with full force feedback. [docs/apps.md](apps.md) compares the ways to get there and says what comes first.
 - More stories from the same world, together with the book idea

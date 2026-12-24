@@ -3,11 +3,12 @@
  * canopies on ovals, every box in the colours of the driver who stops there, and the lamp that sends them off.
  */
 import * as THREE from "three";
+import { fit } from "./bits.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mod } from "../../sim/math.ts";
 import { BOX_GAP, BOXES, boxOf, GARAGE, pathO, pitU } from "../../sim/pit.ts";
 import { at, rollingStart, type Track } from "../../sim/track.ts";
-import { BRANDS, decalAtlas, numberCell, PAL, type Look } from "./looks.ts";
+import { BRANDS, CELL_W, decalAtlas, numberCell, PAL, type Look } from "./looks.ts";
 
 export interface Team { look: Look; name: string }
 export interface PitView {
@@ -26,7 +27,7 @@ export function pitPaint(t: Track, teams: (Team | undefined)[]): PitPaint | null
   return {
     uniforms: { uBox: { value: cols }, uInk: { value: decalAtlas().tex }, uEighty: { value: numberCell(80) }, uGuide: { value: [new THREE.Vector2(-1, 0), new THREE.Vector2(-1, 0)] } },
     head: /* glsl */ `varying vec3 vP; uniform vec4 uBox[${BOXES}]; uniform sampler2D uInk; uniform float uEighty; uniform vec2 uGuide[2];
-float inkP(float id, vec2 uv){ if(id<0.||uv.x<.02||uv.x>.98||uv.y<.02||uv.y>.98) return 0.; vec2 c=vec2(mod(id,8.),7.-floor(id/8.)); float w=length(fwidth(uv))*.9+.002; float q=textureLod(uInk,(c+uv)/8.,max(0.,log2(length(fwidth(uv))*256.)-1.)).r; return smoothstep(.5-w*4.,.5+w*4.,q); }`,
+float inkP(float id, vec2 uv){ if(id<0.||uv.x<.02||uv.x>.98||uv.y<.02||uv.y>.98) return 0.; vec2 c=vec2(mod(id,8.),7.-floor(id/8.)); float w=length(fwidth(uv))*.9+.002; float q=textureLod(uInk,(c+uv)/8.,max(0.,log2(length(fwidth(uv))*${CELL_W.toFixed(1)})-1.)).r; return smoothstep(.5-w*4.,.5+w*4.,q); }`,
     body: /* glsl */ `
 float pu=vP.x, po=d*${f(P.side)}-hw, way=vP.z, lane0=step(-.001,pu)*step(pu,${f(P.len)}); float isPave=lane0*step(.02,vP.y)*aa(po)*aa(vP.y-po);
 float slab=isPave*smoothstep(${f(P.a - 1)},${f(P.a)},pu)*smoothstep(${f(P.c + 1)},${f(P.c)},pu)*aa(po-${f(P.box - 2)});
@@ -124,7 +125,7 @@ function stripes(teams: (Team | undefined)[], place: string | null): THREE.Canva
   const c = document.createElement("canvas"); c.width = CW * 2; c.height = CH * 11; const x = c.getContext("2d")!, lum = (h: string) => { const k = new THREE.Color(h); return 0.3 * k.r + 0.6 * k.g + 0.1 * k.b; }, on = (h: string) => (lum(h) > 0.2 ? "#0b0c12" : "#f3f0ea"); x.textBaseline = "middle";
   for (let b = 0; b < 22; b++) {
     const q = teams[b], X = (b % 2) * CW, Y = (b >> 1) * CH, a = q?.look.a ?? "#14161c", k = q ? (Math.abs(lum(q.look.b) - lum(a)) > 0.06 ? q.look.b : q.look.c) : "#f3f0ea"; x.save(); x.beginPath(); x.rect(X, Y, CW, CH); x.clip(); x.fillStyle = a; x.fillRect(X, Y, CW, CH); x.fillStyle = k; x.fillRect(X, Y, 192, CH); if (q) { x.beginPath(); x.moveTo(X + 192, Y); x.lineTo(X + 236, Y); x.lineTo(X + 192, Y + CH); x.fill(); x.fillStyle = q.look.c; x.fillRect(X, Y + CH - 8, CW, 8); }
-    x.textAlign = "center"; x.fillStyle = on(k); x.font = `italic 900 82px "Archivo Variable", sans-serif`; x.fillText(q ? String(q.look.num) : place ? "" : "SRL", X + 94, Y + 47, 172); x.textAlign = "left"; x.fillStyle = on(a); let s = 58; const name = (q?.name ?? "").toUpperCase(); do { x.font = `italic 800 ${s--}px "Archivo Variable", sans-serif`; } while (s > 22 && x.measureText(name).width > 500); x.fillText(name, X + 256, Y + 47);
+    x.textAlign = "center"; x.fillStyle = on(k); x.font = `italic 900 82px "Archivo Variable", sans-serif`; x.fillText(q ? String(q.look.num) : place ? "" : "SRL", X + 94, Y + 47, 172); x.textAlign = "left"; x.fillStyle = on(a); const name = (q?.name ?? "").toUpperCase(); fit(x, name, (s) => `italic 800 ${s}px "Archivo Variable", sans-serif`, 58, 500, 22); x.fillText(name, X + 256, Y + 47);
     x.textAlign = "right"; x.globalAlpha = 0.8; x.font = `italic 700 34px "Archivo Variable", sans-serif`; x.fillText(q ? BRANDS[(q.look.num * 7) % 16]! : "", X + CW - 26, Y + 47, 200); x.restore();
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;

@@ -1,5 +1,6 @@
 /** The cockpit from the driver's seat: the files of tools/cars/inside.py, and everything on them that is written, glows, turns or reflects. */
 import * as THREE from "three";
+import { fit } from "./bits.ts";
 import type { CarSpec } from "../../sim/cars.ts";
 import { type Bag, readBag } from "./bag.ts";
 import { cabinLit, type CabinLight, NOISE3 } from "./cabin.ts";
@@ -54,7 +55,7 @@ function print(flats: Flat[]): { atlas: THREE.CanvasTexture; cells: Map<number, 
       for (let q = 0; q < n; q++) { const a = (-150 + (300 * q) / (n - 1)) * (Math.PI / 180); x.save(); x.rotate(a); x.beginPath(); x.moveTo(0, -r * 0.70); x.lineTo(0, -r * 0.79); x.stroke(); x.restore(); if (n < 11 || q % 2 === 0) x.fillText(String(q + 1), Math.sin(a) * r * 0.90, -Math.cos(a) * r * 0.90); }
     } else {
       if (f.tape) { x.fillStyle = "#e7e0cc"; x.fillRect(0, 0, w, h); x.fillStyle = "rgba(0,0,0,.06)"; x.fillRect(0, 0, w, h * 0.12); }
-      let size = h * (f.b ? 0.9 : 0.8); const font = () => { x.font = `${f.b ? "italic 900" : f.tape ? "italic 650" : "700"} ${size}px "Archivo Variable", sans-serif`; }; font(); while (size > 6 && x.measureText(f.t).width > w * 0.97) { size *= 0.94; font(); } x.fillStyle = f.col ?? "#e9e6dc"; x.fillText(f.t, w / 2, h * 0.53);
+      fit(x, f.t, (s) => `${f.b ? "italic 900" : f.tape ? "italic 650" : "700"} ${s}px "Archivo Variable", sans-serif`, h * (f.b ? 0.9 : 0.8), w * 0.97, 6); x.fillStyle = f.col ?? "#e9e6dc"; x.fillText(f.t, w / 2, h * 0.53);
     }
     x.restore(); cells.set(i, [px / S, 1 - (py + h) / S, (px + w) / S, 1 - py / S]);
   }

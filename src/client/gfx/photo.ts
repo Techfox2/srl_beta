@@ -11,7 +11,7 @@ export function snap(r: THREE.WebGLRenderer, s: THREE.Scene, cam: THREE.Camera, 
 }
 /** Lets the graphics driver get everything ready for a photo, beside the running picture. */
 export async function prepare(r: THREE.WebGLRenderer, s: THREE.Scene, cam: THREE.Camera, type: THREE.TextureDataType = THREE.HalfFloatType): Promise<void> {
-  const t = new THREE.WebGLRenderTarget(4, 4, { type, samples: 4 }), old = r.getRenderTarget(), tone = r.toneMapping; r.toneMapping = THREE.NoToneMapping; r.setRenderTarget(t); const p = r.compileAsync(s, cam); r.setRenderTarget(old); r.toneMapping = tone; await p; t.dispose();
+  const t = new THREE.WebGLRenderTarget(4, 4, { type, samples: 4 }), old = r.getRenderTarget(), tone = r.toneMapping; r.toneMapping = THREE.NoToneMapping; r.setRenderTarget(t); const p = r.extensions.has("KHR_parallel_shader_compile") ? r.compileAsync(s, cam) : void r.compile(s, cam); r.setRenderTarget(old); r.toneMapping = tone; await p; t.dispose();
 }
 /** Gives the picture a turn. Work that takes longer than a blink is done in pieces with this in between. */
 export const breath = (): Promise<void> => new Promise((r) => { if (document.hidden) setTimeout(r, 0); else requestAnimationFrame(() => setTimeout(r, 0)); });

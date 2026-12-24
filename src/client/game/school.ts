@@ -19,6 +19,7 @@ import { Hands } from "../hands.ts";
 import { activePad, bestDevice, ffb, isWheel, labelFor, lastDevice, mode, onNav, pads, rigReady, type Device } from "../input.ts";
 import { padName } from "../pads.ts";
 import { openSession, type Session } from "../session.ts";
+import { seats } from "./seat.ts";
 import { persist, save } from "../store.ts";
 import { clear, el, ordinal, signed, text, time } from "../ui/dom.ts";
 import { ask, button, layer, type Layer } from "../ui/kit.ts";
@@ -74,7 +75,7 @@ async function lessons(again: boolean): Promise<"done" | "skipped"> {
   const off = onNav((n) => { if (n === "menu" && mode.driving) pause(); }), hidden = () => { if (document.hidden) pause(); }, lost = onPadLost(() => pause()); document.addEventListener("visibilitychange", hidden);
   function pause(): void {
     if (over || menu || !driving) return; s.paused = true; mode.driving = false; audio.muffle(true); audio.hush(); ffb.rest(); const back = (w: Way | null) => { menu?.close(); menu = null; s.paused = false; audio.muffle(false); if (w) { quit = w; wake(); } else mode.driving = true; };
-    menu = layer("pause", el("h2", {}, "Paused"), el("p", { class: "dim" }, PLAN[pupil.lesson.id].title), el("nav", { class: "list" }, button("Drive on", () => back(null), { class: "item", first: true }), button("From the start of this lesson", () => { back(null); put(true); }, { class: "item" }), button("Skip this lesson", () => back("next"), { class: "item" }), button("Settings", () => void settings(), { class: "item" }), button("Leave the kart track", async () => { if (await confirm("Leave Birch Lane?", "Leave", "Stay", again ? "You can come back any time." : "The story goes on in your room. You find the kart track under Single player.")) back("leave"); }, { class: "item" }))); menu.back = () => back(null);
+    menu = layer("pause", el("h2", {}, "Paused"), el("p", { class: "dim" }, PLAN[pupil.lesson.id].title), el("nav", { class: "list" }, button("Drive on", () => back(null), { class: "item", first: true }), button("From the start of this lesson", () => { back(null); put(true); }, { class: "item" }), button("Skip this lesson", () => back("next"), { class: "item" }), button("Settings", () => void settings(), { class: "item" }), button("Leave the kart track", async () => { if (await confirm("Leave Birch Lane?", "Leave", "Stay", again ? "You can come back any time." : "The story goes on in your room. You find the kart track under Single player.")) back("leave"); }, { class: "item" })), seats(s)); menu.back = () => back(null);
   }
   /** The kart where the lesson begins, and the road the way the lesson needs it. */
   function put(fresh: boolean, still = false): void {

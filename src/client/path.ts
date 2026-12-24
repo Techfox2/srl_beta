@@ -6,4 +6,6 @@ import { touchy } from "./device.ts";
 import { save } from "./store.ts";
 
 const asked = typeof location !== "undefined" ? new URLSearchParams(location.search).get("gfx") : null;
-export const lean: boolean = asked ? asked === "lean" : save.settings.path === "auto" ? touchy || save.settings.quality === "low" : save.settings.path === "lean";
+/** What the settings ask for, whatever is running. */
+export const wanted = (): boolean => (save.settings.path === "auto" ? touchy || save.settings.quality === "low" : save.settings.path === "lean");
+export const lean: boolean = asked ? asked === "lean" : wanted();

@@ -209,6 +209,38 @@ Rules that keep both healthy:
 - **A save to take along** (`src/client/pack.ts`): the browser's part without the sign-in, compressed into text. What comes back may be written by anybody, so every field is checked against its own rule and dropped if it doesn't fit; tracks go through `cleanTrack()`. A new field in the save needs a rule there too. `tests/save.test.ts` fails if one is forgotten.
 - After "Erase everything" or loading a save, nothing more is written until the page is loaded anew. Otherwise the page would put the old state back on its way out.
 
+## Two ways to draw
+
+The game has two graphics paths and one set of places, cars and people. `src/client/path.ts` decides once, while the page opens: the full path for PCs and laptops, the lean one for phones, tablets and PCs that run on "Low". Settings, Picture can force either, `?gfx=lean` and `?gfx=full` do it for one visit.
+
+Both are WebGL 2. A phone's time doesn't go into the driver but into dots, corners and work that nobody sees, so that is where the lean path saves:
+
+- **Light at the corners** (`gfx/lean.ts`). `simple()` swaps the shader of a standard material for a short one: sun, sky (six colours of the surroundings) and lamps are worked out where the corners are, and only shadow, picture and paint for each dot. What a surface adds of its own still finds its places in it. In rooms `dull()` does the same for everything that doesn't shine, except for large flat faces, whose corners are too far from the lamp.
+- **One picture instead of many** (`gfx/film.ts`): one HDR target, a glow at a quarter of the size, one closing pass. The canvas has the size of the picture, and the phone stretches it.
+- **Shadows.** Things that stand still are drawn into the shadow map every 24 metres, cars throw a flat shadow in one go (`Flat` in `gfx/spare.ts`).
+- **The sky** is painted onto six sides once. Noise comes from a small random picture instead of being rolled for every dot.
+- **Less at a time:** simpler cars in a race, simple tyre stacks and barriers from 30 to 50 metres on (`row` in `gfx/kartpark.ts`), things in small groups that can be left out (`scatter`), signs, crowd and numbers at half the size. A whole picture has 0.8 to 4.2 million dots at most, depending on the quality, so that a tablet or a slow PC with a large window doesn't paint three times as much as a phone.
+- **Pace** (`engine.ts`). 60 pictures a second at most, also on a screen that could show 120. If the resolution falls and it still doesn't get faster, dots weren't the reason: then the resolution comes back and the phone goes to 30 even pictures. Menus and the room behind the open laptop are drawn less often (`lazy`).
+
+Measured on a pretend iPhone with a software renderer, before and after, on medium:
+
+| | Milliseconds for a picture | Triangles |
+| --- | --- | --- |
+| Fernhallow Park, 21 GT cars | 672 → 250 | 897,000 → 141,000 |
+| Port Vellamy, 21 Volts | 696 → 238 | 747,000 → 132,000 |
+| The kart track | 783 → 231 | 788,000 → 90,000 |
+
+Only the relation means something, the numbers themselves don't. A processor that paints is also bad at looking up pictures, which a graphics chip does on the side. So whatever saves pictures looks better in these numbers than it is, and whatever adds them looks worse: the ground on the full path takes longer here than it used to, although it asks for less.
+
+**Before a race** most of the waiting is work that can be avoided or done side by side. `Session` puts everything in its place without drawing it, `prime()` then lets the graphics driver build all shaders at the same time, and only after that comes the first picture. Finished builds don't ask the driver whether each shader is all right, because every such question makes the page wait. The voices of the crowd are a recording that `node tools/crowd.ts` makes from vowels. Text on signs is measured once and then scaled (`fit` in `gfx/bits.ts`).
+
+`npm test` checks that the lean shaders still fit the version of three.js (`tests/lean.test.ts`). To compare the two, open the same address with both values of `gfx`.
+
+**Photographs.** Some things are built once, photographed by the graphics chip and thrown away (`gfx/photo.ts`). Nothing of that has to be downloaded:
+
+- **The ground** (`gfx/tiles.ts`): 25,000 blades of grass, 5,000 stones and 9,000 grains of tarmac, seen from above. The photo says how a surface differs from its plain colour and how high it is, so one photo serves every circuit. It is looked at only where it shows: tarmac on the road, grass beside it, stones in the gravel, and none of them from 26 to 90 metres on, where nobody could tell. The full path turns the photo here and there so that it doesn't repeat, and takes a second look only where the two meet. The lean path looks once, without the filter for slanted views.
+- **The street outside the bedroom** (`gfx/street.ts`, cars in `gfx/streetcar.ts`): houses, shops, the bus stop, the town behind. It is taken in three layers, and the window looks at each of them at its own distance, so they shift as you move. Rain bends the view, and now and then somebody drives past, photographed from five sides. It is done in pieces beside the running picture and kept for the same hour. `/dev.html?street=22&no=27&by=-3` shows it alone, `/dev.html?tiles=1.3` the ground.
+
 ## The phone in the bedroom
 
 `src/client/game/phone.ts` is the shell: home screen, status bar, one screen at a time with a way back (`Ui`). `life.ts` has the conversations and decides who writes after a race, `social.ts` draws the feed, `apps.ts` the smaller things. The words are in `wall.ts` and `life.ts`, the rules of the feed (followers, who answers, the bet with Casimir) in `fame.ts`, which needs no browser: `tests/social.test.ts` posts forty times and checks that nobody repeats themselves. `/?dev=league&show=phone&app=feed&nights=12` opens it as it is after twelve races; `&tap=Post something` presses buttons.
@@ -221,6 +253,7 @@ Rules that keep both healthy:
 - **Things** are built in `src/client/gfx/things.ts`, each with its place in the room and a place to look at it from. The product photos come from `node tools/thumbs.mjs <python>`.
 - **Pictures behind "Tonight"** are taken by the game: `node tools/postcards.mjs <python>` drives all 33 combinations of circuit and car to the same spot and photographs them. Run it again when a circuit changes its looks. Both tools need the development server and a Python with Pillow.
 - **To look at a page:** `/?dev=league&show=data` (or `news mail live attic tonight`), with `&nights=12&stage=2`, and `&tap=Emil|trolley` to press buttons. `show=room` is the room with everything in it, `show=thing&id=fish` one of the things.
+- **On a phone** the laptop has five entries: Tonight, League, Phone, Mail and More. Everything else stands behind the last one, and `l.back` finds the way from there.
 
 ## Things you do by hand
 
@@ -238,7 +271,9 @@ Rules that keep both healthy:
 - `src/client/ui/touch.ts` lays the controls over the race display and writes to `finger` in `input.ts`. From there on, touch is a device like any other, so physics and server see no difference. `ui/thumb.ts` and `tilt.ts` hold the arithmetic, tested in `tests/touch.test.ts`.
 - Alone at the wheel, the device you touched last drives. Connecting a controller to a phone swaps the display at once.
 - `device.ts` asks for full screen, a sideways picture and a screen that stays on. Each is refused somewhere, and nothing depends on it. iPhones ask before giving tilt data, and only after a tap.
-- Quality (`engine.ts`) starts at low or medium on touch devices. Low means no shadows, simpler cars sooner and fewer trees: about 0.4 to 0.5 million triangles and 85 to 110 draw calls with a full grid in view. If the frame rate stays low at the smallest resolution for 8 seconds, quality drops a step.
+- Quality (`engine.ts`) starts at low or medium on touch devices, on the lean path (see "Two ways to draw"). If the frame rate stays low at the smallest resolution for 8 seconds, quality drops a step.
+- **A layout of its own.** `device.ts` gives the page the class `small` when the shorter side has less than 520 units, and `upright` when it is held upright. `ui/phone.css` has the layouts for both, and `ui/style.css` stays what it is for a desk. Where a page needs other content and not only another shape, the code asks `small()`: the laptop (`desk.ts`) and the choice of a race (`menu.ts`).
+- **The race display** writes to the page thirty times a second instead of sixty, and only what has changed. The board and the map are filled in while they are open. Tap your position to open them, tap the sky twice for another view, hold it to look back.
 - The back gesture means "back" in a menu and "pause" in a race.
 - `public/manifest.webmanifest` and `public/sw.js` let the built game go on the home screen and start without a connection. The page is asked for first, files with a hash in the name come from the copy, and copies of older builds are deleted. `node tools/icons.mjs` draws the icons. The single-file build has none of this.
 
@@ -246,6 +281,6 @@ Rules that keep both healthy:
 
 Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`. After changes to physics or cars also `npm run figures`: the table in `src/sim/figures.ts` is what the data sheet in the game shows, and it is driven, not claimed.
 
-`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver school first race league retire pause pit builder copy split ending wet online smoke pad life desk room chores road careers finished pro finale skip ranked`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright), and lists buttons that are too small. Scripts: `menus race school first night builder circuits data careers online pro`. `URL=http://localhost:8787/` plays another address, for example a finished build; there nothing drives by itself, so `menus`, `smoke` and `finished` are the ones to use. In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
+`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver school first race league retire pause pit builder copy split ending wet online smoke pad life desk room chores road careers finished pro finale skip ranked rig`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright, `DEV=se` for the smallest screen there is), and lists buttons that are too small, stick out at the side or lie below the edge where no scrolling brings them up. Scripts: `menus race school first night builder circuits data careers online pro`. `URL=http://localhost:8787/` plays another address, for example a finished build; there nothing drives by itself, so `menus`, `smoke` and `finished` are the ones to use. Where there is no graphics chip the scripts paint 60 percent of the width and height (`DOTS=1` for all of it). In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 
 `cssMinify` is off on purpose: the minifier writes `font-stretch` percentages into `font`, and browsers then drop the whole rule.

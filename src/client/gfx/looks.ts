@@ -1,5 +1,6 @@
 /** Colours, liveries, numbers and trackside brands. All fictional. Palette carried over from CFT Academy. */
 import * as THREE from "three";
+import { lean } from "../path.ts";
 import { rng } from "../../sim/math.ts";
 
 export const PAL = { ink: "#0b0c12", panel: "#272931", red: "#671109", yellow: "#fcf551", teal: "#5cc2b0", cyan: "#75e8f1", peri: "#9082f7", pink: "#d35faa", purple: "#ba32c6", grey: "#cfc5c1" } as const;
@@ -29,7 +30,8 @@ const PAID = ["HALFTIME", "FUTUREPATH", "PIGEON POST", "GRAN'S VESTS", "LUMBRA",
 /** Who pays for a rival out in the world, where no league stands on the windscreen. */
 export const teamAds = (num: number): [number, number, number] => [48 + (num * 7) % 12, 48 + (num * 7 + 5) % 12, 48 + (num * 7 + 10) % 12];
 export const adCell = (mark?: string): number => { const p = mark ? PAID.indexOf(mark) : -1, b = mark ? BRANDS.indexOf(mark) : -1; return p >= 0 ? NUMBERS + 1 + p : b >= 0 ? 48 + b : NUMBERS; };
-export const CELL_W = 256, CELL_H = 128; const REACH = 14;
+/** For a phone at half the size: a quarter of the work, and nobody gets that close. */ const HALF = lean ? 0.5 : 1;
+export const CELL_W = 256 * HALF, CELL_H = 128 * HALF; const REACH = 14 * HALF;
 let atlas: { tex: THREE.DataTexture; data: Uint8Array; pen: CanvasRenderingContext2D } | null = null;
 /** 8 x 8 cells holding distances to the outline of each word, so that edges stay sharp however close you get. 0-39 numbers, 40 the safety car, 41 stays empty, 42-47 paid names, 48-63 brands. */
 export function decalAtlas(): NonNullable<typeof atlas> {
@@ -39,7 +41,7 @@ export function decalAtlas(): NonNullable<typeof atlas> {
   BRANDS.forEach((b, i) => stamp(48 + i, b, i % 2 ? 700 : 900, 82)); PAID.forEach((b, i) => stamp(NUMBERS + 1 + i, b, 900, 82)); stamp(SAFETY_CELL, "SAFETY CAR", 900, 82); return atlas;
 }
 function stamp(cell: number, text: string, weight: number, size: number): void {
-  const { pen: x, data, tex } = atlas!; x.clearRect(0, 0, CELL_W, CELL_H); x.textAlign = "center"; x.textBaseline = "alphabetic"; x.fillStyle = "#fff"; let s = size;
+  const { pen: x, data, tex } = atlas!; x.clearRect(0, 0, CELL_W, CELL_H); x.textAlign = "center"; x.textBaseline = "alphabetic"; x.fillStyle = "#fff"; let s = size * HALF;
   const set = () => { x.font = `italic ${weight} ${s}px "Archivo Variable", "Archivo", "Arial Black", sans-serif`; (x as unknown as { fontStretch: string }).fontStretch = "expanded"; }; set(); while (s > 12 && x.measureText(text).width > CELL_W - REACH * 2) { s -= 2; set(); }
   const m = x.measureText(text); x.fillText(text, CELL_W / 2 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, CELL_H / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
   const a = x.getImageData(0, 0, CELL_W, CELL_H).data, d = distances(a, CELL_W, CELL_H, REACH), ox = (cell % 8) * CELL_W, oy = (7 - (cell >> 3)) * CELL_H; for (let y = 0; y < CELL_H; y++) data.set(d.subarray(y * CELL_W, (y + 1) * CELL_W), (oy + CELL_H - 1 - y) * CELL_W * 8 + ox); tex.needsUpdate = true;

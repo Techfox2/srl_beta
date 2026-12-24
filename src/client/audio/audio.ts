@@ -11,12 +11,13 @@ import LINES from "./lines.json";
 import { bytesOf } from "../bytes.ts";
 import { freshest, type Line, remember, wordings } from "./said.ts";
 import { Music } from "./music.ts";
-import { airHorn, people, rotorLoop, airJack, crash, engineLoop, ENGINES, motorLoop, noise, space, SR, starterMotor, wheelGun } from "./synth.ts";
+import { airHorn, endless, rotorLoop, airJack, crash, engineLoop, ENGINES, motorLoop, noise, space, SR, starterMotor, wheelGun } from "./synth.ts";
 
 export type { Line };
 /** Some lines exist in several wordings. The one that comes is one you haven't heard, or not for a long time. */
 export function pick(id: Line): Line { const all = wordings(id), one = all.length < 2 ? id : freshest(all, save.heard); if (all.length > 1 || id.startsWith("z_")) remember(save.heard, one); return one; }
 export const line = (id: Line): { who: string; text: string } => ({ who: LINES[id][0]!, text: LINES[id][1]! });
+const loops = import.meta.glob("./loops/*.mp3", { query: "?url", import: "default", eager: true }) as Record<string, string>;
 const files = import.meta.glob("./voice/*.mp3", { query: "?url", import: "default", eager: true }) as Record<string, string>;
 interface Bank { rpm: number[]; on: AudioBuffer[]; off: AudioBuffer[] }
 interface EngineVoice { id: string; src: AudioBufferSourceNode[]; g: GainNode[]; out: GainNode; lp: BiquadFilterNode; pan: PannerNode | null; bank: Bank; whine: OscillatorNode | null; wg: GainNode | null; car: number; rpm: number; dist: number }
@@ -77,7 +78,7 @@ class Audio {
   private field: { chat: GainNode; roar: GainNode } | null = null; private asked = false; private rotor: { g: GainNode; p: PannerNode } | null = null; private horn: AudioBuffer | null = null; private hornAt = 9; private bangs = 0;
   private outside(s: Session, t: number, off: number): void {
     const c = this.ctx!, w = s.world, C = w.crowd, here = C.presence, ex = clamp01(Math.max(C.cheer.value * 0.9, C.near.value[0]!.w * 0.4, this.excite)), day = s.world.day;
-    if (!this.asked) { this.asked = true; void Promise.all([people(c, false), people(c, true)]).then((B) => { const [chat, roar] = B.map((b) => { const g = c.createGain(); g.gain.value = 0; g.connect(this.bFx); for (const q of [-0.7, 0.7]) { const n = c.createBufferSource(), p = c.createStereoPanner(); n.buffer = b; n.loop = true; p.pan.value = q; n.connect(p).connect(g); n.start(0, (q + 1) * 1.4); } return g; }) as [GainNode, GainNode]; this.field = { chat, roar }; }); }
+    if (!this.asked) { this.asked = true; void Promise.all(["chat", "roar"].map(async (k) => endless(c, await c.decodeAudioData((await bytesOf(loops[`./loops/${k}.mp3`]!)).buffer as ArrayBuffer)))).then((B) => { const [chat, roar] = B.map((b) => { const g = c.createGain(); g.gain.value = 0; g.connect(this.bFx); for (const q of [-0.7, 0.7]) { const n = c.createBufferSource(), p = c.createStereoPanner(); n.buffer = b; n.loop = true; p.pan.value = q; n.connect(p).connect(g); n.start(0, (q + 1) * 1.4); } return g; }) as [GainNode, GainNode]; this.field = { chat, roar }; }); }
     if (this.field) { this.field.chat.gain.setTargetAtTime(0.30 * here * (1 - 0.6 * ex) * off, t, 0.25); this.field.roar.gain.setTargetAtTime(here * (0.05 + 0.85 * ex ** 1.4) * off * (0.4 + 0.6 * day), t, 0.18); }
     if (off && t > this.hornAt) { this.hornAt = t + 9 + Math.random() * 26; if (here > 0.3 && s.race.phase === "run") { this.horn ??= airHorn(c); const n = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(); n.buffer = this.horn; n.playbackRate.value = 0.9 + Math.random() * 0.25; g.gain.value = 0.05 + 0.10 * here; p.pan.value = Math.random() * 1.6 - 0.8; n.connect(g).connect(p).connect(this.bFx); const e = c.createGain(); e.gain.value = 1.4; p.connect(e).connect(this.room); n.start(); } }
     const H = w.air?.heli; if (H && !this.rotor) { const n = c.createBufferSource(), g = c.createGain(), p = c.createPanner(); n.buffer = rotorLoop(c); n.loop = true; p.panningModel = "equalpower"; p.distanceModel = "inverse"; p.refDistance = 20; p.rolloffFactor = 1.2; g.gain.value = 0; n.connect(g).connect(p).connect(this.bFx); n.start(); this.rotor = { g, p }; } if (this.rotor) { this.rotor.g.gain.setTargetAtTime(H ? 0.42 * off * H.on : 0, t, 0.2); if (H) this.place(this.rotor.p, H.at.x, H.at.y, H.at.z, t); }
