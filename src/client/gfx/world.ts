@@ -15,6 +15,9 @@ import { buildGround } from "./ground.ts";
 import { onBridge } from "./near.ts";
 import { clearance, inStand, realWoods, standSpots, woods, type Tree } from "./place.ts";
 import { coverAt, FLATS, HALL, HOTEL, lookOf, OFFICE, placeOf, STAND, type Building, type Place } from "./real.ts";
+import { lean } from "../path.ts";
+import { paintedSky } from "./lean.ts";
+import { scatter } from "./spare.ts";
 import { grain, NOISE, std } from "./shade.ts";
 import { buildStands, type Front } from "./stands.ts";
 import { buildTown } from "./town.ts";
@@ -39,7 +42,7 @@ export interface World {
   group: THREE.Group; mood: Mood; sun: THREE.DirectionalLight;
   /** Moves the shadow box and sky with the camera. */ update(cam: THREE.Vector3, focus: THREE.Vector3, time: number): void;
   /** Start lights: 0-5 red, -1 green, -2 off. */ lights(n: number): void;
-  /** How much of the daylight reaches the camera: less in a tunnel. */ day: number;
+  /** How much of the daylight reaches the camera: less in a tunnel. */ day: number; /** How much darker a place gets when the sun is taken away from it, 0..1. */ dark: number;
   zones(kind: string): void;
   /** Puts water on a stretch of a kart track, in metres round the lap. */ puddle(from: number, to: number): void;
   /** Null where there is no pit lane. */ pits: PitView | null; /** Light that passes overhead, null by day at a race track. */ lamps: Lamps | null; /** The people who watch, and how loud they are. */ crowd: Crowd; /** What a mirror can leave out without anybody missing it. */ small: THREE.Object3D[]; /** Where everything went. */ venue: Venue | null; /** Marshals and big screens; null at a kart track. */ side: Trackside | null; /** What flies over it. */ air: Air | null; /** Puts up a huge car made of light, out of these meshes; only in the league. */ statue(parts: readonly THREE.BufferGeometry[]): void; /** Its colours. */ tint(a: string, b: string): void;
@@ -47,7 +50,7 @@ export interface World {
 }
 /** A road with nobody on it: no stands, no lamps, no boards. `shape` forms the land from its height, the metres along and to the right of the road, and the height of the road there. */
 export interface Lonely { shape(x: number, z: number, y: number, s: number, d: number, road: number): number; /** Where no tree stands. */ bare(x: number, z: number): boolean }
-export interface WorldOptions { lonely?: Lonely | undefined; mood?: Mood; detail: number; line?: Line; zones?: SpecialZones; shadows: number; /** Who stops in which box, in the order of the cars. */ teams?: Team[]; /** Hangs on the hut of a kart track. */ banner?: string; /** Somebody's own bed sheet in the crowd. */ sheet?: string; /** Racing in reality: the ground goes on to the horizon, and the gantry carries the circuit's own name. Circuits from the map are always like that. */ real?: boolean }
+export interface WorldOptions { /** Paint the sky once with this, instead of working it out for every picture. */ paint?: THREE.WebGLRenderer | undefined; lonely?: Lonely | undefined; mood?: Mood; detail: number; line?: Line; zones?: SpecialZones; shadows: number; /** Who stops in which box, in the order of the cars. */ teams?: Team[]; /** Hangs on the hut of a kart track. */ banner?: string; /** Somebody's own bed sheet in the crowd. */ sheet?: string; /** Racing in reality: the ground goes on to the horizon, and the gantry carries the circuit's own name. Circuits from the map are always like that. */ real?: boolean }
 
 /** In the league one board in sixteen is its own; out in the world a tyre maker has that place. */
 function boardTexture(accent: string, real: boolean): THREE.CanvasTexture {
@@ -162,18 +165,38 @@ float tubes(float s){ return ${roofs.length ? `exp(-pow(abs(fract((s-${roofs[0]!
     // Winding: check one triangle faces up.
     const A = new THREE.Vector3().fromArray(pos, idx[0]! * 3), B = new THREE.Vector3().fromArray(pos, idx[1]! * 3), C = new THREE.Vector3().fromArray(pos, idx[2]! * 3);
     if (B.sub(A).cross(C.sub(A)).y < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i]!; idx[i] = idx[i + 1]!; idx[i + 1] = q; } g.setIndex(idx); }
-    const mat = std({ color: 0xffffff, roughness: 0.9, envMapIntensity: 0.55 }), z = o.zones;
+    const mat = std({ color: 0xffffff, roughness: 0.9, envMapIntensity: 0.55 }, /* Only wet tarmac mirrors anything. */ mood.wet || kart), z = o.zones;
     const drs = z?.drs ?? [];
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uGrain: { value: grain() }, uTime, uLights, uLampCol: lampCol, uZones, uPatch, uAcc: { value: new THREE.Color(accent) }, uAcc2: { value: new THREE.Color(accent2) }, uGrass: { value: new THREE.Color(look.grass) }, uLen: { value: t.length }, uWet: { value: mood.wet ? 1 : 0 }, uDrs: { value: Array.from({ length: 3 }, (_, i) => new THREE.Vector2(...(drs[i] ?? [-1, -1]))) }, uSurge: { value: new THREE.Vector4(z?.surge.s0 ?? -1, z?.surge.s1 ?? -1, z?.surge.d0 ?? 0, z?.surge.d1 ?? 0) }, ...paint?.uniforms });
-      s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 aA,aB; varying vec4 vA,vB; varying vec3 vW;${paint ? " attribute vec3 aP; varying vec3 vP;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvA=aA; vB=aB; vW=position;${paint ? " vP=aP;" : ""}`);
+      s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 aA,aB; varying vec4 vA,vB; varying vec3 vW;${paint ? " attribute vec3 aP; varying vec3 vP;" : ""}${lean ? " varying float vBig; uniform highp sampler2D uLayers;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvA=aA; vB=aB; vW=position;${paint ? " vP=aP;" : ""}${lean ? " vBig=textureLod(uLayers,vW.xz*.000703,0.).r;" : ""}`);
       s.fragmentShader = s.fragmentShader.replace("#include <common>", /* glsl */ `#include <common>
-varying vec4 vA,vB; varying vec3 vW; uniform sampler2D uGrain; uniform float uTime,uLights,uLen,uWet,uZones; uniform vec3 uAcc,uAcc2,uGrass; uniform vec2 uDrs[3],uPatch; uniform vec4 uSurge;
+varying vec4 vA,vB; varying vec3 vW;${lean ? " varying float vBig;" : ""} uniform sampler2D uGrain; uniform float uTime,uLights,uLen,uWet,uZones; uniform vec3 uAcc,uAcc2,uGrass; uniform vec2 uDrs[3],uPatch; uniform vec4 uSurge;
 ${NOISE}
 ${poolGLSL}
 float aa(float d){ float w=fwidth(d)*.75+1e-5; return smoothstep(-w,w,d); }
 ${paint?.head ?? ""}`)
-        .replace("#include <color_fragment>", /* glsl */ `
+        .replace("#include <color_fragment>", lean ? /* glsl */ `
+float s=vA.x, d=vA.y, hw=vA.z, ad=abs(d), ed=ad-hw, dist=length(vViewPosition), big=vBig, rough=.86, hgt=0., ew=fwidth(ed)*.75+1e-5, dw=fwidth(d)*.75+1e-5, sw=fwidth(s)*.75+1e-5; vec3 g1=texture2D(uGrain,vW.xz*.42).rgb, g2=g1.brg, c; float dl=d-vB.x, isRoad=1.-smoothstep(-ew,ew,ed);
+#define aw(D,W) smoothstep(-(W),W,D)
+float isKerb=step(.3,vA.w)*(1.-isRoad)*aw(${KERB_WIDTH.toFixed(2)}-ed,ew);
+// Tarmac: aggregate, laid strips, repairs, rubber.
+vec3 tar=vec3(.052,.053,.057)*(.62+.55*g1.r+.18*g2.r)*(.8+.45*big); float lay_=fract(d/7.3+.25); tar*=.95+.1*step(.5,lay_)-.33*exp(-pow((lay_-.5)*7.3,2.)*900.); tar*=1.-.22*step(.86,h21(vec2(floor(s/23.),floor(d/3.6))));
+float q_=abs(dl)-.82, groove=exp(-dl*dl*.32)*(.55+.45*vB.y)+exp(-q_*q_*9.)*.5*vB.y; ${lone ? "groove*=.2;" : ""} tar=mix(tar,vec3(.017,.017,.019),clamp(groove*.62*(.72+.55*g1.b),0.,.82)); c=tar;
+// Beyond the road. Only here is anything worked out for grass and stones.
+if(isRoad<1.){ float ld=log2(dist+1.); vec2 gg=textureLod(uLayers,vW.xz*.00547,max(0.,ld-5.)).rg; float gn=gg.r, gd=textureLod(uLayers,vW.xz*.0578,max(0.,ld-1.8)).r;
+  vec3 grass=${spot ? "uGrass*mix(vec3(.80,.90,.80),vec3(1.25,1.12,.88),gn)" : "mix(vec3(.027,.056,.015),vec3(.066,.098,.027),gn)"}*(.55+.9*gd)*(.7+.5*g1.g); grass=mix(grass,vec3(.10,.085,.04)*(.6+.6*gd),smoothstep(.52,.8,big)*${spot ? ".22" : ".55"}); grass*=.85+.3*step(.5,fract(s/16.)); vec3 off;
+  ${spec.runoff === "tarmac" ? `off=tar*1.5+vec3(.012); { float st=aw(.38-abs(fract((s+ad)/7.)-.5)*2.,(sw+dw)*.28); off=mix(off,uAcc*.32,st*step(1.8,ed)*step(ed,4.6)*step(.45,vB.z)); }` : spec.runoff === "gravel" ? `float gv=smoothstep(.36,.44,vB.z+.06*(gn-.5))*smoothstep(1.4,2.4,ed+gd*.8); off=mix(grass,vec3(.24,.205,.155)*(.45+.75*g1.r)*(.75+.4*gn),gv);` : "off=grass;"}
+  if(isKerb>0.){ vec3 kc=mix(vec3(.72,.70,.66),uAcc*.85,step(.5,fract(s/2.6)))*(.55+.5*g2.r); off=mix(off,mix(kc,vec3(.03),.4*g1.b),isKerb); }
+  c=mix(off,tar,isRoad); }
+// Paint.
+float wear=.78+.3*g1.g, line=aw(.075-abs(ed+.18),ew); ${paint ? `if(d*${pit!.side}.>0.&&vP.x>-2.&&vP.x<${(pit!.len + 2).toFixed(1)}&&vP.z<2.7) line*=step(.5,fract(s/2.4));` : ""} ${lone ? "line=max(line,aw(.055-ad,dw)*step(.5,fract(s/9.)));" : ""}
+float gb=0., back=uLen-s; ${lone ? "" : `if(min(s,back)<${rolling ? "3." : "190."}){ float st=min(s,back); c=mix(c,mix(vec3(.02),vec3(.75,.74,.72),step(.5,abs(step(.5,fract(d))-step(.5,fract(s))))),aw(1.-st,sw)*isRoad);
+  ${rolling ? "" : `float slotN=floor((back-4.)/8.2), sl=fract((back-4.)/8.2)*8.2, col=mod(slotN,2.)<.5?-1.:1., gx=min(hw*.45,3.2), inSlot=step(4.,back)*step(slotN,${kart ? "5.5" : "20.5"}); gb=inSlot*max(aw(.07-abs(sl-.8),sw)*aw(1.25-abs(d-col*gx),dw),aw(.07-abs(abs(d-col*gx)-1.25),dw)*step(.8,sl)*step(sl,3.));`} }`}
+c=mix(c,vec3(.70,.69,.66)*wear,max(line,gb)*isRoad);
+${paint?.body ?? ""}
+float wet=${kart ? "max(uWet,smoothstep(.42,.56,min(min(s-uPatch.x,uPatch.y-s)*.22,.75)+.55*(fb(vW.xz*.55)-.5))*isRoad)" : "uWet"}, puddle=0.; if(wet>0.){ puddle=wet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=mix(rough,mix(.42,.06,puddle),wet*max(isRoad,isKerb)); }
+diffuseColor.rgb=c*mix(1.,.55,wet*isRoad);` : /* glsl */ `
 float s=vA.x, d=vA.y, hw=vA.z, ad=abs(d), ed=ad-hw; float dist=length(vViewPosition);
 vec3 g1=texture2D(uGrain,vW.xz*.42).rgb, g2=texture2D(uGrain,vW.zx*.071).rgb; float big=fb(vW.xz*.045);
 float rough=.86, hgt=0.; vec3 c;
@@ -276,19 +299,17 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
       };
       for (const w of walls) add(w, m, true); if (pit?.side === side) pitWall = m;
       if (nets.length) {
-        const fm = std({ map: keep(fenceTexture()), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6, opacity: 0.8 }); for (const f of nets) add(f, fm, false, false).renderOrder = 3;
-        const pg = new THREE.CylinderGeometry(0.05, 0.05, 3.2, 6); pg.translate(0, 1.6, 0); const posts: number[] = []; for (let s = 0; s < t.length - 3; s += 6) { const j = Math.floor(s / t.ds) % t.n; if (fence[j * 2 + S] && !(pit?.side === side && garaged(j))) posts.push(s); } const im = new THREE.InstancedMesh(keep(pg), keep(std({ color: 0x8a8f98, metalness: 0.7, roughness: 0.45 })), posts.length), M = new THREE.Matrix4();
-        posts.forEach((s, i) => { at(t, s, side * (W[Math.floor(s / t.ds) % t.n]! + 0.24), P); im.setMatrixAt(i, M.makeTranslation(P.x, P.y + wallH, P.z)); }); im.frustumCulled = false; group.add(im);
+        const fm = std({ map: keep(fenceTexture()), transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.5, metalness: lean ? 0 : 0.6, opacity: 0.8 }, false); for (const f of nets) add(f, fm, false, false).renderOrder = 3;
+        const pg = new THREE.CylinderGeometry(0.05, 0.05, 3.2, lean ? 4 : 6, 1, true); pg.translate(0, 1.6, 0); const posts: { x: number; y: number; z: number }[] = []; for (let s = 0; s < t.length - 3; s += 6) { const j = Math.floor(s / t.ds) % t.n; if (fence[j * 2 + S] && !(pit?.side === side && garaged(j))) { at(t, s, side * (W[Math.floor(s / t.ds) % t.n]! + 0.24), P); posts.push({ x: P.x, y: P.y + wallH, z: P.z }); } }
+        const M = new THREE.Matrix4(); for (const im of scatter(keep(pg), keep(std({ color: 0x8a8f98, metalness: 0.7, roughness: 0.45 }, !lean)), posts, (im, k, i) => im.setMatrixAt(k, M.makeTranslation(posts[i]!.x, posts[i]!.y, posts[i]!.z)))) group.add(im);
       }
     }
   }
 
   // --- Things that stand around --------------------------------------------------------------------
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S1 = new THREE.Vector3(), V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  const instanced = (g: THREE.BufferGeometry, m: THREE.Material, list: { x: number; y: number; z: number; r: number; s: [number, number, number]; c?: THREE.Color }[], cast = false): THREE.InstancedMesh | null => {
-    if (!list.length) return null; keep(g); keep(m); const im = new THREE.InstancedMesh(g, m, list.length);
-    list.forEach((p, i) => { im.setMatrixAt(i, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.r), S1.set(...p.s))); if (p.c) im.setColorAt(i, p.c); });
-    im.castShadow = cast; im.receiveShadow = false; im.frustumCulled = false; group.add(im); return im;
+  const instanced = (g: THREE.BufferGeometry, m: THREE.Material, list: { x: number; y: number; z: number; r: number; s: [number, number, number]; c?: THREE.Color }[], cast = false): void => {
+    if (!list.length) return; keep(g); keep(m); for (const im of scatter(g, m, list, (im, k, i) => { const p = list[i]!; im.setMatrixAt(k, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.r), S1.set(...p.s))); if (p.c) im.setColorAt(k, p.c); }, 320)) { im.castShadow = cast; im.receiveShadow = false; group.add(im); }
   };
   const free = clearance(t);
 
@@ -364,8 +385,8 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
   // Scenery by setting.
   let grove: Grove | null = null;
   if (spot || setting === "forest" || setting === "plain" || setting === "coast") {
-    type Item = { x: number; y: number; z: number; r: number; s: [number, number, number]; c: THREE.Color }; const list = new Map<string, Item[]>(), TILE = 420;
-    const all: Tree[] = spot ? realWoods(t, spot, look, rnd, o.detail, free, (x, z, r) => off(x, z, r + 2) || busy(x, z, r), nearest) : woods(t, setting, rnd, o.detail, stands, (x, z) => (setting !== "plain" || ground.noise(x / 60, z / 60) >= 0.55) && !busy(x, z, 2) && !lone?.bare(x, z));
+    type Item = { x: number; y: number; z: number; r: number; s: [number, number, number]; c: THREE.Color }; const list = new Map<string, Item[]>(), TILE = 420, /* A tree on a phone is a picture on two triangles, so there can be just as many. */ lush = lean ? Math.max(0.6, o.detail) : o.detail;
+    const all: Tree[] = spot ? realWoods(t, spot, look, rnd, lush, free, (x, z, r) => off(x, z, r + 2) || busy(x, z, r), nearest) : woods(t, setting, rnd, lush, stands, (x, z) => (setting !== "plain" || ground.noise(x / 60, z / 60) >= 0.55) && !busy(x, z, 2) && !lone?.bare(x, z));
     // Birch Lane has its name from somewhere.
     if (kart) { for (let i = 0; i < 74; i++) { const s = -70 + (i >> 1) * 7.5 + rnd() * 2, d = -(i & 1 ? 47 : 39) - rnd() * 2.5, x = t.px[0]! + t.tx[0]! * s - t.tz[0]! * d, z = t.pz[0]! + t.tz[0]! * s + t.tx[0]! * d, h = 10 + rnd() * 5; if (free(x, z, 4)) all.push({ x, z, w: h * 0.68, h, kind: 3, turn: rnd() * 3, tone: 0.8 + rnd() * 0.4 }); } }
     if (kart) for (const q of all) { if (inYard(t, q.x, q.z)) q.h = 0; if (q.kind === 0 && q.tone > 0.72) { q.kind = 3; q.h *= 1.25; q.w = q.h * 0.72; } }
@@ -394,16 +415,17 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
 
   let statue: ReturnType<typeof hologram> | null = null;
   // --- Sky and light -------------------------------------------------------------------------------
-  /** Light comes back from the fronts of a town. */ const fill = spot && setting === "city" ? 1.5 : 1, open_ = 1 - dark * (lampKind === "street" ? 0.42 : 0.15); const skyM = keep(skyMaterial(mood)); if (real) { skyM.uniforms.uHolo!.value = 0; skyM.uniforms.uF!.value = new THREE.Color(mood.fog); } const sky = new THREE.Mesh(keep(new THREE.SphereGeometry(900, 48, 32)), skyM); sky.frustumCulled = false; sky.renderOrder = -10; group.add(sky);
+  /** Light comes back from the fronts of a town. */ const fill = spot && setting === "city" ? 1.5 : 1, open_ = 1 - dark * (lampKind === "street" ? 0.42 : 0.15); const skyM = keep(skyMaterial(mood)); if (real) { skyM.uniforms.uHolo!.value = 0; skyM.uniforms.uF!.value = new THREE.Color(mood.fog); } const painted = o.paint ? keep(paintedSky(o.paint, skyM)) : null, sky = painted?.mesh ?? new THREE.Mesh(keep(new THREE.SphereGeometry(900, 48, 32)), skyM); sky.frustumCulled = false; /* Last of all solid things, so that nobody works out clouds behind a house. */ sky.renderOrder = 90; group.add(sky);
   /** The lamps carry most of a night in a street; at a race track the masts only come on top. */ const sun = new THREE.DirectionalLight(mood.key, mood.keyI * (1 - dark * (lampKind === "street" ? 0.6 : 0.3))), dir = new THREE.Vector3(Math.sin(mood.keyAz) * Math.cos(mood.keyEl), Math.sin(mood.keyEl), -Math.cos(mood.keyAz) * Math.cos(mood.keyEl));
   if (o.shadows > 0) { sun.castShadow = true; sun.shadow.mapSize.set(o.shadows, o.shadows); const r = 56; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 420 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; }
-  group.add(sun, sun.target); const hemi = new THREE.HemisphereLight(new THREE.Color(mood.horizon).lerp(new THREE.Color(mood.zenith), 0.62).multiplyScalar(1.15), new THREE.Color(mood.ground).lerp(new THREE.Color(look.town), spot ? 0.6 : 0), mood.ambient * 1.2 * fill * open_); group.add(hemi);
+  sun.position.copy(dir).multiplyScalar(210); group.add(sun, sun.target); const hemi = new THREE.HemisphereLight(new THREE.Color(mood.horizon).lerp(new THREE.Color(mood.zenith), 0.62).multiplyScalar(1.15), new THREE.Color(mood.ground).lerp(new THREE.Color(look.town), spot ? 0.6 : 0), mood.ambient * 1.2 * fill * open_); group.add(hemi);
+  const lum = (c: THREE.Color): number => 0.3 * c.r + 0.6 * c.g + 0.1 * c.b, direct = lum(sun.color) * sun.intensity * dir.y, deep = clamp((0.94 * direct) / (direct + hemi.intensity * lum(hemi.color) + 1.3 * lum(new THREE.Color(mood.horizon)) + 0.05), 0, 0.86);
   // Under a roof the lamps pass overhead.
   const bulbs = roofs.length ? [0, 1].map(() => { const l = new THREE.PointLight(0xffcf94, 0, 26, 2); group.add(l); return l; }) : [];
   // Blades of grass, and things no bigger than a bush that stand about in small numbers. Full stands and tall trees stay.
   const small: THREE.Object3D[] = turf ? [turf.root] : []; group.traverse((o) => { const m = o as THREE.InstancedMesh; if (!m.isMesh || o.parent === turf?.root) return; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere!.radius < 2.4 && (!m.isInstancedMesh || m.count < 100)) small.push(o); });
   const world: World = {
-    group, mood, sun, day: 1, pits, lamps: lampRowOf, crowd, side, venue, air, small,
+    group, mood, sun, day: 1, dark: deep, pits, lamps: lampRowOf, crowd, side, venue, air, small,
     statue(parts) { if (real || kart || !venue || o.detail < 0.5) return; const s = venue.fair ? venue.fair.s + 160 : t.length * 0.06; let best: THREE.Vector3 | null = null; for (let q = 0; q < 60 && !best; q++) { const j = Math.floor(mod(s + q * 45, t.length) / t.ds) % t.n, sd = q % 2 ? 1 : -1, d = (sd > 0 ? t.wallR : t.wallL)[j]! + 78, x = t.px[j]! - t.tz[j]! * sd * d, z = t.pz[j]! + t.tx[j]! * sd * d; if (free(x, z, 60)) best = new THREE.Vector3(x, soil(x, z) + 34, z); } if (!best) return; statue = hologram(parts, best, uTime, keep); group.add(statue.root); },
     tint(a, b) { statue?.colours(a, b); },
     puddle(a, b) { uPatch.value.set(a, b); },
@@ -411,7 +433,10 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
     update(cam, focus, time) { uTime.value = time; crowd.update(cam); grove?.update(cam); turf?.update(cam); fields?.update(time, cam); afar?.update(time); if (statue) statue.root.rotation.y = time * 0.16; const N0 = crowd.near.value[0]!; V.copy(N0.w > 0 ? V.set(N0.x, N0.y, N0.z) : focus); side?.follow(V); air?.update(time, cam, focus); skyM.uniforms.uT!.value = time; sky.position.copy(cam);
       if (roofs.length) { const [i, d] = nearest(cam.x, cam.z), [j] = nearest(focus.x, focus.z), k = d < 14 ? under(roofs, i * t.ds) : 0, c = under(roofs, j * t.ds), a = roofs[0]![0]; this.day = 1 - 0.82 * k; hemi.intensity = mood.ambient * 1.2 * fill * open_ * (1 - 0.75 * k); bulbs.forEach((l, q) => { const s = a + (Math.round((j * t.ds - a) / LAMP - 0.5) + 0.5 + (q ? Math.sign(mod((j * t.ds - a) / LAMP, 1) - 0.5) || 1 : 0)) * LAMP; at(t, s, 0, P); l.position.set(P.x, P.y + 5.2, P.z); l.intensity = 95 * c; }); }
       // The shadows reach further ahead of the camera than behind it.
-      const g = 112 / Math.max(1, o.shadows); V.set(focus.x - cam.x, 0, focus.z - cam.z); const l = V.length(); if (l > 0.5) V.multiplyScalar(Math.min(26, l * 6) / l); V.add(focus); V.x = Math.round(V.x / g) * g; V.z = Math.round(V.z / g) * g; sun.target.position.copy(V); sun.position.copy(V).addScaledVector(dir, 210); },
+      const g = 112 / Math.max(1, o.shadows); V.set(focus.x - cam.x, 0, focus.z - cam.z); const l = V.length(); if (l > 0.5) V.multiplyScalar(Math.min(26, l * 6) / l); V.add(focus);
+      // On a phone nothing that moves is in the shadow map. So it is only painted anew when the car has come a good way along.
+      if (o.paint) { const c = 24; V.set(Math.round(V.x / c) * c, Math.round(V.y / 6) * 6, Math.round(V.z / c) * c); if (V.distanceToSquared(sun.target.position) > 1) { sun.target.position.copy(V); sun.position.copy(V).addScaledVector(dir, 210); o.paint.shadowMap.needsUpdate = true; } return; }
+      V.x = Math.round(V.x / g) * g; V.z = Math.round(V.z / g) * g; sun.target.position.copy(V); sun.position.copy(V).addScaledVector(dir, 210); },
     lights(n) { park?.lights(n); lamps.forEach((m, i) => (n === -1 ? m.color.setRGB(0.2, 9, 0.8) : n > i ? m.color.setRGB(11, 0.25, 0.12) : m.color.setRGB(0.05, 0.01, 0.01))); },
     dispose() { for (const x of own) x.dispose(); group.traverse((q) => { if (q instanceof THREE.InstancedMesh) q.dispose(); }); },
   };

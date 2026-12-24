@@ -1,0 +1,154 @@
+/**
+ * The lean path: how surfaces are lit on a phone.
+ * A PC works out the light for every dot of the picture. A phone can't, or rather it can, for five minutes, and then it is hot and slow. So here most surfaces get their light at their corners,
+ * the way Gouraud did it in 1971, and only what has to shine (cars, glass, water) is still lit dot by dot, with shorter formulas. Colours and light come from the same places as on a PC, so both look like the same evening.
+ */
+import * as THREE from "three";
+import { lean } from "../path.ts";
+
+const C = THREE.ShaderChunk as unknown as Record<string, string>;
+/** Swaps a passage and complains if it isn't there: after an update of three.js that would go unnoticed otherwise. */
+function swap(name: string, pairs: [string | RegExp, string][]): void { let t = C[name]!; for (const [a, b] of pairs) { const n = t.replace(a, b); if (n === t) throw new Error(`The lean path no longer fits three.js: ${name}, ${String(a).slice(0, 60)}`); t = n; } C[name] = t; }
+/** Everything of a function from its name to the brace that closes it at the start of a line. */
+const whole = (head: string): RegExp => new RegExp(`void ${head}\\([\\s\\S]*?\\n}`);
+
+/** Light that hits a rough or shiny surface: one short formula for the highlight, and none of the bookkeeping for light that bounces twice inside the roughness. */
+const DIRECT = /* glsl */ `float shine(float nh, float lh, float r){ float a=r*r, d=nh*nh*(a*a-1.)+1.; return a*a/(d*d*max(.1,lh*lh)*(4.*a+2.)*PI); }
+void RE_Direct_Physical( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+	vec3 h=normalize(directLight.direction+geometryViewDir); float lh=saturate(dot(directLight.direction,h)); vec3 lit=saturate(dot(geometryNormal,directLight.direction))*directLight.color;
+	#ifdef USE_CLEARCOAT
+		clearcoatSpecularDirect+=saturate(dot(geometryClearcoatNormal,directLight.direction))*directLight.color*.04*shine(saturate(dot(geometryClearcoatNormal,h)),lh,max(material.clearcoatRoughness,.06));
+	#endif
+	reflectedLight.directSpecular+=lit*material.specularColorBlended*shine(saturate(dot(geometryNormal,h)),lh,max(material.roughness,.06));
+	reflectedLight.directDiffuse+=lit*BRDF_Lambert(material.diffuseContribution);
+}`;
+const AROUND = /* glsl */ `void RE_IndirectDiffuse_Physical( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) { reflectedLight.indirectDiffuse+=irradiance*BRDF_Lambert(material.diffuseContribution); }`;
+const MIRRORED = /* glsl */ `void RE_IndirectSpecular_Physical( const in vec3 radiance, const in vec3 clearcoatRadiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+	#ifdef USE_CLEARCOAT
+		{ float k=1.-saturate(dot(geometryClearcoatNormal,geometryViewDir)); k*=k; clearcoatSpecularIndirect+=clearcoatRadiance*(.04+.96*k*k*k); }
+	#endif
+	reflectedLight.indirectSpecular+=radiance*(material.specularColorBlended*material.dfg.x+material.specularF90*material.dfg.y);
+}`;
+/** How much a rough surface mirrors, by angle: a curve in place of a look-up in a table. */
+const TABLE = "{ vec4 q=material.roughness*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a=min(q.x*q.x,exp2(-9.28*dotNVms))*q.x+q.y; material.dfg=vec2(-1.04,1.04)*a+q.zw; }";
+
+/** Shortens the formulas every shiny material is built from. */
+export function shorten(): void {
+  swap("lights_physical_pars_fragment", [[whole("RE_Direct_Physical"), DIRECT], [whole("RE_IndirectDiffuse_Physical"), AROUND], [whole("RE_IndirectSpecular_Physical"), MIRRORED]]);
+  swap("lights_fragment_begin", [[/material\.dfg = textureLod\([^;]*;/, TABLE], [/float EssMs = [^;]*;/, ""], [/material\.multiScatteringCompensation = [^;]*;/, "material.multiScatteringCompensation = vec3( 1.0 );"]]);
+  swap("lights_physical_fragment", [[/vec3 dxy = [^;]*;/, ""], [/float geometryRoughness = [^;]*;/, "float geometryRoughness = 0.0;"]]);
+  // One look at the shadow map. The graphics chip mixes four of its dots by itself.
+  swap("shadowmap_pars_fragment", [[/float phi = interleavedGradientNoise[^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/, "shadow = texture( shadowMap, shadowCoord.xyz );"]]);
+}
+if (lean) shorten();
+
+// --- Surfaces lit at their corners ---------------------------------------------------------------------
+/** Light from the surroundings, seen from six sides: +x -x +y -y +z -z. The picture sets it before it draws a scene. */
+export const AMBIENT = { value: Array.from({ length: 6 }, () => new THREE.Vector3()) };
+const VERT = /* glsl */ `
+{ vec3 n_=normalize(vNormal), w_=transformNormalByInverseViewMatrix(n_,viewMatrix), q_=w_*w_; float k_=0.;
+#if NUM_DIR_LIGHTS > 0
+k_=dot(n_,directionalLights[0].direction);
+#endif
+float sun_=max(k_,0.);
+#ifdef DOUBLE_SIDED
+vFace=vec2(k_,w_.y);
+#else
+vSun=sun_;
+vSky=ambientLightColor+envMapIntensity*(q_.x*uAmb[w_.x<0.?1:0]+q_.y*uAmb[w_.y<0.?3:2]+q_.z*uAmb[w_.z<0.?5:4]);
+#if NUM_HEMI_LIGHTS > 0
+vSky+=mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,.5*w_.y+.5);
+#endif
+#endif
+// Even dull things shine a little when the light comes in low, grass in the evening more than anything.
+vec3 v_=normalize(vViewPosition), m_=transformNormalByInverseViewMatrix(reflect(-v_,n_),viewMatrix), p_=m_*m_; float a_=max(roughness,.3), nv_=max(dot(n_,v_),0.); vec4 t_=a_*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float e_=min(t_.x*t_.x,exp2(-9.28*nv_))*t_.x+t_.y;
+vec3 s_=envMapIntensity*(p_.x*uAmb[m_.x<0.?1:0]+p_.y*uAmb[m_.y<0.?3:2]+p_.z*uAmb[m_.z<0.?5:4]);
+#if NUM_HEMI_LIGHTS > 0
+s_+=mix(hemisphereLights[0].groundColor,hemisphereLights[0].skyColor,.5*m_.y+.5);
+#endif
+vGlow=s_*.3183*(.04*(-1.04*e_+t_.z)+1.04*e_+t_.w); vHigh=0.;
+#if NUM_DIR_LIGHTS > 0
+{ vec3 h_=normalize(directionalLights[0].direction+v_); float b_=a_*a_*a_*a_, nh_=max(dot(n_,h_),0.), d_=nh_*nh_*(b_-1.)+1.; vHigh=sun_*(.04+.96*pow(1.-max(dot(v_,h_),0.),5.))*b_/(3.1416*d_*d_)*.5/max(sun_*sqrt(b_+(1.-b_)*nv_*nv_)+nv_*sqrt(b_+(1.-b_)*sun_*sun_),1e-3); }
+#endif
+}`, VERT_HEAD = "uniform vec3 uAmb[6]; uniform float envMapIntensity,roughness;\n#ifdef DOUBLE_SIDED\nvarying vec2 vFace;\n#else\nvarying float vSun; varying vec3 vSky;\n#endif\nvarying float vHigh; varying vec3 vGlow; uniform vec3 ambientLightColor;\n#if NUM_DIR_LIGHTS > 0\nstruct DirectionalLight { vec3 direction; vec3 color; }; uniform DirectionalLight directionalLights[ NUM_DIR_LIGHTS ];\n#endif\n#if NUM_HEMI_LIGHTS > 0\nstruct HemisphereLight { vec3 direction; vec3 skyColor; vec3 groundColor; }; uniform HemisphereLight hemisphereLights[ NUM_HEMI_LIGHTS ];\n#endif\n";
+const FRAG = /* glsl */ `
+uniform vec3 diffuse; uniform vec3 emissive; uniform float roughness; uniform float metalness; uniform float opacity; uniform float envMapIntensity; uniform vec3 uAmb[6];
+varying vec3 vViewPosition; varying vec3 vNormal;
+#ifdef DOUBLE_SIDED
+varying vec2 vFace;
+#else
+varying float vSun; varying vec3 vSky;
+#endif
+varying float vHigh; varying vec3 vGlow;
+#include <common>
+#include <color_pars_fragment>
+#include <uv_pars_fragment>
+#include <map_pars_fragment>
+#include <alphatest_pars_fragment>
+#include <emissivemap_pars_fragment>
+#include <fog_pars_fragment>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+void main() {
+	vec4 diffuseColor = vec4( diffuse, opacity );
+	ReflectedLight reflectedLight = ReflectedLight( vec3( 0.0 ), vec3( 0.0 ), vec3( 0.0 ), vec3( 0.0 ) );
+	vec3 totalEmissiveRadiance = emissive, radiance = vec3( 0.0 );
+	#include <map_fragment>
+	#include <color_fragment>
+	#include <alphatest_fragment>
+	#include <roughnessmap_fragment>
+	#include <metalnessmap_fragment>
+	#include <emissivemap_fragment>
+	#ifdef DOUBLE_SIDED
+		#ifdef USE_ALPHATEST // Leaves and people cut out of a picture say themselves which way they look.
+			vec2 face = vFace;
+		#else
+			vec2 face = gl_FrontFacing ? vFace : -vFace;
+		#endif
+		float sun = max( face.x, 0.0 ), lit = 1.0; vec3 sky = ambientLightColor + envMapIntensity * mix( uAmb[ 3 ], uAmb[ 2 ], 0.5 * face.y + 0.5 );
+		#if NUM_HEMI_LIGHTS > 0
+			sky += mix( hemisphereLights[ 0 ].groundColor, hemisphereLights[ 0 ].skyColor, 0.5 * face.y + 0.5 );
+		#endif
+	#else
+		float sun = vSun, lit = 1.0; vec3 sky = vSky;
+	#endif
+	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+		if ( receiveShadow ) lit = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
+	#endif
+	#if NUM_DIR_LIGHTS > 0
+		reflectedLight.directDiffuse = diffuseColor.rgb * RECIPROCAL_PI * ( sun * lit ) * directionalLights[ 0 ].color; reflectedLight.directSpecular = directionalLights[ 0 ].color * ( vHigh * lit );
+	#endif
+	reflectedLight.indirectSpecular = vGlow;
+	reflectedLight.indirectDiffuse = diffuseColor.rgb * RECIPROCAL_PI * sky;
+	#include <lights_fragment_end>
+	#include <aomap_fragment>
+	vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance;
+	#include <opaque_fragment>
+	#include <fog_fragment>
+}`;
+/** Turns the shader of a standard material into one that is lit at its corners. What a surface adds of its own still finds its places. */
+export function simple(s: THREE.WebGLProgramParametersWithUniforms): void {
+  s.uniforms.uAmb = AMBIENT; if (!s.uniforms.envMapIntensity) s.uniforms.envMapIntensity = { value: 1 };
+  s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${VERT_HEAD}`).replace("#include <fog_vertex>", `#include <fog_vertex>\n${VERT}`); s.fragmentShader = FRAG;
+}
+
+// --- Light from the surroundings, as six colours ---------------------------------------------------------
+const known = new WeakMap<THREE.Texture, THREE.Vector3[]>(); let asking: { scene: THREE.Scene; cam: THREE.Camera; m: THREE.ShaderMaterial; to: THREE.WebGLRenderTarget } | null = null;
+/** Looks at an environment from six sides and remembers what it saw. Reading back stops everything for a moment, so it happens once for each environment, before the picture starts. */
+export function sixSides(r: THREE.WebGLRenderer, env: THREE.Texture): THREE.Vector3[] {
+  const was = known.get(env); if (was) return was;
+  if (!asking) { const m = new THREE.ShaderMaterial({ uniforms: { e: { value: null } }, vertexShader: "void main(){ gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: "uniform samplerCube e; void main(){ int i=int(gl_FragCoord.x); vec3 d=i==0?vec3(1.,0.,0.):i==1?vec3(-1.,0.,0.):i==2?vec3(0.,1.,0.):i==3?vec3(0.,-1.,0.):i==4?vec3(0.,0.,1.):vec3(0.,0.,-1.); gl_FragColor=vec4(textureLod(e,d,12.).rgb,1.); }", depthTest: false, toneMapped: false }), scene = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; scene.add(q); asking = { scene, cam: new THREE.Camera(), m, to: new THREE.WebGLRenderTarget(6, 1, { type: THREE.HalfFloatType, depthBuffer: false }) }; }
+  const old = r.getRenderTarget(), px = new Uint16Array(24); asking.m.uniforms.e!.value = env; r.setRenderTarget(asking.to); r.render(asking.scene, asking.cam); r.readRenderTargetPixels(asking.to, 0, 0, 6, 1, px); r.setRenderTarget(old);
+  const f = THREE.DataUtils.fromHalfFloat, six = Array.from({ length: 6 }, (_, i) => new THREE.Vector3(f(px[i * 4]!), f(px[i * 4 + 1]!), f(px[i * 4 + 2]!)).multiplyScalar(Math.PI)); known.set(env, six); return six;
+}
+/** Sets the surroundings for the scene that is drawn next. */
+export function surround(r: THREE.WebGLRenderer, scene: THREE.Scene): void { const env = scene.environment, k = scene.environmentIntensity; if (!env) { for (const v of AMBIENT.value) v.set(0, 0, 0); return; } sixSides(r, env).forEach((v, i) => AMBIENT.value[i]!.copy(v).multiplyScalar(k)); }
+
+// --- The sky as a picture ----------------------------------------------------------------------------------
+/** Paints a sky onto six sides, once. Its clouds stand still then, which nobody sees from a car, and every dot of it costs one look instead of eighty rolls of the dice. */
+export function paintedSky(r: THREE.WebGLRenderer, sky: THREE.Material, dots = 640): { mesh: THREE.Mesh; dispose(): void } {
+  const packed = r.extensions.has("EXT_color_buffer_float"), to = new THREE.WebGLCubeRenderTarget(dots, packed ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, internalFormat: "R11F_G11F_B10F" } : { type: THREE.HalfFloatType }), eye = new THREE.CubeCamera(0.5, 1000, to), s = new THREE.Scene(), ball = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 24), sky); ball.frustumCulled = false; s.add(ball);
+  const tone = r.toneMapping, old = r.getRenderTarget(); r.toneMapping = THREE.NoToneMapping; eye.update(r, s); r.toneMapping = tone; r.setRenderTarget(old); ball.geometry.dispose();
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: to.texture } }, vertexShader: "varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }", fragmentShader: "varying vec3 vD; uniform samplerCube t; void main(){ gl_FragColor=vec4(textureCube(t,vD).rgb,1.); }" });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(100, 100, 100), m); return { mesh, dispose() { to.dispose(); m.dispose(); mesh.geometry.dispose(); } };
+}

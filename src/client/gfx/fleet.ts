@@ -6,6 +6,8 @@ import { carModel, type CarModel } from "./carfile.ts";
 import { BOX, CrushTexture, glassMaterial, LN, LX, LY, LZ, paintMaterial, setLook, sharedUniforms, trimMaterial, type CarUniforms } from "./carmat.ts";
 import { makeDriver, poseOf, type Driver } from "./driver3d.ts";
 import type { Look } from "./looks.ts";
+import { lean } from "../path.ts";
+import { dozes, drum, Flat } from "./spare.ts";
 
 /** Everything needed to draw one car at one moment. Built from the live sim, a replay frame or the network. */
 export interface Pose {
@@ -21,57 +23,64 @@ export function poseFrom(v: Vehicle, o: Pose, dt: number): Pose {
 }
 
 export interface Debris { mesh: THREE.Mesh; v: THREE.Vector3; w: THREE.Vector3; life: number; floor: number }
-export interface CarView { group: THREE.Group; body: THREE.LOD; U: CarUniforms; driver: Driver | null; hidden: boolean; /** Behind the camera, where only a mirror looks. */ back: boolean; lost: boolean[]; /** What throws a shadow, unless somebody sits inside. */ casts: THREE.Mesh[] }
+export interface CarView { group: THREE.Group; body: THREE.LOD; /** How simple it is just now, and how far from the camera. */ at: number; far: number; U: CarUniforms; driver: Driver | null; hidden: boolean; /** Behind the camera, where only a mirror looks. */ back: boolean; lost: boolean[]; /** What throws a shadow, unless somebody sits inside. */ casts: THREE.Mesh[] }
 
 const Mtx = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V1 = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 
 /** Distances at which cars get simpler, in metres. */
 const NEAR = 14, FAR = 46;
 
-interface Wheels { near: THREE.InstancedMesh; far: THREE.InstancedMesh; nearAt: THREE.InstancedBufferAttribute; farAt: THREE.InstancedBufferAttribute; nearTint: THREE.InstancedBufferAttribute; farTint: THREE.InstancedBufferAttribute }
+/** Wheels of one kind and one degree of detail, for all cars together. */
+interface Rims { m: THREE.InstancedMesh; at: THREE.InstancedBufferAttribute; tint: THREE.InstancedBufferAttribute }
+type Wheels = readonly [Rims, Rims, Rims];
 export class Fleet {
   readonly shape: CarModel; readonly views: CarView[] = []; readonly root = new THREE.Group(); readonly debris: Debris[] = [];
-  private crush: CrushTexture; private wheels: [Wheels, Wheels]; private wheelU: CarUniforms; private disp: Float32Array[]; readonly looks: Look[];
+  private crush: CrushTexture; private wheels: readonly [Wheels, Wheels]; /** Somebody looks into mirrors, so what is behind the camera counts too. */ mirrors = false; /** Shadows without a shadow map, on a phone. */ flat: Flat | null = null; private readonly near: number; private readonly farther: number; private wheelU: CarUniforms; private disp: Float32Array[]; readonly looks: Look[];
 
   /** The model must be loaded first, see loadCar(). `lod` below 1 makes cars simpler sooner, for slower machines. */
   constructor(car: string, looks: Look[], shadows = true, lod = 1, /** Nobody in them. */ empty = false) {
-    const S = (this.shape = carModel(car)), n = looks.length; this.looks = looks;
+    const S = (this.shape = carModel(car)), n = looks.length; this.looks = looks; this.near = NEAR * lod; this.farther = FAR * lod;
     this.crush = new CrushTexture(Math.max(1, n)); this.disp = looks.map(() => new Float32Array(LN * 3));
     looks.forEach((look, i) => {
       const U = sharedUniforms(i, this.crush), g = new THREE.Group(), body = new THREE.LOD(), casts: THREE.Mesh[] = []; (U.uWheelAt!.value as THREE.Vector4).copy(S.steer);
       const paint = paintMaterial(U, S.decals, look, S.spec.openWheel ? 0 : 0.55), trim = trimMaterial(U), glass = glassMaterial(U); let driver: Driver | null = null;
       S.lods.forEach((L, k) => {
-        const l = new THREE.Group(); for (const [geo, mat] of [[L.paint, paint], [L.trim, trim]] as const) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadows; if (shadows) casts.push(m); l.add(m); }
+        const l = dozes(new THREE.Group()); for (const [geo, mat] of [[L.paint, paint], [L.trim, trim]] as const) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadows; if (shadows) casts.push(m); l.add(m); }
         if (L.glass) { const m = new THREE.Mesh(L.glass, glass); m.renderOrder = 3; l.add(m); }
         if (!empty && (k === 0 || (k === 1 && S.spec.openWheel))) { const d = makeDriver(look, poseOf(S.spec), k); d.group.position.copy(S.seat); d.reach(S.steer); l.add(d.group); if (driver) { const first: Driver = driver; driver = { ...first, setLook: (q) => { first.setLook(q); d.setLook(q); }, show: (on) => { first.show(on); d.show(on); }, steer: (x) => { first.steer(x); d.steer(x); }, inside: (on) => { first.inside(on); d.inside(on); } }; } else driver = d; }
         body.addLevel(l, [0, NEAR, FAR][k]! * lod, 0.08);
       });
       body.position.y = -S.spec.cg; g.add(body); this.root.add(g);
-      this.views.push({ group: g, body, U, driver, hidden: false, back: false, lost: [false, false, false, false], casts });
+      this.views.push({ group: g, body, U, driver, hidden: false, back: false, at: 0, far: 0, lost: [false, false, false, false], casts });
     });
     this.wheelU = sharedUniforms(0, this.crush);
-    const mk = (geo: THREE.BufferGeometry) => { const g = new THREE.BufferGeometry(); g.setIndex(geo.index); for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, a as THREE.BufferAttribute); const at = new THREE.InstancedBufferAttribute(new Float32Array(n * 2 * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aInst", at); const tint = new THREE.InstancedBufferAttribute(new Float32Array(n * 2 * 3), 3); tint.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aTint", tint); const m = new THREE.InstancedMesh(g, trimMaterial(this.wheelU, true), n * 2); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = m.receiveShadow = shadows; m.frustumCulled = false; m.count = 0; this.root.add(m); return [m, at, tint] as const; };
-    this.wheels = [S.wheelF, S.wheelR].map((q) => { const [near, nearAt, nearTint] = mk(q[0]!), [far, farAt, farTint] = mk(q[1]!); return { near, far, nearAt, farAt, nearTint, farTint }; }) as unknown as [Wheels, Wheels];
+    const tyres = trimMaterial(this.wheelU, true), mk = (geo: THREE.BufferGeometry): Rims => { const g = new THREE.BufferGeometry(); g.setIndex(geo.index); for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, a as THREE.BufferAttribute); const at = new THREE.InstancedBufferAttribute(new Float32Array(n * 2 * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aInst", at); const tint = new THREE.InstancedBufferAttribute(new Float32Array(n * 2 * 3), 3); tint.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aTint", tint); const m = new THREE.InstancedMesh(g, tyres, n * 2); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = m.receiveShadow = shadows; m.frustumCulled = false; m.count = 0; this.root.add(m); return { m, at, tint }; };
+    this.wheels = [S.wheelF, S.wheelR].map((q) => [mk(q[0]!), mk(q[1]!), mk((drums.get(q[1]!) ?? drums.set(q[1]!, drum(q[1]!)).get(q[1]!))!)]) as unknown as readonly [Wheels, Wheels];
   }
   setLook(i: number, l: Look): void { this.looks[i] = l; setLook(this.views[i]!.U, l); this.views[i]!.driver?.setLook(l); }
 
   private fresh = true; private level = -1;
   /** Keeps every car at one level of detail, for models seen in miniature. */
-  fix(k: number): void { this.level = k; for (const v of this.views) { v.body.autoUpdate = false; v.body.levels.forEach((l, i) => { l.object.visible = i === k; }); } }
+  fix(k: number): void { this.level = k; for (const v of this.views) { v.at = k; v.body.autoUpdate = false; v.body.levels.forEach((l, i) => { l.object.visible = i === k; }); } }
   /** Nobody sees a car behind the camera except in a mirror, where it is as wide as a thumbnail. So it can be simpler, and so can its shadow. Null when it is not known who looks. */
   look(from: THREE.Vector3 | null, ahead: THREE.Vector3): void {
-    if (this.level >= 0) return; for (const v of this.views) { const b = v.body, d = from ? V1.copy(v.group.position).sub(from) : null; v.back = !!d && d.dot(ahead) < -3; if (v.back) { const k = Math.min(b.levels.length - 1, d!.lengthSq() < 90 ? 1 : 2); b.autoUpdate = false; b.levels.forEach((l, i) => { l.object.visible = i === k; }); } else b.autoUpdate = true; }
+    if (this.level >= 0) return; for (const v of this.views) {
+      const b = v.body, L = b.levels; if (!from) { v.back = false; v.at = -1; v.far = 0; b.autoUpdate = true; for (const l of L) l.object.updateMatrixWorld = THREE.Object3D.prototype.updateMatrixWorld; continue; }
+      // Which model shows is decided here and not while the picture is drawn, so that the others can stay asleep. A car on the border between two doesn't flicker: it changes back a little later than it changed.
+      if (b.autoUpdate) { b.autoUpdate = false; for (const l of L) dozes(l.object); } const d = V1.copy(v.group.position).sub(from), far = (v.far = d.length()), past = (k: number, m: number): boolean => far > m * (v.at >= k ? 0.92 : 1); v.back = d.dot(ahead) < -3;
+      const k = Math.min(L.length - 1, v.back ? (far < 9.5 ? 1 : 2) : past(2, this.farther) ? 2 : lean || past(1, this.near) ? 1 : 0); v.at = k; for (let i = 0; i < L.length; i++) L[i]!.object.visible = i === k;
+    }
   }
   update(i: number, o: Pose, time: number): void {
-    if (this.fresh) { this.fresh = false; for (const w of this.wheels) w.near.count = w.far.count = 0; }
+    if (this.fresh) { this.fresh = false; for (const w of this.wheels) for (const q of w) q.m.count = 0; }
     const v = this.views[i]!, S = this.shape.spec, U = v.U;
     v.group.position.copy(o.p); v.group.quaternion.copy(o.q); v.group.updateMatrixWorld();
     U.uBrake!.value = o.brake > 0.05 ? 1 : 0; U.uTime!.value = time; U.uFlap!.value = o.flap; U.uSteer!.value = -o.steer * 1.9; this.wheelU.uTime!.value = time;
     const reveal = U.uReveal!.value as number;
-    if (v.driver) { v.driver.show(reveal > 1.6 && !(U.uSeat!.value as number)); v.driver.steer(-o.steer * 1.9); } const near = !v.back && (this.level < 0 ? v.body.getCurrentLevel() : this.level) === 0;
+    if (v.driver) { v.driver.show(reveal > 1.6 && !(U.uSeat!.value as number)); v.driver.steer(-o.steer * 1.9); } const at = v.at < 0 ? v.body.getCurrentLevel() : v.at, unseen = v.back && !this.mirrors && v.far > (lean ? 3 : 25), kind = v.back ? (lean ? 2 : 1) : at === 0 ? 0 : at === 2 && (lean || v.far > this.farther * 1.7) && this.level < 0 ? 2 : 1; if (this.flat && reveal > 1.9 && v.far < 40) this.flat.put(v.group.matrixWorld, S.cg, S.cg);
     for (let w = 0; w < 4; w++) {
-      const front = w < 2, side = w & 1 ? 1 : -1, r = front ? S.rf : S.rr, W = this.wheels[front ? 0 : 1], m = near ? W.near : W.far, a = near ? W.nearAt : W.farAt, tint = near ? W.nearTint : W.farTint, B = U.uB!.value as THREE.Color;
-      if (v.lost[w]! || (v.hidden && !S.openWheel)) continue; const k = m.count++;
+      const front = w < 2, side = w & 1 ? 1 : -1, r = front ? S.rf : S.rr, { m, at: a, tint } = this.wheels[front ? 0 : 1][kind], B = U.uB!.value as THREE.Color;
+      if (unseen || v.lost[w]! || (v.hidden && !S.openWheel)) continue; const k = m.count++;
       const rest = (9.81 / (2 * Math.PI * (front ? S.freqF : S.freqR)) ** 2);
       V1.set(side * ((front ? S.tf : S.tr) + (1 - o.on) * 0.22), -S.cg + r + clamp((o.comp[w]! - rest) * 1, -0.09, 0.12), front ? -S.a : S.b);
       Q1.setFromAxisAngle(Y, (front ? -o.steer * S.steerMax : 0) + (side < 0 ? Math.PI : 0) + (o.susp[w]! > 0.15 ? side * o.susp[w]! * 0.22 : 0));
@@ -84,7 +93,9 @@ export class Fleet {
   /** The lamps over a car, for its paint. `mine`: its wheels stand for everybody's. */
   lamps(i: number, near: (a: THREE.Vector4, b: THREE.Vector4) => void, colour: THREE.Color, mine: boolean): void { for (const U of mine ? [this.views[i]!.U, this.wheelU] : [this.views[i]!.U]) { near(U.uLampA!.value as THREE.Vector4, U.uLampB!.value as THREE.Vector4); (U.uLampC!.value as THREE.Color).copy(colour); } }
   /** Call once after updating a frame's cars. */
-  flush(): void { this.fresh = true; for (const w of this.wheels) { w.near.instanceMatrix.needsUpdate = w.far.instanceMatrix.needsUpdate = w.nearAt.needsUpdate = w.farAt.needsUpdate = w.nearTint.needsUpdate = w.farTint.needsUpdate = true; } }
+  flush(): void { this.fresh = true; this.flat?.flush(); for (const w of this.wheels) for (const q of w) { q.m.visible = q.m.count > 0; if (q.m.count) q.m.instanceMatrix.needsUpdate = q.at.needsUpdate = q.tint.needsUpdate = true; } }
+  /** Lets the cars throw their shadows flat on the road, along the light. */
+  press(sun: THREE.Vector3, dark: number): void { const S = this.shape; if (!this.flat) { const L = this.shape.lods[2]!; this.flat = new Flat([L.paint, L.trim, ...[[S.wheelF, S.spec.tf, -S.spec.a, S.spec.rf], [S.wheelR, S.spec.tr, S.spec.b, S.spec.rr]].flatMap(([w, x, z, r]) => [-1, 1].map((q) => drum((w as THREE.BufferGeometry[])[1]!).translate(q * (x as number), r as number, z as number)))], 8); this.root.add(this.flat.mesh); } this.flat.light(sun, dark); }
   /** Hides a body for driver's-eye views; open-wheel cars keep their nose and wheels. own: the cockpit is a model of its own. */
   setInside(i: number, inside: boolean, own = false): void { const v = this.views[i]!; v.hidden = inside; v.driver?.inside(inside); (v.U.uHide!.value as THREE.Vector4).w = 0; const s = own ? 1 : 0; if (v.U.uSeat!.value !== s) { v.U.uSeat!.value = s; for (const m of v.casts) m.castShadow = !own; } if (!inside) v.U.uMirOn!.value = 0; }
 
@@ -121,7 +132,7 @@ export class Fleet {
     const r = Math.random;
     this.debris.push({ mesh, v: vel.clone().multiplyScalar(0.8).add(new THREE.Vector3((r() - 0.5) * 5, 2 + r() * 4, (r() - 0.5) * 5)), w: new THREE.Vector3((r() - 0.5) * 12, (r() - 0.5) * 9, (r() - 0.5) * 12), life: 14, floor });
   }
-  dispose(): void { this.crush.tex.dispose(); for (const w of this.wheels) { w.near.dispose(); w.far.dispose(); } this.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; m?.dispose?.(); }); }
+  dispose(): void { this.crush.tex.dispose(); this.flat?.dispose(); for (const w of this.wheels) for (const q of w) q.m.dispose(); this.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; m?.dispose?.(); }); }
   stepDebris(dt: number): void {
     for (let i = this.debris.length - 1; i >= 0; i--) {
       const d = this.debris[i]!; d.life -= dt; d.v.y -= 9.8 * dt; d.mesh.position.addScaledVector(d.v, dt);
@@ -131,6 +142,7 @@ export class Fleet {
     }
   }
 }
+const drums = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 const parts = new Map<string, THREE.BufferGeometry | null>();
 function partGeometry(g: THREE.BufferGeometry, part: number): THREE.BufferGeometry | null {
   const key = g.uuid + part, c = parts.get(key); if (c !== undefined) return c;

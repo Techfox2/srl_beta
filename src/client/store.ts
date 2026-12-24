@@ -18,7 +18,7 @@ export const KEYS_L: Keys = { ...KEYS1, steerL: ["KeyA"], steerR: ["KeyD"], thro
 export const KEYS_R: Keys = { steerL: ["ArrowLeft"], steerR: ["ArrowRight"], throttle: ["ArrowUp"], brake: ["ArrowDown"], hand: ["Enter"], boost: ["ShiftRight"], up: ["Period"], down: ["Comma"], look: ["Slash"], camera: ["KeyP"], rescue: ["Backspace"], pause: ["Escape"], pit: ["KeyO"] };
 
 export interface Settings {
-  quality: Quality; autoQuality: boolean; blur: number; shake: number; fov: number; bloom: number;
+  quality: Quality; /** Which graphics path: see path.ts. */ path: "auto" | "lean" | "full"; /** Pictures a second on a phone: as smooth as the screen, or steady and cool. */ pace: "smooth" | "steady"; autoQuality: boolean; blur: number; shake: number; fov: number; bloom: number;
   /** Softens beams, flashes and glitches. */ calm: boolean; /** What the rig does to you in the views from inside, once it can. */ feel: boolean;
   master: number; music: number; engine: number; effects: number; voice: number; captions: boolean; /** How much Tilda talks when nothing is wrong. */ chat: "lots" | "some" | "little";
   units: "kmh" | "mph"; camera: Camera; line: boolean; hud: "full" | "race" | "none"; textSize: number;
@@ -29,7 +29,7 @@ export interface Settings {
   keys: Keys; rig: Rig; difficulty: number; /** Ask after a race that was too easy or too hard. */ askLevel: boolean; damage: number;
 }
 export const defaults = (): Settings => ({
-  quality: phone && !apple && ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) < 8 ? "low" : touchy ? "medium" : "high", autoQuality: true, blur: touchy ? 0.3 : 0.6, shake: 0.7, fov: 66, bloom: 0.55, feel: true, calm: typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  quality: phone && !apple && ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) < 8 ? "low" : touchy ? "medium" : "high", path: "auto", pace: "smooth", autoQuality: true, blur: touchy ? 0.3 : 0.6, shake: 0.7, fov: 66, bloom: 0.55, feel: true, calm: typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
   master: 0.85, music: 0.7, engine: 0.75, effects: 0.8, voice: 1, captions: true, chat: "some", units: "kmh", camera: "chase", line: true, hud: "full", textSize: 1,
   abs: 1, tc: 1, stability: 0.6, auto: true, pit: true, pad: {}, padStick: "left", rigStick: false, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, touch: "slide", reach: 1, autoGas: false, lefty: false, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, askLevel: true, damage: 1,
 });

@@ -5,6 +5,7 @@ import { at, locate, newLoc, type Track } from "../../sim/track.ts";
 import type { Mood } from "./env.ts";
 import { crossings, nearestTo, onBridge, type Crossing, type Nearest } from "./near.ts";
 import { built, coverAt, FIELD, heightAt, PAVED, ROCK, SAND, TOWN, WATER, WOOD, type Grid, type Look, type Place } from "./real.ts";
+import { lean } from "../path.ts";
 import { Faces, grain, NOISE, std, type Stage } from "./shade.ts";
 
 export interface Ground {
@@ -77,17 +78,19 @@ export function buildGround(t: Track, p: Place | null, look: Look, o: GroundOpti
   void keep; return { land, nearest, crossings: cross, built: block, taken, noise, drawn, material: m };
 }
 
+/** What changes slowly over the land doesn't need working out for every dot: a phone does it at the corners of the squares. */
+const SLOW = lean ? " varying float vSlow; uniform highp sampler2D uLayers;" : "", slowly = (k: number): string => (lean ? ` vSlow=textureLod(uLayers,position.xz*${(k / 64).toFixed(7)},0.).r;` : "");
 /** The ground of the league: grass that turns into lines of light where the simulation runs out of world. */
 function madeGround(setting: string, o: GroundOptions): THREE.Material {
   const col = ({ forest: ["#283c17", "#4f5f26"], desert: ["#8a5a38", "#b98a5c"], coast: ["#465829", "#8a8156"], city: ["#2a2c30", "#3b3d42"], plain: ["#30451b", "#66702f"], void: ["#101218", "#181b24"] } as Record<string, [string, string]>)[setting]!, m = std({ roughness: 0.95, envMapIntensity: 0.4 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: o.uTime, uC1: { value: new THREE.Color(col[0]) }, uC2: { value: new THREE.Color(col[1]) }, uAcc: { value: new THREE.Color(o.accent) }, uAcc2: { value: new THREE.Color(o.accent2) }, uGrain: { value: grain() }, uEdge: { value: o.real ? 1e6 : setting === "void" ? 20 : 260 } });
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aF; varying float vF; varying vec3 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvF=aF; vW=position;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vF; varying vec3 vW; uniform vec3 uC1,uC2,uAcc,uAcc2; uniform float uTime,uEdge; uniform sampler2D uGrain;\n${NOISE}`)
-      .replace("#include <color_fragment>", /* glsl */ `float n1=fb(vW.xz*.02), n2=fb(vW.xz*.31); diffuseColor.rgb=mix(uC1,uC2,smoothstep(.3,.7,n1))*(.5+.85*n2)*(.75+.4*texture2D(uGrain,vW.xz*.13).r);
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute float aF; varying float vF; varying vec3 vW;${SLOW}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvF=aF; vW=position;${slowly(0.02)}`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vF; varying vec3 vW; uniform vec3 uC1,uC2,uAcc,uAcc2; uniform float uTime,uEdge; uniform sampler2D uGrain;${lean ? " varying float vSlow;" : ""}\n${NOISE}`)
+      .replace("#include <color_fragment>", /* glsl */ `float n1=${lean ? "vSlow" : "fb(vW.xz*.02)"}, n2=fb(vW.xz*.31); diffuseColor.rgb=mix(uC1,uC2,smoothstep(.3,.7,n1))*(.5+.85*n2)*(.75+.4*texture2D(uGrain,vW.xz*.13).r);
 float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diffuseColor.rgb*=1.-holo;`)
       .replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
-{ vec2 q=vW.xz/26.; vec2 w=fwidth(q); vec2 l=smoothstep(w*1.6,w*.3,abs(fract(q-.5)-.5))*clamp(.35/ (w*8.),0.,1.); float ct=vW.y/5.; float cw=fwidth(ct); float cl=smoothstep(cw*1.6,cw*.3,abs(fract(ct-.5)-.5))*clamp(.4/(cw*6.),0.,1.);
+${lean ? "if(holo>0.)" : ""}{ vec2 q=vW.xz/26.; vec2 w=fwidth(q); vec2 l=smoothstep(w*1.6,w*.3,abs(fract(q-.5)-.5))*clamp(.35/ (w*8.),0.,1.); float ct=vW.y/5.; float cw=fwidth(ct); float cl=smoothstep(cw*1.6,cw*.3,abs(fract(ct-.5)-.5))*clamp(.4/(cw*6.),0.,1.);
   vec3 hc=mix(uAcc,uAcc2,fb(vW.xz*.004+uTime*.01)); float pulse=.6+.9*smoothstep(.96,1.,sin(length(vW.xz)*.012-uTime*.7)); float fade=smoothstep(uEdge+520.,uEdge+90.,vF);
   totalEmissiveRadiance+=hc*(max(l.x,l.y)*.35+cl*.6)*holo*fade*pulse*.55; float seam=smoothstep(26.,0.,abs(edgeN-uEdge-40.)); totalEmissiveRadiance+=hc*seam*.05*holo; }`);
   };
@@ -103,15 +106,15 @@ function realGround(p: Place, look: Look, rect: THREE.Vector4, o: GroundOptions)
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uCover: { value: tex }, uAt: { value: new THREE.Vector4(p.near.x0, p.near.z0, 1 / (c.nx * c.cell), 1 / (c.nz * c.cell)) }, uJog: { value: c.cell * 1.5 }, uGrain: { value: grain() }, uWet: { value: o.mood.wet ? 1 : 0 }, uNight: { value: o.mood.lights }, uTurf: { value: new THREE.Color(look.grass) } });
     // Banks are laid with turf, whatever the map says is below them.
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aF,aG; varying float vF,vG; varying vec3 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvF=aF; vG=aG; vW=position;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vF,vG; varying vec3 vW; uniform vec3 uTurf; uniform vec4 uAt; uniform float uJog,uWet,uNight; uniform sampler2D uGrain,uCover;\n${NOISE}`)
-      .replace("#include <color_fragment>", /* glsl */ `vec2 jog=(vec2(vn(vW.xz*.09),vn(vW.zx*.09+31.))-.5)*uJog+(vec2(vn(vW.xz*.6),vn(vW.zx*.6+11.))-.5)*uJog*.35; vec4 cc=mix(texture2D(uCover,(vW.xz+jog-uAt.xy)*uAt.zw),vec4(uTurf*(.85+.3*vn(vW.xz*.4)),0.),vG);
-float n1=fb(vW.xz*.013), n2=fb(vW.xz*.31), g1=texture2D(uGrain,vW.xz*.13).r; vec3 soft_=cc.rgb*mix(vec3(.86,.94,.84),vec3(1.22,1.1,.86),smoothstep(.3,.72,n1))*(.5+.9*n2)*(.72+.45*g1), hard_=cc.rgb*(.78+.3*n2)*(.8+.35*g1);
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute float aF,aG; varying float vF,vG; varying vec3 vW;${SLOW}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvF=aF; vG=aG; vW=position;${slowly(0.013)}`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vF,vG; varying vec3 vW; uniform vec3 uTurf; uniform vec4 uAt; uniform float uJog,uWet,uNight; uniform sampler2D uGrain,uCover;${lean ? " varying float vSlow;" : ""}\n${NOISE}`)
+      .replace("#include <color_fragment>", /* glsl */ `${lean ? "vec4 cc=mix(texture2D(uCover,(vW.xz+(texture2D(uLayers,vW.xz*.0021).rg-.5)*uJog*1.5-uAt.xy)*uAt.zw),vec4(uTurf,0.),vG);" : "vec2 jog=(vec2(vn(vW.xz*.09),vn(vW.zx*.09+31.))-.5)*uJog+(vec2(vn(vW.xz*.6),vn(vW.zx*.6+11.))-.5)*uJog*.35; vec4 cc=mix(texture2D(uCover,(vW.xz+jog-uAt.xy)*uAt.zw),vec4(uTurf*(.85+.3*vn(vW.xz*.4)),0.),vG);"}
+float n1=${lean ? "vSlow" : "fb(vW.xz*.013)"}, n2=fb(vW.xz*.31), g1=texture2D(uGrain,vW.xz*.13).r; vec3 soft_=cc.rgb*mix(vec3(.86,.94,.84),vec3(1.22,1.1,.86),smoothstep(.3,.72,n1))*(.5+.9*n2)*(.72+.45*g1), hard_=cc.rgb*(.78+.3*n2)*(.8+.35*g1);
 diffuseColor.rgb=mix(soft_,hard_,cc.a);${"\n"}// Lanes for the marshals run behind the barrier.
-float lane=smoothstep(2.7,1.9,abs(vF-7.5))*smoothstep(.44,.52,vn(vW.xz*.006)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.075,.08)*(.7+.6*g1),lane*.85*step(cc.a,.6)); diffuseColor.rgb*=1.-.35*uWet;`)
+float lane=smoothstep(2.7,1.9,abs(vF-7.5)); if(lane>0.) lane*=smoothstep(.44,.52,vn(vW.xz*.006)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.075,.08)*(.7+.6*g1),lane*.85*step(cc.a,.6)); diffuseColor.rgb*=1.-.35*uWet;`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.96,.82,cc.a)-uWet*.35*cc.a;")
       // The floodlights stand at the road. Further off there are only street lamps.
-      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directDiffuse*=mix(1.,.05+.95*exp(-max(0.,vF)/38.),uNight); { vec2 q=vW.xz/27.+vn(vW.zx*.02)*1.4; float lamp=exp(-dot(fract(q)-.5,fract(q)-.5)*16.)*step(.35,h21(floor(q))); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.36)*lamp*cc.a*uNight*1.5*smoothstep(8.,40.,vF); }");
+      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directDiffuse*=mix(1.,.05+.95*exp(-max(0.,vF)/38.),uNight); if(uNight*cc.a>0.&&vF>8.){ vec2 q=vW.xz/27.+vn(vW.zx*.02)*1.4; float lamp=exp(-dot(fract(q)-.5,fract(q)-.5)*16.)*step(.35,h21(floor(q))); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.36)*lamp*cc.a*uNight*1.5*smoothstep(8.,40.,vF); }");
   };
   void rect; return m;
 }

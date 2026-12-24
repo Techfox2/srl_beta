@@ -1,4 +1,5 @@
 /** Who and what stands around at the kart track: the man who runs it, a friend who waits their turn, and the karts nobody has hired today. */
+import { win } from "../device.ts";
 import * as THREE from "three";
 import { KART } from "../../sim/cars.ts";
 import { at, sample, type Track } from "../../sim/track.ts";
@@ -33,7 +34,7 @@ export class Walk {
   readonly cam = new THREE.PerspectiveCamera(34, 1, 0.05, 4200); private a: number; private o: { at: THREE.Vector3; r: number; h: number; from: number; turn: number; look: number; side: number }; private t = 0;
   constructor(o: Walk["o"]) { this.o = o; this.a = o.from; this.update(0); }
   update(dt: number): void {
-    this.t += dt; const o = this.o, W = innerWidth, H = innerHeight, tall = H > W, a = this.a + o.turn * this.t, r = o.r * (tall ? 1.55 : 1); this.cam.position.set(o.at.x + Math.sin(a) * r, o.at.y + o.h + Math.sin(this.t * 0.7) * 0.012, o.at.z + Math.cos(a) * r); this.cam.lookAt(o.at.x, o.at.y + o.look, o.at.z); if (o.side) this.cam.setViewOffset(W, H, tall ? 0 : -W * o.side * 0.24, tall ? H * Math.abs(o.side) * 0.2 : 0, W, H); else this.cam.clearViewOffset();
+    this.t += dt; const o = this.o, W = win.w, H = win.h, tall = H > W, a = this.a + o.turn * this.t, r = o.r * (tall ? 1.55 : 1); this.cam.position.set(o.at.x + Math.sin(a) * r, o.at.y + o.h + Math.sin(this.t * 0.7) * 0.012, o.at.z + Math.cos(a) * r); this.cam.lookAt(o.at.x, o.at.y + o.look, o.at.z); if (o.side) this.cam.setViewOffset(W, H, tall ? 0 : -W * o.side * 0.24, tall ? H * Math.abs(o.side) * 0.2 : 0, W, H); else this.cam.clearViewOffset();
   }
 }
 /** Direction the kart track's straight runs in, as an angle for the camera. */

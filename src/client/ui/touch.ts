@@ -1,4 +1,5 @@
 /** What two thumbs can reach while racing: steering on one side, pedals on the other, a few buttons along the top. */
+import { win } from "../device.ts";
 import { clamp } from "../../sim/math.ts";
 import { ROAD, tyreName, type PitStatus } from "../../sim/pit.ts";
 import type { Vehicle } from "../../sim/vehicle.ts";
@@ -36,11 +37,11 @@ export class Touch {
   private down(e: PointerEvent): void {
     e.preventDefault(); const f: Finger = { k: "key", x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }, b = (e.target as HTMLElement).closest<HTMLElement>("[data-a]");
     if (b) { f.a = b.dataset.a as Action; f.el = b; finger.on.add(f.a); finger.tap.add(f.a); b.classList.add("on"); }
-    else if (f.y < innerHeight * 0.26) return; else { const S = save.settings, right = f.x > innerWidth / 2; f.k = this.root.classList.contains("tilted") || right !== S.lefty ? "pedal" : "steer"; if (f.k === "steer") this.hint.classList.add("gone"); }
+    else if (f.y < win.h * 0.26) return; else { const S = save.settings, right = f.x > win.w / 2; f.k = this.root.classList.contains("tilted") || right !== S.lefty ? "pedal" : "steer"; if (f.k === "steer") this.hint.classList.add("gone"); }
     this.fingers.set(e.pointerId, f); try { this.root.setPointerCapture(e.pointerId); } catch { /* a synthetic event has nothing to capture */ } this.apply();
   }
   private apply(): void {
-    const S = save.settings, reach = clamp(innerWidth * 0.085, 58, 96) * S.reach, box = (q: HTMLElement) => q.getBoundingClientRect(); let steer = 0, gas = 0, brake = 0, boost = false, hold: Finger | null = null;
+    const S = save.settings, reach = clamp(win.w * 0.085, 58, 96) * S.reach, box = (q: HTMLElement) => q.getBoundingClientRect(); let steer = 0, gas = 0, brake = 0, boost = false, hold: Finger | null = null;
     for (const f of this.fingers.values()) {
       if (f.k === "steer") { hold = f; if (S.touch === "arrows") { const m = (box(this.arrows[0]!).right + box(this.arrows[1]!).left) / 2; steer = f.x < m ? -1 : 1; } else steer = slide(f, reach); }
       if (f.k !== "pedal") continue; const B = box(this.brake), G = box(this.gas), first = S.autoGas || f.x < (B.right + G.left) / 2;

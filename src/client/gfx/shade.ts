@@ -1,11 +1,31 @@
 /** What every surface out there shares: noise, the grain of tarmac, soft glows, and materials that never share a program by accident. */
 import * as THREE from "three";
 import { clamp, mod, rng } from "../../sim/math.ts";
+import { lean } from "../path.ts";
+import { simple } from "./lean.ts";
 
+/**
+ * `vn` is soft noise, `fb` four layers of it. Both read a picture of chance instead of rolling dice for every dot: between two of its dots the graphics chip mixes for free, and a curve on the way there makes it soft.
+ * On a PC `fb` lays the layers over each other on the spot, a phone gets them as one finished picture, which also stays calm in the distance.
+ */
 export const NOISE = /* glsl */ `
+uniform highp sampler2D uNoise;
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
-float fb(vec2 p){ return vn(p)*.5+vn(p*2.1+7.)*.28+vn(p*4.3+3.)*.14+vn(p*8.7)*.08; }`;
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); return textureLod(uNoise,(i+f*f*(3.-2.*f)+.5)/256.,0.).r; }
+${lean ? "uniform highp sampler2D uLayers; float fb(vec2 p){ return texture2D(uLayers,p/64.).r; }" : "float fb(vec2 p){ return vn(p)*.5+vn(p*2.1+7.)*.28+vn(p*4.3+3.)*.14+vn(p*8.7)*.08; }"}`;
+/** What every shader with NOISE in it needs. The pictures are made once and stay. */
+export const CHANCE: { uNoise: { value: THREE.Texture | null }; uLayers: { value: THREE.Texture | null } } = { uNoise: { value: null }, uLayers: { value: null } };
+function chance(): typeof CHANCE {
+  if (!CHANCE.uNoise.value) { const r = rng(23), d = Uint16Array.from({ length: 256 * 256 }, () => THREE.DataUtils.toHalfFloat(r())), t = new THREE.DataTexture(d, 256, 256, THREE.RedFormat, THREE.HalfFloatType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; CHANCE.uNoise.value = t; }
+  return CHANCE;
+}
+/** Paints the four layers into one picture that repeats after 64 steps, 16 dots to the step. Red and green are two different ones, blue is a single layer. The graphics chip does it in the blink of an eye. */
+export function layers(r: THREE.WebGLRenderer): void {
+  if (CHANCE.uLayers.value) return; const to = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
+  const m = new THREE.ShaderMaterial({ uniforms: { uNoise: chance().uNoise }, depthTest: false, toneMapped: false, vertexShader: "varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: `varying vec2 v; uniform highp sampler2D uNoise; float c(vec2 i,float k,float o){ return texelFetch(uNoise,ivec2(mod(mod(i,k)+o,256.)),0).r; }
+    float w(float k,float o){ vec2 p=v*k,i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(c(i,k,o),c(i+vec2(1,0),k,o),f.x),mix(c(i+vec2(0,1),k,o),c(i+vec2(1,1),k,o),f.x),f.y); } void main(){ gl_FragColor=vec4(w(64.,0.)*.5+w(134.,7.)*.28+w(275.,3.)*.14+w(557.,11.)*.08,w(64.,101.)*.5+w(134.,57.)*.28+w(275.,33.)*.14+w(557.,61.)*.08,w(64.,171.),1.); }` });
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(), old = r.getRenderTarget(); q.frustumCulled = false; s.add(q); r.setRenderTarget(to); r.render(s, new THREE.Camera()); r.setRenderTarget(old); m.dispose(); q.geometry.dispose(); CHANCE.uLayers.value = to.texture;
+}
 
 /** Asphalt grain: one tiling texture, R = tone, G = height. */
 function grainTexture(): THREE.Texture {
@@ -17,7 +37,7 @@ function grainTexture(): THREE.Texture {
     im.data[i] = clamp(a * 150 + stone * 160 + 20, 0, 255); im.data[i + 1] = clamp(a * 200 + stone * 90, 0, 255); im.data[i + 2] = g(q >> 2, y >> 2) * 255; im.data[i + 3] = 255;
   }
   x.putImageData(im, 0, 0);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; return t;
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = lean ? 2 : 8; t.colorSpace = THREE.NoColorSpace; return t;
 }
 let made: THREE.Texture | null = null;
 export const grain = (): THREE.Texture => (made ??= grainTexture());
@@ -28,9 +48,15 @@ export function glowTexture(): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c); return t;
 }
 
+/** Which line asked for a material. Only for the measuring tools in development. */
+const whence = (): string => /\/(\w+)\.ts\S*?:(\d+):\d+\)?$/m.exec((new Error().stack ?? "").split("\n").slice(3).join("\n"))?.slice(1, 3).join(":") ?? "";
 /** Shaders here are assembled per circuit, so no two materials may share a compiled program by accident. */
 let serial = 0;
-export const std = (o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => { const m = new THREE.MeshStandardMaterial(o), id = `srl-world-${serial++}`; m.customProgramCacheKey = () => id; return m; };
+/** `shiny`: it has to be lit dot by dot even on a phone. Left out, that goes by how smooth it is. */
+export const std = (o: THREE.MeshStandardMaterialParameters, shiny = (o.roughness ?? 1) < 0.5 || (o.metalness ?? 0) > 0.35 || !!o.flatShading): THREE.MeshStandardMaterial => {
+  const m = new THREE.MeshStandardMaterial(o), id = `srl-world-${serial++}`; let own: THREE.Material["onBeforeCompile"] = () => undefined; m.customProgramCacheKey = () => id;
+  Object.defineProperty(m, "onBeforeCompile", { configurable: true, get: () => (s: THREE.WebGLProgramParametersWithUniforms, r: THREE.WebGLRenderer) => { Object.assign(s.uniforms, chance()); if (lean && !shiny) simple(s); own.call(m, s, r); }, set: (f) => { own = f; } });
+  if (import.meta.env?.DEV) m.name = whence(); return m; };
 /** Adds a mesh to the circuit and remembers to throw it away with it. */
 export interface Stage { add(g: THREE.BufferGeometry, m: THREE.Material, cast?: boolean, recv?: boolean): THREE.Mesh; keep<T extends { dispose(): void }>(x: T): T; /** Adds something that is ready as it is. */ put(x: THREE.Object3D): void; uTime: { value: number } }
 /** Collects flat faces for one mesh: positions with normals and whatever else each corner carries. */

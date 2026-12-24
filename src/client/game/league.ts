@@ -1,4 +1,5 @@
 /** The league as the player sees it: what it is, how the season stands, what a night has changed, and the way up. */
+import { win } from "../device.ts";
 import { CARS } from "../../sim/cars.ts";
 import { CHANCE, GRID, LEAGUES, referenceLap, RIVALS, STAGES, THROUGH, toGo, type Row } from "../../sim/career.ts";
 import { trackSpec } from "../../sim/catalog.ts";
@@ -76,12 +77,12 @@ export function howItWorks(stage: number, league: number): { root: HTMLElement; 
 /** The table before the race, the points of the night, and everybody moving to where they are now. */
 export function boardAfter(F: readonly Entrant[], before: readonly Row[], after: readonly Row[], o: { title: string; note: string; next: string; say: string }): Promise<void> {
   return ask<void>((done) => {
-    const RH = 1.62, small = innerHeight < 640, rows = small ? Math.min(GRID, Math.max(7, Math.floor((innerHeight - 150) / 20))) : GRID, was = new Map(before.map((r) => [r.i, r])), start = before.length ? before : after.map((_, k) => ({ i: k, points: 0, pos: k + 1 }));
+    const RH = 1.62, small = win.h < 640, rows = small ? Math.min(GRID, Math.max(7, Math.floor((win.h - 150) / 20))) : GRID, was = new Map(before.map((r) => [r.i, r])), start = before.length ? before : after.map((_, k) => ({ i: k, points: 0, pos: k + 1 }));
     const inner = el("ol", { class: "lb-in" }), li = new Map<number, { root: HTMLElement; pos: HTMLElement; pts: HTMLElement; gain: HTMLElement; move: HTMLElement }>(), y = (pos: number): string => `translateY(${((pos - 1) * RH).toFixed(2)}em)`;
     for (const [z, a, b] of [["up", 1, THROUGH], ["chance", THROUGH + 1, CHANCE], ["stay", CHANCE + 1, GRID]] as const) inner.append(el("i", { class: `lb-zone ${z}`, style: { top: `${(a - 1) * RH}em`, height: `${(b - a + 1) * RH - 0.12}em` } }, el("span", {}, ZONES[z])));
     for (const r of start) { const pos = el("span", { class: "lb-p" }, before.length ? String(r.pos) : ""), pts = el("span", { class: "lb-n" }, String(r.points)), gain = el("span", { class: "lb-g" }), move = el("span", { class: "lb-m" }), root = el("li", { class: r.i ? "" : "me" }, pos, el("b", {}, F[r.i]!.name), move, gain, pts); root.style.transform = y(r.pos); li.set(r.i, { root, pos, pts, gain, move }); inner.append(root); }
     const look = (pos: number) => { inner.style.transform = rows < GRID ? `translateY(${(-RH * Math.max(0, Math.min(GRID - rows, pos - 1 - Math.floor(rows / 2)))).toFixed(2)}em)` : ""; }; look(start.find((r) => r.i === 0)?.pos ?? GRID); const say = el("p", { class: "lb-say" }, ""), box = el("div", { class: "lb", style: { height: `${rows * RH}em` } }, inner);
-    const l = layer("results board", el("header", {}, el("h1", {}, o.title), el("p", { class: "dim" }, o.note)), box, say, el("nav", { class: "row-nav" }, button(o.next, () => done(), { class: "btn main", first: true }))); if (!small) box.style.fontSize = `${Math.min(17, (innerHeight * 0.62) / GRID / RH).toFixed(2)}px`;
+    const l = layer("results board", el("header", {}, el("h1", {}, o.title), el("p", { class: "dim" }, o.note)), box, say, el("nav", { class: "row-nav" }, button(o.next, () => done(), { class: "btn main", first: true }))); if (!small) box.style.fontSize = `${Math.min(17, (win.h * 0.62) / GRID / RH).toFixed(2)}px`;
     void (async () => {
       const on = () => l.root.isConnected && !l.root.classList.contains("gone"), got = (i: number) => (after.find((r) => r.i === i)?.points ?? 0) - (was.get(i)?.points ?? 0), order = after.slice().sort((a, b) => got(b.i) - got(a.i)); await seconds(0.8); if (!on()) return;
       for (const r of order) { const g = got(r.i); if (g <= 0) break; const q = li.get(r.i)!; text(q.gain, `+${g}`); q.gain.classList.add("on"); audio.ui("type"); await seconds(0.055); if (!on()) return; }

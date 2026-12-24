@@ -1,4 +1,5 @@
 /** The race display. One per local player. Reads the race; never changes it. */
+import { win } from "../device.ts";
 import { clamp, clamp01, loopDiff, mod, smooth } from "../../sim/math.ts";
 import { boxU, fixTime, LANE_IN, PIT_LIMIT, pitU, ROAD, SERVICE, tyreName } from "../../sim/pit.ts";
 import type { RaceEvent } from "../../sim/race.ts";
@@ -111,7 +112,7 @@ export class Hud {
   /** How many rows of the board there is room for, down to the map or the thumbs. */
   private fit(n: number): number {
     if (this.fits && this.s.time < this.fitAt) return this.fits; this.fitAt = this.s.time + 1.5; const row = this.rows.find((r) => !r.li.hidden)?.li.getBoundingClientRect(), top = this.tower.getBoundingClientRect().top; if (!row?.height) return n;
-    const end = this.thumbs ? innerHeight * 0.66 : this.map.getBoundingClientRect().top || innerHeight; return (this.fits = Math.min(n, Math.max(this.thumbs ? 5 : 8, Math.floor((end - 10 - top) / (row.height + 1)))));
+    const end = this.thumbs ? win.h * 0.66 : this.map.getBoundingClientRect().top || win.h; return (this.fits = Math.min(n, Math.max(this.thumbs ? 5 : 8, Math.floor((end - 10 - top) / (row.height + 1)))));
   }
   private towerUpdate(): void {
     // The first three always, and the rest as a window round the player.

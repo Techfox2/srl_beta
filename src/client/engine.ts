@@ -1,27 +1,57 @@
 /** The renderer, the picture settings and the main loop. */
 import * as THREE from "three";
-import { Post } from "./gfx/post.ts";
+import { LeanFilm } from "./gfx/film.ts";
+import { type Film, Post } from "./gfx/post.ts";
+import { layers } from "./gfx/shade.ts";
 import { pollMenus } from "./input.ts";
-import { phone, touchy } from "./device.ts";
+import { phone, win } from "./device.ts";
+import { lean } from "./path.ts";
 import { persist, save, type Quality } from "./store.ts";
 
-interface Level { scale: number; samples: number; shadows: number; detail: number; /** How far away cars keep their detail. */ lod: number }
-export const LEVELS: Record<Quality, Level> = { low: { scale: 0.7, samples: 0, shadows: 0, detail: 0.35, lod: 0.5 }, medium: { scale: 0.9, samples: 2, shadows: 1024, detail: 0.6, lod: 0.75 }, high: { scale: 1.25, samples: 4, shadows: 2048, detail: 0.85, lod: 1 }, ultra: { scale: 2, samples: 4, shadows: 4096, detail: 1.2, lod: 1.5 } };
+interface Level { /** Dots of the picture for each unit of the page. */ scale: number; samples: number; shadows: number; detail: number; /** How far away cars keep their detail. */ lod: number }
+const FULL: Record<Quality, Level> = { low: { scale: 0.7, samples: 0, shadows: 0, detail: 0.35, lod: 0.5 }, medium: { scale: 0.9, samples: 2, shadows: 1024, detail: 0.6, lod: 0.75 }, high: { scale: 1.25, samples: 4, shadows: 2048, detail: 0.85, lod: 1 }, ultra: { scale: 2, samples: 4, shadows: 4096, detail: 1.2, lod: 1.5 } };
+/** On a phone one unit covers three dots, held close to the eyes. Smooth edges cost its chip next to nothing, dots cost a lot. */
+const LEAN: Record<Quality, Level> = { low: { scale: 1.1, samples: 0, shadows: 0, detail: 0.3, lod: 0.3 }, medium: { scale: 1.5, samples: 4, shadows: 1024, detail: 0.45, lod: 0.45 }, high: { scale: 2, samples: 4, shadows: 1024, detail: 0.6, lod: 0.7 }, ultra: { scale: 2.6, samples: 4, shadows: 2048, detail: 0.85, lod: 1 } };
+export const LEVELS = lean ? LEAN : FULL;
+const LEAST = lean ? 0.6 : 0.5;
 
 class Engine {
-  renderer!: THREE.WebGLRenderer; post!: Post; readonly eye = new THREE.Vector3(); q: Level = LEVELS.high; scale = 1; private adapt = 1; fps = 60; frame: ((dt: number, now: number) => void) | null = null; private last = 0; private slow = 0; private floor = 0; /** Told when the picture had to be made simpler for good. */ onStep: ((q: Quality) => void) | null = null; time = 0; readonly each = new Set<(dt: number) => void>();
+  renderer!: THREE.WebGLRenderer; post!: Film; readonly eye = new THREE.Vector3(); q: Level = LEVELS.high; scale = 1; private adapt = 1; fps = 60; frame: ((dt: number, now: number) => void) | null = null; private last = 0; /** Told when the picture had to be made simpler for good. */ onStep: ((q: Quality) => void) | null = null; time = 0; readonly each = new Set<(dt: number) => void>();
+  /** Something covers most of the picture: this many times fewer pictures will do. */ lazy = 1; private beat = 0; private at0 = 0;
+  /** Seconds from one refresh of the screen to the next, found out before there is anything to draw. */ private screen = 1 / 60; private idle: number[] = []; /** Half the pace, because the full one could not be held. */ private half = false;
   start(canvas: HTMLCanvasElement): void {
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: "high-performance", antialias: false, alpha: false })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = true;
-    this.apply(); const loop = (now: number) => { requestAnimationFrame(loop); const dt = Math.min(0.1, Math.max(0.0005, (now - this.last) / 1000)); this.last = now; this.time += dt; this.fps += (1 / dt - this.fps) * 0.05; this.tune(dt); pollMenus(now); for (const f of [...this.each]) f(dt); this.frame?.(dt, now); }; requestAnimationFrame((t) => { this.last = t; requestAnimationFrame(loop); }); addEventListener("resize", () => this.resize());
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: "high-performance", antialias: false, alpha: false, stencil: false, depth: false })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = true; if (lean) layers(r);
+    this.apply(); const loop = (now: number) => {
+      requestAnimationFrame(loop); const raw = (now - this.at0) / 1000; this.at0 = now; if (!this.frame && raw > 0.002 && raw < 0.05 && this.idle.length < 40 && this.idle.push(raw) > 11) this.screen = [...this.idle].sort((a, b) => a - b)[this.idle.length >> 2]!; if (++this.beat % (this.turns * this.lazy)) return;
+      const dt = Math.min(0.1, Math.max(0.0005, (now - this.last) / 1000)); this.last = now; this.time += dt; this.fps += (1 / dt - this.fps) * 0.05; this.tune(dt); pollMenus(now); for (const f of [...this.each]) f(dt); this.frame?.(dt, now);
+    }; requestAnimationFrame((t) => { this.last = this.at0 = t; requestAnimationFrame(loop); }); addEventListener("resize", () => this.resize());
   }
+  /** Every how many refreshes a phone draws. A screen that refreshes 120 times a second would have it draw twice as much for nothing but warmth. */
+  private get turns(): number { return !lean ? 1 : Math.max(1, Math.round((save.settings.pace === "steady" || this.half ? 1 / 30 : 1 / 60) / this.screen - 0.17)); }
   /** A small screen hides simpler cars sooner. */
-  get lod(): number { return this.q.lod * (phone ? 0.7 : 1); }
-  apply(): void { const S = save.settings; this.q = LEVELS[S.quality]; const old = this.post; if (!old || old.samples !== this.q.samples) { this.post = new Post(this.renderer, this.q.samples); if (old) { Object.assign(this.post.state, old.state); old.dispose(); } } this.post.state.blur = S.blur * 0.9; this.post.state.bloom = S.bloom; this.post.state.grain = 0.3; this.renderer.shadowMap.enabled = this.q.shadows > 0; this.adapt = 1; this.known.clear(); this.resize(); }
-  resize(): void { const dpr = Math.min(devicePixelRatio || 1, touchy ? 2.5 : 2), want = this.q.scale * (touchy ? 1.7 : 1); /* one unit on a phone covers two or three dots, held close to the eyes */ this.scale = Math.min(dpr, Math.max(0.5, want * (dpr > 1 ? 1 : Math.min(1, want)))) * this.adapt; const r = this.renderer, c = r.domElement; /* Setting its size empties the canvas, even when it stays the same. */ if (r.getPixelRatio() !== dpr || c.width !== Math.floor(innerWidth * dpr) || c.height !== Math.floor(innerHeight * dpr)) { r.setPixelRatio(dpr); r.setSize(innerWidth, innerHeight, false); } this.post?.size(innerWidth * this.scale, innerHeight * this.scale); }
+  get lod(): number { return this.q.lod * (phone && !lean ? 0.7 : 1); }
+  apply(): void { const S = save.settings; this.q = LEVELS[S.quality]; const old = this.post; if (!old || old.samples !== this.q.samples) { this.post = lean ? new LeanFilm(this.renderer, this.q.samples) : new Post(this.renderer, this.q.samples); if (old) { Object.assign(this.post.state, old.state); old.dispose(); } } this.post.state.blur = S.blur * 0.9; this.post.state.bloom = S.bloom; this.post.state.grain = 0.3; this.renderer.shadowMap.enabled = this.q.shadows > 0; this.adapt = 1; this.half = false; this.vain = this.tried = this.rest = 0; this.known.clear(); this.resize(); }
+  resize(): void {
+    const dpr = devicePixelRatio || 1, most = Math.min(dpr, lean ? 3 : 2), want = this.q.scale; this.scale = (lean ? Math.min(most, want) : Math.min(most, Math.max(0.5, want * (dpr > 1 ? 1 : Math.min(1, want))))) * this.adapt; const r = this.renderer, c = r.domElement, on = lean ? this.scale : most; /* A phone paints straight at the size of the picture and leaves stretching it to the screen. */
+    /* Setting its size empties the canvas, even when it stays the same. */ if (r.getPixelRatio() !== on || c.width !== Math.floor(win.w * on) || c.height !== Math.floor(win.h * on)) { r.setPixelRatio(on); r.setSize(win.w, win.h, false); } this.post?.size(win.w * this.scale, win.h * this.scale);
+  }
   private known = new Map<string, number>(); private at = "";
   /** The seat costs more than the view from behind. Each keeps the resolution that worked for it, so that changing places doesn't mean finding it again step by step. */
-  view(name: string): void { if (name === this.at) return; if (this.at) this.known.set(this.at, this.adapt); this.at = name; this.slow = 0; const a = this.known.get(name); if (a !== undefined && a !== this.adapt) { this.adapt = a; this.resize(); } }
-  /** Drops the internal resolution when frames run long, and creeps back up when there is room. If the lowest is still too much, the quality goes down a step. */
-  private tune(dt: number): void { if (!save.settings.autoQuality || document.hidden) return; this.slow += ((dt > 1 / 52 ? 1 : dt < 1 / 58 ? -0.25 : 0) - this.slow) * Math.min(1, dt * 1.2); if (this.slow > 0.6 && this.adapt > 0.5) { this.adapt = Math.max(0.5, this.adapt * 0.88); this.slow = 0; this.resize(); } else if (this.adapt <= 0.5 && dt > 1 / 45 && dt < 0.1 && (this.floor += dt) > 8) { this.floor = 0; const L = Object.keys(LEVELS) as Quality[], i = L.indexOf(save.settings.quality); if (i > 0) { save.settings.quality = L[i - 1]!; this.apply(); persist(); this.onStep?.(L[i - 1]!); } } else if (this.slow < -0.24 && this.adapt < 1) { this.adapt = Math.min(1, this.adapt * 1.05); this.slow = 0; this.resize(); } }
+  view(name: string): void { if (name === this.at) return; if (this.at) this.known.set(this.at, this.adapt); this.at = name; this.sum = this.n = this.late = 0; this.rest = 1; const a = this.known.get(name); if (a !== undefined && a !== this.adapt) { this.adapt = a; this.resize(); } }
+
+  private sum = 0; private n = 0; private late = 0; private rest = 0; private tried = 0; private vain = 0; private good = 1; private well = 0; private floor = 0;
+  /**
+   * Holds the frame rate. Every three quarters of a second it looks how many pictures came late, and then gives up some resolution, as much as the delay suggests. If two steps bring nothing, the dots are not to blame,
+   * and it takes them back: a phone then goes to half the pace, because thirty even pictures a second look better than forty uneven ones. When all is well for a while it creeps back up.
+   */
+  private tune(dt: number): void {
+    if (!save.settings.autoQuality || document.hidden || this.lazy > 1) { this.sum = this.n = this.late = 0; return; } const want = this.screen * this.turns; this.sum += dt; this.n++; if (dt > want * 1.35) this.late++; if (this.sum < 0.75 || this.n < 10) return;
+    const mean = this.sum / this.n, late = this.late / this.n; this.sum = this.n = this.late = 0; if (this.rest > 0) { this.rest--; return; }
+    if (late > 0.3) {
+      this.well = 0; if (this.tried) this.vain = mean > this.tried * 0.95 ? this.vain + 1 : 0; if (this.vain >= 2) { this.adapt = this.good; this.vain = this.tried = 0; this.rest = 26; if (lean && !this.half && mean > 1 / 50) this.half = true; this.resize(); return; }
+      if (this.adapt > LEAST) { if (!this.tried || !this.vain) this.good = this.adapt; this.tried = mean; this.adapt = Math.max(LEAST, this.adapt * Math.min(0.94, Math.max(0.78, Math.sqrt(want / mean)))); this.rest = 1; this.resize(); }
+      else if ((this.floor += 0.75) > 8) { this.floor = 0; const L = Object.keys(LEVELS) as Quality[], i = L.indexOf(save.settings.quality); if (i > 0) { save.settings.quality = L[i - 1]!; this.apply(); persist(); this.onStep?.(L[i - 1]!); } else if (lean) this.half = true; }
+    } else { this.tried = this.vain = 0; if (late < 0.06) { this.floor = 0; if (this.adapt < 1 && ++this.well > 7) { this.well = 0; this.adapt = Math.min(1, this.adapt * 1.06); this.rest = 1; this.resize(); } } else this.well = 0; }
+  }
 }
 export const engine = new Engine();

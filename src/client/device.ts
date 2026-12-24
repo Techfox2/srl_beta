@@ -7,7 +7,10 @@ export const phone = touchy && short < 600, tablet = touchy && !phone;
 /** Opened from the home screen, without the browser around it. */
 export const installed = (): boolean => mq("(display-mode: standalone)") || mq("(display-mode: fullscreen)") || (W && (navigator as { standalone?: boolean }).standalone === true);
 export const apple = W && /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0;
-export const upright = (): boolean => W && innerHeight > innerWidth;
+/** The size of the page. Asking the browser for it makes it lay out everything that has changed first, so it is asked once and after that only when the size changes. */
+export const win = { w: W ? innerWidth : 1, h: W ? innerHeight : 1 };
+if (W) addEventListener("resize", () => { win.w = innerWidth; win.h = innerHeight; });
+export const upright = (): boolean => win.h > win.w;
 
 let left = false, held: { release(): Promise<void> } | null = null;
 if (W) document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) left = true; });

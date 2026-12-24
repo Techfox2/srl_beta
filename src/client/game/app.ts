@@ -4,7 +4,7 @@ import { engine } from "../engine.ts";
 import { Kitchen, type Meal } from "../gfx/kitchen.ts";
 import { Room } from "../gfx/room.ts";
 import { Showroom } from "../gfx/showroom.ts";
-import { sideways } from "../device.ts";
+import { sideways, win } from "../device.ts";
 import { mode } from "../input.ts";
 import { save } from "../store.ts";
 import { el } from "../ui/dom.ts";
@@ -23,7 +23,7 @@ export const kitchen = (m: Meal): Kitchen => stage(() => new Kitchen(m));
 export function stage<T extends Set>(make: () => T): T { leaveRooms(); engine.post.cut(); const k = make(); stove = k; addEventListener("pointermove", look); engine.frame = (dt) => k.frame(dt); return k; }
 const cold = (): void => { stove?.dispose(); stove = null; };
 export function bedroom(): Room { cold(); if (show) { show.dispose(); show = null; } mode.driving = false; sideways(false); if (!room) { engine.post.cut(); room = new Room(); addEventListener("pointermove", look); } const r = room; engine.frame = (dt) => r.frame(dt); return r; }
-const look = (e: PointerEvent): void => { (room ?? stove)?.mouse.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); };
+const look = (e: PointerEvent): void => { (room ?? stove)?.mouse.set((e.clientX / win.w) * 2 - 1, (e.clientY / win.h) * 2 - 1); };
 export function leaveRooms(): void { show?.dispose(); show = null; room?.dispose(); room = null; cold(); removeEventListener("pointermove", look); }
 
 /** The world comes apart into colour. */
