@@ -17,10 +17,10 @@ export const TASK: Record<Kind, { name: string; say: Line; text: string }> = {
 };
 /** The marks as numbers people can read. */
 export const inUnits = (T: Test, v: number): string => (T.kind === "traffic" ? `${v} ${v === 1 ? "place" : "places"}` : T.kind === "pace" && v >= 60 ? `${Math.floor(v / 60)}:${(v % 60).toFixed(1).padStart(4, "0")}` : `${v.toFixed(1)} s`);
-/** What is still within reach. */
-function within(T: Test, v: number, spoilt: boolean): string {
+/** What is still within reach. `first`: the clean lap that has been driven, because the average of both counts. */
+function within(T: Test, v: number, spoilt: boolean, first = 0): string {
   const M = T.marks; if (T.kind === "traffic") { const g = v >= M[2] && !spoilt ? 3 : v >= M[1] && !spoilt ? 2 : v >= M[0] ? 1 : 0; if (g === 3) return "Distinction, if it stays like this"; if (g && spoilt) return "Enough for a pass"; const n = M[g]! - Math.max(0, v); return `${n} more for ${["a pass", "merit", "distinction"][g]}`; }
-  for (const g of spoilt ? [1] : [3, 2, 1]) if (v <= M[g - 1]!) return `${MARKS[g]} until ${inUnits(T, M[g - 1]!)}`; return "Too late for a pass";
+  for (const g of spoilt ? [1] : [3, 2, 1]) if (v <= M[g - 1]!) return `${MARKS[g]} until ${inUnits(T, first ? M[g - 1]! * 2 - first : M[g - 1]!)}`; return "Too late for a pass";
 }
 /** A line with three marks on it, and how far along you are. Outside the car it begins later, so that the marks have room. */
 export function scale(T: Test, live = false): { root: HTMLElement; /** `mark`: the one that was given, if it is not the one the number alone would earn. */ set(v: number | null, mark?: number): void } {
@@ -31,7 +31,7 @@ export function scale(T: Test, live = false): { root: HTMLElement; /** `mark`: t
 const LAST: Record<string, Line> = { box: "x_box", slow: "x_slow", few: "x_slow" };
 
 export class Exam {
-  readonly test: Test; private s: Session; private radio: Radio; private root: HTMLElement; private cones: Course | null = null; private count = el("em"); private note = el("span", { class: "x-say" }); private now = el("small", { class: "x-now" }); private pips: HTMLElement[] = []; private bar: ReturnType<typeof scale>; private from = -1; private errors = 0; private readonly all: readonly Cone[]; over = false;
+  readonly test: Test; private s: Session; private radio: Radio; private root: HTMLElement; private cones: Course | null = null; private count = el("em"); private note = el("span", { class: "x-say" }); private now = el("small", { class: "x-now" }); private pips: HTMLElement[] = []; private bar: ReturnType<typeof scale>; private from = -1; private first = 0; private errors = 0; private readonly all: readonly Cone[]; over = false;
   constructor(T: Test, s: Session, radio: Radio) {
     this.test = T; this.s = s; this.radio = radio; this.all = T.kind === "control" ? conesOf(courseOf(T)) : []; const K = TASK[T.kind]; this.bar = scale(T, true); this.bar.set(null); text(this.note, K.text);
     if (T.kind === "control") { this.cones = new Course(s.race.track, engine.q.shadows > 0, 1.45); this.cones.set(this.all, { box: courseOf(T).box }); this.cones.onHit = () => audio.tock(); s.scene.add(this.cones.root); s.guide = false; this.pips = this.all.map(() => el("i")); } else this.pips = Array.from({ length: T.kind === "pace" ? CLEAN_LAPS : CONTACTS }, () => el("i")); text(this.now, within(T, 0, false));
@@ -42,7 +42,7 @@ export class Exam {
     const hud = this.s.me.hud, say = (id: Line, rank: number, again: number) => this.radio.say(id, rank, again), pip = (i: number, how: string) => this.pips[i]?.classList.add(how);
     if (e.what === "go") this.from = e.t;
     else if (e.what === "cone" || e.what === "side") { this.errors++; pip(e.n, "bad"); hud.shout(e.what === "cone" ? `Cone. +${PER_CONE} s` : `Wrong side. +${PER_CONE} s`, "bad", 1.2); if (e.what === "cone") say("x_cone", 5, 7); }
-    else if (e.what === "lap") { pip(e.n - 1, "good"); if (e.n < CLEAN_LAPS) hud.shout("Clean lap", "best", 1.5); }
+    else if (e.what === "lap") { this.first = this.s.race.st[this.s.me.car]!.last; pip(e.n - 1, "good"); if (e.n < CLEAN_LAPS) hud.shout("Clean lap", "best", 1.5); }
     else if (e.what === "off") { hud.shout("This lap doesn't count", "bad", 1.5); say("x_off", 5, 12); }
     else if (e.what === "hit") { this.errors = e.n; pip(e.n - 1, "bad"); hud.shout("Contact", "bad", 1.4); if (e.n < CONTACTS) say("x_hit", 7, 0); }
     else if (e.what === "over") { this.over = true; hud.shout(MARKS[e.n]!, e.n ? "best" : "bad", 3); audio.three(e.n ? 0.16 : 0.05); say(e.n === 3 ? "x_dist" : e.n === 2 ? "x_merit" : e.n ? "x_pass" : (LAST[e.why ?? ""] ?? "x_fail"), 10, 0); }
@@ -50,7 +50,7 @@ export class Exam {
   update(dt: number): void {
     const r = this.s.race, i = this.s.me.car, st = r.st[i]!, T = this.test; if (this.cones) this.cones.step(dt, r.cars); if (this.over) return;
     if (T.kind === "traffic") { const n = Math.max(0, st.startPos - st.pos); text(this.count, r.phase === "run" ? `${st.pos} of ${r.entrants.length}` : ""); this.bar.set(r.phase === "run" ? n : null); text(this.now, within(T, n, this.errors > 0)); return; }
-    const t = T.kind === "control" ? (this.from < 0 ? 0 : r.time - this.from + this.errors * PER_CONE) : st.lap > 0 ? r.time - st.lapStart : 0; text(this.count, t > 0 ? inUnits(T, Math.max(0, t)) : ""); this.bar.set(t > 0 ? t : null); text(this.now, within(T, Math.max(0, t), this.errors > 0));
+    const t = T.kind === "control" ? (this.from < 0 ? 0 : r.time - this.from + this.errors * PER_CONE) : st.lap > 0 ? r.time - st.lapStart : 0; const v = this.first ? (this.first + Math.max(0, t)) / 2 : Math.max(0, t); text(this.count, t > 0 ? inUnits(T, t) : ""); this.bar.set(t > 0 ? v : null); text(this.now, within(T, v, this.errors > 0, this.first));
     if (this.cones) { const x = r.cars[i]!.loc.s; this.all.forEach((q, k) => { if (x > q.s + 3 && x < q.s + 60) this.pips[k]?.classList.add("good"); }); }
   }
   dispose(): void { this.root.remove(); this.cones?.dispose(); }

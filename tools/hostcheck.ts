@@ -1,7 +1,7 @@
 /**
  * Is this server good enough to race on? Opens the page, then meets itself in a lobby and drives a race with two players, the way two browsers would.
  *   npm run hostcheck -- https://your-address             the page, the live line and one short race with ten rivals
- *   npm run hostcheck -- https://your-address accounts    also makes an account, signs in with it and deletes it again
+ *   npm run hostcheck -- https://your-address accounts    also makes an account, takes a licence test with it and deletes it again
  */
 import { randomBytes } from "node:crypto";
 import { at, Driver, meet } from "./driver.ts";
@@ -22,7 +22,9 @@ await step("The page", async () => {
 await step("The game server", async () => { const h = await (await get("/api/health")).json() as Health; say(h.ok, `It runs. ${h.online} people online, ${h.cars} cars driving, room for ${h.room} more`); });
 if (more.includes("accounts")) await step("Accounts", async () => {
   const name = `Check ${randomBytes(3).toString("hex")}`, pass = randomBytes(9).toString("base64url"), a = new Driver(live, "Check"); await a.until(() => a.you, "an answer"); const t = performance.now(); a.say({ type: "register", name, pass }); await a.until(() => a.you?.guest === false, "the new account"); say(true, `Made the account "${name}" in ${Math.round(performance.now() - t)} ms`); const token = a.token; a.stop();
-  const b = new Driver(live, "Check", token); await b.until(() => b.you, "an answer"); say(b.you!.name === name, "The device is remembered"); b.say({ type: "forget", pass: "wrong password" }); await b.until(() => b.errors.length, "an answer"); say(/password/.test(b.errors[0]!), "A wrong password is refused"); b.say({ type: "forget", pass }); await b.until(() => b.heard.includes("gone"), "the end of the account"); say(true, "Deleted it again"); b.stop();
+  const b = new Driver(live, "Check", token); await b.until(() => b.you, "an answer"); say(b.you!.name === name, "The device is remembered");
+  b.say({ type: "exam", id: "stock/control", stage: 0 }); const v = (await b.until(() => b.result, "the end of a licence test", 90000)).exam; say(!!v && v.grade > 0 && b.you!.licence.tests["stock/control"] === v.grade, v ? `A licence test: ${v.grade ? `${["", "pass", "merit", "distinction"][v.grade]}, ${v.value.toFixed(1)} s round the cones` : `not passed (${v.why})`}` : "A licence test gave no verdict");
+  b.say({ type: "forget", pass: "wrong password" }); await b.until(() => b.errors.length, "an answer"); say(/password/.test(b.errors[0]!), "A wrong password is refused"); b.say({ type: "forget", pass }); await b.until(() => b.heard.includes("gone"), "the end of the account"); say(true, "Deleted it again"); b.stop();
 });
 await step("A race with two players and ten rivals (about a minute)", async () => {
   let h: Health | null = null; const look = setInterval(() => { void get("/api/health").then((r) => r.json()).then((x: Health) => { if (x.cars) h = { ...x, stepMs: Math.max(x.stepMs, h?.stepMs ?? 0), behind: Math.max(x.behind, h?.behind ?? 0) }; }, () => undefined); }, 2000), D = await meet(live, { bots: 10 }).finally(() => clearInterval(look)); for (const d of D) d.stop();

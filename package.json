@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:single": "vite build --config vite.single.config.ts",
+    "build:page": "vite build --config vite.page.config.ts",
     "build:server": "vite build --config vite.server.config.ts",
     "server": "node --experimental-strip-types --no-warnings server/start.ts",
     "start": "npm run build && npm run server",
