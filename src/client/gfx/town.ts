@@ -15,7 +15,7 @@ function box(p: Float32Array): { x: number; z: number; a: number; b: number; ux:
   return q.b > q.a ? { ...q, a: q.b, b: q.a, ux: -uz, uz: ux } : q;
 }
 
-export function buildTown(p: Place, look: Look, ground: (x: number, z: number) => number, road: (x: number, z: number) => number, o: Stage & { mood: Mood; shadows: boolean; /** Beside a permanent circuit the big buildings are pits, control and hospitality. */ circuit: boolean }): void {
+export function buildTown(p: Place, look: Look, ground: (x: number, z: number) => number, road: (x: number, z: number) => number, o: Stage & { mood: Mood; shadows: boolean; /** Beside a permanent circuit the big buildings are pits, control and hospitality. */ circuit: boolean; /** Somebody looks across the street for a while: rooms behind the windows, goods in the shops. */ close?: boolean }): void {
   const tiles = new Map<string, Faces>(), T = 340, tile = (x: number, z: number): Faces => { const k = `${Math.floor(x / T)},${Math.floor(z / T)}`; return tiles.get(k) ?? tiles.set(k, new Faces({ aU: 3, aI: 4 })).get(k)!; }, V: THREE.Vector2[] = [];
   p.buildings.forEach((b, n) => {
     if (b.style === STAND) return; if (b.style === BALL) { globe(b, ground, o); return; }
@@ -36,11 +36,11 @@ export function buildTown(p: Place, look: Look, ground: (x: number, z: number) =
       for (const f of THREE.ShapeUtils.triangulateShape(V, [])) { const [i, j, k] = f as [number, number, number], q = V[i]!, r = V[j]!, s = V[k]!; if ((r.x - q.x) * (s.y - q.y) - (r.y - q.y) * (s.x - q.x) > 0) F.tri(first + k, first + j, first + i); else F.tri(first + i, first + j, first + k); }
     }
   });
-  if (!tiles.size) return; const m = fronts(look, o.mood); o.keep(m); for (const F of tiles.values()) if (F.count) o.add(F.done(), m, o.shadows, true);
+  if (!tiles.size) return; const m = fronts(look, o.mood, !!o.close); o.keep(m); for (const F of tiles.values()) if (F.count) o.add(F.done(), m, o.shadows, true);
 }
 
 /** Glass for towers, plaster and stone for the rest. Far away the windows melt into their average instead of flickering. */
-function fronts(look: Look, mood: Mood): THREE.Material {
+function fronts(look: Look, mood: Mood, close: boolean): THREE.Material {
   const fill = (l: string[], n: number) => ({ value: Array.from({ length: n }, (_, i) => new THREE.Color(l[i % l.length]!)) }), m = std({ roughness: 0.9, envMapIntensity: 0.75 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uWall: fill(look.walls, 6), uRoof: fill(look.roofs, 3), uLook: { value: new THREE.Vector4(look.glass, look.shutters, look.neon, mood.lights) }, uWet: { value: mood.wet ? 1 : 0 } });
@@ -76,8 +76,9 @@ else {
     float band=step(fract(sd*11.3),.45)*(1.-glassy)*step(1.,id.y)*step(9.,H)*inside; float plate=band*smoothstep(.055,.045,f.y), rail=band*step(.055,f.y)*step(f.y,.33);
     vec3 nearc=mix(wall,wc,win); nearc=mix(nearc,nearc*.42+vec3(.03),rail*.75); nearc=mix(nearc,vec3(.55,.53,.50)*(.8+.3*grime),plate); nearc*=1.-.45*band*smoothstep(.82,1.,f.y);
     float cover_=clamp(4.*ww*wh,0.,1.)*inside; vec3 farc=mix(wall,mix(gl,vec3(.03,.04,.05),.5),cover_)*(1.-.12*band); c=mix(farc,nearc,fade); gloss=mix(cover_*.75,win*(1.-frame),fade)*(1.-.6*rail);
-    vec2 q4=q*vec2(.5,1.), i4=floor(q4); float f4=1.-smoothstep(.45,1.3,max(w.x*.5,w.y)), s4=step(1.-share*night,h21(i4+sd*13.))*step(.02,night); em+=lc*mix(mix(share*.40,s4*.55,f4*.6)*cover_,on*win*(.18+1.05*r1*r1)*(1.-.5*smoothstep(.0,wh,cy-f.y)),fade)*night;
-    if(shop>.5){ float sx=vU.x/4.4, fx=fract(sx), k=h21(vec2(floor(sx),sd*83.)); float aw=max(fwidth(vU.x),fwidth(vU.y)); float gg=ed(fx-.06,aw*.23)*ed(.94-fx,aw*.23)*ed(vU.y-.45,aw)*ed(fh*.72-vU.y,aw), sign_=step(fh*.76,vU.y)*step(vU.y,fh*.96)*step(.05,fx)*step(fx,.95); vec3 sc=k<.2?vec3(.42,.06,.05):k<.4?vec3(.05,.13,.26):k<.55?vec3(.06,.20,.12):k<.75?vec3(.55,.53,.48):vec3(.05); c=mix(wall*.9,vec3(.025,.03,.035),gg); c=mix(c,sc,sign_*.9); gloss=gg; em=(vec3(1.,.74,.45)*gg*(.35+.65*vn(vU*vec2(1.7,1.2)))*step(.25,k)+(sc+.12)*sign_*step(.45,k)*1.4)*night; }
+    vec2 q4=q*vec2(.5,1.), i4=floor(q4); float f4=1.-smoothstep(.45,1.3,max(w.x*.5,w.y)), s4=step(1.-share*night,h21(i4+sd*13.))*step(.02,night); ${close ? `vec2 wu=vec2((f.x-.5)/ww,(f.y-cy)/wh); float k1=h21(id*2.3+sd*19.), k2=h21(id*3.1+sd*5.), open_=mix(.10,1.1,k1), cu=smoothstep(open_-.05,open_+.05,abs(wu.x+(k2-.5)*.5)); vec2 lp=wu-vec2((k2-.5)*1.3,.10+.5*k1); vec3 rm=lc*(.10+.62*exp(-dot(lp*vec2(1.,.8),lp*vec2(1.,.8))*2.6));
+    rm*=1.-.72*step(wu.y,-.35+.55*h21(vec2(floor(wu.x*3.+k1*9.),sd*31.))*step(.3,k2)); rm=mix(rm,lc*vec3(1.,.74,.52)*(.17+.055*sin(wu.x*46.+k1*30.))*(.55+.6*k2),cu); rm+=vec3(1.,.86,.62)*(1.-smoothstep(.05,.17,length(lp*vec2(1.,1.5))))*.9*(1.-cu); em+=mix(lc*mix(share*.40,s4*.55,f4*.6)*cover_,on*win*(1.-frame)*rm*1.25,fade)*night;` : "em+=lc*mix(mix(share*.40,s4*.55,f4*.6)*cover_,on*win*(.18+1.05*r1*r1)*(1.-.5*smoothstep(.0,wh,cy-f.y)),fade)*night;"}
+    if(shop>.5){ float sx=vU.x/4.4, fx=fract(sx), k=h21(vec2(floor(sx),sd*83.)); float aw=max(fwidth(vU.x),fwidth(vU.y)); float gg=ed(fx-.06,aw*.23)*ed(.94-fx,aw*.23)*ed(vU.y-.45,aw)*ed(fh*.72-vU.y,aw), sign_=step(fh*.76,vU.y)*step(vU.y,fh*.96)*step(.05,fx)*step(fx,.95); vec3 sc=k<.2?vec3(.42,.06,.05):k<.4?vec3(.05,.13,.26):k<.55?vec3(.06,.20,.12):k<.75?vec3(.55,.53,.48):vec3(.05); c=mix(wall*.9,vec3(.025,.03,.035),gg); c=mix(c,sc,sign_*.9); gloss=gg; ${close ? "vec2 g_=vec2(vU.x*5.,(vU.y-.45)*2.3), gi=floor(g_), gf=fract(g_); float g1=h21(gi+sd*7.), g2=h21(gi*1.3+sd*3.); vec3 goods=.5+.5*cos(6.28*(g1+vec3(0.,.33,.67))); float it=step(gf.y,.18+.6*g2)*step(.10,gf.x)*step(gf.x,.55+.4*g1), board=step(.93,gf.y); vec3 lit_=vec3(1.,.72,.42)*(.20+.55*exp(-pow(fract(vU.x*.55+k)-.5,2.)*9.)*smoothstep(-.2,2.6,vU.y)); lit_=mix(lit_,lit_*(goods*.8+.1),it*.85); lit_=mix(lit_,vec3(.05,.035,.02),board); if(k<.25) c=mix(c,vec3(.16,.165,.175)*(.75+.35*step(.5,fract(vU.y*7.))),gg);" : "vec3 lit_=vec3(1.,.74,.45)*(.35+.65*vn(vU*vec2(1.7,1.2)));"} em=(lit_*gg*step(.25,k)+(sc+.12)*sign_*step(.45,k)*1.4)*night; }
     if(glassy>.5||st>2.5&&st<3.5){ float edge_=min(vU.x,L-vU.x); vec3 nc_=.5+.5*cos(6.28*(fract(sd*3.9)+vec3(0.,.33,.67))); float line_=max(step(edge_,.45)*step(12.,H),step(H-1.3,vU.y)*step(24.,H)); em+=mix(vec3(.9,.95,1.),nc_,.75)*line_*night*uLook.z*step(fract(sd*47.),.25+.6*uLook.z)*1.7; }
     if(H>90.) em+=vec3(1.,.05,.03)*step(H-.9,vU.y)*night*.5;
   }

@@ -17,13 +17,13 @@ const LEAST = lean ? 0.6 : 0.5;
 
 class Engine {
   renderer!: THREE.WebGLRenderer; post!: Film; readonly eye = new THREE.Vector3(); q: Level = LEVELS.high; scale = 1; private adapt = 1; fps = 60; frame: ((dt: number, now: number) => void) | null = null; private last = 0; /** Told when the picture had to be made simpler for good. */ onStep: ((q: Quality) => void) | null = null; time = 0; readonly each = new Set<(dt: number) => void>();
-  /** Something covers most of the picture: this many times fewer pictures will do. */ lazy = 1; private beat = 0; private at0 = 0;
+  /** Something covers most of the picture: this many times fewer pictures will do. Whoever draws says so again with each picture. */ lazy = 1; /** The same, said once by something that lies on top, until it goes. */ veil = 1; private skipped = 0; private owed = 0; private beat = 0; private at0 = 0;
   /** Seconds from one refresh of the screen to the next, found out before there is anything to draw. */ private screen = 1 / 60; private idle: number[] = []; /** Half the pace, because the full one could not be held. */ private half = false;
   start(canvas: HTMLCanvasElement): void {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: "high-performance", antialias: false, alpha: false, stencil: false, depth: false })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = true; if (lean) layers(r);
     this.apply(); const loop = (now: number) => {
-      requestAnimationFrame(loop); const raw = (now - this.at0) / 1000; this.at0 = now; if (!this.frame && raw > 0.002 && raw < 0.05 && this.idle.length < 40 && this.idle.push(raw) > 11) this.screen = [...this.idle].sort((a, b) => a - b)[this.idle.length >> 2]!; if (++this.beat % (this.turns * this.lazy)) return;
-      const dt = Math.min(0.1, Math.max(0.0005, (now - this.last) / 1000)); this.last = now; this.time += dt; this.fps += (1 / dt - this.fps) * 0.05; this.tune(dt); pollMenus(now); for (const f of [...this.each]) f(dt); this.frame?.(dt, now);
+      requestAnimationFrame(loop); const raw = (now - this.at0) / 1000; this.at0 = now; if (!this.frame && raw > 0.002 && raw < 0.05 && this.idle.length < 40 && this.idle.push(raw) > 11) this.screen = [...this.idle].sort((a, b) => a - b)[this.idle.length >> 2]!; if (++this.beat % this.turns) return;
+      const dt = Math.min(0.1, Math.max(0.0005, (now - this.last) / 1000)); this.last = now; this.time += dt; this.fps += (1 / dt - this.fps) * 0.05; this.tune(dt); pollMenus(now); for (const f of [...this.each]) f(dt); this.owed += dt; if (++this.skipped < Math.max(this.lazy, this.veil)) return; const all = Math.min(0.12, this.owed); this.skipped = this.owed = 0; this.lazy = 1; this.frame?.(all, now);
     }; requestAnimationFrame((t) => { this.last = this.at0 = t; requestAnimationFrame(loop); }); addEventListener("resize", () => this.resize());
   }
   /** Every how many refreshes a phone draws. A screen that refreshes 120 times a second would have it draw twice as much for nothing but warmth. */
@@ -45,7 +45,7 @@ class Engine {
    * and it takes them back: a phone then goes to half the pace, because thirty even pictures a second look better than forty uneven ones. When all is well for a while it creeps back up.
    */
   private tune(dt: number): void {
-    if (!save.settings.autoQuality || document.hidden || this.lazy > 1) { this.sum = this.n = this.late = 0; return; } const want = this.screen * this.turns; this.sum += dt; this.n++; if (dt > want * 1.35) this.late++; if (this.sum < 0.75 || this.n < 10) return;
+    if (!save.settings.autoQuality || document.hidden || this.lazy > 1 || this.veil > 1) { this.sum = this.n = this.late = 0; return; } const want = this.screen * this.turns; this.sum += dt; this.n++; if (dt > want * 1.35) this.late++; if (this.sum < 0.75 || this.n < 10) return;
     const mean = this.sum / this.n, late = this.late / this.n; this.sum = this.n = this.late = 0; if (this.rest > 0) { this.rest--; return; }
     if (late > 0.3) {
       this.well = 0; if (this.tried) this.vain = mean > this.tried * 0.95 ? this.vain + 1 : 0; if (this.vain >= 2) { this.adapt = this.good; this.vain = this.tried = 0; this.rest = 26; if (lean && !this.half && mean > 1 / 50) this.half = true; this.resize(); return; }

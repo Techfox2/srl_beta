@@ -2,6 +2,7 @@
 import { audio, line, pick, type Line } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
 import { Kitchen, type Meal } from "../gfx/kitchen.ts";
+import { dull } from "../gfx/lean.ts";
 import { Room } from "../gfx/room.ts";
 import { Showroom } from "../gfx/showroom.ts";
 import { sideways, win } from "../device.ts";
@@ -11,7 +12,7 @@ import { el } from "../ui/dom.ts";
 import { ui } from "../ui/kit.ts";
 
 /** Some other place, for a few minutes. */
-interface Set { frame(dt: number): void; dispose(): void; mouse: { set(x: number, y: number): unknown } }
+interface Set { readonly scene?: import("three").Scene; frame(dt: number): void; dispose(): void; mouse: { set(x: number, y: number): unknown } }
 let show: Showroom | null = null, room: Room | null = null, stove: Set | null = null;
 /** Development switches: a bot at the wheel, and time running faster. */
 export const dev = { bot: false, speed: 1, /** Where the karting begins. */ lesson: 0 };
@@ -20,7 +21,7 @@ export function tween(sec: number, f: (k: number) => void): Promise<void> { retu
 export function showroom(): Showroom { cold(); if (room) { room.dispose(); room = null; } mode.driving = false; sideways(false); if (!show) { engine.post.cut(); show = new Showroom(); } const s = show; engine.frame = (dt) => s.frame(dt); return s; }
 /** Down the hall, for two minutes. */
 export const kitchen = (m: Meal): Kitchen => stage(() => new Kitchen(m));
-export function stage<T extends Set>(make: () => T): T { leaveRooms(); engine.post.cut(); const k = make(); stove = k; addEventListener("pointermove", look); engine.frame = (dt) => k.frame(dt); return k; }
+export function stage<T extends Set>(make: () => T): T { leaveRooms(); engine.post.cut(); const k = make(); if (k.scene) dull(k.scene, 0.4); stove = k; addEventListener("pointermove", look); engine.frame = (dt) => k.frame(dt); return k; }
 const cold = (): void => { stove?.dispose(); stove = null; };
 export function bedroom(): Room { cold(); if (show) { show.dispose(); show = null; } mode.driving = false; sideways(false); if (!room) { engine.post.cut(); room = new Room(); addEventListener("pointermove", look); } const r = room; engine.frame = (dt) => r.frame(dt); return r; }
 const look = (e: PointerEvent): void => { (room ?? stove)?.mouse.set((e.clientX / win.w) * 2 - 1, (e.clientY / win.h) * 2 - 1); };
@@ -32,7 +33,7 @@ export function clearLens(sec = 0.9): Promise<void> { const s = engine.post.stat
 /** Covers the screen with three moving stripes while something heavy is built. */
 export async function cover<T>(what: string, build: () => T | Promise<T>): Promise<T> {
   const c = el("div", { class: "cover", role: "status" }, el("div", { class: "cover-bars" }, el("i"), el("i"), el("i")), el("p", {}, what)); ui().append(c); await new Promise((r) => setTimeout(r, 60)); c.classList.add("in"); await new Promise((r) => setTimeout(r, 430));
-  try { const v = await build(); engine.post.cut(); return v; } finally { await new Promise((r) => setTimeout(r, 80)); c.classList.add("out"); setTimeout(() => c.remove(), 600); }
+  try { const v = await build(); /* The view out of the window belongs to the room. Nobody waits for it for long. */ if (room) await Promise.race([room.ready, new Promise((r) => setTimeout(r, 4000))]); engine.post.cut(); return v; } finally { await new Promise((r) => setTimeout(r, 80)); c.classList.add("out"); setTimeout(() => c.remove(), 600); }
 }
 /** A spoken line outside the car, with its caption. Any press moves on. */
 let sub: HTMLElement | null = null;

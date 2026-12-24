@@ -25,7 +25,7 @@ export function lampGLSL(t: Track, kind: LampKind): string {
 export interface Lamps { colour: THREE.Color; /** Writes the lamp behind and the lamp ahead of a place on the lap. */ near(s: number, a: THREE.Vector4, b: THREE.Vector4): void }
 
 /** Round things have fewer corners on a phone. */ const R = (n: number): number => (lean ? Math.max(4, Math.round(n * 0.5)) : n);
-function streetLamp(): [THREE.BufferGeometry, THREE.BufferGeometry] {
+export function streetLamp(): [THREE.BufferGeometry, THREE.BufferGeometry] {
   const arm = new THREE.CatmullRomCurve3([[0, 7.2, 0], [0, 8.1, 0.08], [0, 8.78, 0.55], [0, 9.04, 1.35], [0, 9.1, 2.3]].map((p) => new THREE.Vector3(...(p as [number, number, number])))), flat = (g: THREE.BufferGeometry) => g.toNonIndexed() as THREE.BufferGeometry;
   const metal = mergeGeometries([new THREE.CylinderGeometry(0.056, 0.085, 6.5, R(10)).translate(0, 4.0, 0), new THREE.CylinderGeometry(0.115, 0.13, 1.0, R(10)).translate(0, 0.5, 0), new THREE.CylinderGeometry(0.16, 0.17, 0.05, R(12)).translate(0, 0.03, 0), new THREE.TubeGeometry(arm, lean ? 7 : 16, 0.046, R(8)), new THREE.SphereGeometry(1, R(14), R(7), 0, Math.PI * 2, 0, Math.PI / 2).scale(0.155, 0.085, 0.4).translate(0, 9.1, 2.62), new THREE.CylinderGeometry(1, 1, 0.045, R(14)).scale(0.155, 1, 0.4).translate(0, 9.085, 2.62)].map(flat))!;
   return [metal, flat(new THREE.SphereGeometry(1, R(14), R(5), 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.125, 0.045, 0.34).translate(0, 9.06, 2.62))];

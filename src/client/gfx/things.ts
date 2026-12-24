@@ -1,5 +1,6 @@
 /** Things that end up in your room: bought from somebody's attic, or brought by a friend. Each knows where it stands and what it does when nobody looks. */
 import * as THREE from "three";
+import { threads } from "./floor.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, lerp, rng, smooth } from "../../sim/math.ts";
 import { photo, photos } from "../photos.ts";
@@ -96,7 +97,7 @@ void main(){ vec3 q=vP-vec3(0.,.085,0.); float f=0.; for(int i=0;i<7;i++) f+=blo
   },
   jumper() {
     // Hung over the back of the chair, whichever chair it is.
-    const g = new THREE.Group(), top = 1.09, tex = drawn(540, 720, (c) => wool(c, 540, 720, num())), m = std(0xffffff, 1, { map: tex, side: THREE.DoubleSide }), q = new THREE.PlaneGeometry(0.47, 0.72, 40, 60), p = q.attributes.position!; for (let i = 0; i < p.count; i++) { const x = p.getX(i), s = p.getY(i) + 0.36, over = 0.36, R = 0.05, a = (s - over) / R, w = 0.008 * Math.sin(x * 31 + s * 9) + 0.005 * Math.sin(x * 57 - s * 14); let y: number, z: number; if (s < over - R) { y = top - (over - R - s) - R * 0.2; z = R + w + 0.03 * smooth(0.3, 0, s); } else if (s > over + R) { y = top - (s - over - R) - R * 0.2; z = -R - w; } else { y = top + R * (Math.cos(a * 1.57) - 0.2); z = -Math.sin(a * 1.57) * R; } p.setXYZ(i, x * (1 + 0.04 * Math.sin(s * 11)), y, z); } q.computeVertexNormals(); into(g, q, m);
+    const g = new THREE.Group(), top = 1.09, tex = drawn(540, 720, (c) => wool(c, 540, 720, num())), m = std(0xffffff, 1, { map: tex }), q = new THREE.PlaneGeometry(0.47, 0.72, 40, 60), p = q.attributes.position!; for (let i = 0; i < p.count; i++) { const x = p.getX(i), s = p.getY(i) + 0.36, over = 0.36, R = 0.05, a = (s - over) / R, w = 0.008 * Math.sin(x * 31 + s * 9) + 0.005 * Math.sin(x * 57 - s * 14); let y: number, z: number; if (s < over - R) { y = top - (over - R - s) - R * 0.2; z = R + w + 0.03 * smooth(0.3, 0, s); } else if (s > over + R) { y = top - (s - over - R) - R * 0.2; z = -R - w; } else { y = top + R * (Math.cos(a * 1.57) - 0.2); z = -Math.sin(a * 1.57) * R; } p.setXYZ(i, x * (1 + 0.04 * Math.sin(s * 11)), y, z); } q.computeVertexNormals(); into(g, q, m);
     const arm = std(0x9c4270, 1), cuff = std(0x78c8cd, 1); for (const s of [-1, 1]) { into(g, tube([[s * 0.2, top - 0.02, 0.03], [s * 0.27, top - 0.09, 0.055], [s * 0.285, top - 0.26, 0.05], [s * (0.27 + 0.02 * s), top - 0.42, 0.06]], 0.036, 30).scale(1, 1, 0.75), arm); into(g, new THREE.CylinderGeometry(0.033, 0.03, 0.05, 16).scale(1, 1, 0.75), cuff, s * (0.27 + 0.02 * s), top - 0.44, 0.046); } g.position.set(0.93, 0, -0.95); g.rotation.y = 0.5; return { root: g, from: [0.1, 1.45, 0.5], to: [0.92, 0.88, -0.9], fov: 36 };
   },
   gerald() {
@@ -106,6 +107,6 @@ void main(){ vec3 q=vP-vec3(0.,.085,0.); float f=0.; for(int i=0;i<7;i++) f+=blo
   },
 };
 /** What the floor and the bed are covered with, once somebody has sold you something better. */
-export const rugArt = (): THREE.CanvasTexture => drawn(1024, 1024, (c) => { c.fillStyle = "#e9e6df"; c.beginPath(); c.arc(512, 512, 512, 0, 7); c.fill(); c.save(); c.beginPath(); c.arc(512, 512, 456, 0, 7); c.clip(); for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) { c.fillStyle = (i + j) % 2 ? "#14161d" : "#eceae3"; c.fillRect(i * 86 - 4, j * 86 - 4, 86, 86); } c.restore(); c.strokeStyle = "#14161d"; c.lineWidth = 22; c.beginPath(); c.arc(512, 512, 468, 0, 7); c.stroke(); });
+export const rugArt = (): THREE.CanvasTexture => drawn(1024, 1024, (c) => { c.fillStyle = "#e9e6df"; c.beginPath(); c.arc(512, 512, 512, 0, 7); c.fill(); c.save(); c.beginPath(); c.arc(512, 512, 456, 0, 7); c.clip(); for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) { c.fillStyle = (i + j) % 2 ? "#14161d" : "#eceae3"; c.fillRect(i * 86 - 4, j * 86 - 4, 86, 86); } c.restore(); c.strokeStyle = "#14161d"; c.lineWidth = 22; c.beginPath(); c.arc(512, 512, 468, 0, 7); c.stroke(); threads(c, 1024); });
 export const duvetArt = (): THREE.CanvasTexture => drawn(1024, 1024, (c) => dinosaurs(c, rng(12)));
 export const RUG = { from: [0.1, 1.5, 1.35] as V3, to: [0.35, 0, 0.35] as V3, fov: 52 }, DUVET = { from: [0.05, 1.5, 1.5] as V3, to: [-1.2, 0.5, 0.85] as V3, fov: 48 };

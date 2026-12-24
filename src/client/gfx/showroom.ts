@@ -5,6 +5,7 @@ import { clamp01, lerp, smooth } from "../../sim/math.ts";
 import { specOf } from "../../sim/cars.ts";
 import { audio } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
+import { lean } from "../path.ts";
 import { padAxis } from "../input.ts";
 import { type Driver, save } from "../store.ts";
 import { makeEnv, MOODS } from "./env.ts";
@@ -13,6 +14,7 @@ import { Fleet, newPose, type Pose } from "./fleet.ts";
 import { Fx } from "./fx.ts";
 import { Garage } from "./garage.ts";
 import { PAL, type Look } from "./looks.ts";
+import { dull } from "./lean.ts";
 import { Mirror } from "./mirror.ts";
 import { dress, type Figure, loadHelmet, lookUniforms, makeHelmet, Person } from "./people.ts";
 
@@ -36,7 +38,7 @@ export class Showroom {
   constructor() {
     const s = this.scene; s.background = new THREE.Color(0x05060a); this.env = makeEnv(engine.renderer, MOODS.night, true); s.environment = this.env; s.environmentIntensity = 0.95; s.fog = new THREE.FogExp2(0x05060a, 0.0065);
     const key = this.key; key.position.set(30, 60, -20); s.add(key);
-    this.floor = new Mirror(-0.02); this.floor.mesh.position.set(0, -0.02, 120); s.add(this.floor.mesh); COL.forEach((q, i) => this.floor.stripes.c.value[i]!.set(q)); this.floor.stripes.p.value.set(0, 1.28, 0.45, 160);
+    this.floor = new Mirror(-0.02, 700, null, lean ? 300 : 512, lean); this.floor.mesh.position.set(0, -0.02, 120); s.add(this.floor.mesh); COL.forEach((q, i) => this.floor.stripes.c.value[i]!.set(q)); this.floor.stripes.p.value.set(0, 1.28, 0.45, 160);
     // Studio lamps over the car in the menu.
     for (const [x, y, z, col, i, ang] of [[3.6, 5.2, -4.2, 0xfff4e6, 150, 0.52], [-5.2, 3.0, -2.4, 0xcfe6ff, 90, 0.55], [2.5, 3.4, 6.2, 0xffd0ea, 110, 0.5]] as const) { const l = new THREE.SpotLight(col, 0, 26, ang, 0.8, 1.9); l.position.set(x, y, 240 + z); l.target.position.set(0, 0.4, 240); l.userData.p = l.position.clone(); l.userData.i = i; l.userData.c = col; this.rig.push(l); s.add(l, l.target); }
     for (let i = 0; i < 3; i++) { const m = this.stripe(i); this.ribbons.push(m); s.add(new THREE.Mesh(this.ribbon((1 - i) * -LANE, i), m)); }
@@ -79,8 +81,8 @@ export class Showroom {
   private get who(): Driver { return this.guest ?? save.driver; } private get dressed(): Look { return this.wear ?? lookOf(this.who); }
   /** Moves the floor out of the league and into a real garage, or back. `names` go on the wall. */
   real(on: boolean, names: string[] = []): void {
-    if (on && !this.bay) { this.bay = new Garage(engine.renderer); this.bay.group.position.set(0, -0.015, 240); this.scene.add(this.bay.group); this.scene.environment = this.bay.env; this.blend = 1; this.at.set = false; engine.post.cut(); } if (!on && this.bay) { this.scene.remove(this.bay.group); this.bay.dispose(); this.bay = null; this.scene.environment = this.env; engine.post.cut(); } this.bay?.names(names);
-    const m = this.floor.mesh.material as THREE.MeshStandardMaterial; m.color.set(on ? 0x565a61 : 0x08090e); m.metalness = on ? 0 : 0.5; m.roughness = on ? 0.42 : 0.34; m.envMapIntensity = on ? 0.5 : 0.32; this.floor.stripes.p.value.z = on ? 0 : 0.45; this.key.intensity = on ? 0 : 1.6; for (const l of this.rig) l.color.set(on ? 0xfff6ea : l.userData.c); if (!on) this.wear = null;
+    if (on && !this.bay) { this.bay = new Garage(engine.renderer); this.bay.group.position.set(0, -0.015, 240); this.scene.add(this.bay.group); dull(this.bay.group); this.scene.environment = this.bay.env; this.blend = 1; this.at.set = false; engine.post.cut(); } if (!on && this.bay) { this.scene.remove(this.bay.group); this.bay.dispose(); this.bay = null; this.scene.environment = this.env; engine.post.cut(); } this.bay?.names(names);
+    this.floor.dress(on); this.key.intensity = on ? 0 : 1.6; for (const l of this.rig) l.color.set(on ? 0xfff6ea : l.userData.c); if (!on) this.wear = null;
   }
   relook(): void { this.show?.setLook(0, this.dressed); this.redress(); }
   /** Only the driver and the helmet, while the car is on its way out. */ redress(): void { const l = this.dressed; if (this.person) { this.person.setLook(l, this.who.name); void this.person.set(figureOf(this.who)); } if (this.helm) dress(this.helm.U, l, ""); }
@@ -126,7 +128,10 @@ export class Showroom {
       if (this.person) { const P = this.person; P.group.position.copy(stand); P.group.rotation.y = -0.74 - 0.12 * Math.sign(this.side) + (F === "car" ? 0 : -T.x); P.group.visible = P.ready && (full || F !== "car") && k > 0.35; P.key.set(3.6 - stand.x, 3.7, 235.8 - stand.z).normalize(); P.update(dt, P.group.visible && Math.abs(T.x) < 0.9 && F !== "helmet" ? pos : null); this.fx.shadow(1, M.makeTranslation(stand.x, 0, stand.z), 0.2, 0.2, 0.012, P.group.visible); }
       if (this.helm) { const H = this.helm; H.stand.position.copy(post); H.stand.visible = F === "helmet" && k > 0.35; H.turn.rotation.y = -0.74 + 0.55 + Math.sin(this.az * 0.5) * 0.35 - T.x; this.fx.shadow(2, M.makeTranslation(post.x, 0, post.z), 0.15, 0.15, 0.012, H.stand.visible); }
     } else { this.at.set = false; if (this.show) this.show.root.visible = false; if (this.person) this.person.group.visible = false; if (this.helm) this.helm.stand.visible = false; s.environmentIntensity = 0.95 * (0.16 + 0.84 * lit); this.key.intensity = 0.4 + 1.2 * lit; this.rig.forEach((l, i) => this.spot(l, i)); }
-    c.position.copy(pos); this.look.copy(look); c.lookAt(look); c.fov = fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); engine.eye.copy(pos); this.fx.step(dt, t, pos, ZERO, this.state === "menu" ? 0.3 : 0.12); if (!draw) return; const st = engine.post.state; st.exposure = this.bay ? 1.55 : 1.05; st.speed = 0; engine.post.size(win.w * engine.scale, win.h * engine.scale); this.floor.render(engine.renderer, this.scene, c, save.settings.quality === "low" ? 0 : this.state === "menu" ? this.blend : 0.9 * (1 - smooth(1, 2.2, this.t)), [this.fx.group]); engine.post.render(this.scene, c, t, dt);
+    c.position.copy(pos); this.look.copy(look); c.lookAt(look); c.fov = fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); engine.eye.copy(pos); this.fx.step(dt, t, pos, ZERO, this.state === "menu" ? 0.3 : 0.12); if (!draw) return; const st = engine.post.state; st.exposure = this.bay ? 1.55 : 1.05; st.speed = 0; engine.post.size(win.w * engine.scale, win.h * engine.scale);
+    // A phone draws the menu at half the pace while nobody touches it, and the floor reflects a simpler car.
+    const idle = lean && this.state === "menu" && this.blend >= 1 && !this.next && Math.abs(this.turn.vx) < 0.02; if (idle) engine.lazy = 2; if (lean) this.floor.pool.value.set(0, 240, this.state === "menu" && !this.bay ? this.blend : 0, 5.5); if (lean && this.show && this.state === "menu") this.show.fix(2);
+    this.floor.render(engine.renderer, this.scene, c, save.settings.quality === "low" ? 0 : this.state === "menu" ? this.blend : 0.9 * (1 - smooth(1, 2.2, this.t)), [this.fx.group]); if (lean && this.show && this.state === "menu") this.show.fix(0); engine.post.render(this.scene, c, t, dt);
   }
   dispose(): void { this.gone = true; for (const f of this.off) f(); this.person?.dispose(); for (const q of this.fleets) q.f.dispose(); this.bay?.dispose(); this.show?.dispose(); this.fx.dispose(); this.env.dispose(); this.floor.dispose(); }
 }

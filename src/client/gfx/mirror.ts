@@ -2,10 +2,11 @@
 import * as THREE from "three";
 
 export class Mirror {
-  readonly mesh: THREE.Mesh; private rt: THREE.WebGLRenderTarget; private cam = new THREE.PerspectiveCamera(); private M = { value: new THREE.Matrix4() }; private on = { value: 0 }; /** Three painted stripes: colours, centre x of the middle one, spacing, half width. */ readonly stripes = { c: { value: [new THREE.Color(0), new THREE.Color(0), new THREE.Color(0)] }, p: { value: new THREE.Vector4(0, 1, 0, 0) } }; private busy = false;
+  readonly mesh: THREE.Mesh; private rt: THREE.WebGLRenderTarget; private cam = new THREE.PerspectiveCamera(); private M = { value: new THREE.Matrix4() }; private on = { value: 0 }; /** What the quick floor looks like without a reflection. */ private base = { value: new THREE.Vector3(0.0014, 0.0016, 0.0026) }; private quick: boolean; /** A soft pool of light on the floor: x, z, strength, size. Only the quick floor needs to be told. */ readonly pool = { value: new THREE.Vector4(0, 0, 0, 6) }; /** Three painted stripes: colours, centre x of the middle one, spacing, half width. */ readonly stripes = { c: { value: [new THREE.Color(0), new THREE.Color(0), new THREE.Color(0)] }, p: { value: new THREE.Vector4(0, 1, 0, 0) } }; private busy = false;
   readonly y: number;
-  constructor(y: number, size = 700, mat = new THREE.MeshStandardMaterial({ color: 0x08090e, roughness: 0.34, metalness: 0.5, envMapIntensity: 0.32 }), scale = 512) {
-    this.y = y;
+  /** `quick`: for a phone, which looks at the reflection twice instead of five times and does without the lamps on the floor. */
+  constructor(y: number, size = 700, given: THREE.MeshStandardMaterial | null = null, scale = 512, quick = false) {
+    this.y = y; this.quick = quick; const mat = given ?? new THREE.MeshStandardMaterial({ color: 0x08090e, roughness: 0.34, metalness: 0.5, envMapIntensity: 0.32 });
     this.rt = new THREE.WebGLRenderTarget(scale * 2, scale, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uMir: { value: this.rt.texture }, uMirM: this.M, uMirOn: this.on, uStC: this.stripes.c, uStP: this.stripes.p });
@@ -16,8 +17,18 @@ float mh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return
 if(uStP.z>0.&&vMirW.z>uStP.w){ for(int i=0;i<3;i++){ float d=uStP.z-abs(vMirW.x-uStP.x-(float(i)-1.)*uStP.y), w=fwidth(vMirW.x)+1e-4; float k=smoothstep(-w,w,d); totalEmissiveRadiance+=uStC[i]*k*.72; diffuseColor.rgb*=1.-k; } }`)
         .replace("#include <opaque_fragment>", `if(uMirOn>.01){ vec2 q=vMir.xy/vMir.w; float wear=mn(vMirW.xz*1.7)*.6+mn(vMirW.xz*7.)*.4; float lod=1.6+wear*1.4; vec3 r=vec3(0.); for(int i=0;i<5;i++){ float k=float(i)-2.; r+=min(textureLod(uMir,q+vec2(k*.0016,abs(k)*.002),lod).rgb,vec3(3.)); } float nv=abs(normalize(cameraPosition-vMirW).y); float fr=.12+.55*pow(1.-nv,3.); outgoingLight+=r/5.*fr*uMirOn*(.75+.5*wear); }\n#include <opaque_fragment>`);
     };
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), mat); this.mesh.position.y = y;
+    const swift = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uMir: { value: this.rt.texture }, uMirM: this.M, uMirOn: this.on, uStC: this.stripes.c, uStP: this.stripes.p, uPool: this.pool, uBase: this.base }, vertexShader: "#include <fog_pars_vertex>\nuniform mat4 uMirM; varying vec4 vMir; varying vec3 vMirW; void main(){ vec4 w=modelMatrix*vec4(position,1.), mvPosition=viewMatrix*w; vMirW=w.xyz; vMir=uMirM*w; gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}", fragmentShader: `#include <common>
+#include <fog_pars_fragment>
+uniform sampler2D uMir; uniform float uMirOn; uniform vec3 uStC[3]; uniform vec4 uStP,uPool; uniform vec3 uBase; varying vec4 vMir; varying vec3 vMirW;
+void main(){ vec2 l=(vMirW.xz-uPool.xy)/uPool.w; vec3 c=uBase+uPool.z*(vec3(.052,.043,.056)*exp(-dot(l-vec2(-.9,.3),l-vec2(-.9,.3))*1.1)+vec3(.036,.038,.052)*exp(-dot(l-vec2(1.,-.5),l-vec2(1.,-.5))*1.3)); if(uStP.z>0.&&vMirW.z>uStP.w){ float x=(vMirW.x-uStP.x)/uStP.y+1., i=floor(x+.5), w=fwidth(vMirW.x)+1e-4, k=smoothstep(-w,w,uStP.z-abs(x-i)*uStP.y)*step(-.5,x)*step(x,2.5); c=mix(c,(i<.5?uStC[0]:i<1.5?uStC[1]:uStC[2])*.72,k); }
+if(uMirOn>.01){ vec2 q=vMir.xy/vMir.w; float wear=.5+.25*sin(vMirW.x*2.1+sin(vMirW.z*1.7)*1.3)*sin(vMirW.z*2.6+vMirW.x*.7), nv=abs(normalize(cameraPosition-vMirW).y), lod=1.3+wear; vec3 r=min(textureLod(uMir,q+vec2(.0018,.0022),lod).rgb,vec3(3.))+min(textureLod(uMir,q-vec2(.0018,-.0012),lod).rgb,vec3(3.)); c+=r*.5*(.12+.55*pow(1.-nv,3.))*uMirOn*(.75+.5*wear); }
+gl_FragColor=vec4(c,1.);
+#include <fog_fragment>
+}` });
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), quick ? swift() : mat); if (quick) mat.dispose(); this.mesh.position.y = y;
   }
+  /** Black and polished for the league, painted concrete under bright lamps for a real garage. */
+  dress(garage: boolean): void { this.stripes.p.value.z = garage ? 0 : 0.45; if (this.quick) { if (garage) this.base.value.set(0.074, 0.077, 0.083); else this.base.value.set(0.0014, 0.0016, 0.0026); return; } const m = this.mesh.material as THREE.MeshStandardMaterial; m.color.set(garage ? 0x565a61 : 0x08090e); m.metalness = garage ? 0 : 0.5; m.roughness = garage ? 0.42 : 0.34; m.envMapIntensity = garage ? 0.5 : 0.32; }
   /** Call before drawing the picture itself. */
   render(r: THREE.WebGLRenderer, s: THREE.Scene, c: THREE.PerspectiveCamera, strength: number, hide: THREE.Object3D[] = []): void {
     this.on.value = strength; if (strength < 0.01 || this.busy) return; this.busy = true;

@@ -119,7 +119,7 @@ async function race(): Promise<void> {
   await results(R, [me], { pts: (k) => pointsFor(k), next: "Continue", note: `${SERIES[p.series]!.name}, weekend ${p.round + 1} of ${ROUNDS}` });
   const fin = R.race.order.map((g) => order[g]!), out = new Set(R.race.st.flatMap((s, g) => (s.out ? [order[g]!] : []))), warned = R.race.events.filter((e) => e.type === "warning" && e.car === me).length, res = resultOf(R.race, me, me + 1, order, warned), S = settle(p, fin, out, res, R.best); put(S.pro); const c = save.career, cas = F.findIndex((f) => f.name.startsWith("Casimir")); c.totalNights++; keep(R.session.photograph(R.session.moments(me, order.map((i) => F[i]!.name))), c.totalNights); told({ pos: res.pos, out: res.out, best: R.best, bang: false, track: T(r.track) }, me + 1 - res.pos, cas > 0 ? fin.indexOf(cas) + 1 : 99); if (S.reports.some((q) => q.place === 0 && q.met) && once("r_goal")) void narrate("r_goal");
   await letters(S.reports, S.fame, res.pos, res.out); await back(R.session); reaction(res.pos, res.out);
-  if (res.pos === 1 && !res.out && once("w_noticed")) { const room = await cover("", () => { const q = bedroom(); void q.go("window", 0); return q; }); void clearLens(1.6); await seconds(1); await narrate("w_noticed"); await seconds(0.6); void room; }
+  if (res.pos === 1 && !res.out && once("w_noticed")) { const room = await cover("", () => { const q = bedroom(); void q.go("pane", 0); return q; }); void clearLens(1.6); await seconds(1); await narrate("w_noticed"); await seconds(0.6); void room; }
 }
 
 /** What the people who pay have to say about it. */

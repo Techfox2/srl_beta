@@ -1,5 +1,7 @@
 /** Work that nobody would see, left out. */
 import * as THREE from "three";
+import { TessellateModifier } from "three/addons/modifiers/TessellateModifier.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const up = THREE.Object3D.prototype.updateMatrixWorld;
 /** What is hidden doesn't need to know where it is. Whoever shows it has to do so before the picture is drawn, then it finds its place again by itself. */
@@ -13,6 +15,19 @@ export function scatter(g: THREE.BufferGeometry, m: THREE.Material, list: readon
   return [...heaps.values()].map((is) => { const im = new THREE.InstancedMesh(g, m, is.length); is.forEach((i, k) => put(im, k, i)); im.computeBoundingSphere(); return im; });
 }
 
+/**
+ * Makes few meshes out of many: everything directly in `root` that has a plain colour goes into one mesh for each kind of surface, and carries its colour in its corners. It looks the same and is one call instead of fifty.
+ * Only for things that stay where they are. `keep` is left alone.
+ */
+/* `fine`: cut every face into pieces no longer than this, in metres, for light that is worked out at the corners. */
+export function bundle(root: THREE.Object3D, keep: ReadonlySet<THREE.Object3D> = new Set(), fine = 0): void {
+  const by = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]>(), plain = THREE.Material.prototype.onBeforeCompile; root.updateMatrixWorld(true);
+  for (const o of root.children) { const q = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>, m = q.material; if (keep.has(o) || !q.isMesh || q.children.length || (q as unknown as THREE.InstancedMesh).isInstancedMesh || !m.isMeshStandardMaterial || m.type !== "MeshStandardMaterial" || m.map || m.bumpMap || m.normalMap || m.alphaMap || m.transparent || m.vertexColors || m.emissiveIntensity * (m.emissive.r + m.emissive.g + m.emissive.b) > 0 || m.onBeforeCompile !== plain) continue; const k = [m.roughness, m.metalness, m.side, q.castShadow, q.receiveShadow, m.flatShading].join(); (by.get(k) ?? by.set(k, []).get(k)!).push(q); }
+  for (const L of by.values()) {
+    if (L.length < 2 && !fine) continue; const parts = L.map((q) => { const g = q.geometry.index ? q.geometry.toNonIndexed() : q.geometry.clone(), n = g.attributes.position!.count, c = new Float32Array(n * 3), col = q.material.color; for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k); for (let i = 0; i < n; i++) c.set([col.r, col.g, col.b], i * 3); g.setAttribute("color", new THREE.BufferAttribute(c, 3)); q.updateMatrix(); return g.applyMatrix4(q.matrix); });
+    let g = mergeGeometries(parts); for (const p of parts) p.dispose(); if (!g) continue; if (fine) { const cut = new TessellateModifier(fine, 6).modify(g); g.dispose(); g = cut; } const m = L[0]!.material.clone(); m.color.set(0xffffff); m.vertexColors = true; const one = new THREE.Mesh(g, m); one.castShadow = L[0]!.castShadow; one.receiveShadow = L[0]!.receiveShadow; for (const q of L) { q.removeFromParent(); q.geometry.dispose(); q.material.dispose(); } root.add(one);
+  }
+}
 /** A wheel for the distance: a drum with two discs, in the colours of the real one. */
 export function drum(from: THREE.BufferGeometry): THREE.BufferGeometry {
   const P = from.attributes.position!, C = from.attributes.aCol!, M = from.attributes.aMat!; let R = 0, w = 0; for (let i = 0; i < P.count; i++) { R = Math.max(R, Math.hypot(P.getY(i), P.getZ(i))); w = Math.max(w, Math.abs(P.getX(i))); }
@@ -37,7 +52,7 @@ export function rough(parts: readonly THREE.BufferGeometry[], cell: number): THR
 export class Flat {
   readonly mesh: THREE.InstancedMesh; private readonly plane: THREE.InstancedBufferAttribute; private readonly U = { uSun: { value: new THREE.Vector3(0, 1, 0) }, uDark: { value: 0.5 } }; private n = 0; private static readonly UP = new THREE.Vector3();
   constructor(parts: readonly THREE.BufferGeometry[], most: number) {
-    const g = rough(parts, 0.15); this.plane = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); this.plane.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aP", this.plane);
+    const g = rough(parts, 0.11); this.plane = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); this.plane.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aP", this.plane);
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, uniforms: this.U, vertexShader: "attribute vec4 aP; uniform vec3 uSun; void main(){ vec3 w=(instanceMatrix*vec4(position,1.)).xyz; w-=uSun*(max(0.,dot(w,aP.xyz)-aP.w)/max(.12,dot(uSun,aP.xyz))); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }", fragmentShader: "uniform float uDark; void main(){ gl_FragColor=vec4(0.,0.,0.,uDark); }" });
     this.mesh = new THREE.InstancedMesh(g, m, most); this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.mesh.count = 0;
   }
