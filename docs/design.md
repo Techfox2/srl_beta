@@ -223,7 +223,7 @@ The first night fits a phone better than any other device: you hold it upright a
 - **Help.** The car can accelerate by itself, and the sides can be swapped.
 - **Reading.** The road comes first. At the top left are your place, the lap, the one ahead and the one behind. In the middle at the bottom are speed and gear. Tilda, race control and the pits take turns at the top. A tap on your place shows everybody and the map for seven seconds.
 - **Buttons.** One: pause. The one for the pits comes when there is a reason, "Back on track" when you are stuck, a small picture of the car when it is bent. The names of the pedals go once you know them. Another view is two taps on the sky, looking back is a finger held there, and the pause menu has both in words.
-- **Pages.** One thing at a time. The laptop has five entries at the thumb, and the button that starts the race is always in sight. A quick race is one page with what you have chosen, and a page of its own for each choice.
+- **Pages.** One thing at a time. The laptop has five entries at the thumb, and the button that starts the race is always in sight. A quick race is one page with what you have chosen, and a page of its own for each choice. A lobby has the drivers on one side and the talk on the other, upright one below the other.
 
 Every screen has a layout for both ways of holding the phone. Split screen is hidden on phones unless two controllers are connected.
 
