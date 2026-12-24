@@ -38,16 +38,16 @@ export type Chat = keyof typeof PEACE;
 
 /** One look at the race. The gaps are in seconds, Infinity where nobody is. */
 export interface Look { t: number; pos: number; /** Still on the road. */ of: number; ahead: number; behind: number }
-/** What she notices while you drive. `say` tells whether it was said, because a line that was never heard doesn't count. `league`: the first three go up. */
+/** What she notices while you drive. `say` tells whether it was said, because a line that was never heard doesn't count. `league`: the first three go up. `field`: how many drive, because the top ten of ten are nobody. */
 export class Watch {
   private trail: { t: number; pos: number }[] = []; private near = 0; private press = 0; private calm = 0; private tail = 0; private best = false; private fast = false; private n = new Map<Line, number>();
-  private readonly out: (id: Line, rank: number, again: number) => boolean; private readonly league: boolean;
-  constructor(say: (id: Line, rank: number, again: number) => boolean, league: boolean) { this.out = say; this.league = league; }
+  private readonly out: (id: Line, rank: number, again: number) => boolean; private readonly league: boolean; private readonly field: number;
+  constructor(say: (id: Line, rank: number, again: number) => boolean, league: boolean, field = 21) { this.out = say; this.league = league; this.field = field; }
   private say(id: Line, rank: number, again: number, most = 9): boolean { const n = this.n.get(id) ?? 0; if (n >= most || !this.out(id, rank, again)) return false; this.n.set(id, n + 1); return true; }
   /** You went past somebody, or somebody past you. `pos` is your new place. */
   passed(t: number, pos: number, up: boolean, who: string): void {
     this.trail = this.trail.filter((x) => t - x.t < 40); const from = this.trail[0]?.pos ?? pos + (up ? 1 : -1), won = from - pos; this.trail.push({ t, pos }); if (t < 12) return; const wren = who.startsWith("Wren "), cas = who.startsWith("Casimir ");
-    if (up) { if (pos === 1 && this.say("e_p1", 4, 60, 3)) return; if (pos === 3 && this.league && this.say("e_p3", 3, 90, 2)) return; if (wren && this.say("v_wrenup", 3, 240, 1)) return; if (cas && this.say("v_casup", 3, 240, 1)) return; if (pos === 10 && won > 0 && this.say("e_ten", 3, 1e9, 1)) return; if (won >= 3 && this.say("e_ups", 2, 120, 2)) return; this.say("e_up", 2, 50, 3); }
+    if (up) { if (pos === 1 && this.say("e_p1", 4, 60, 3)) return; if (pos === 3 && this.league && this.say("e_p3", 3, 90, 2)) return; if (wren && this.say("v_wrenup", 3, 240, 1)) return; if (cas && this.say("v_casup", 3, 240, 1)) return; if (pos === 10 && won > 0 && this.field > 14 && this.say("e_ten", 3, 1e9, 1)) return; if (won >= 3 && this.say("e_ups", 2, 120, 2)) return; this.say("e_up", 2, 50, 3); }
     else { if (wren && this.say("v_wrendown", 2, 240, 1)) return; if (cas && this.say("v_casdown", 2, 240, 1)) return; if (won <= -3 && this.say("e_losts", 2, 120, 2)) return; this.say("e_lost", 2, 60, 3); }
   }
   /** A lap that was your best so far, or everybody's. */
