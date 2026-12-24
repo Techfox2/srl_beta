@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { BufferGeometry } from "three";
-import { BODIES, bodyOf, CARS, cleanBodies } from "../src/sim/cars.ts";
+import { BODIES, bodyOf, CARS, cleanBodies, GUESTS, specOf } from "../src/sim/cars.ts";
 import { inflate, unpackMesh } from "../src/client/gfx/carfile.ts";
 
 type Part = { id: string; lod: number; cls: number; g: BufferGeometry };
 /** Every body of every class. The second and third stand on the wheels of the first. */
-const ALL = Object.keys(CARS).flatMap((c) => (BODIES[c] ?? [0]).map((_, i) => bodyOf(c, i)));
+const ALL = Object.keys({ ...CARS, ...GUESTS }).flatMap((c) => (BODIES[c] ?? [0]).map((_, i) => bodyOf(c, i)));
 describe.each(ALL)("the %s model", (id) => {
-  const parts: Part[] = [], base = id.replace(/-[bc]$/, ""), spec = CARS[base]!; let left = 0, head: { car: string; wheelAt: number[]; driver: number[] };
+  const parts: Part[] = [], base = id.replace(/-[bc]$/, ""), spec = specOf(base)!; let left = 0, head: { car: string; wheelAt: number[]; driver: number[] };
   beforeAll(async () => {
     const b = new Uint8Array(readFileSync(new URL(`../src/client/assets/cars/${id}.bin`, import.meta.url))), n = new DataView(b.buffer, b.byteOffset).getUint32(4, true), h = JSON.parse(new TextDecoder().decode(b.subarray(8, 8 + n))); head = h;
     expect(new TextDecoder().decode(b.subarray(0, 4))).toBe("SRL1"); const d = await inflate(b.slice(8 + n)); let o = 0;

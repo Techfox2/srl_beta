@@ -2,7 +2,7 @@
 import { phone, small, touchy } from "../device.ts";
 import { fieldSkill, leagueField, STAGES } from "../../sim/career.ts";
 import { getTrack } from "../../sim/catalog.ts";
-import { CARS } from "../../sim/cars.ts";
+import { specOf } from "../../sim/cars.ts";
 import { TIERS } from "../../sim/net.ts";
 import { ROUNDS, seasonOver, SERIES } from "../../sim/pro.ts";
 import { PLACEMENTS } from "../../sim/rating.ts";
@@ -32,6 +32,9 @@ import { careers } from "./careers.ts";
 import { called, reached, started, wake } from "../slots.ts";
 
 export const CLASSES: [string, string][] = [["stock", "Stock"], ["cup", "Cup"], ["gt", "GT"], ["formula-oval", "Formula oval"], ["formula", "Formula"], ["volt", "Volt"], ["proto", "Prototype"]];
+/** Cars outside the classes: what they are called, and what somebody should know before getting in. Open to everybody, in races that count for nothing. */
+export const GUEST: Record<string, readonly [name: string, about: string]> = { silhouette: ["Silhouette", "A wedge from the eighties, widened until it filled the lane. Twelve cylinders, no trick, and it slides before it bites."] };
+const RACES: [string, string][] = [...CLASSES, ...Object.entries(GUEST).map(([id, [n]]): [string, string] => [id, n])], trickOf = (car: string): [string, string] => { const x = SPECIAL[specOf(car)!.special]!; return GUEST[car] ? ["Guest car", GUEST[car][1]] : [x.name, x.how]; };
 /** Series somebody here has reached; the end of a career opens everything. */
 export const unlocked = reached;
 
@@ -69,14 +72,14 @@ export function choose(kind: "race" | "practice" | "split" | "lobby", start = la
     const c: Choice = { ...start }; if (!allTracks().some((t) => t.id === c.track)) c.track = "fernhallow-park"; const head = el("h3", {}), title = () => { head.textContent = `Circuit: ${specFor(c.track).name}`; }, list = circuits(c.track, (t) => { c.track = t.id; title(); lanes(); chosen(); }); title(); let chosen = (): void => undefined;
     // Circuits without room for a pit lane say so instead of offering a stop nobody could make.
     const stops = el("div"), lanes = () => { clear(stops); if (kind === "practice") return; const t = getTrack(specFor(c.track)); if (!t.pit) { stops.append(el("p", { class: "dim" }, `No pit lane here. ${t.noPit}`)); return; } stops.append(pick("Pit stops to make", Math.min(c.stops, 3), [[0, "None"], [1, "One"], [2, "Two"], [3, "Three"]], (v) => { c.stops = v; }, "With stops, the tyres are made to wear out during the race.")); }; lanes();
-    const paper = sheet(), fin = (ok: boolean) => { s.side = 1; s.zoom = 1; if (ok) last = { ...c }; done(ok ? c : null); }; const cars = CLASSES.map(([id, n]) => [id, n] as const);
-    const trick = el("p", { class: "trick", role: "status" }), skin = bodyRow(() => s.relook()), tell = () => { const x = SPECIAL[CARS[c.car]!.special]!; skin.show(c.car); clear(trick); trick.append(el("b", {}, x.name), ` ${x.how}`); paper.show(c.car, cars.find(([id]) => id === c.car)![1]); }; tell();
+    const paper = sheet(), fin = (ok: boolean) => { s.side = 1; s.zoom = 1; if (ok) last = { ...c }; done(ok ? c : null); }; const cars = RACES.map(([id, n]) => [id, n] as const);
+    const trick = el("p", { class: "trick", role: "status" }), skin = bodyRow(() => s.relook()), tell = () => { const [n, how] = trickOf(c.car); skin.show(c.car); clear(trick); trick.append(el("b", {}, n), ` ${how}`); paper.show(c.car, cars.find(([id]) => id === c.car)![1]); }; tell();
     const name = kind === "practice" ? "Practice" : kind === "split" ? "Split screen" : kind === "lobby" ? "Race settings" : "Quick race", laps = kind === "practice" ? null : slider("Laps", c.laps, 1, 30, 1, String, (v) => { c.laps = v; }), rivals = kind === "race" || kind === "split" ? slider("Rivals", Math.min(c.rivals, 20), kind === "split" ? 0 : 1, 20, 1, String, (v) => { c.rivals = v; }) : null, level = kind === "race" || kind === "split" ? levelRow("How fast they are", save.settings.difficulty, (d) => { save.settings.difficulty = d; persist(); }) : null, sky = pick("Light and weather", c.sky, SKIES, (v) => { c.sky = v; }, "Rain takes grip away. The rest is only for the eyes."), safety = kind === "practice" ? null : pick("Safety car", c.safety ? 1 : 0, [[1, "After crashes"], [0, "Never"]], (v) => { c.safety = !!v; }, "It closes the field up while a wreck is cleared away."), drive = button(kind === "lobby" ? "Use these" : "Drive", () => fin(true), { class: "btn main", first: true }), wheels = pick("Car", c.car, cars, (v) => { c.car = v; s.setCar(v); tell(); chosen(); });
     if (small()) {
       // On a phone: what you have chosen on one page, and a page of its own for each thing there is to choose.
       type At = "" | "car" | "track" | "more"; const title2 = el("h1", {}, name), carB = el("b"), carS = el("small"), way = el("i"), wayB = el("b"), wayS = el("small"), card = (k: string, to: At, ...kids: HTMLElement[]) => el("button", { type: "button", class: "ch-card", onclick: () => show(to) }, el("span", {}, k), ...kids), pages: Record<At, HTMLElement> = { "": el("div", { class: "scroll set-body" }, el("div", { class: "ch-two" }, card("Car", "car", carB, carS), card("Circuit", "track", way, wayB, wayS)), laps, rivals, level), car: el("div", { class: "scroll set-body" }, wheels, skin.root, trick, paper.root), track: el("div", { class: "scroll set-body" }, list.root), more: el("div", { class: "scroll set-body" }, sky, stops, safety) };
       let at: At = ""; const more = button("Weather, stops", () => show("more"), { class: "btn" }), ready = button("Done", () => show(""), { class: "btn main" }), show = (to: At): void => { at = to; for (const [k, e] of Object.entries(pages)) e.hidden = k !== to; title2.textContent = { "": name, car: "Car", track: "Circuit", more: "Weather, stops" }[to]; for (const b of [drive, more]) b.hidden = !!to; ready.hidden = !to || to === "track"; l.root.classList.toggle("whole", to === "track"); };
-      chosen = () => { const t = specFor(c.track); carB.textContent = cars.find(([id]) => id === c.car)![1]; carS.textContent = SPECIAL[CARS[c.car]!.special]!.name; clear(way); way.append(mapSvg(t)); wayB.textContent = t.name; wayS.textContent = where(t); if (at === "track") show(""); };
+      chosen = () => { const t = specFor(c.track); carB.textContent = cars.find(([id]) => id === c.car)![1]; carS.textContent = trickOf(c.car)[0]; clear(way); way.append(mapSvg(t)); wayB.textContent = t.name; wayS.textContent = where(t); if (at === "track") show(""); };
       const l = layer("sheet left choose", el("header", {}, title2, backButton(() => l.back!())), ...Object.values(pages), el("nav", { class: "row-nav" }, drive, more, ready)); show(""); chosen(); l.back = () => { if (at) show(""); else fin(false); }; l.nav = (n) => { if ((n !== "prev" && n !== "next") || at !== "track") return false; list.turn(n === "next" ? 1 : -1); return true; }; return l;
     }
     const l = layer("sheet left choose", el("header", {}, el("h1", {}, name), backButton(() => fin(false))), el("div", { class: "scroll set-body" }, wheels, skin.root, trick, head, list.root, laps, rivals, level, sky, stops, safety), el("nav", { class: "row-nav" }, drive), paper.root); l.back = () => fin(false); l.nav = (n) => { if (n !== "prev" && n !== "next") return false; list.turn(n === "next" ? 1 : -1); return true; }; return l;

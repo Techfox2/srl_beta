@@ -28,14 +28,14 @@ import { ask, backButton, button, download, layer, pick, slider, toast, toggle, 
 import { clearLens, cover, dev, leaveRooms, seconds, showroom } from "./app.ts";
 import { mapSvg, specFor, under } from "./circuits.ts";
 import { levelName, levelRow } from "./level.ts";
-import { choose, CLASSES, unlocked } from "./menu.ts";
+import { choose, CLASSES, GUEST, unlocked } from "./menu.ts";
 import { Exam, newsOf, TASK } from "./exam.ts";
 import { examVerdict, licence, licencePage } from "./licence.ts";
 import { crewCall, highlights, Knocks, pitCall, pitTalk, Radio, robot, safetyCall } from "./play.ts";
 import { Watch } from "./tilda.ts";
 import { confirm, settings } from "./settings.ts";
 
-const nameOfCar = (id: string): string => CLASSES.find((c) => c[0] === id)?.[1] ?? id;
+const nameOfCar = (id: string): string => CLASSES.find((c) => c[0] === id)?.[1] ?? GUEST[id]?.[0] ?? id;
 /** Enter in a text field does this and nothing else. */
 const onEnter = (i: HTMLInputElement, f: () => void): void => i.addEventListener("keydown", (e) => { if (e.code !== "Enter" && e.code !== "NumpadEnter") return; e.preventDefault(); e.stopPropagation(); f(); });
 const FULL = "The server is full right now. You are in as soon as a race ends.";

@@ -3,7 +3,7 @@
  * fingers need a moment, and out of a corner the gas goes down early. Usage: npm run feel -- [car] [step|body|lap]
  */
 import { Hands } from "../src/client/hands.ts";
-import { CARS } from "../src/sim/cars.ts";
+import { CARS as LEAGUE, GUESTS } from "../src/sim/cars.ts";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
 import { clamp, loopDiff, qRotate, v3 } from "../src/sim/math.ts";
 import { Race } from "../src/sim/race.ts";
@@ -11,7 +11,7 @@ import { REFLAPS } from "../src/sim/reflaps.ts";
 import { sample, type Track } from "../src/sim/track.ts";
 import { createVehicle, DT, FULL_ASSISTS, noControls, place, stepVehicle, type Vehicle } from "../src/sim/vehicle.ts";
 
-const only = CARS[process.argv[2] ?? ""] ? process.argv[2] : undefined, what = process.argv.slice(2).find((x) => ["step", "body", "lap"].includes(x)), DEG = 180 / Math.PI, base = getTrack("larkmoor-superspeedway"), F = v3(), U = v3(), R = v3();
+const CARS = { ...LEAGUE, ...GUESTS }, only = CARS[process.argv[2] ?? ""] ? process.argv[2] : undefined, what = process.argv.slice(2).find((x) => ["step", "body", "lap"].includes(x)), DEG = 180 / Math.PI, base = getTrack("larkmoor-superspeedway"), F = v3(), U = v3(), R = v3();
 /** An endless flat car park. */
 const flat: Track = { ...base, bank: new Float64Array(base.n), grade: new Float64Array(base.n), px: Float64Array.from({ length: base.n }, (_, i) => i * base.ds), pz: new Float64Array(base.n), py: new Float64Array(base.n), tx: new Float64Array(base.n).fill(1), tz: new Float64Array(base.n), wallL: new Float64Array(base.n).fill(9000), wallR: new Float64Array(base.n).fill(9000), hw: new Float64Array(base.n).fill(8000), pit: undefined } as unknown as Track;
 const rate = (c: Vehicle): number => { qRotate(c.q, 0, 1, 0, U); return -(c.w.x * U.x + c.w.y * U.y + c.w.z * U.z); }, slip = (c: Vehicle): number => Math.atan2(c.vy, Math.max(5, c.vx)) * DEG;
@@ -62,5 +62,5 @@ export function keyboardLap(car: string, track: string, push = 0.92, late = 0.16
   }
   return { best: r.st[0]!.best, off, spins, wall, slide, taps: taps / Math.max(1, r.st[0]!.lap - 1) };
 }
-const pairs: [string, string][] = [["stock", "proving-oval"], ["stock", "larkmoor-superspeedway"], ["cup", "fernhallow-park"], ["cup", "port-vellamy"], ["gt", "copperbeck-ridge"], ["gt", "nordlys-ring"], ["formula-oval", "brinecliff-speedway"], ["formula", "fernhallow-park"], ["volt", "port-vellamy"], ["proto", "copperbeck-ridge"]];
+const pairs: [string, string][] = [["stock", "proving-oval"], ["stock", "larkmoor-superspeedway"], ["cup", "fernhallow-park"], ["cup", "port-vellamy"], ["gt", "copperbeck-ridge"], ["gt", "nordlys-ring"], ["formula-oval", "brinecliff-speedway"], ["formula", "fernhallow-park"], ["volt", "port-vellamy"], ["proto", "copperbeck-ridge"], ["silhouette", "fernhallow-park"]];
 if (!what || what === "lap") for (const [car, tr] of pairs) { if (only && only !== car) continue; for (const push of [0.9, 0.97]) { const x = keyboardLap(car, tr, push), ref = REFLAPS[`${tr}/${car}/false`] ?? getLine(getTrack(tr), car).time; console.log(car.padEnd(13), tr.padEnd(23), `keys at ${push * 100}%: best ${f(x.best, 2, 6)} (reference ${f(ref, 1)}, ${f((x.best / ref - 1) * 100, 1)}%)  off ${f(x.off, 1)}s  wall ${f(x.wall, 1)}s  spins ${x.spins}  worst slide ${f(x.slide, 0, 3)}°  ${f(x.taps, 0, 4)} taps a lap`); } }

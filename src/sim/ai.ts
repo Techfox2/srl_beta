@@ -172,7 +172,8 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
     case "redline": u.boost = straight && u.throttle > 0.95 && x.charge < 0.55 + 0.35 * ai.nerve; break;
     case "drs": u.boost = x.ready && !x.held; break;
     case "override": u.boost = x.ready && straight && u.throttle > 0.9; break;
-    case "hybrid": u.boost = x.ready && straight && u.throttle > 0.95 && x.charge > (chasing ? 0.05 : 0.35); break;
+    // Out of the slow corners first: there it saves the most time. On a long straight only with a full battery, or to get past somebody.
+    case "hybrid": u.boost = x.ready && Math.abs(k0) < 0.007 && u.throttle > 0.95 && x.charge > (chasing ? 0.05 : x.active ? (v < 78 ? 0.04 : 0.5) : v < 62 ? 0.12 : 0.8); break;
     case "surge": {
       u.boost = false;
       // Lift early when the battery is behind schedule: the more is missing, the sooner before the corner.

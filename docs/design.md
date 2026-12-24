@@ -40,7 +40,7 @@ Later the kart track is always open under Single player: any lesson, the board w
 - **The ticket.** "You won a seat", with your face, your number and your first race.
 - **The parcel.** The next evening a black box stands in your room, longer than your father. Seat 21 is not a figure of speech: it's a chair, and you put it together yourself, with a manual of seven pictures and an eighth that has been left blank. Whoever doesn't feel like building lets it build itself.
 - **The helmet.** The rig has no screens. You sit down, the helmet comes down from its tail over your eyes: lining, cheek pads, a rubber edge, a guard over the nose, a microphone. The visor shuts, two small projectors under the brow light up, and the visor goes dark until three lines are all you see. That is how every race of the league begins, and how you come home.
-- **The light.** Particles in the colours of the league come in from the edge of your view and run together until there is nothing else. Then they come apart again, the middle first, and you stand on the road behind an empty place on the grid. A beam of them comes down from the sky and gives your car its shape grain by grain, from the wheels up. The outlines light up, the bodywork closes from nose to tail while the beam thins out, and you are drawn to your seat. In qualifying the car then drives itself in while Tilda explains the target. Any press makes all of this four times as fast, and "Calm the light" turns the particles into a fade.
+- **The light.** Somebody paints over the world. Strokes of a dry brush in the colours of the league shoot across your view, on a ground as dark as the night, with a line of light here and there that burns where it crosses one of them, until there is nothing else. Then the paint tears open in the middle, curls round the hole, and you stand on the road behind an empty place on the grid. A thin white-hot beam comes down from the sky with lightning winding round it. A star flares up where it strikes, thin broken rings run out over the road, and ribbons of the same paint come down with the beam, go round the car and leave its outlines behind, from the wheels up. The bodywork closes from nose to tail with a torn edge while the beam thins out to a thread, and you are drawn to your seat. Flat colours and torn edges, no glitter: nothing in it twinkles. In qualifying the car then drives itself in while Tilda explains the target. Any press makes all of this four times as fast, and "Calm the light" turns the paint into a fade.
 
 After each session you are back in your room, at the laptop. The window, the clock and the shelf change as you progress. Outside is a street in the rain, with a bakery, a bus stop and a sign on a roof that has lost a letter. It has the light of the hour it is where you are, and somebody drives past now and then. Until you are in the league the poster at the bus stop advertises one seat. After that it has your number on it. The first time you make the grid, your phone buzzes: it is Mika, and Mika can't believe it either.
 
@@ -110,7 +110,7 @@ Tilda and the Steward notice too. The Steward finds your father's way with route
 | 3 | SRL GT | Redline: more boost, more heat |
 | 4 | SRL Formula, first ovals, then road courses | DRS on ovals, override on road courses |
 | 5 | SRL Volt | Surge: fetch more power from a lit zone off the line |
-| 6 | SRL Prototype | Hybrid: braking fills it, you spend it |
+| 6 | SRL Prototype | Hybrid: 440 horsepower more on the front wheels, as long as the battery lasts |
 
 - 21 drivers in a league, eight leagues in a stage. A season is five or six nights, each on another circuit.
 - The series share their circuits, but no two in a row see one in the same light: Fernhallow at dusk, at dawn, at noon, by night. Only at Halden it always rains, and at Nordlys it is always dark.
@@ -155,6 +155,21 @@ The electric car follows the fourth generation of the real ones: its photographs
 - **Tyres.** One grooved tread for everything short of a flood, and full wets. A stop is about charge and repairs, not about soft or hard.
 - **On the displays:** kilowatts as they flow, out to the wheels and back, and the battery in kWh.
 - Rivals have the same two surges and the same battery, and they have to plan with them too.
+
+## The Prototype
+
+The last stage has to be the fastest thing the league owns, so its numbers are those of the fastest prototype there has been: a car that had won everything and was then let off the rulebook for a year of records. 849 kg without a driver, 720 horsepower from two litres and four cylinders behind the seats, 440 more from a motor on the front wheels, half as much downforce again as in its racing days. Together that is 1,160 hp, 3.8 seconds to 200 km/h and 368 km/h. Over a lap of Fernhallow it is six seconds quicker than the Volt and a blink quicker than the Formula. A test drives these numbers too. The shape is the league's own.
+
+- **Hybrid.** The battery holds twelve seconds of the front motor. Braking fills it, and a turbine in the exhaust adds a little at full throttle, which is what fills it on an oval. Spend it out of slow corners: that is where it saves the most time, and the rivals know it.
+- Below 43 km/h the front wheels only steer, so nobody wins a start with it.
+
+**On the page that shows the next series** only what gets better is drawn as a bar, four things at the most. What gets worse is said in a sentence: the Volt is heavier than the Formula and slower over a lap, and nothing comes out of a corner like it.
+
+## Guest cars
+
+Some cars belong to no series. They stand at the end of the list where you set up a quick race, practice, split screen or a private lobby, and they are open to everybody from the first day. They don't count for anything: no league, no rank, no licence, no public queue. Everybody in the race drives the same one.
+
+- **Silhouette:** a folded-paper wedge from the eighties that somebody widened with riveted boxes until it filled the lane. Twelve cylinders, five litres, 660 hp, hardly any downforce, no trick. It slides before it bites. Inside nobody has tidied up since: a sheet of metal with levers, two clocks with needles, a gate of bright steel. As with every other car the shape, the name and the names on it are the league's own.
 
 ## The seat
 

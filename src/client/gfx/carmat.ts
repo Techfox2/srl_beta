@@ -51,11 +51,11 @@ if(uReveal<2.){
   vec3 fq = vec3(5.,6.,5.), fw = fwidth(vObj)*fq + 1e-4; vec3 gp = smoothstep(fw*1.3, fw*.2, abs(fract(vObj*fq-.5)-.5)) * clamp(.22/fw,0.,1.);
   vec3 an = abs(normalize(vObjN)); float lines = max(gp.z*(1.-an.z*an.z), max(gp.y*(1.-an.y*an.y), gp.x*step(.75,an.y))); float rim = pow(1.-abs(dot(normalize(vViewPosition), normalize(normal))),3.);
   float grow = clamp(uReveal,0.,1.), solid = clamp(uReveal-1.,0.,1.);
-  float cut = vObj.z + (hash31(floor(vObj*46.))-.5)*.34 - mix(3.3,-3.5,solid);
+  /* torn like the end of a brush stroke, not sawn off */ float cut = vObj.z + (vnoise(vObj*vec3(7.,24.,2.2))-.5)*.85 + (vnoise(vObj*vec3(17.,58.,5.))-.5)*.30 - mix(3.5,-3.7,solid);
   if(cut > 0.){
-    float seam = smoothstep(.34,0.,cut); vec3 sc=splash(vObj.y*.6+uTime*.4+vObj.z*.35); gl_FragColor.rgb += sc*sc*seam*seam*3.2;
+    vec3 sc=splash(vObj.y*.5+vObj.z*.3+.2); float seam=smoothstep(.40,.34,cut); gl_FragColor.rgb = mix(gl_FragColor.rgb, sc*sc*1.25, seam*.92) + vec3(1.3,1.45,1.6)*smoothstep(.07,0.,cut);
   } else {
-    float on = lines*.8+rim*.55; if(hash31(floor(vObj*22.)+floor(uTime*8.))>grow*1.3) on*=.12; on*=smoothstep(0.,.3,grow); if(on<.10) discard;
+    float on = lines*.8+rim*.55; on*=smoothstep(-.06,.06,grow*2.3-vObj.y*.9-vnoise(vObj*vec3(5.,18.,2.))*.8-.05); if(on<.10) discard;
     vec3 blue = mix(vec3(.16,.55,1.),splash(vObj.z*.22+uTime*.25),smoothstep(.2,1.,solid+grow*.35));
     gl_FragColor = vec4(blue*on*(.6+1.5*grow),0.);
   }

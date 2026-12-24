@@ -24,6 +24,10 @@ export interface Special {
 }
 /** The Volt's figures. kW: power in a race, with the surge (and in every other session), and the most its four wheels win back under braking. kWh: what the battery holds for a race. A short race uses it up faster, the way it wears its tyres faster. */
 export const VOLT = { race: 450, surge: 600, back: 700, battery: 55 } as const;
+/** The prototype's front motor and its battery. kW: the most it pushes and the most it wins back, and what a turbine in the exhaust adds at full throttle, which is what fills it on an oval. MJ: what the battery holds, about twelve seconds of it. m/s: below that the front wheels only steer. */
+export const HYBRID = { motor: 324, turbine: 70, store: 4, from: 12 } as const;
+/** How hard that motor pulls at a speed, N at the tyres. */
+export const pull = (v: number): number => Math.min(6200, (HYBRID.motor * 930) / Math.max(20, v));
 /** Share of the braking power that comes back into the battery. */
 const REGAIN = 0.62;
 /** What goes through the Volt's motors right now, kW: out to the wheels, or, below zero, back into the battery. */
@@ -141,10 +145,11 @@ export function stepSpecial(x: Special, c: Vehicle, z: SpecialZones, button: boo
       break;
     }
     case "hybrid": {
-      if (c.brake > 0.08 && c.vx > 12) x.charge = Math.min(1, x.charge + dt * 0.16 * Math.min(1, c.brake * 1.6));
-      x.ready = x.charge > 0.02 && c.vx > 33;
+      if (c.brake > 0.08 && c.vx > HYBRID.from) x.charge = Math.min(1, x.charge + (Math.min(HYBRID.motor, (Math.max(0, -c.ax) * c.spec.mass * c.vx) / 1000) / (HYBRID.store * 1000)) * dt);
+      else if (!x.active && c.throttle > 0.9) x.charge = Math.min(1, x.charge + (HYBRID.turbine / (HYBRID.store * 1000)) * dt);
+      x.ready = x.charge > 0.02 && c.vx > HYBRID.from;
       x.active = button && x.ready && driving;
-      if (x.active) { x.charge = Math.max(0, x.charge - dt * 0.125); extra = Math.min(3400, 160000 / Math.max(20, c.vx)); }
+      if (x.active) { extra = pull(c.vx); x.charge = Math.max(0, x.charge - ((extra * c.vx) / 930 / (HYBRID.store * 1000)) * dt); }
       break;
     }
   }

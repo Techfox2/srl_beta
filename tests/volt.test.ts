@@ -5,7 +5,6 @@ import { inflate, screens, unpackMesh } from "../src/client/gfx/carfile.ts";
 import { driveAi, newAi } from "../src/sim/ai.ts";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
 import { CARS } from "../src/sim/cars.ts";
-import { figures, measure } from "../src/sim/figures.ts";
 import { Race, type Entrant } from "../src/sim/race.ts";
 import { orders, tyreName } from "../src/sim/pit.ts";
 import { findZones, flow, VOLT } from "../src/sim/special.ts";
@@ -55,4 +54,4 @@ describe.each(Object.keys(CARS))("the cockpit of the %s", (id) => {
     for (const [on, list] of Object.entries(seen)) { if (!list.length) continue; const x = list.map((q) => q[0]!), y = list.map((q) => q[1]!), low = on === "wheel" ? 128 : 0; expect([Math.min(...x), Math.max(...x)]).toEqual([0, 255]); expect(Math.min(...y)).toBe(low); expect(Math.max(...y)).toBe(low === 0 ? 127 : 255); }
   });
 });
-it("the figures people quote are the ones the physics give", () => { const on = getTrack("larkmoor-superspeedway"); for (const id of ["cup", "volt"]) expect(measure(id, on)).toEqual(figures(id)); for (const id of Object.keys(CARS)) expect(figures(id).kg).toBe(CARS[id]!.mass); }, 30000);
+

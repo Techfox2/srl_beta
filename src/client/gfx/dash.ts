@@ -42,8 +42,8 @@ export class Dash {
   }
   /** A dozen pictures a second: the lights for the revs run on their own, and nobody reads faster. */
   update(dt: number, R: Race, i: number): void {
-    if (dt > 0) this.compare(R, i); if ((this.t += dt) < 0.08) return; const step = this.t; this.t = 0; const x = this.x, n = this.read(R, i), H = this.H; x.save(); x.beginPath(); x.rect(0, 0, 1024, H); x.clip(); x.fillStyle = BACK; x.fillRect(0, 0, 1024, H);
-    const id = this.spec.series; if (id === "stock") this.stock(n, H); else if (id === "cup") this.cup(n, H); else if (id === "gt") this.gt(n, H); else if (id === "formula") this.formula(n, H); else if (id === "volt") this.volt(n, H); else if (id === "kart") this.kart(n, H); else this.proto(n, H);
+    if (dt > 0) this.compare(R, i); if ((this.t += dt) < (/* a needle has to move, not jump */ this.spec.series === "silhouette" ? 0.045 : 0.08)) return; const step = this.t; this.t = 0; const x = this.x, n = this.read(R, i), H = this.H; x.save(); x.beginPath(); x.rect(0, 0, 1024, H); x.clip(); x.fillStyle = BACK; x.fillRect(0, 0, 1024, H);
+    const id = this.spec.series; if (id === "stock") this.stock(n, H); else if (id === "cup") this.cup(n, H); else if (id === "gt") this.gt(n, H); else if (id === "formula") this.formula(n, H); else if (id === "volt") this.volt(n, H); else if (id === "kart") this.kart(n, H); else if (id === "silhouette") this.round(n, H); else this.proto(n, H);
     if (n.limiter) { box(x, 212, H * 0.36, 600, H * 0.28, WARM, 20); write(x, "PIT LIMITER", 512, H * 0.5, 84, "#161004"); } else if (n.damage && Math.floor(R.time * 2) % 2) { box(x, 0, H - 58, 1024, 58, HOT, 0); write(x, "DAMAGE. CHECK THE CAR", 512, H - 27, 38, "#fff"); } x.restore(); if (this.gauges.length) this.dials(n, step); this.tex.needsUpdate = true;
   }
   /** Revs as a row of blocks that grow towards the limiter. */
@@ -93,6 +93,17 @@ export class Dash {
   /** A stopwatch with grey glass, the kind that gets lent out with the kart. */
   private kart(n: Now, H: number): void {
     const x = this.x, D = "#1b2218"; x.fillStyle = "#a9b59a"; x.fillRect(0, 0, 1024, H); x.fillStyle = "rgba(0,0,0,.05)"; for (let y = 0; y < H; y += 8) x.fillRect(0, y, 1024, 3); write(x, n.lap > 0 ? time(n.lap, 2) : "0:00.00", 512, H * 0.36, 210, D, "center", MONO, 700); write(x, `${n.v}`, 40, H * 0.79, 132, D, "left", MONO, 700); write(x, n.unit, 300, H * 0.84, 56, D, "left"); write(x, Number.isFinite(n.best) ? `BEST ${time(n.best, 2)}` : `LAP ${n.lapNo}`, 984, H * 0.81, 74, D, "right", MONO, 600);
+  }
+  /** Two clocks and a strip of paper, as it was when nobody had thought of screens: revs in the middle, speed beside them, the rest typed. */
+  private round(n: Now, H: number): void {
+    const x = this.x, CREAM = "#f1e9d2", cy = H / 2, a = (k: number): number => ((-225 + 270 * clamp01(k)) * Math.PI) / 180, clock = (cx: number, r: number, k: number, marks: number, name: (i: number) => string, red: number, what: string, sub: string): void => {
+      x.fillStyle = "#c9ccd2"; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.fillStyle = "#0b0c0e"; x.beginPath(); x.arc(cx, cy, r - 8, 0, 7); x.fill(); x.lineWidth = 12; x.strokeStyle = HOT; x.beginPath(); x.arc(cx, cy, r - 20, a(red), a(1)); x.stroke();
+      for (let i = 0; i <= marks * 2; i++) { const q = a(i / marks / 2), big = i % 2 === 0; x.strokeStyle = CREAM; x.lineWidth = big ? 6 : 3; x.beginPath(); x.moveTo(cx + Math.cos(q) * (r - 14), cy + Math.sin(q) * (r - 14)); x.lineTo(cx + Math.cos(q) * (r - (big ? 34 : 26)), cy + Math.sin(q) * (r - (big ? 34 : 26))); x.stroke(); if (big) write(x, name(i / 2), cx + Math.cos(q) * (r - 58), cy + Math.sin(q) * (r - 58) + 2, r * 0.17, CREAM, "center", FONT, 750); }
+      write(x, what, cx, cy + r * 0.40, r * 0.13, DIM, "center", FONT, 650); write(x, sub, cx, cy + r * 0.64, r * 0.25, CREAM, "center", MONO, 600); const q = a(k); x.lineCap = "round"; x.strokeStyle = "#ff5a26"; x.lineWidth = 10; x.beginPath(); x.moveTo(cx - Math.cos(q) * 26, cy - Math.sin(q) * 26); x.lineTo(cx + Math.cos(q) * (r - 32), cy + Math.sin(q) * (r - 32)); x.stroke(); x.fillStyle = "#24262b"; x.beginPath(); x.arc(cx, cy, r * 0.12, 0, 7); x.fill();
+    };
+    x.fillStyle = "#15161a"; x.fillRect(0, 0, 1024, H); const top = n.unit === "km/h" ? 360 : 220, R = H / 2 - 6; clock(R * 0.92 + 8, R * 0.92, n.v / top, n.unit === "km/h" ? 9 : 11, (i) => String(n.unit === "km/h" ? i * 40 : i * 20), 1, n.unit, String(n.v)); clock(R * 2.92 + 10, R, n.rpm / 10000, 10, String, 0.95, "× 1000", n.gear);
+    const px = R * 4 + 34, w = 1024 - px - 14, line = (y: number, h: number, name: string, v: string, size: number): void => { box(x, px, y, w, h, "#e9dfc3", 5); write(x, name, px + 14, y + h / 2 + 1, 20, "#7a705a", "left", FONT, 750); write(x, v, px + w - 14, y + h / 2 + 3, size, "#17181c", "right", MONO, 700); }, h = (H - 44) / 4;
+    line(12, h, "PLACE", n.race ? String(n.pos) : "–", h * 0.62); line(18 + h, h, "LAP", n.lapNo, h * 0.52); line(24 + h * 2, h, "TIME", n.lap > 0 ? time(n.lap, 1) : "0:00.0", h * 0.46); line(30 + h * 3, h, "BEST", Number.isFinite(n.best) ? time(n.best, 1) : "–", h * 0.46);
   }
   /** Round instruments with a needle: oil, water, volts. */
   private dials(n: Now, dt: number): void {

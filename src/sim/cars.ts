@@ -2,7 +2,7 @@
  * Car classes. One entry per SRL series; every car on a grid uses the same numbers, AI included.
  * Units: SI (kg, m, N, rad). Local axes: +x right, +y up, -z forward. z offsets are from the centre of mass.
  */
-export type SeriesId = "stock" | "cup" | "gt" | "formula" | "volt" | "proto" | "kart" | "safety";
+export type SeriesId = "stock" | "cup" | "gt" | "formula" | "volt" | "proto" | "kart" | "safety" | "silhouette";
 /** The one trick each series is known for (see special.ts). */
 export type SpecialKind = "slingshot" | "push" | "redline" | "drs" | "override" | "surge" | "hybrid" | "none";
 
@@ -41,6 +41,8 @@ export interface CarSpec {
 const V8: [number, number][] = [[0, 0.5], [2000, 0.68], [4000, 0.88], [6000, 1], [7500, 0.98], [8800, 0.9], [9400, 0.72]];
 const FLAT6: [number, number][] = [[0, 0.45], [2500, 0.66], [4500, 0.86], [6200, 1], [7600, 0.97], [8600, 0.86], [9000, 0.7]];
 const TURBO: [number, number][] = [[0, 0.4], [2500, 0.72], [4000, 0.97], [5500, 1], [6800, 0.95], [7600, 0.84], [8000, 0.6]];
+/** Two litres and four cylinders that want to be turned: 530 kW, all of it above eight thousand. */
+const V4T: [number, number][] = [[0, 0.36], [3000, 0.66], [4800, 0.94], [6200, 1], [7600, 0.97], [8600, 0.9], [9100, 0.8], [9500, 0.55]];
 const V6H: [number, number][] = [[0, 0.4], [4000, 0.7], [7000, 0.92], [10000, 1], [11500, 0.95], [12600, 0.86], [13200, 0.6]];
 /** Full pull first, then whatever the power leaves of it: nine tenths at 80 km/h, all of it from 170 up to the limiter. */
 const MOTOR: [number, number][] = [[0, 1], [5000, 1], [6000, 0.806], [7000, 0.698], [8300, 0.6], [10000, 0.522], [12200, 0.4365], [15000, 0.355], [18500, 0.2878], [23600, 0.2254]];
@@ -102,14 +104,15 @@ export const CARS: Record<string, CarSpec> = {
     driveF: 0.36, active: true, lock: 200, brake: 12000, bias: 0.57, cdA: 0.82, clF: 1.15, clR: 1.5, tow: 0.34, dirty: 0.15,
     special: "surge", openWheel: true, aiGrip: 0.97, quali: { cdA: 1.02, clF: 1.6, clR: 2.1, peakTq: (800 * 600) / 450 },
   },
+  // The figures of the fastest prototype there has been, the one that was let off the rulebook: 849 kg and a driver, 720 hp behind the driver, 440 more on the front wheels, half as much downforce again as in its racing days.
   proto: {
-    id: "proto", series: "proto", mass: 1060, gyr: [1.36, 1.42, 0.56], cg: 0.34, a: 1.62, b: 1.52, tf: 0.84, tr: 0.82,
+    id: "proto", series: "proto", mass: 925, gyr: [1.36, 1.42, 0.52], cg: 0.3, a: 1.62, b: 1.52, tf: 0.84, tr: 0.82,
     rf: 0.35, rr: 0.355, wf: 0.32, wr: 0.34, hx: 1.0, hy: 0.5, hz: 2.5, boxY: 0.58, boxZ: 0.0,
-    freqF: 4.6, freqR: 4.3, zeta: 0.8, arbF: 90000, arbR: 52000, travel: 0.055,
-    muF: 1.66, muR: 1.76, peakA: 0.076, peakK: 0.1, slide: 0.83, steerMax: 0.38,
-    torque: TURBO, peakTq: 690, idle: 1500, redline: 7900, gears: [2.9, 2.15, 1.7, 1.38, 1.15, 0.98, 0.84], final: 3.35, shiftTime: 0.035,
-    driveF: 0, lock: 220, brake: 11500, bias: 0.57, cdA: 0.96, clF: 1.75, clR: 2.35, tow: 0.27, dirty: 0.2,
-    special: "hybrid", openWheel: false, aiGrip: 0.97,
+    freqF: 5.8, freqR: 5.4, zeta: 0.8, arbF: 112000, arbR: 58000, travel: 0.055,
+    muF: 1.78, muR: 1.9, peakA: 0.074, peakK: 0.1, slide: 0.83, steerMax: 0.38,
+    torque: V4T, peakTq: 652, idle: 1600, redline: 9200, gears: [3.0, 2.28, 1.82, 1.5, 1.26, 1.08, 0.94], final: 3.42, shiftTime: 0.03,
+    driveF: 0, lock: 220, brake: 13500, bias: 0.57, cdA: 1.14, clF: 3.4, clR: 4.4, tow: 0.27, dirty: 0.2,
+    special: "hybrid", openWheel: false, aiGrip: 1,
   },
 };
 
@@ -123,6 +126,21 @@ export const KART: CarSpec = {
   driveF: 0, lock: 5, brake: 440, bias: 0.42, cdA: 0.62, clF: 0, clR: 0, tow: 0.12, dirty: 0,
   special: "none", openWheel: true, aiGrip: 0.95, spin: 0.085, clutch: true,
 };
+/** Twelve cylinders, five litres, nothing that helps them breathe: they pull hardest where others have changed up already. */
+const V12: [number, number][] = [[0, 0.42], [2000, 0.6], [4000, 0.8], [5800, 0.94], [7000, 1], [8200, 0.98], [9200, 0.9], [9700, 0.72]];
+/** Guests: cars outside the classes, for quick races, split screen and lobbies among friends. No series, no rank, no licence, and nobody has to unlock them. A new one needs its numbers here, a model and a cockpit (tools/cars), and a line in GUEST. */
+export const GUESTS: Record<string, CarSpec> = {
+  // A wedge from the eighties that somebody widened: a lot of engine, a lot of rubber, very little air on its side. It slides, and it says so beforehand.
+  silhouette: {
+    id: "silhouette", series: "silhouette", mass: 1160, gyr: [1.26, 1.3, 0.56], cg: 0.4, a: 1.42, b: 1.24, tf: 0.865, tr: 0.84,
+    rf: 0.335, rr: 0.36, wf: 0.31, wr: 0.38, hx: 1.03, hy: 0.52, hz: 2.4, boxY: 0.62, boxZ: 0.0,
+    freqF: 2.4, freqR: 2.3, zeta: 0.74, arbF: 24000, arbR: 16000, travel: 0.095,
+    muF: 1.52, muR: 1.6, peakA: 0.1, peakK: 0.125, slide: 0.9, steerMax: 0.5,
+    torque: V12, peakTq: 560, idle: 1100, redline: 9500, gears: [2.75, 1.98, 1.54, 1.24, 1.02], final: 4.05, shiftTime: 0.11,
+    driveF: 0, lock: 300, brake: 8600, bias: 0.58, cdA: 0.94, clF: 0.6, clR: 1.05, tow: 0.36, dirty: 0.12,
+    special: "none", openWheel: false, aiGrip: 0.94,
+  },
+};
 /** The safety car: a road car from the GT's makers with a bar of lamps on the roof. It runs on rails (pace.ts) and is far too heavy to be pushed about. */
 export const SAFETY: CarSpec = { ...CARS.gt!, id: "safety", series: "safety", special: "none", mass: 90000 };
 /** What a car looks like is up to its driver: some classes have three bodies for the same car. Nothing under them changes, not even the box that other cars hit. */
@@ -135,8 +153,10 @@ export const BODIES: Record<string, readonly (readonly [name: string, about: str
 export const bodyOf = (car: string, n = 0): string => (n > 0 && n < (BODIES[car]?.length ?? 0) ? `${car}-${"abc"[n]}` : car);
 /** Which body of which class: only what exists. */
 export const cleanBodies = (x: unknown): Record<string, number> => { const q = (typeof x === "object" && x !== null ? x : {}) as Record<string, unknown>, out: Record<string, number> = {}; for (const k of Object.keys(BODIES)) { const v = q[k]; if (Number.isInteger(v) && (v as number) > 0 && (v as number) < BODIES[k]!.length) out[k] = v as number; } return out; };
+/** Whatever people may race against each other: the cars of the league and the guests. */
+export const raceable = (id: string): boolean => Object.hasOwn(CARS, id) || Object.hasOwn(GUESTS, id);
 /** The numbers of a car by its name, the kart and the safety car included. */
-export const specOf = (id: string): CarSpec | undefined => CARS[id] ?? (id === "kart" ? KART : id === "safety" ? SAFETY : undefined);
+export const specOf = (id: string): CarSpec | undefined => CARS[id] ?? GUESTS[id] ?? (id === "kart" ? KART : id === "safety" ? SAFETY : undefined);
 
 const trims = new Map<string, CarSpec>();
 /** A car the way it is bolted together for a session. */

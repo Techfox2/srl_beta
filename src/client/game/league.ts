@@ -1,10 +1,9 @@
 /** The league as the player sees it: what it is, how the season stands, what a night has changed, and the way up. */
 import { win } from "../device.ts";
 import { CARS } from "../../sim/cars.ts";
-import { CHANCE, GRID, LEAGUES, referenceLap, RIVALS, STAGES, THROUGH, toGo, type Row } from "../../sim/career.ts";
+import { CHANCE, GRID, LEAGUES, RIVALS, STAGES, THROUGH, toGo, type Row } from "../../sim/career.ts";
 import { trackSpec } from "../../sim/catalog.ts";
-import { figures } from "../../sim/figures.ts";
-import { clamp } from "../../sim/math.ts";
+import { gains } from "../../sim/figures.ts";
 import type { Entrant } from "../../sim/race.ts";
 import { audio, line, type Line } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
@@ -93,17 +92,17 @@ export function boardAfter(F: readonly Entrant[], before: readonly Row[], after:
 }
 
 // --- The way up --------------------------------------------------------------------------------------
-const bar = (k: string, a: number, b: number, unit: string, most: number, dp = 0, low = false): HTMLElement => { const f = (v: number) => (low ? clamp(3.2 - (v / most) * 3, 0.05, 1) : v / most), i = el("i", { style: { "--a": f(a).toFixed(3), "--b": f(b).toFixed(3) } }); return el("div", { class: "rs" }, el("dt", {}, k), el("dd", {}, el("s", {}, a.toFixed(dp)), ` ${b.toFixed(dp)} ${unit}`), i); };
-/** The circuit every series has driven on: the fairest way to compare two cars. */
-const lap = (stage: number): number => referenceLap("fernhallow-park", STAGES[stage]!.rounds.find((r) => r.track === "fernhallow-park")!.car);
+const bar = (k: string, a: number, b: number, unit: string, most: number, dp = 0, low = false): HTMLElement => { const f = (v: number) => (low ? (0.94 * Math.min(a, b)) / v : v / most), i = el("i", { style: { "--a": f(a).toFixed(3), "--b": f(b).toFixed(3) } }); return el("div", { class: "rs" }, el("dt", {}, k), el("dd", {}, el("s", {}, a.toFixed(dp)), ` ${b.toFixed(dp)} ${unit}`), i); };
+/** Not everything gets better every time. */
+const BUT: Record<string, string> = { cup: "It has less power than the Stock car. You'll miss it for one straight.", volt: "Heavier than the Formula, and slower over a lap. Out of a corner nothing comes close." };
 /** Three names, the old car goes, the new one comes. `with2` are the others who made it. */
 export async function rise(from: number, with2: string[], head: string): Promise<void> {
   const A = STAGES[from]!, B = STAGES[from + 1]!, old = A.rounds.at(-1)!.car, car = B.rounds.at(-1)!.car, s = await cover("", () => { const q = showroom(); q.toMenu(); q.setCar(old); q.present(); return q; }); s.side = 1.3; s.zoom = 1.08; engine.post.state.fade = 1; audio.score("off"); void clearLens(1.6); let skip = false; const wait = (sec: number) => new Promise<void>((r) => { const t0 = performance.now(), look = () => (skip || performance.now() - t0 > (sec * 1000) / dev.speed ? r() : setTimeout(look, 40)); look(); });
   const list = el("ol", { class: "ri-three" }), one = layer("rise", el("p", { class: "ri-where" }, `${A.name}, the last night`), el("h1", {}, head), list), jump = button("Skip", () => { skip = true; }, { class: "btn skip" }); one.back = () => { skip = true; }; one.root.append(jump); await wait(0.9); const three = [save.driver.name || "You", ...with2.slice(0, 2)]; three.forEach((n, i) => { list.append(el("li", { class: i ? "" : "me", style: { "--i": String(i) } }, n)); }); audio.three(0.2); void narrate("e_through"); await wait(5.2); audio.hush(); one.close(); for (const x of document.querySelectorAll("#ui > .sub")) x.remove();
   // The old car goes back into the light it was made of.
   s.side = 0; s.zoom = 1; await seconds(skip ? 0.1 : 0.7); const st = engine.post.state, calm = save.settings.calm; audio.ui("beam"); s.swap(car); void (async () => { if (calm) return; await seconds(0.7); await tween(0.5, (k) => { st.flash = k * 0.5; st.glitch = k * 0.35; }); await tween(0.9, (k) => { st.flash = 0.5 * (1 - k); st.glitch = 0.35 * (1 - k); }); })(); await seconds(skip ? 0.6 : 1.7); audio.ignite(car); await seconds(skip ? 0.2 : 1.6); audio.score("podium"); s.side = 1.55; s.zoom = 1.18;
-  const a = figures(old), b = figures(car), x = SPECIAL[CARS[car]!.special]!, tiles = el("ol", { class: "season" }, ...B.rounds.map((r) => { const t = trackSpec(r.track); return el("li", {}, mapSvg(t), el("b", {}, brief(r.track)), el("small", {}, `${r.laps} laps${r.wet ? ", wet" : ""}`)); }));
-  await ask<void>((done) => layer("rise up", el("p", { class: "ri-where" }, "Your next series"), el("h1", { class: "ri-name" }, B.name), el("p", { class: "ri-line" }, B.line), el("dl", { class: "ri-stats" }, bar("Lap of Fernhallow", lap(from), lap(from + 1), "s", 90, 1, true), bar("Power", a.hp, b.hp, "hp", 1000), bar("Weight", a.kg, b.kg, "kg", 1600), bar("Top speed", a.top, b.top, "km/h", 400)), el("p", { class: "ri-trick" }, el("b", {}, x.name), ` ${x.how}`), el("h3", {}, `${words(B.rounds.length)} nights`), tiles, el("nav", { class: "row-nav" }, button("Back to your room", () => done(), { class: "btn main", first: true }))));
+  const x = SPECIAL[CARS[car]!.special]!, tiles = el("ol", { class: "season" }, ...B.rounds.map((r) => { const t = trackSpec(r.track); return el("li", {}, mapSvg(t), el("b", {}, brief(r.track)), el("small", {}, `${r.laps} laps${r.wet ? ", wet" : ""}`)); }));
+  await ask<void>((done) => layer("rise up", el("p", { class: "ri-where" }, "Your next series"), el("h1", { class: "ri-name" }, B.name), el("p", { class: "ri-line" }, B.line), el("dl", { class: "ri-stats" }, ...gains(from).map((g) => bar(...g))), BUT[B.id] ? el("p", { class: "ri-but" }, BUT[B.id]!) : "", el("p", { class: "ri-trick" }, el("b", {}, x.name), ` ${x.how}`), el("h3", {}, `${words(B.rounds.length)} nights`), tiles, el("nav", { class: "row-nav" }, button("Back to your room", () => done(), { class: "btn main", first: true }))));
 }
 /** Who else comes along: the two rivals who climb with the player first, then whoever else was in the three. */
 export const company = (rows: readonly Row[], F: readonly Entrant[]): string[] => rows.filter((r) => r.i && r.pos <= THROUGH).map((r) => F[r.i]!.name).sort((a, b) => Number(RIVALS.some((q) => q.name === b)) - Number(RIVALS.some((q) => q.name === a)));

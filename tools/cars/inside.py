@@ -266,6 +266,23 @@ def cup():
     brow(c, hw); door(c, x, z, y, dash, belt, hw); return c
 
 
+def silhouette():
+    """Nineteen eighty-something: a flat sheet of metal with round instruments, a row of levers, a stick with a wooden ball on it. Whoever widened the car did not get as far as in here."""
+    c = Inside(); x, z, y, roof, dash, belt, hw = -.33, .02, .155, 1.135, -.76, .770, .66; c.box = (hw, belt, -.96, z + 1.0); c.eye = eye = np.array([-.33, 1.000, -.075]); c.at = (x, .648, -.455, .33); round_wheel(c, .166, "gum"); fascia(c, dash, belt, hw, "flock", .26, .02, .22); cage(c, z, y, roof, dash, belt, hw, x)
+    hood(c, x, belt - .012, dash + .085, .335, .118, .17, "flock"); screen(c, (x, belt + .010, dash + .060), eye, .262, .098, "main", 0)
+    F = frame((.02, belt - .100, dash + .062), (-.06, .22, 1)); c.add(put(plate(.330, .130, .003, "alu", .008), F)); p = Panel(c, F).screws(.304, .104)
+    for i, (t, g, l) in enumerate((("IGNITION", "red", "on"), ("PUMP L", None, "on"), ("PUMP R", None, "on"), ("LAMPS", None, "off"), ("FAN", None, "on"), ("HORN", None, "off"))): p.toggle(-.125 + i * .050, .030, t, l == "on", g, "green" if l == "on" else "off", .0036)
+    p.add(key(.0150, "red", "alu", .009), -.118, -.030).text("START", -.118, -.054, .0050, col="#14161c"); p.knob(-.050, -.028, "BIAS", 10, .0120, "dark", 30, .0040, "#14161c").knob(.015, -.028, "WIPER", 6, .0100, "dark", -60, .0036, "#14161c"); p.add(turnpart([(0, 0), (0, .017), (.004, .017), (.012, .012), (.018, .006), (.018, 0)], "red", 24), .118, -.028).text("FIRE", .118, -.054, .0050, col="#a01810"); p.text("NO RADIO. LISTEN TO THE ENGINE", .066, -.050, .0042, w=.070, col="#14161c", tape=1)
+    G = frame((.42, belt - .090, dash + .048), (-.1, .12, 1)); c.add(put(plate(.300, .100, .003, "alu", .008), G)); q = Panel(c, G).screws(.276, .078); q.text("SRL", -.080, .010, .030, .080, col="#14161c", b=1).text("GUEST CAR. BRING IT BACK", -.076, -.026, .0060, w=.105, col="#14161c")
+    for i in range(6): q.add(rbox((0, 0, .004), (.014, .026, .008), .002, "black"), .020 + (i % 3) * .036, .020 - (i // 3) * .040).add(rbox((0, .003, .009), (.007, .009, .006), .001, "white"), .020 + (i % 3) * .036, .020 - (i // 3) * .040)
+    # Walls beside the feet: what lies behind them is the inside of the boxes, and daylight.
+    c.add(both(prism(shape([(-1.12, y + .02), (-1.12, belt - .10), (dash - .02, belt - .012), (dash + .10, belt - .030), (dash + .14, y + .02)], .02), hw - .030, hw - .018, "x", "flock"))); c.add(both(rbox((hw + .06, belt - .040, dash + .10), (.200, .012, .420), .004, "flock")))
+    # The tunnel, with a gate of bright steel and the stick.
+    c.add(prism(shape([(dash + .02, y), (dash + .05, belt - .20), (z - .30, y + .23), (z + .25, y + .20), (z + .25, y)], .03), -.12, .07, "x", "flock", .006)); T = frame((-.025, y + .262, z - .30), (0, 1, .30), (0, 0, -1)); c.add(put(plate(.085, .100, .004, "steel", .006), T)); [c.add(put(rbox((k * .022, 0, .0006), (.006, .070, .002), .0008, "black"), T)) for k in (-1, 0, 1)]; c.add(put(rbox((0, 0, .0006), (.050, .006, .002), .0008, "black"), T)); c.add(tube([(-.003, y + .255, z - .30), (-.006, y + .335, z - .290), (-.010, y + .405, z - .265)], .0052, "steel", 10)); c.add(ball((-.011, y + .425, z - .258), (.0235, .0235, .0235), "film", 26)); c.flat("text", "1 3 5", frame((-.011, y + .4460, z - .2525), (0, 1, .25), (0, 0, -1)), .016, .005, col="#f2efe8", b=1)
+    bottle(c, (.34, y + .09, dash + .16), .05, .28); [c.add(cable([(.20 + i * .012, belt - .13, dash + .05), (.24 + i * .01, belt - .26, dash + .10), (.26 + i * .012, y + .05, dash + .04)], .0032, ("black", "red", "yellow", "black")[i])) for i in range(4)]
+    brow(c, hw); door(c, x, z, y, dash, belt, hw, "sheet"); return c
+
+
 def vent(r=.034):
     m = turnpart([(-.02, r * .80), (-.02, r * 1.06), (.004, r * 1.06), (.006, r), (.002, r * .84)], "plastic", 32) + turnpart([(-.024, 0), (-.024, r * .80), (-.020, r * .80), (-.020, 0)], "black", 32)
     for k in (-.5, 0, .5): m += rbox((0, k * r, -.006), (2 * r * np.sqrt(1 - k * k) * .80, .0022, .016), .001, "plastic", (-.3, 0, 0))
@@ -401,7 +418,7 @@ def shell_of(name):
     here = os.getcwd(); os.chdir(HERE); from build import assemble; _, B, _, _ = assemble(name.replace("-", "_")); os.chdir(here); SHELL = np.concatenate([p for (mat, part), (p, _) in B.items() if part not in (5, 6) and mat not in ("glass", "lens", "drop", "farglass")]); return SHELL
 
 
-CARS_ = {"stock": stock, "cup": cup, "gt": gt, "proto": proto, "formula": formula, "formula-oval": formula, "volt": volt, "kart": kart, "helmet": helmet}
+CARS_ = {"stock": stock, "cup": cup, "gt": gt, "proto": proto, "formula": formula, "formula-oval": formula, "volt": volt, "kart": kart, "silhouette": silhouette, "helmet": helmet}
 
 
 def tris_of(c):

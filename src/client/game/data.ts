@@ -1,5 +1,5 @@
 /** Your laps the way Tilda looks at them: where you are quick, where you are not, and what to do about it. */
-import { CARS } from "../../sim/cars.ts";
+import { raceable } from "../../sim/cars.ts";
 import { getTrack } from "../../sim/catalog.ts";
 import { clamp, mod } from "../../sim/math.ts";
 import { type Bend, braking, compare, Example, type Lap, lapKey, SPOTS } from "../laps.ts";
@@ -7,7 +7,7 @@ import { save } from "../store.ts";
 import { clear, el, signed, time, svg } from "../ui/dom.ts";
 import { button } from "../ui/kit.ts";
 import { allTracks, shortOf, specFor } from "./circuits.ts";
-import { CLASSES } from "./menu.ts";
+import { CLASSES, GUEST } from "./menu.ts";
 
 const unit = (): [k: number, name: string] => (save.settings.units === "mph" ? [0.621371, "mph"] : [1, "km/h"]);
 const mix = (a: number[], b: number[], k: number): string => `rgb(${a.map((v, i) => Math.round(v + (b[i]! - v) * k)).join(",")})`, GREY = [86, 91, 110], PINK = [211, 95, 170], TEAL = [92, 194, 176];
@@ -26,8 +26,8 @@ export function verdictOn(total: number, bends: Bend[]): string { const w = [...
 export interface Page { /** Left and right on the chart. */ step(by: number): boolean; stop(): void }
 /** Fills the page. `tonight` is the lap you'd want to look at first; `practise` goes there and drives. */
 export function dataPage(main: HTMLElement, tonight: string, practise: () => void): Page {
-  const all = save.stats.laps, here = new Set(allTracks().map((t) => t.id)), keys = Object.keys(all).filter((k) => here.has(k.split("/")[0]!) && CARS[k.split("/")[1]!]).reverse(); let at = keys.includes(tonight) ? tonight : (keys[0] ?? ""), over = false, run = 0, cursor: ((i: number) => void) | null = null, spot = 0; const page: Page = { step(by) { if (!cursor || !document.activeElement?.classList.contains("d-plot")) return false; spot = mod(spot + by, SPOTS); cursor(spot); return true; }, stop() { over = true; } };
-  const body = el("div", { class: "d-body" }), chips = el("nav", { class: "d-laps", "aria-label": "Your laps" }, ...keys.map((k) => { const [t, c, w] = k.split("/") as [string, string, string?], b = el("button", { type: "button", "aria-pressed": "false", onclick: () => show(k) }, `${shortOf(t)}, ${CLASSES.find((x) => x[0] === c)?.[1] ?? c}${w ? ", wet" : ""}`); b.dataset.k = k; return b; }));
+  const all = save.stats.laps, here = new Set(allTracks().map((t) => t.id)), keys = Object.keys(all).filter((k) => here.has(k.split("/")[0]!) && raceable(k.split("/")[1]!)).reverse(); let at = keys.includes(tonight) ? tonight : (keys[0] ?? ""), over = false, run = 0, cursor: ((i: number) => void) | null = null, spot = 0; const page: Page = { step(by) { if (!cursor || !document.activeElement?.classList.contains("d-plot")) return false; spot = mod(spot + by, SPOTS); cursor(spot); return true; }, stop() { over = true; } };
+  const body = el("div", { class: "d-body" }), chips = el("nav", { class: "d-laps", "aria-label": "Your laps" }, ...keys.map((k) => { const [t, c, w] = k.split("/") as [string, string, string?], b = el("button", { type: "button", "aria-pressed": "false", onclick: () => show(k) }, `${shortOf(t)}, ${CLASSES.find((x) => x[0] === c)?.[1] ?? GUEST[c]?.[0] ?? c}${w ? ", wet" : ""}`); b.dataset.k = k; return b; }));
   if (!at) { main.append(el("div", { class: "d-none" }, el("h1", {}, "No laps yet"), el("p", {}, "Drive a whole one, then we'll talk. I'll put mine next to it."), el("p", { class: "dim" }, "Tilda"))); return page; }
   main.append(chips, body); void show(at); return page;
 

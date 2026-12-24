@@ -1,7 +1,7 @@
 /** Everyone who is connected: who they are, which lobby they sit in, who is waiting for a race, and what a race did to their record. */
 import { randomBytes } from "node:crypto";
 import { leagueField, STAGES } from "../src/sim/career.ts";
-import { CARS, cleanBodies } from "../src/sim/cars.ts";
+import { CARS, cleanBodies, raceable } from "../src/sim/cars.ts";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
 import { afterRace, CLASSES, covers, fine, letterOf, MOST, newLicence, testOf, testsFor, classOf, verdictOf, type Licence, type Test } from "../src/sim/licence.ts";
 import { clamp } from "../src/sim/math.ts";
@@ -31,7 +31,7 @@ const LIGHT = ["dawn", "day", "dusk", "night"] as const;
 export function cleanSettings(x: unknown): LobbySettings {
   const s = (x ?? {}) as Partial<LobbySettings>, i = (v: unknown, a: number, b: number, d: number) => (Number.isFinite(Number(v)) ? clamp(Math.round(Number(v)), a, b) : d); let track: LobbySettings["track"]; if (typeof s.track === "string") { if (!BUILT_IN.some((t) => t.id === s.track)) throw new Error("That circuit does not exist here."); track = s.track; } else track = cleanTrack(s.track); const event = !!s.event;
   const time = LIGHT.find((x) => x === s.time);
-  return { track, car: CARS[s.car ?? ""] ? s.car! : "gt", laps: i(s.laps, 1, 60, 5), wet: !!s.wet, ...(time && !s.wet ? { time } : {}), bots: event ? 0 : i(s.bots, 0, 20, 5), botSkill: n01(s.botSkill, 0.5), damage: event ? 1 : n01(s.damage, 1), contact: event || s.contact !== false, stops: i(s.stops, 0, 3, 0), safetyCar: s.safetyCar !== false, event, rounds: event ? i(s.rounds, 1, 12, 3) : 1, minTier: event ? i(s.minTier, 0, 5, 0) : 0 };
+  return { track, car: raceable(s.car ?? "") ? s.car! : "gt", laps: i(s.laps, 1, 60, 5), wet: !!s.wet, ...(time && !s.wet ? { time } : {}), bots: event ? 0 : i(s.bots, 0, 20, 5), botSkill: n01(s.botSkill, 0.5), damage: event ? 1 : n01(s.damage, 1), contact: event || s.contact !== false, stops: i(s.stops, 0, 3, 0), safetyCar: s.safetyCar !== false, event, rounds: event ? i(s.rounds, 1, 12, 3) : 1, minTier: event ? i(s.minTier, 0, 5, 0) : 0 };
 }
 /** May a page from this origin open a connection? Programs without a browser name none. */
 export const welcome = (origin: string | null | undefined, hosts: unknown[], listed: string[]): boolean => { if (!origin) return true; try { const u = new URL(origin); return hosts.includes(u.host) || listed.some((x) => x.replace(/\/$/, "") === u.origin) || /^(localhost|127\.0\.0\.1)$/.test(u.hostname); } catch { return false; } };

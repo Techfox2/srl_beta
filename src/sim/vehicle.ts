@@ -190,7 +190,9 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   }
   // An active split looks at the weight each axle carried a moment ago. extraF is the prototype's front hybrid motor (a force at the tyres).
   const onF = c.load[0]! + c.load[1]!, onAll = onF + c.load[2]! + c.load[3]!, split = S.active && drive > 0 && onAll > 1000 ? clamp(onF / onAll, 0.2, 0.55) : S.driveF;
-  const frontT = axle * split * tcMul + c.extraF * S.rf, rearT = axle * (1 - split) * tcMul; c.power = Math.max(0, axle * tcMul * wr);
+  // That motor feels for the grip of its own two wheels, whatever the driver has switched off.
+  const own = c.extraF > 0 ? 1 - 0.94 * clamp01((Math.max(Math.hypot(c.spinK[0]! / S.peakK, c.sa[0]! / S.peakA), Math.hypot(c.spinK[1]! / S.peakK, c.sa[1]! / S.peakA)) - 0.92) * 2.2) : 1;
+  const frontT = axle * split * tcMul + c.extraF * own * S.rf, rearT = axle * (1 - split) * tcMul; c.power = Math.max(0, axle * tcMul * wr);
   let align = 0;
   for (let i = 0; i < 4; i++) {
     const front = i < 2, side = i & 1 ? 1 : -1, rad0 = front ? S.rf : S.rr;

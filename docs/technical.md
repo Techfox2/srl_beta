@@ -62,11 +62,24 @@ Lamps (`gfx/lamps.ts`) stand in a row round the lap, left and right in turn. The
 
 ## From one place to another
 
-`gfx/swarm.ts` holds the particles that cover the picture: `form` runs from nothing to nothing else, `gone` lets them come apart. They are painted over the finished scene but before the glow is made (`Film.over`), so they work on both graphics paths and don't care which scene lies under them. `dissolve()` closes them, `clearLens()` opens them, and `cover()` lays a still picture of them over everything while something heavy is built: the browser moves that by itself, even while the game is busy.
+`gfx/ink.ts` is the paint: one picture of bristles, 512 by 128, worked out when the game starts, and the pieces of shader that make strokes with torn edges, flat colours in two tones and a star out of it. Its values are spread evenly, so a threshold of 0.7 covers exactly three tenths of a stroke.
 
-`gfx/arrival.ts` brings a car onto the road: a column of light, the lines falling in it, one point for each grain that ends on the car's skin, the ring on the road. `reveal(s)` says how far the car has come `s` seconds after the beam was called. `Session.stand()` holds the camera behind the car meanwhile. `/?dev=race&arrive=1000000&came=2.4` stops the clock 2.4 seconds in.
+`gfx/swarm.ts` covers the picture with it: `form` runs from nothing to nothing else, `gone` tears it open. A dark ground, three to five dozen strokes (each a band of 32 pieces whose way the vertex shader works out from a middle, a direction, a bend and perhaps a hook), chips, and a few flares: four draw calls. They are painted over the finished scene but before the glow is made (`Film.over`), so they work on both graphics paths and don't care which scene lies under them. `dissolve()` closes them, `clearLens()` opens them, and `cover()` lays a still picture of them over everything while something heavy is built: the browser moves that by itself, even while the game is busy.
+
+`gfx/arrival.ts` brings a car onto the road: the beam (one upright picture that always faces you), ribbons on their way round the car, a chip of paint for each place on its skin, chips that skid away, the star, and the rings on the road. `reveal(s)` says how far the car has come `s` seconds after the beam was called. `Session.stand()` holds the camera behind the car meanwhile. `/?dev=race&arrive=1000000&came=2.4` stops the clock 2.4 seconds in.
 
 `gfx/guide.ts` paints the arrows on the road. It drives ahead in the mind from the car's real speed and brakes a tenth of a second earlier than the best in the league would.
+
+### A new guest car
+
+Cars outside the classes live in `GUESTS` in `src/sim/cars.ts`. The server lets them into private lobbies (`raceable`) and nowhere else. For another one:
+
+1. Its numbers in `GUESTS`, with an `id` of its own. `npm run figures` for the line in `src/sim/figures.ts`, `node … tools/calibrate.ts <id>` for the share of grip the computer drivers can use.
+2. The model: `tools/cars/<id>.py`, built with `tools/cars/all.sh <id>`, and its eye, lamps and stickers in `EXTRA` in `gfx/carfile.ts`.
+3. The cockpit: a function in `tools/cars/inside.py`, and a page in `gfx/dash.ts` if none of the others fits.
+4. A voice in `audio/synth.ts`, its engine in `game/sheet.ts`, its name and a sentence in `GUEST` in `game/menu.ts`.
+
+`tests/guests.test.ts`, `cars`, `inside` and `figures` pick it up by themselves.
 
 ## The view from the seat (`tools/cars/inside.py`)
 

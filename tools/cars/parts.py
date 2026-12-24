@@ -130,8 +130,9 @@ def diffuser(c, hull, z0, z1, w, y1, fins, top, y0=0.065, over=0.03):
     from shapely.affinity import translate
     plan = outline(hull(0.004)); plan = plan.union(translate(plan, 0, over + 0.02)).intersection(sg.box(-2, z0 - 0.02, 2, z1 + over + 0.01)); keep = prism(plan.simplify(0.002), 0.0, 1.0, "y", "carbon")
     zs = np.linspace(z0, z1, 12); u = (zs - z0) / (z1 - z0); ys = y0 + (y1 - y0) * u ** 1.6; pr = np.concatenate([np.stack([zs, ys], 1), np.stack([zs, ys + 0.014], 1)[::-1]]); c.add(prism(sg.Polygon(pr), -w, w, "x", "carbon") ^ keep)
-    for x in np.linspace(-w * 0.80, w * 0.80, fins - 2): c.add(prism(shape([(z0 + 0.06, y0 - 0.005), (z1 + over * 0.6, y0 + 0.04), (z1 + over, y1 + 0.01), (z0 + (z1 - z0) * 0.55, y0 + (y1 - y0) * 0.42)], 0.01), x - 0.004, x + 0.004, "x", "carbon", 0.0015) ^ keep)
-    side = shape([(z0 + 0.02, y0 - 0.005), (z1 + over * 0.6, y0 + 0.02), (z1 + over, y1), (z1 + over * 0.3, top + 0.03), (z0 + 0.02, top + 0.03)], 0.01); c.pair(prism(side, w - 0.010, w, "x", "carbon", 0.0015) ^ keep)
+    # The strakes end just under the edge. Left as deep as they are in the middle they look like the teeth of a comb from behind.
+    for x in np.linspace(-w * 0.80, w * 0.80, fins - 2): c.add(prism(shape([(z0 + 0.06, y0 - 0.005), (z0 + (z1 - z0) * 0.58, y0 + 0.004), (z1 + over, y1 - 0.045), (z1 + over, y1 + 0.01), (z0 + (z1 - z0) * 0.55, y0 + (y1 - y0) * 0.42)], 0.01), x - 0.004, x + 0.004, "x", "carbon", 0.0015) ^ keep)
+    side = shape([(z0 + 0.02, y0 - 0.005), (z0 + (z1 - z0) * 0.72, y0 + 0.01), (z1 + over, y0 + (y1 - y0) * 0.55), (z1 + over, y1), (z1 + over * 0.3, top + 0.03), (z0 + 0.02, top + 0.03)], 0.01); c.pair(prism(side, w - 0.010, w, "x", "carbon", 0.0015) ^ keep)
     # Two hangers in the shadow of the cut-out carry it.
     for x in (-w * 0.40, w * 0.40): c.add(prism(shape([(z1 - 0.30, y0 + (y1 - y0) * 0.45), (z1 - 0.10, y0 + (y1 - y0) * 0.75), (z1 - 0.12, top + 0.03), (z1 - 0.28, top + 0.03)], 0.01), x - 0.005, x + 0.005, "x", "carbon"))
 
@@ -139,7 +140,7 @@ def diffuser(c, hull, z0, z1, w, y1, fins, top, y0=0.065, over=0.03):
 def ramp(c, z0, z1, w, y1, fins, y0=0.065, over=0.03):
     """The open rising floor of a single-seater, strakes and all."""
     zs = np.linspace(z0, z1, 12); u = (zs - z0) / (z1 - z0); ys = y0 + (y1 - y0) * u ** 1.6; pr = np.concatenate([np.stack([zs, ys], 1), np.stack([zs, ys + 0.012], 1)[::-1]]); c.add(prism(sg.Polygon(pr), -w, w, "x", "carbon"))
-    for x in np.linspace(-w * 0.94, w * 0.94, fins): c.add(prism(shape([(z0 + 0.06, y0 - 0.005), (z1 + over * 0.6, y0 + 0.03), (z1 + over, y1 + 0.01), (z0 + (z1 - z0) * 0.55, y0 + (y1 - y0) * 0.42)], 0.01), x - 0.004, x + 0.004, "x", "carbon", 0.0015))
+    for x in np.linspace(-w * 0.94, w * 0.94, fins): c.add(prism(shape([(z0 + 0.06, y0 - 0.005), (z0 + (z1 - z0) * 0.58, y0 + 0.004), (z1 + over, y1 - 0.045), (z1 + over, y1 + 0.01), (z0 + (z1 - z0) * 0.55, y0 + (y1 - y0) * 0.42)], 0.01), x - 0.004, x + 0.004, "x", "carbon", 0.0015))
 
 
 def hexmesh(poly, z, cell=0.022, w=0.0035, axis="z", t=0.006, mat="mesh"):

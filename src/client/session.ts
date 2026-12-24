@@ -267,7 +267,7 @@ export class Session {
   private arrival(): void {
     if (!this.arrivals.length) return; const st = engine.post.state, w = engine.swarm, calm = save.settings.calm, t = this.came, s = t - CALL, done = this.arrive >= 1; if (this.away !== !done) { this.away = !done; for (const p of this.players) p.hud.show(done); }
     if (calm) { if (!done || st.fade) st.fade = 1 - clamp01(t / 0.8); } else if (w.form > 0) { w.form = 1; w.gone = clamp01(t / 1.4); if (w.gone >= 1) w.form = w.gone = 0; } this.beam = s > 0 && !done ? clamp01(s / FALL) * (1 - smooth(CLOSING, DONE, s)) : 0; /* The world holds its breath, and its light. */ if (!done || this.dimmed) { this.dimmed = !done; st.exposure = this.world.mood.exposure * (1 - (calm ? 0.1 : 0.34) * this.beam * this.world.day); }
-    this.arrivals.forEach((x, i) => { const o = this.poses[this.players[i]?.car ?? 0]!, cam = this.seenBy; x.update(done ? 99 : s, this.time, o.p, o.q, ((win.h * engine.scale) / (this.players.length > 1 ? 4 : 2)) * (cam ? cam.projectionMatrix.elements[5]! : 1.8), calm, 1 + 1.3 * this.world.day); });
+    this.arrivals.forEach((x, i) => { const o = this.poses[this.players[i]?.car ?? 0]!; x.update(done ? 99 : s, this.time, o.p, o.q, calm, 1 + 1.3 * this.world.day); });
     if (this.dark || done) return; if (this.heardOf < 1 && s > -0.02) { this.heardOf = 1; audio.fall(FALL); } if (this.heardOf < 2 && s > FALL) { this.heardOf = 2; audio.boom(calm ? 0.25 : 0.6); for (const p of this.players) p.rig.hit(calm ? 2 : 7); } if (this.heardOf < 3 && s > DONE - 0.12) { this.heardOf = 3; audio.thud(); audio.three(0.08); }
   }
   /** While the car arrives, its driver stands on the road behind it and looks. At the end they are drawn to their place. True once they are there. */
