@@ -3,11 +3,12 @@
  * comes back, so only what fits is taken, and the game fills every gap with its default on the next start.
  */
 import { LEAGUES, STAGES } from "../sim/career.ts";
+import { cleanBodies } from "../sim/cars.ts";
 import { SERIES, SPONSORS, TRUST_MAX } from "../sim/pro.ts";
 import { cleanTrack } from "../sim/share.ts";
 import { SPOTS } from "./laps.ts";
 import { BEDS } from "./slots.ts";
-import { CAMERAS, defaults, type Save } from "./store.ts";
+import { CAMERAS, defaults, lineFrom, type Save } from "./store.ts";
 
 type Rule = (x: unknown) => unknown;
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x), there = (v: unknown): boolean => v !== undefined;
@@ -22,10 +23,10 @@ const whole = (rules: Record<string, Rule>): Rule => (x) => { const v = some(rul
 const night: Rule = (x) => part({ pos: int(1, 99), points: sum, best: sum }, { out: bool })(x), sponsor = one(...SPONSORS.map((s) => s.id)), key = list(str(24), 4), D = defaults();
 const SETTINGS = some({
   ...Object.fromEntries(Object.entries(D).filter(([, v]) => typeof v === "boolean").map(([k]) => [k, bool])), ...Object.fromEntries(["blur", "shake", "bloom", "master", "music", "engine", "effects", "voice", "abs", "tc", "stability", "help", "rumble", "ffb", "difficulty", "damage"].map((k) => [k, share])),
-  quality: one("low", "medium", "high", "ultra"), path: one("auto", "lean", "full"), pace: one("smooth", "steady"), units: one("kmh", "mph"), camera: one(...CAMERAS), hud: one("full", "race", "none"), touch: one("slide", "tilt", "arrows"), padStick: one("left", "right"), chat: one("lots", "some", "little"), fov: num(50, 95), textSize: num(0.8, 1.6), deadzone: num(0, 0.4), curve: num(1, 3), wheelRange: num(180, 1080), reach: num(0.4, 2.5),
+  quality: one("low", "medium", "high", "ultra"), path: one("auto", "lean", "full"), pace: one("smooth", "steady"), units: one("kmh", "mph"), camera: one(...CAMERAS), hud: one("full", "race", "none"), line: lineFrom, touch: one("slide", "tilt", "arrows"), padStick: one("left", "right"), chat: one("lots", "some", "little"), fov: num(50, 95), textSize: num(0.8, 1.6), deadzone: num(0, 0.4), curve: num(1, 3), wheelRange: num(180, 1080), reach: num(0.4, 2.5),
   pad: map(list(int(0, 40), 4), 40), keys: map(key, 40), rig: map(maybe(whole({ dev: str(200), kind: one("axis", "button"), index: int(0, 200), from: num(-10, 10), to: num(-10, 10) })), 40),
 });
-const DRIVER = some({ name: str(20), pronoun: one("they", "she", "he"), num: int(1, 99), face: int(0, 11), style: int(0, 40), eyes: int(0, 5), build: int(0, 2), skin: colour, hair: colour, a: colour, b: colour, c: colour, pattern: int(0, 7), finish: int(0, 2), helmet: colour, helmet2: colour, design: int(0, 7), visor: int(0, 4) });
+const DRIVER = some({ name: str(20), pronoun: one("they", "she", "he"), num: int(1, 99), face: int(0, 11), style: int(0, 40), eyes: int(0, 5), build: int(0, 2), skin: colour, hair: colour, a: colour, b: colour, c: colour, pattern: int(0, 7), finish: int(0, 2), helmet: colour, helmet2: colour, design: int(0, 7), visor: int(0, 4), bodies: (x) => (isObj(x) ? cleanBodies(x) : undefined) });
 const PRO = some({
   signed: bool, season: int(0, 9999), series: int(0, SERIES.length - 1), round: int(0, 99), points: list(sum, 30), seed: count, grid: int(0, 21), qualiTime: sum, deals: row(...[0, 1, 2].map(() => maybe(whole({ id: sponsor, trust: int(0, TRUST_MAX) })))),
   left: list(sponsor), money: num(-1e9, 1e12), fame: sum, bought: list(str(60)), nights: list(night, 99), titles: list(whole({ season: int(0, 9999), series: int(0, SERIES.length - 1), pos: int(1, 99) })), wear: bool, raced: count,

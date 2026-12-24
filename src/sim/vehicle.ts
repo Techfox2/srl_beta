@@ -6,7 +6,7 @@
 import type { CarSpec } from "./cars.ts";
 import { approach, clamp, clamp01, curve, lerp, qFromForwardUp, qNormalize, qRotate, qUnrotate, smooth, v3, type Quat, type Vec3 } from "./math.ts";
 import { pitO, pitU, TYRES, WALL_HALF } from "./pit.ts";
-import { at, locate, nearestIndex, newLoc, SURFACE, type Loc, type Track } from "./track.ts";
+import { at, damp, locate, nearestIndex, newLoc, SURFACE, type Loc, type Track } from "./track.ts";
 
 export const DT = 1 / 240;
 export const G = 9.81;
@@ -47,7 +47,7 @@ export interface Vehicle {
   steer: number; gear: number; rpm: number; shift: number; throttle: number; brake: number;
   /** Set by special.ts each tick. */ powerMul: number; dragMul: number; dfMul: number; extraF: number;
   /** Set by the race: wake of cars ahead. */ tow: number; dirty: number;
-  /** 1 on dry road, lower in the wet. */ grip: number;
+  /** 1 on dry road, lower in the wet. */ grip: number; /** It rains: then it matters where on the road the tyres are. */ rain: boolean;
   /** Index into TYRES, and how fast the league's rubber goes off tonight. */ tyre: number; wearMul: number;
   dmg: Damage; damageScale: number; /** How much more than usual the car can take, 1 is normal. */ tough: number; /** Wheels it may lose and still count as driving. */ spare: number;
   loc: Loc;
@@ -60,7 +60,7 @@ export function createVehicle(spec: CarSpec): Vehicle {
   return {
     spec, p: v3(), v: v3(), w: v3(), q: { x: 0, y: 0, z: 0, w: 1 },
     om: [0, 0, 0, 0], comp: [0, 0, 0, 0], sa: [0, 0, 0, 0], temp: [82, 82, 82, 82], wear: [0, 0, 0, 0],
-    steer: 0, gear: 1, rpm: spec.idle, shift: 0, throttle: 0, brake: 0, powerMul: 1, dragMul: 1, dfMul: 1, extraF: 0, tow: 0, dirty: 0, grip: 1, tyre: 0, wearMul: 1,
+    steer: 0, gear: 1, rpm: spec.idle, shift: 0, throttle: 0, brake: 0, powerMul: 1, dragMul: 1, dfMul: 1, extraF: 0, tow: 0, dirty: 0, grip: 1, rain: false, tyre: 0, wearMul: 1,
     dmg: noDamage(), damageScale: 1, tough: 1, spare: 1, loc: newLoc(),
     speed: 0, vx: 0, vy: 0, onGround: 0, load: [0, 0, 0, 0], slip: [0, 0, 0, 0], surf: [0, 0, 0, 0], spinK: [0, 0, 0, 0],
     ax: 0, ay: 0, ffb: 0, power: 0, impacts: [], wreck: false, roof: false,
@@ -256,7 +256,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     // Tyre carcass takes a moment (a relaxation length) to build side force.
     const target = Math.atan2(vs, ref);
     c.sa[i] = c.sa[i]! + (target - c.sa[i]!) * Math.min(1, (Math.max(Math.abs(vl), 6) * dt) / 0.24);
-    const surf = wl.surface, wet = c.grip;
+    const surf = wl.surface, wet = c.rain ? c.grip * damp(t, wl.i, wl.d, surf) : c.grip;
     const tk = (c.temp[i]! - 92) / 62, heat = 1 - 0.13 * Math.min(1.6, tk * tk);
     const loadS = 1 - 0.055 * (Fz / fzNom - 1);
     const mu = (front ? S.muF : S.muR) * GRIP[surf]! * wet * rubber.grip * heat * (1 - 0.16 * c.wear[i]!) * clamp(loadS, 0.72, 1.12) * (lost ? 0.45 : 1);

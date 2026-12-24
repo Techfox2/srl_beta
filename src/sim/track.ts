@@ -47,6 +47,7 @@ export interface Track {
   /** Kerb strength 0..1 on each side. */ kerbL: Float64Array; kerbR: Float64Array;
   /** The pit lane, or why there is none. */ pit: PitLane | null; noPit: string;
   /** Metres of tarmac beside the road on the pit side. */ pave: Float64Array;
+  /** Where dry races have left their rubber, as metres from the middle. Worked out when it first rains here (`groove` in line.ts). */ rubber: Float64Array | null;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number };
 }
 
@@ -56,6 +57,10 @@ export const rollingStart = (t: Track): boolean => t.bowl[0] !== 0;
 /** What a circuit may be made of. */
 export const LIMITS = { nodes: 700, reach: 6000, lap: 25000 } as const;
 export const SURFACE = { road: 0, kerb: 1, grass: 2, gravel: 3, tarmac: 4 } as const;
+/** Grip in the rain, against the average of a wet road. The rubber and oil of dry days make the usual line slippery, the rough tarmac beside it lets the water go, and wet paint is like soap. */
+export function damp(t: Track, i: number, d: number, surface: number): number {
+  if (surface === SURFACE.kerb) return 0.84; if (surface > SURFACE.kerb || !t.rubber) return 1; const g = d - t.rubber[i]!; return 1.12 - 0.3 * Math.exp(-(g * g) / 1.9);
+}
 
 /** Second derivatives of a closed (periodic) cubic spline through ys at knots with spacing h. */
 function periodicSpline(y: readonly number[], h: readonly number[]): Float64Array {
@@ -194,7 +199,7 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
     bounds.minZ = Math.min(bounds.minZ, pz[i]!); bounds.maxZ = Math.max(bounds.maxZ, pz[i]!);
     bounds.minY = Math.min(bounds.minY, py[i]!); bounds.maxY = Math.max(bounds.maxY, py[i]!);
   }
-  const t: Track = { spec, n, ds, length: len, px, py, pz, tx, tz, grade, bank, hw, k, wallL, wallR, bowl, kerbL, kerbR, pit: null, noPit: "", pave: F(), bounds }, lane = findPit(t);
+  const t: Track = { spec, n, ds, length: len, px, py, pz, tx, tz, grade, bank, hw, k, wallL, wallR, bowl, kerbL, kerbR, pit: null, noPit: "", pave: F(), rubber: null, bounds }, lane = findPit(t);
   if (typeof lane === "string") t.noPit = lane; else { t.pit = lane; buildPit(t, lane); }
   return t;
 }

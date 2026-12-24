@@ -27,14 +27,14 @@ const T = (id: string): string => trackSpec(id).name;
 const SKY: Record<TimeOfDay, string> = { day: "Afternoon", dusk: "Evening", dawn: "Early morning", night: "Night", rain: "Rain" };
 
 /** What the car wears: your paint or theirs, and the names in their places. */
-export function proLook(): Look { const p = P(), l = playerLook(), main = p.deals[0], cells = p.deals.map((d) => adCell(d ? sponsor(d.id).mark : undefined)) as [number, number, number]; if (p.wear && main) { const [a, b, c, pattern] = sponsor(main.id).paint; Object.assign(l, { a, b, c, pattern }); } return { ...l, ads: cells }; }
+export function proLook(car = ""): Look { const p = P(), l = playerLook(car), main = p.deals[0], cells = p.deals.map((d) => adCell(d ? sponsor(d.id).mark : undefined)) as [number, number, number]; if (p.wear && main) { const [a, b, c, pattern] = sponsor(main.id).paint; Object.assign(l, { a, b, c, pattern }); } return { ...l, ads: cells }; }
 const field = () => { const p = P(); return proField(p.seed, p.season, { name: nameOf() === "driver" ? "You" : save.driver.name, num: save.driver.num }, save.settings.difficulty); };
 const weekend = () => { const p = P(), r = proRound(p.series, p.round), F = field(), ref = referenceLap(r.track, r.car, r.wet), times = qualiTimes(F, ref, p.seed + p.season * 97 + p.round * 13); return { p, r, F, ref, times }; };
 const mine = (p: Pro): number => standings(p.points.length ? p.points : field().map(() => 0)).find((x) => x.i === 0)!.pos;
 
 type Go = "leave" | "quali" | "race" | "practice";
 type Tab = "weekend" | "table" | "sponsors" | "money"; let tab: Tab = "weekend";
-function stage(car?: string): ReturnType<typeof showroom> { const s = showroom(), p = P(); s.toMenu(); s.side = 1.55; s.zoom = 1.22; s.real(true, p.deals.flatMap((d) => (d ? [sponsor(d.id).name] : []))); s.wear = proLook(); if (car) s.setCar(car); s.relook(); return s; }
+function stage(car?: string): ReturnType<typeof showroom> { const s = showroom(), p = P(); s.toMenu(); s.side = 1.55; s.zoom = 1.22; s.real(true, p.deals.flatMap((d) => (d ? [sponsor(d.id).name] : []))); s.wear = proLook(car ?? s.car); if (car) s.setCar(car); s.relook(); return s; }
 
 /** The garage, until you leave it. */
 export async function pro(): Promise<void> {
@@ -43,7 +43,7 @@ export async function pro(): Promise<void> {
     // Also when the page was closed between the last flag and the cup.
     if (seasonOver(P()) && !P().titles.some((t) => t.season === P().season)) { await finale(); continue; }
     if (!P().signed || seasonOver(P())) { if (!(await choose())) break; continue; }
-    const r = proRound(P().series, P().round); stage(r.car); audio.score("title"); if (engine.post.state.fade + engine.post.state.flash > 0.2) void clearLens(1.2); if (unread()) drop(undefined, true);
+    const r = proRound(P().series, P().round); stage(r.car); audio.score("title"); if (engine.swarm.on || engine.post.state.fade + engine.post.state.flash > 0.2) void clearLens(1.2); if (unread()) drop(undefined, true);
     const go = await garage(); if (go === "leave") break; if (go === "practice") await practice(); if (go === "quali") await quali(); if (go === "race") await race();
   }
   showroom().real(false); showroom().relook();
@@ -99,7 +99,7 @@ function garage(): Promise<Go> {
 /** A car, a lorry and a cold morning; no beam. */
 const drive = (what: string) => ({ real: [T(weekend().r.track), `${SERIES[P().series]!.name}. ${what}`] as [string, string], loading: T(weekend().r.track) });
 const back = async (s: { dispose(): void }): Promise<void> => { audio.score("off"); await tween(0.7, (k) => { engine.post.state.fade = k; }); engine.frame = null; s.dispose(); };
-async function practice(): Promise<void> { const { r, F } = weekend(); const R = await run({ ...drive("Friday practice"), track: r.track, car: r.car, mode: "practice", entrants: [F[0]!], players: [{ car: 0, device: bestDevice(), look: proLook() }], wet: r.wet, time: r.time }); for (const x of R.session.players) x.hud.show(false); await back(R.session); }
+async function practice(): Promise<void> { const { r, F } = weekend(); const R = await run({ ...drive("Friday practice"), track: r.track, car: r.car, mode: "practice", entrants: [F[0]!], players: [{ car: 0, device: bestDevice(), look: proLook(r.car) }], wet: r.wet, time: r.time }); for (const x of R.session.players) x.hud.show(false); await back(R.session); }
 
 async function quali(): Promise<void> {
   const { p, r, F, ref, times } = weekend(), LEN = Math.max(150, Math.round(ref * 2.5)), q = rng(p.seed + p.round), first = F.map(() => ({ a: LEN * (0.12 + q() * 0.35), b: LEN * (0.6 + q() * 0.4), slow: 1.004 + q() * 0.012 }));
@@ -107,7 +107,7 @@ async function quali(): Promise<void> {
   const at = (i: number, t: number) => (t > first[i]!.b ? times[i]! : t > first[i]!.a ? times[i]! * first[i]!.slow : Infinity);
   const board = (best: number, el2: number): HTMLElement => { const all = F.map((e, i) => ({ i, name: e.name, t: i ? at(i, el2) : best })).sort((a, b) => a.t - b.t || a.i - b.i), me = all.findIndex((x) => x.i === 0), lead = all[0]!.t, show = all.map((x, k) => [x, k] as const).filter(([, k]) => k < 3 || Math.abs(k - me) < 2); return el("ol", { class: "q-board" }, ...show.map(([x, k]) => el("li", { class: x.i ? "" : "me", value: String(k + 1) }, el("b", {}, x.i ? x.name.split(" ").at(-1)!.slice(0, 11) : "You"), el("span", {}, x.t === Infinity ? "no time" : k ? signed(x.t - lead, 3) : time(x.t))))); };
   const intro: Line[] = [once("r_hello") ? "r_hello" : "r_quali"]; if (intro[0] === "r_hello") intro.push("r_hello2", "r_quali"); if (r.wet) intro.length = 1;
-  const R = await run({ ...drive("Qualifying"), track: r.track, car: r.car, mode: "quali", length: LEN, entrants: [F[0]!], players: [{ car: 0, device: bestDevice(), look: proLook() }], wet: r.wet, time: r.time, intro, board }); for (const x of R.session.players) x.hud.show(false);
+  const R = await run({ ...drive("Qualifying"), track: r.track, car: r.car, mode: "quali", length: LEN, entrants: [F[0]!], players: [{ car: 0, device: bestDevice(), look: proLook(r.car) }], wet: r.wet, time: r.time, intro, board }); for (const x of R.session.players) x.hud.show(false);
   if (R.how === "quit" && R.best === Infinity) { await back(R.session); return; }
   const all = times.slice(); all[0] = R.best < Infinity ? R.best : 1e9; const pos = gridOrder(all).indexOf(0) + 1; put({ ...P(), grid: pos, qualiTime: R.best < Infinity ? R.best : 1e9 }); if (pos === 1) void narrate("r_pole");
   const top = gridOrder(all).slice(0, 5); const go = await ask<"race" | "garage">((done) => layer("results", el("header", {}, el("h1", {}, pos === 1 ? "Pole position" : `You start ${ordinal(pos)}`), el("p", { class: "dim" }, R.best < Infinity ? `${time(R.best)}${pos > 1 ? `, ${(R.best - Math.min(...times.slice(1))).toFixed(3)} behind ${F[top[0]!]!.name}` : ""}.` : "No time set, so you start at the back.")), el("ol", { class: "v-list" }, ...[...top, ...(pos > 5 ? [0] : [])].map((i) => el("li", { class: i ? "" : "me", value: String(i ? top.indexOf(i) + 1 : pos) }, el("b", {}, F[i]!.name), el("span", {}, all[i]! < 1e8 ? time(all[i]!) : "No time")))), el("nav", { class: "row-nav" }, button("On to the race", () => done("race"), { class: "btn main", first: true }), button("Back to the garage", () => done("garage"))))); await back(R.session); if (go === "race") await race();
@@ -115,7 +115,7 @@ async function quali(): Promise<void> {
 
 async function race(): Promise<void> {
   const { p, r, F, times } = weekend(); times[0] = p.qualiTime || 1e9; const order = gridOrder(times), me = order.indexOf(0), none = times[0]! >= 1e8, intro: Line[] = none ? ["r_last"] : outThere(me + 1, save.heard); if (r.stops && once("r_stop")) intro.push("e_stop");
-  const R = await run({ ...drive(`Race, ${r.laps} laps`), track: r.track, car: r.car, mode: "race", laps: r.laps, stops: r.stops, entrants: order.map((i) => F[i]!), players: [{ car: me, device: bestDevice(), look: proLook() }], wet: r.wet, time: r.time, intro, seed: p.seed + p.season * 101 + p.round * 13 }); if (R.how === "quit") { R.race.st[me]!.out = true; R.race.rank(); }
+  const R = await run({ ...drive(`Race, ${r.laps} laps`), track: r.track, car: r.car, mode: "race", laps: r.laps, stops: r.stops, entrants: order.map((i) => F[i]!), players: [{ car: me, device: bestDevice(), look: proLook(r.car) }], wet: r.wet, time: r.time, intro, seed: p.seed + p.season * 101 + p.round * 13 }); if (R.how === "quit") { R.race.st[me]!.out = true; R.race.rank(); }
   await results(R, [me], { pts: (k) => pointsFor(k), next: "Continue", note: `${SERIES[p.series]!.name}, weekend ${p.round + 1} of ${ROUNDS}` });
   const fin = R.race.order.map((g) => order[g]!), out = new Set(R.race.st.flatMap((s, g) => (s.out ? [order[g]!] : []))), warned = R.race.events.filter((e) => e.type === "warning" && e.car === me).length, res = resultOf(R.race, me, me + 1, order, warned), S = settle(p, fin, out, res, R.best); put(S.pro); const c = save.career, cas = F.findIndex((f) => f.name.startsWith("Casimir")); c.totalNights++; keep(R.session.photograph(R.session.moments(me, order.map((i) => F[i]!.name))), c.totalNights); told({ pos: res.pos, out: res.out, best: R.best, bang: false, track: T(r.track) }, me + 1 - res.pos, cas > 0 ? fin.indexOf(cas) + 1 : 99); if (S.reports.some((q) => q.place === 0 && q.met) && once("r_goal")) void narrate("r_goal");
   await letters(S.reports, S.fame, res.pos, res.out); await back(R.session); reaction(res.pos, res.out);

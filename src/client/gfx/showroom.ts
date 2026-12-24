@@ -9,7 +9,8 @@ import { lean } from "../path.ts";
 import { padAxis } from "../input.ts";
 import { type Driver, save } from "../store.ts";
 import { makeEnv, MOODS } from "./env.ts";
-import { carLoaded, loadCar } from "./carfile.ts";
+import { bodyOf } from "../../sim/cars.ts";
+import { carLoaded, loadCar, loadCars } from "./carfile.ts";
 import { Fleet, newPose, type Pose } from "./fleet.ts";
 import { Fx } from "./fx.ts";
 import { Garage } from "./garage.ts";
@@ -19,9 +20,10 @@ import { Mirror } from "./mirror.ts";
 import { dress, type Figure, loadHelmet, lookUniforms, makeHelmet, Person } from "./people.ts";
 
 const COL = [PAL.yellow, PAL.cyan, PAL.pink], LANE = 3.3, W = 2.35;
-export const lookOf = (d: Driver): Look => ({ a: d.a, b: d.b, c: d.c, pattern: d.pattern, num: d.num, helmet: d.helmet, helmet2: d.helmet2, finish: d.finish, design: d.design, visor: d.visor });
+/** car: with the body this driver has chosen for that class. */
+export const lookOf = (d: Driver, car = ""): Look => ({ body: d.bodies?.[car] ?? 0, a: d.a, b: d.b, c: d.c, pattern: d.pattern, num: d.num, helmet: d.helmet, helmet2: d.helmet2, finish: d.finish, design: d.design, visor: d.visor });
 export const figureOf = (d: Driver): Figure => ({ face: d.face, hair: d.style, skin: d.skin, tint: d.hair, eyes: d.eyes, build: d.build });
-export const playerLook = (): Look => lookOf(save.driver);
+export const playerLook = (car = ""): Look => lookOf(save.driver, car);
 /** What the camera in the menu looks at. */
 export type Focus = "car" | "driver" | "face" | "helmet";
 /** The swoop, as a function of 0..1: in from the top left, down, then away to the right. */
@@ -69,7 +71,7 @@ export class Showroom {
   private ribbon(off: number, i: number): THREE.BufferGeometry { const n = 200, p: number[] = [], u: number[] = [], idx: number[] = []; for (let k = 0; k <= n; k++) { const t = k / n, a = curve.getPoint(t), d = curve.getTangent(t); for (const s of [-1, 1]) { const o = off + (s * W) / 2; p.push(a.x - d.z * o, 0.004 + i * 0.0002, a.z + d.x * o); u.push(t, s); } if (k < n) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(u, 2)); g.setIndex(idx); return g; }
   private stripe(i: number): THREE.ShaderMaterial { return new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(COL[i]!) }, h: { value: 0 } }, vertexShader: "varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: "varying vec2 vU; uniform vec3 c; uniform float h; void main(){ if(vU.x>h) discard; float hot=exp(-(h-vU.x)*26.); gl_FragColor=vec4(c*(.86+hot*2.6),1.); }" }); }
   setCar(id: string): void {
-    if (id === this.showCar) return; this.showCar = id; if (!carLoaded(id)) { void loadCar(id).then(() => { if (this.showCar === id && !this.gone) { this.showCar = ""; this.setCar(id); } }); return; }
+    if (id === this.showCar) return; this.showCar = id; const all = [id, bodyOf(id, this.dressed.body)]; if (!all.every(carLoaded)) { void loadCars(all).then(() => { if (this.showCar === id && !this.gone) { this.showCar = ""; this.setCar(id); } }); return; }
     if (this.show) { this.scene.remove(this.show.root); this.show.dispose(); } const f = (this.show = new Fleet(id, [this.dressed], false)); f.views[0]!.U.uReveal!.value = this.bay ? 2 : 0; this.scene.add(f.root);
   }
   private next = "";
@@ -78,13 +80,13 @@ export class Showroom {
   private spot(l: THREE.SpotLight, i: number): void { const c = this.state === "wait" ? this.burn - at(i) - CAUGHT : 9, q = this.fleets[i]!.p.p, d = curve.getTangent(0), k = c < 0 ? 0 : c < 0.42 ? (Math.sin(c * 57) > 0.1 ? 0.75 : 0.06) : 1; l.intensity = this.t < 1.9 ? 165 * k * (1 - smooth(0.7, 1.9, this.t)) : 0; if (l.intensity) { l.color.set(COL[i]!).lerp(WHITE, 0.62); l.position.set(q.x - d.x * 2.6, 5.4, q.z - d.z * 2.6); l.target.position.set(q.x + d.x * 0.9, 0.3, q.z + d.z * 0.9); } }
   /** The car that is there comes apart, and another one takes its place. */ swap(id: string): void { this.next = id; void loadCar(id); }
   private gone = false; private bay: Garage | null = null; /** What the car and driver wear instead of the player's own paint. */ wear: Look | null = null; /** Somebody else than the player, standing in the light. */ guest: Driver | null = null;
-  private get who(): Driver { return this.guest ?? save.driver; } private get dressed(): Look { return this.wear ?? lookOf(this.who); }
+  private get who(): Driver { return this.guest ?? save.driver; } private get dressed(): Look { return this.wear ?? lookOf(this.who, this.showCar); }
   /** Moves the floor out of the league and into a real garage, or back. `names` go on the wall. */
   real(on: boolean, names: string[] = []): void {
     if (on && !this.bay) { this.bay = new Garage(engine.renderer); this.bay.group.position.set(0, -0.015, 240); this.scene.add(this.bay.group); dull(this.bay.group); this.scene.environment = this.bay.env; this.blend = 1; this.at.set = false; engine.post.cut(); } if (!on && this.bay) { this.scene.remove(this.bay.group); this.bay.dispose(); this.bay = null; this.scene.environment = this.env; engine.post.cut(); } this.bay?.names(names);
     this.floor.dress(on); this.key.intensity = on ? 0 : 1.6; for (const l of this.rig) l.color.set(on ? 0xfff6ea : l.userData.c); if (!on) this.wear = null;
   }
-  relook(): void { this.show?.setLook(0, this.dressed); this.redress(); }
+  relook(): void { const l = this.dressed, id = bodyOf(this.showCar, l.body); if (this.show && !carLoaded(id)) void loadCar(id).then(() => { if (!this.gone) this.relook(); }); this.show?.setLook(0, l); this.redress(); }
   /** Only the driver and the helmet, while the car is on its way out. */ redress(): void { const l = this.dressed; if (this.person) { this.person.setLook(l, this.who.name); void this.person.set(figureOf(this.who)); } if (this.helm) dress(this.helm.U, l, ""); }
   /** What stands there, or will in a moment. */ get car(): string { return this.next || this.showCar; }
   /** A short smile, when something was chosen. */

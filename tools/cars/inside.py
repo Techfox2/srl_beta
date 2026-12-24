@@ -16,13 +16,15 @@ MATS = {
     "alu": (0xA9ACB2, 0, .38, 1, 4, 0), "dark": (0x3A3D44, 0, .42, .85, 4, 0), "steel": (0xC9CBD0, 0, .22, 1, 4, 0), "gold": (0xB08A3C, 0, .35, 1, 4, 0), "blueano": (0x2456B8, 0, .34, .9, 4, 0), "redano": (0xB3261C, 0, .34, .85, 4, 0),
     "cage": (0xFFFFFF, 4, .42, .1, 7, 0), "accent": (0xFFFFFF, 2, .42, .05, 7, 0), "accent2": (0xFFFFFF, 3, .42, .05, 7, 0), "stitch": (0xFFFFFF, 2, .8, 0, 5, 0), "web": (0xFFFFFF, 2, .85, 0, 5, 0), "webdark": (0x2C2E34, 0, .9, 0, 5, 0), "foam": (0x2E3035, 0, .95, 0, 6, 0),
     "red": (0xC4221A, 0, .42, 0, 0, 0), "yellow": (0xF0C020, 0, .42, 0, 0, 0), "green": (0x2FA04A, 0, .42, 0, 0, 0), "blue": (0x2B6FD6, 0, .42, 0, 0, 0), "white": (0xE4E2DC, 0, .45, 0, 0, 0), "orange": (0xE2701C, 0, .42, 0, 0, 0), "black": (0x131417, 0, .5, 0, 0, 0), "gloss": (0x050608, 0, .10, 0, 8, 0), "pink": (0xD35FAA, 0, .42, 0, 0, 0), "cyan": (0x4FC3D0, 0, .42, 0, 0, 0),
-    "flock": (0x212328, 0, 1, 0, 2, 0), "panel": (0x2E3137, 0, .5, .3, 7, 0), "sheet": (0x6A6E76, 0, .5, .55, 7, 0), "glow": (0xBFEFFF, 0, .4, 0, 0, 1), "warn": (0xFF3020, 0, .4, 0, 0, 2),
+    "flock": (0x212328, 0, 1, 0, 2, 0), "panel": (0x2E3137, 0, .5, .3, 7, 0), "sheet": (0x6A6E76, 0, .5, .55, 7, 0), "glow": (0xBFEFFF, 0, .4, 0, 0, 1), "warn": (0xFF3020, 0, .4, 0, 0, 2), "beam": (0x9FE8FF, 0, .12, 0, 0, 2), "film": (0x9A5A1E, 0, .3, .1, 8, 0), "webred": (0xA8211B, 0, .85, 0, 5, 0), "gum": (0x1C1D20, 0, .66, 0, 0, 0),
 }
 
 
 class Inside:
     def __init__(self):
-        self.solids = {"fix": [], "turn": []}; self.flats = []; self.at = (0, 0, 0, 0); self.grip = (.135, 0.0); self.mirror = []
+        self.solids = {"fix": [], "turn": []}; self.flats = []; self.at = (0, 0, 0, 0); self.grip = (.135, 0.0)
+        # Half width, height of the belt line, from where to where: whatever is painted in there gets the colour of the inside.
+        self.box = (0, 0, 0, 0); self.more = {}
     def add(self, m, g="fix"): self.solids[g].append(m)
     def flat(self, kind, what, frame, w, h, g="fix", **more):
         """A picture w x h in the middle of a frame (4x4, looking along its z). kind: text, dial, screen, led, mirror."""
@@ -209,16 +211,19 @@ def wrap(c, a, b, r=.030, ties=4):
     for k in np.linspace(.12, .88, ties): q = a + d * k; u = unit(d) * .0045; c.add(tube([q - u, q + u], r + .0012, "webdark", 18, 2, False))
 def gusset(c, p, u, v, s=.055, t=.0022, mat="cage"):
     p, u, v = np.asarray(p, float), unit(np.asarray(u, float)), unit(np.asarray(v, float)); n = unit(np.cross(u, v)); M = np.eye(4); M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = u, np.cross(n, u), n, p; w = np.linalg.inv(M[:3, :3]) @ v; o = sg.Polygon([(0, 0), (s, 0), (s * .9, s * .12), (w[0] * s + s * .12, w[1] * s * .9), (w[0] * s, w[1] * s)]).buffer(0); c.add(put(prism(o, -t, t, "z", mat, .0006), M))
-def cage(c, z, y, roof, dash, belt, hw, x, extra=True, pad_=True, r=.019):
-    """Roll cage of a closed car: legs along the pillars, bars across the roof and the door, the hoop behind the seat."""
+def cage(c, z, y, roof, dash, belt, hw, x, extra=True, pad_=True, r=.0145):
+    """Roll cage of a closed car: legs along the pillars, bars across the door, the hoop behind the seat. The bar over the windscreen is left out, because it would lie right across the view, and the legs stand as far out and are as thin as they can be."""
     ry, rw, hz = roof - .045, hw * .76, z + .36; s_ = 1 if x > 0 else -1
     for s in (1, -1):
-        leg = [(s * (hw - .05), y, dash - .02), (s * (hw - .05), belt - .04, dash - .07), (s * (rw - .02), ry - .02, dash + .40), (s * (rw - .02), ry - .02, hz)]; pipe(c, leg, r)
+        leg = [(s * (hw - .05), y, dash - .02), (s * (hw - .035), belt - .04, dash - .07), (s * (rw + .055), ry + .01, dash + .40), (s * (rw - .02), ry - .02, hz)]; pipe(c, leg, r)
         for a, b in ((.18, .36), (.36, .16)): pipe(c, [(s * (hw - .03), y + a, dash + .02), (s * (hw - .012), y + (a + b) / 2, (dash + hz) / 2), (s * (hw - .03), y + b, hz)], .016)
-        gusset(c, (s * (rw - .02), ry - .025, dash + .42), (0, -.05, 1), (s * .30, -.75, -1), .05)
-        if pad_ and s == s_: wrap(c, (s * (rw - .02), ry - .02, dash + .52), (s * (rw - .02), ry - .02, hz - .06))
-    pipe(c, [(-hw + .03, y, hz), (-hw + .03, belt, hz), (-rw, ry - .03, hz), (-rw + .09, ry, hz), (rw - .09, ry, hz), (rw, ry - .03, hz), (hw - .03, belt, hz), (hw - .03, y, hz)], r); pipe(c, [(-rw + .02, ry - .02, dash + .41), (rw - .02, ry - .02, dash + .41)], r)
-    if extra: pipe(c, [(-rw + .06, ry, dash + .44), (rw - .08, ry - .005, hz)], .016)
+        gusset(c, (s * (rw + .050), ry + .005, dash + .42), (0, -.05, 1), (s * .30, -.75, -1), .05)
+        if pad_ and s == s_: wrap(c, (s * (rw + .000), ry - .012, dash + .70), (s * (rw - .02), ry - .02, hz - .06))
+    pipe(c, [(-hw + .03, y, hz), (-hw + .03, belt, hz), (-rw, ry - .03, hz), (-rw + .09, ry, hz), (rw - .09, ry, hz), (rw, ry - .03, hz), (hw - .03, belt, hz), (hw - .03, y, hz)], r)
+    if extra: pipe(c, [(-rw + .06, ry + .01, dash + .66), (rw - .08, ry - .005, hz)], .016)
+def brow(c, hw):
+    """The edge of the roof over the windscreen, as far up as it can be without leaving the picture."""
+    _, ey, ez = c.eye; c.add(prism(shape([(ez - .35, ey + .152), (ez - .31, ey + .140), (ez + .10, ey + .19), (ez + .10, ey + .28), (ez - .35, ey + .28)], .012), -hw * 1.25, hw * 1.25, "x", "flock", .006))
 def fascia(c, dash, belt, hw, mat="flock", drop=.30, lip=.03, deep=.42):
     c.add(prism(shape([(dash - deep, belt - .02), (dash - .06, belt + .006), (dash + .004, belt - .006), (dash + lip, belt - .055), (dash + lip * .55, belt - .15), (dash - .10, belt - drop * .86), (dash - deep, belt - drop)], .028), -hw + .03, hw - .03, "x", mat, .010)); c.add(tube([(-hw + .06, belt - .036, dash + lip * .86), (hw - .06, belt - .036, dash + lip * .86)], .0022, "stitch", 6, 2, False))
 def keypad(p, x, y, cols, rows, dx, dy, labels, w=.022, h=.016):
@@ -232,9 +237,9 @@ def bottle(c, p, r=.055, l=.30, mat="red"):
 
 def stock():
     """Sheet metal, rivets and rows of switches: a stock car is built with a ruler."""
-    c = Inside(); x, z, y, roof, dash, belt, hw = -.34, .36, .17, 1.245, -.40, .90, .72; c.eye = eye = np.array([-.34, 1.06, .30]); c.at = (x, .755, -.115, .34); round_wheel(c); fascia(c, dash, belt, hw, "flock", .30, .02); cage(c, z, y, roof, dash, belt, hw, x)
+    c = Inside(); x, z, y, roof, dash, belt, hw = -.34, .36, .17, 1.245, -.40, .90, .72; c.box = (hw, belt, dash - .60, z + 1.0); c.eye = eye = np.array([-.34, 1.115, .26]); c.at = (x, .755, -.115, .34); round_wheel(c); fascia(c, dash, belt, hw, "flock", .30, .02); cage(c, z, y, roof, dash, belt, hw, x)
     F = frame((x + .04, belt - .098, dash + .045), (0, .20, 1)); pl = plate(.62, .165, .003, "sheet", .012); c.add(put(pl, F)); p = Panel(c, F); p.screws(.59, .140)
-    hood(c, x, belt - .004, dash + .070, .27, .150, .16); screen(c, (x, belt + .056, dash + .035), eye, .200, .100, "main", 10)
+    hood(c, x, belt - .004, dash + .070, .27, .108, .16); screen(c, (x, belt + .020, dash + .040), eye, .200, .100, "main", 10)
     row = [("IGNITION", "red", "on"), ("FUEL PUMP", None, "on"), ("FAN 1", None, "on"), ("FAN 2", None, "off"), ("BRAKE FAN", None, "on"), ("LIGHTS", None, "off")]
     for i, (t, g, l) in enumerate(row): p.toggle(.060 + i * .042, .040, t, l == "on", g, "green" if l == "on" else "off", .0034)
     p.add(key(.0145, "green", "alu", .008), .080, -.032).text("START", .080, -.057, .0052); p.knob(.150, -.030, "BIAS", 10, .0125, "alu", 30, .0040).knob(.215, -.030, "WIPER", 6, .0100, "dark", -60, .0036); p.add(turnpart([(0, 0), (0, .017), (.004, .017), (.012, .012), (.018, .006), (.018, 0)], "red", 24), .268, -.030).text("FIRE", .268, -.057, .0052, col="#ff8070")
@@ -244,33 +249,21 @@ def stock():
     G = frame((.40, belt - .115, dash + .040), (-.15, .15, 1)); c.add(put(plate(.34, .150, .003, "sheet", .010), G)); q = Panel(c, G).screws(.31, .125); q.add(rbox((0, 0, .016), (.15, .085, .032), .006, "dark"), -.05, 0).text("POWER UNIT", -.05, .018, .0075, z=.0326, b=1).text("SRL-ST 04", -.05, .002, .0052, z=.0326, col="#9aa0ad")
     for i in range(6): c.add(cable([(.36 + i * .010, belt - .14, dash + .07), (.40 + i * .012, belt - .22, dash + .12), (.44 + i * .008, belt - .36, dash + .09), (.46, y + .02, dash + .02)], .0032, ("black", "black", "red", "black", "yellow", "black")[i]))
     bottle(c, (.30, y + .10, dash + .12)); c.add(rbox((.02, y + .10, z - .10), (.20, .20, .95), .02, "sheet")); hose_ = [(.52, belt - .10, dash + .05), (.60, belt + .06, dash + .06), (.50, roof - .085, dash + .44), (.10, roof - .075, z + .1)]; c.add(hose(hose_, .024, "black"))
-    pipe(c, [(.02, belt - .01, dash - .06), (.02, roof - .07, dash + .40)], .013); pipe(c, [(-.30, belt - .01, dash - .06), (-.26, roof - .07, dash + .40)], .010) if False else None
-    c.mirror.append(("mid", mirror(c, eye + [.13, .12, -.225], eye, .170, .034))); strap(c, (-hw + .06, belt - .10, dash + .10), (-hw + .055, belt - .12, z - .05)); c.add(prism(shape([(dash + .02, y + .10), (dash + .05, belt - .09), (z + .30, belt - .07), (z + .30, y + .10)], .03), -hw + .020, -hw + .026, "x", "sheet")); return c
-
-
-def under(x, z, y0):
-    """Where the roof begins above a point."""
-    global SHELL
-    from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
-    sc = rs.EmbreeScene(); TriangleMesh(sc, SHELL.astype(np.float32)); d = sc.run(np.array([[x, y0, z]], np.float32), np.array([[0, 1, 0]], np.float32), query="DISTANCE")[0]; return y0 + float(min(d, 1.0))
-def mirror(c, p, eye, w, h, monitor=False):
-    """The mirror in the middle: glass in a frame on a stalk, or a screen fed by a camera. It hangs as high as the roof allows."""
-    p = np.asarray(p, float); p[1] = min(p[1], min(under(p[0] + a * w / 2, p[2] + b, eye[1] + .02) for a in (-1, 0, 1) for b in (-.03, .03)) - h / 2 - .022); look = unit(unit(np.asarray(eye, float) - p) + (0 if monitor else np.array([0, -.02, 0]))); F = frame(p, look); b = .009 if monitor else .006
-    c.add(put(prism(shape([(-w / 2 - b, -h / 2 - b), (w / 2 + b, -h / 2 - b), (w / 2 + b, h / 2 + b), (-w / 2 - b, h / 2 + b)], .016 if not monitor else .008), -.020, .002, "z", "plastic", .004) - prism(shape([(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)], .010 if not monitor else .003), .0002, .01, "z", "gloss"), F)); c.flat("mirror", "mid", at(F, 0, 0, .0006), w, h)
-    c.add(tube([F[:3, :3] @ [0, 0, -.015] + p, p + [0, .05, -.03], p + [0, .09, -.03]], .007, "dark", 10)); return "mid"
+    pipe(c, [(.02, belt - .01, dash - .06), (.02, roof - .07, dash + .40)], .010); pipe(c, [(-.30, belt - .01, dash - .06), (-.26, roof - .07, dash + .40)], .010) if False else None
+    brow(c, hw); strap(c, (-hw + .06, belt - .10, dash + .10), (-hw + .055, belt - .12, z - .05)); c.add(prism(shape([(dash + .02, y + .10), (dash + .05, belt - .09), (z + .30, belt - .07), (z + .30, y + .10)], .03), -hw + .020, -hw + .026, "x", "sheet")); return c
 
 
 def cup():
     """Half a road car is left: soft dash, a pod for the display, one big key pad."""
-    c = Inside(); x, z, y, roof, dash, belt, hw = -.33, .26, .16, 1.215, -.42, .86, .70; c.eye = eye = np.array([-.33, 1.03, .20]); c.at = (x, .735, -.205, .32); cup_wheel(c); fascia(c, dash, belt, hw, "flock", .30, .035); cage(c, z, y, roof, dash, belt, hw, x)
-    hood(c, x, belt - .004, dash + .085, .25, .128, .17); screen(c, (x, belt + .048, dash + .055), eye, .176, .088, "main", 10)
+    c = Inside(); x, z, y, roof, dash, belt, hw = -.33, .26, .16, 1.215, -.42, .86, .70; c.box = (hw, belt, dash - .60, z + 1.0); c.eye = eye = np.array([-.33, 1.080, .165]); c.at = (x, .735, -.205, .32); cup_wheel(c); fascia(c, dash, belt, hw, "flock", .30, .035); cage(c, z, y, roof, dash, belt, hw, x)
+    hood(c, x, belt - .004, dash + .085, .25, .092, .17); screen(c, (x, belt + .016, dash + .060), eye, .176, .088, "main", 10)
     F = frame((-.005, belt - .125, dash + .085), (-.42, .32, 1)); c.add(put(plate(.250, .190, .006, "carbon", .016), F)); p = Panel(c, F).screws(.226, .166); keypad(p, 0, .030, 5, 3, .042, .030, [("IGN", "#ffd24a"), ("PUMP", "#7fe08a"), ("LIGHT", "#dfe6ee"), ("RAIN", "#ff6a5e"), ("HAZARD", "#ff9a3c"), ("WIPER", "#dfe6ee"), ("HEAT", "#ff9a3c"), ("FAN", "#7fc8ff"), ("DRINK", "#7fc8ff"), ("RADIO", "#7fe08a"), ("ABS", "#ffd24a"), ("TC", "#ffd24a"), ("PIT", "#ff9a3c"), ("DIM", "#dfe6ee"), ("PAGE", "#dfe6ee")], .034, .022)
     p.add(key(.0140, "green", "alu", .008), -.080, -.056).text("START", -.080, -.081, .0050); p.knob(-.022, -.054, "BIAS", 12, .0125, "blueano", 45, .0040); p.toggle(.040, -.052, "MASTER", True, "red", "green", .0036); p.add(turnpart([(0, 0), (0, .016), (.004, .016), (.012, .011), (.018, .006), (.018, 0)], "red", 24), .090, -.054).text("FIRE", .090, -.081, .0050, col="#ff8070")
     for s in (-1, 1): F2 = frame((x + s * .195, belt - .046, dash + .046), (0, .06, 1)); c.add(put(vent(), F2))
     G = frame((.40, belt - .10, dash + .047), (-.1, .10, 1)); c.flat("text", "SRL CUP", at(G, 0, .02, .001), .15, .030, col="#f2efe8", b=1); c.add(put(plate(.30, .012, .003, "accent", .003), at(G, 0, -.012, .002)))
     c.add(prism(shape([(dash + .02, y), (dash + .05, belt - .22), (z - .15, y + .24), (z + .25, y + .22), (z + .25, y)], .03), -.10, .06, "x", "carbon", .006)); T = Panel(c, frame((-.02, y + .262, z - .10), (0, 1, .12), (0, 0, -1))); T.knob(0, .03, "BRAKE", 12, .0170, "redano", 20, .0050).toggle(-.045, .02, "FAN", False, None, "off", .0036)
     bottle(c, (.34, y + .09, dash + .10), .05, .28); [c.add(cable([(.20 + i * .012, belt - .16, dash + .05), (.24 + i * .01, belt - .28, dash + .09), (.26 + i * .012, y + .05, dash + .02)], .0032, ("black", "red", "black", "black")[i])) for i in range(4)]
-    c.mirror.append(("mid", mirror(c, eye + [.17, .125, -.31], eye, .185, .046))); door(c, x, z, y, dash, belt, hw); return c
+    brow(c, hw); door(c, x, z, y, dash, belt, hw); return c
 
 
 def vent(r=.034):
@@ -284,8 +277,8 @@ def door(c, x, z, y, dash, belt, hw, mat="carbon"):
 
 def gt():
     """Everything the driver needs within one hand of the wheel, and a carbon wall for the rest."""
-    c = Inside(); x, z, y, roof, dash, belt, hw = -.33, .52, .155, 1.195, -.17, .855, .70; c.eye = eye = np.array([-.33, 1.02, .46]); c.at = (x, .728, .055, .33); gt_wheel(c); fascia(c, dash, belt, hw, "flock", .30, .03); cage(c, z, y, roof, dash, belt, hw, x)
-    hood(c, x, belt - .004, dash + .078, .262, .134, .18, "carbon"); screen(c, (x, belt + .050, dash + .050), eye, .184, .092, "main", 12)
+    c = Inside(); x, z, y, roof, dash, belt, hw = -.33, .52, .155, 1.195, -.17, .855, .70; c.box = (hw, belt, dash - .60, z + 1.0); c.eye = eye = np.array([-.33, 1.070, .425]); c.at = (x, .728, .055, .33); gt_wheel(c); fascia(c, dash, belt, hw, "flock", .30, .03); cage(c, z, y, roof, dash, belt, hw, x)
+    hood(c, x, belt - .004, dash + .078, .262, .096, .18, "carbon"); screen(c, (x, belt + .016, dash + .056), eye, .184, .092, "main", 12)
     F = frame((.005, belt - .115, dash + .105), (-.55, .34, 1)); c.add(put(plate(.262, .200, .006, "carbon", .014), F)); p = Panel(c, F).screws(.238, .176); keypad(p, -.034, .036, 4, 3, .043, .030, [("IGN", "#ffd24a"), ("PUMP", "#7fe08a"), ("LIGHT", "#dfe6ee"), ("RAIN", "#ff6a5e"), ("RADIO", "#7fe08a"), ("WIPER", "#dfe6ee"), ("DEFOG", "#ff9a3c"), ("FAN", "#7fc8ff"), ("ALT", "#ffd24a"), ("AIR", "#7fc8ff"), ("JACK", "#ff9a3c"), ("PAGE", "#dfe6ee")], .035, .023)
     p.knob(.092, .052, "ABS", 12, .0115, "blueano", 50, .0040).knob(.092, .002, "TC", 12, .0115, "redano", -30, .0040); p.add(key(.0145, "green", "alu", .008), -.092, -.060).text("START", -.092, -.086, .0050); p.toggle(-.040, -.056, "MASTER", True, "red", "green", .0036).toggle(-.002, -.056, "CRASH", False, None, "off", .0036).toggle(.036, -.056, "LEVEL", False, None, "off", .0036); p.add(turnpart([(0, 0), (0, .017), (.004, .017), (.012, .012), (.018, .006), (.018, 0)], "red", 24), .092, -.058).text("FIRE", .092, -.086, .0050, col="#ff8070")
     for s in (-1, 1): c.add(put(vent(.030), frame((x + s * .205, belt - .044, dash + .042), (0, .06, 1))))
@@ -293,18 +286,18 @@ def gt():
     G = frame((.40, belt - .095, dash + .042), (-.1, .10, 1)); c.add(put(plate(.40, .110, .004, "carbon", .012), G)); q = Panel(c, G).screws(.376, .090); q.text("SRL GT", -.085, .012, .024, .16, b=1).text("SIMULATED RACING LEAGUE", -.085, -.022, .0062, col="#9aa0ad")
     for i in range(8): q.add(rbox((0, 0, .004), (.014, .026, .008), .002, "black"), .055 + (i % 4) * .032, .018 - (i // 4) * .040).add(rbox((0, .003, .009), (.007, .009, .006), .001, "white"), .055 + (i % 4) * .032, .018 - (i // 4) * .040)
     bottle(c, (.34, y + .09, dash + .14), .05, .28); [c.add(cable([(.18 + i * .012, belt - .17, dash + .07), (.22 + i * .01, belt - .30, dash + .12), (.26 + i * .012, y + .05, dash + .05)], .0032, ("black", "red", "black", "black", "blue")[i])) for i in range(5)]
-    c.mirror.append(("mid", mirror(c, eye + [.17, .125, -.31], eye, .180, .045, True))); door(c, x, z, y, dash, belt, hw); return c
+    brow(c, hw); door(c, x, z, y, dash, belt, hw); return c
 
 
 def proto():
     """Lying down between carbon walls; the wheel does the talking."""
-    c = Inside(); x, z, y, roof, dash, belt, hw = -.17, .12, .06, .985, -.44, .64, .40; c.eye = eye = np.array([-.17, .895, .04]); c.at = (x, .628, -.350, .36); proto_wheel(c)
+    c = Inside(); x, z, y, roof, dash, belt, hw = -.17, .12, .06, .985, -.44, .64, .40; c.box = (hw, belt, dash - .60, z + 1.0); c.eye = eye = np.array([-.17, .915, .00]); c.at = (x, .628, -.350, .36); proto_wheel(c)
     c.add(prism(shape([(dash - .42, belt - .02), (dash - .05, belt + .030), (dash + .02, belt + .012), (dash + .03, belt - .04), (dash - .06, belt - .16), (dash - .42, belt - .22)], .026), -hw + .02, hw - .02, "x", "carbon", .010)); c.add(tube([(-hw + .05, belt + .008, dash + .034), (hw - .05, belt + .008, dash + .034)], .0022, "stitch", 6, 2, False))
     F = frame((.155, belt - .030, dash + .080), (-.75, .55, 1)); c.add(put(plate(.190, .150, .005, "carbon", .012), F)); p = Panel(c, F).screws(.170, .130); keypad(p, 0, .026, 4, 2, .041, .030, [("IGN", "#ffd24a"), ("PUMP", "#7fe08a"), ("LIGHT", "#dfe6ee"), ("RAIN", "#ff6a5e"), ("HYB", "#ff7fc4"), ("WIPER", "#dfe6ee"), ("FAN", "#7fc8ff"), ("PAGE", "#dfe6ee")], .033, .022); p.toggle(-.060, -.040, "MASTER", True, "red", "green", .0034).toggle(-.022, -.040, "FOG", False, None, "off", .0034); p.add(key(.0120, "green", "alu", .007), .018, -.036).text("START", .018, -.058, .0044); p.add(turnpart([(0, 0), (0, .015), (.004, .015), (.012, .010), (.016, .006), (.016, 0)], "red", 24), .062, -.036).text("FIRE", .062, -.058, .0044, col="#ff8070")
     for s in (1, -1):
-        c.add(prism(shape([(dash + .02, y + .10), (dash + .02, belt - .01), (z + .20, belt - .005), (z + .30, y + .10)], .04), *sorted((s * (hw - .012), s * (hw - .020))), "x", "carbon", .002)); pipe(c, [(s * (hw - .04), y + .05, dash - .04), (s * (hw - .035), belt + .02, dash + .02), (s * .335, roof - .055, dash + .40), (s * .33, roof - .050, z + .34)], .015, "cage", .06); c.add(put(vent(.024), frame((s * .315, belt + .006, dash + .030), (-s * .4, .3, 1))))
-    wrap(c, (-.334, roof - .054, dash + .50), (-.331, roof - .051, z + .28), .023, 3); c.add(rbox((.10, y + .12, z - .05), (.12, .16, .85), .02, "carbon")); [c.add(cable([(.20 + i * .010, belt - .05, dash + .03), (.24 + i * .008, belt - .16, dash + .10), (.27, y + .10, dash + .04)], .003, ("black", "orange", "black")[i])) for i in range(3)]
-    c.mirror.append(("mid", mirror(c, eye + [.145, .075, -.20], eye, .100, .025, True))); return c
+        c.add(prism(shape([(dash + .02, y + .10), (dash + .02, belt - .01), (z + .20, belt - .005), (z + .30, y + .10)], .04), *sorted((s * (hw - .012), s * (hw - .020))), "x", "carbon", .002)); pipe(c, [(s * (hw - .04), y + .05, dash - .04), (s * (hw - .035), belt + .02, dash + .02), (s * .365, roof - .030, dash + .40), (s * .33, roof - .050, z + .34)], .013, "cage", .06); c.add(put(vent(.024), frame((s * .315, belt + .006, dash + .030), (-s * .4, .3, 1))))
+    wrap(c, (-.352, roof - .040, dash + .60), (-.331, roof - .051, z + .28), .023, 3); c.add(rbox((.10, y + .12, z - .05), (.12, .16, .85), .02, "carbon")); [c.add(cable([(.20 + i * .010, belt - .05, dash + .03), (.24 + i * .008, belt - .16, dash + .10), (.27, y + .10, dash + .04)], .003, ("black", "orange", "black")[i])) for i in range(3)]
+    brow(c, hw * 1.6); return c
 
 
 def tub_(c, y, z, w, eye, front, name):
@@ -318,9 +311,9 @@ def tub_(c, y, z, w, eye, front, name):
 
 
 def formula():
-    c = Inside(); y, z = .645, .10; c.eye = eye = np.array([0, .80, .045]); c.at = (0, y - .062, z - .375, .36); formula_wheel(c); tub_(c, y, z, .235, eye, (0, y - .008, z - .555), ""); return c
+    c = Inside(); y, z = .645, .10; c.box = (.232, y - .02, z - .62, z + .60); c.eye = eye = np.array([0, .855, .035]); c.at = (0, y - .062, z - .375, .36); formula_wheel(c); tub_(c, y, z, .235, eye, (0, y - .008, z - .555), ""); return c
 def volt():
-    c = Inside(); y, z = .600, -.035; c.eye = eye = np.array([0, .760, -.085]); c.at = (0, y - .062, z - .380, .36); formula_wheel(c, True); tub_(c, y, z, .235, eye, (0, y - .008, z - .555), "SRL VOLT"); return c
+    c = Inside(); y, z = .600, -.035; c.box = (.232, y - .02, z - .62, z + .60); c.eye = eye = np.array([0, .815, -.095]); c.at = (0, y - .062, z - .380, .36); formula_wheel(c, True); tub_(c, y, z, .235, eye, (0, y - .008, z - .555), "SRL VOLT"); return c
 
 
 def kart():
@@ -336,14 +329,79 @@ def kart():
     c.add(put(plate(.020, .012, .001, "plastic", .002), frame((0, .47, -.40), (0, .3, 1)))); G = frame((0, .455, -.4865), (0, .52, 1)); c.flat("text", "NO BUMPING", at(G, 0, .010, 0), .150, .020, col="#ffffff", b=1); c.flat("text", "YES, THAT MEANS YOU", at(G, 0, -.012, 0), .150, .012, col="#ffffff"); return c
 
 
+def helmet():
+    """A full-face helmet from the inside, the eyes at the origin: shell, lining, seal, pads, breath guard, microphone, and the two projectors that stand where others have only a visor. "turn" is the frame of the visor, on its hinges."""
+    c = Inside(); c.eye = np.zeros(3); C, R = np.array([0, .014, .046]), np.array([.100, .118, .147]); rad = np.radians; hinge = np.array([0, .006, .030])
+    def ray(az, el): return np.stack([np.sin(az) * np.cos(el), np.sin(el), -np.cos(az) * np.cos(el)], -1)
+    def reach(d, more=0.):
+        """How far it is from the eye to the lining, or to a layer behind it."""
+        r = R + more; q, o = d / r, -C / r; a, b, k = (q * q).sum(-1), (q * o).sum(-1), (o * o).sum() - 1; return (-b + np.sqrt(b * b - a * k)) / a
+    def on(az, el, more=0.): d = ray(np.asarray(az, float), np.asarray(el, float)); return d * reach(d, more)[..., None]
+    WIDE = 55.; end = lambda az, g: np.maximum(0, 1 - (np.minimum(np.abs(az), WIDE + g) / (WIDE + g)) ** 2.3) ** (1 / 2.3); up = lambda az, g=0.: 1 + (21.5 + g) * end(az, g); lo = lambda az, g=0.: 1 - (25.5 + g * 1.1) * end(az, g)
+    def rim_(grow=0., n=132):
+        """The edge of the opening as seen from the eyes, closed, from the middle of the top. A real one goes further round the sides than any screen shows, so this one is narrower: you see its corners."""
+        t = np.linspace(0, np.pi / 2, n // 4 + 1); az = (WIDE + grow) * np.sin(t) ** (2 / 2.3); r = np.r_[np.c_[az, up(az, grow)], np.c_[az, lo(az, grow)][-2::-1]]; l = np.c_[-r[:, 0], r[:, 1]][-2:0:-1]; q = np.r_[r, l]; return rad(q[:, 0]), rad(q[:, 1])
+    def cone(grow=0., far=.34, m=10):
+        """Everything one sees through the opening, as a solid to cut with."""
+        az, el = rim_(grow); n = len(az); V, F = [np.zeros((1, 3))], []; k = np.linspace(1, 0, m + 1)[:-1]
+        for q in k: V.append(ray(az * q, rad(1) + (el - rad(1)) * q) * far)
+        V.append(ray(np.zeros(1), np.full(1, rad(1))) * far); i = np.arange(n); j = (i + 1) % n; F.append(np.stack([np.zeros(n, int), 1 + i, 1 + j], 1))
+        for a in range(m - 1): u, w = 1 + a * n, 1 + (a + 1) * n; F += [np.stack([u + i, w + i, u + j], 1), np.stack([u + j, w + i, w + j], 1)]
+        F.append(np.stack([1 + (m - 1) * n + i, np.full(n, 1 + m * n), 1 + (m - 1) * n + j], 1)); V = np.concatenate(V); return solid(V, np.zeros_like(V), np.concatenate(F), "black", False)
+    def egg(more, mat): return ball(C, R + more, mat, 56)
+    neck = lambda y: rbox((0, y - .2, .06), (.6, .4, .6), .001)
+    c.add(egg(.034, "carbon") - egg(.022, "carbon") - cone(0.) - neck(-.082)); c.add(egg(.022, "foam") - egg(.009, "foam") - cone(1.4) - neck(-.078)); c.add(egg(.010, "flock") - egg(0., "flock") - cone(3.0) - neck(-.076))
+    # The rubber on the edge, and a line of colour where the shell ends.
+    def along(grow, more, prof, mat, g="fix"): az, el = rim_(grow, 128); p = on(np.r_[az, az[:2]], np.r_[el, el[:2]], more); c.add(sweep(prof, p, mat), g)
+    along(-.3, .028, circle(.0056, 14, .0042), "gum"); along(.75, .0212, circle(.0008, 8), "accent"); along(2.4, .0072, circle(.0026, 12), "suede2")
+    def cushion(a, h, mat, sew=True, n=19, deep=.006, bulge=4., round_=.0):
+        """A pad on the lining, thick in the middle and sewn down at the edge. a: from and to sideways in degrees, and how far from the edge of the opening it begins and ends, upwards or downwards."""
+        a0, a1, e0, e1 = a; lift = lambda az: (up(np.clip(np.degrees(az), -47, 47)) if e0 > 0 else lo(np.clip(np.degrees(az), -47, 47))); u = np.linspace(-1, 1, n); U, W = np.meshgrid(u, u, indexing="ij"); k = np.minimum(1, (U ** 2 + W ** 2)) * round_; X, Y = U * (1 - k * .16 * W ** 2), W * (1 - k * .16 * U ** 2); az, el = rad((a0 + a1) / 2 + (a1 - a0) / 2 * X), rad((e0 + e1) / 2 + (e1 - e0) / 2 * Y); el = el + rad(lift(az)); d = ray(az, el); l = reach(d); t = (1 - np.abs(U) ** bulge) ** .5 * (1 - np.abs(W) ** bulge) ** .5
+        top, low = d * (l - .0006 - h * t)[..., None], d * (l + deep)[..., None]; V = np.concatenate([top.reshape(-1, 3), low.reshape(-1, 3)]); i = np.arange(n * n).reshape(n, n); q = lambda i, o: [np.stack([i[:-1, :-1] + o, i[1:, :-1] + o, i[:-1, 1:] + o], -1).reshape(-1, 3), np.stack([i[1:, :-1] + o, i[1:, 1:] + o, i[:-1, 1:] + o], -1).reshape(-1, 3)]; F = q(i, 0) + [f[:, ::-1] for f in q(i, n * n)]
+        e = np.r_[i[0, :-1], i[:-1, -1], i[-1, :0:-1], i[:0:-1, 0]]; f = np.roll(e, -1); F += [np.stack([e, f, e + n * n], 1), np.stack([f, f + n * n, e + n * n], 1)]; c.add(solid(V, np.zeros_like(V), np.concatenate(F), mat, False))
+        if sew:
+            for s in (.80, .84): z = .9 * s; w = np.r_[np.c_[np.linspace(-z, z, 20), np.full(20, -s)], np.c_[np.full(18, s), np.linspace(-z, z, 18)], np.c_[np.linspace(z, -z, 20), np.full(20, s)], np.c_[np.full(18, -s), np.linspace(z, -z, 18)]]; az, el = rad((a0 + a1) / 2 + (a1 - a0) / 2 * w[:, 0]), rad((e0 + e1) / 2 + (e1 - e0) / 2 * w[:, 1]); el = el + rad(lift(az)); d = ray(az, el); t = (1 - np.abs(w[:, 0]) ** bulge) ** .5 * (1 - np.abs(w[:, 1]) ** bulge) ** .5; p = d * (reach(d) - .0009 - h * t)[:, None]; c.add(tube(np.r_[p, p[:1]], .00042, "stitch", 4, 96)) if s == .80 else None
+    cushion((-27, 27, 3.2, 21), .011, "suede2"); [cushion((*sorted((s * 29, s * 62)), 3.4, 25), .010, "suede2") for s in (1, -1)]; [cushion((*sorted((s * 25, s * 66)), -46, -2.6), .021, "suede", bulge=3.) for s in (1, -1)]; [cushion((*sorted((s * 67, s * 104)), -44, 2), .022, "suede", bulge=3.) for s in (1, -1)]; cushion((-23, 23, -40, -9), .006, "foam", False)
+    # Air holes over the brow.
+    for x in range(-3, 4):
+        if x: d = ray(rad(x * 6.2), rad(up(x * 6.2) + 14.)); p = d * (reach(d) - .0110); c.add(put(turnpart([(-.002, .0014), (-.002, .0027), (.0004, .0027), (.0004, .0014)], "dark", 18), frame(p, -d)))
+    e = rad(up(0.) + 5.7); F = frame(ray(0., e) * (reach(ray(0., e)) - .0112), -ray(0., e)); c.flat("text", "SRL 21", F, .021, .0044, col="#fcf551", b=1)
+    # The guard over the nose: rubber, two humps and a hollow between them.
+    n = 41; a = np.linspace(-34, 34, n); top = -24.6 - 6.2 * np.exp(-(a / 6.5) ** 2) - 9 * np.maximum(0, np.abs(a) / 34 - .42) ** 1.4; far = .071 + .010 * np.cos(rad(a * 1.6)); V = []
+    for k, (th, dn) in enumerate(((0, 0), (.0022, 0), (.0030, -26), (0, -26))): V.append(ray(rad(a), rad(top + dn)) * (far + th + (.006 if dn else 0))[:, None])
+    V = np.stack(V, 1).reshape(-1, 3); i = np.arange(n * 4).reshape(n, 4); F_ = []
+    for j in range(4): q = (j + 1) % 4; F_ += [np.stack([i[:-1, j], i[1:, j], i[:-1, q]], 1), np.stack([i[:-1, q], i[1:, j], i[1:, q]], 1)]
+    F_ += [[[i[0, 0], i[0, 1], i[0, 2]], [i[0, 0], i[0, 2], i[0, 3]]], [[i[-1, 0], i[-1, 2], i[-1, 1]], [i[-1, 0], i[-1, 3], i[-1, 2]]]]; c.add(solid(V, np.zeros_like(V), np.concatenate(F_), "gum", False)); c.add(tube(ray(rad(a), rad(top)) * (far + .0011)[:, None], .0018, "gum", 7, 60))
+    for k in range(-2, 3): g = ray(rad(k * 9. + np.zeros(6)), rad(np.linspace(-33, -45, 6))) * (.0785 + .010 * np.cos(rad(k * 14.4)))[None, None]; c.add(tube(g, .0011, "black", 6, 12))
+    # The microphone on its bent arm, from the left cheek to the mouth.
+    m = [ray(rad(x), rad(y)) * z for x, y, z in ((-66, -30, .080), (-50, -27, .072), (-36, -28.5, .066), (-25, -31, .062))]; c.add(hose(m, .0017, "black", .0022)); c.add(ball(m[-1], (.0066, .0052, .0052), "foam", 26)); c.add(ball(m[0], .0052, "plastic", 18))
+    # Two projectors under the brow, a flat cable between them.
+    for s in (1, -1):
+        d = ray(rad(s * 31.), rad(up(31.) + 1.1)); P = frame(d * .0800, unit(np.array([-s * .46, -.24, -1.]))); P[:3, :3] *= .62; c.add(put(prism(shape([(-.0085, -.0056), (.0085, -.0056), (.0085, .0056), (-.0085, .0056)], .0022), -.0125, .0060, "z", "plastic", .0011), P)); [c.add(put(rbox((0, .0052, -.0100 + k * .0026), (.0150, .0016, .0011), .0004, "dark"), P)) for k in range(5)]
+        c.add(put(turnpart([(.0040, 0), (.0040, .0050), (.0098, .0050), (.0098, .0039), (.0072, .0034), (.0072, 0)], "dark", 30), P)); c.add(put(turnpart([(.0071, 0), (.0071, .0034), (.0077, .0031), (.0090, 0)], "beam", 26), P)); c.add(put(turnpart([(0, 0), (0, .0010), (.0010, .0010), (.0010, 0)], "beam", 12), at(turned(P, 0), -s * .0052, .0036, -.0128)))
+        c.add(put(plate(.0050, .0012, .0006, "gold", .0003), at(P, 0, -.0036, -.0122)))
+    a = np.linspace(-29, 29, 34); p = ray(rad(a), rad(up(a) + 1.9)); c.add(sweep([(-.0014, -.0002), (.0014, -.0002), (.0014, .0002), (-.0014, .0002)], p * (reach(p, .010) - .0025)[:, None], "film"))
+    # Straps that let others lift your helmet off. Everybody hopes they stay where they are.
+    for s in (1, -1):
+        P = [ray(rad(s * x), rad(y)) * z for x, y, z in ((44, -34, .0735), (43, -28, .0700), (42, -23.6, .0688), (41, -22.6, .0712), (40.5, -24, .0745))]; c.add(sweep([(-.0034, -.0004), (.0034, -.0004), (.0034, .0004), (-.0034, .0004)], resample(P, 22), "webred"))
+    d = ray(rad(42.6), rad(-26.4)); c.flat("text", "PULL", frame(d * .0685, -d, (-.12, 1, 0)), .0060, .0022, col="#ffffff"); d = ray(rad(-42.6), rad(-26.4)); c.flat("text", "PULL", frame(d * .0685, -d, (.12, 1, 0)), .0060, .0022, col="#ffffff")
+    c.flat("text", "SIZE M   1420 g   NOT A TOY", frame(on(rad(0), rad(up(0.) + 11.2), -.0126), -ray(0., rad(up(0.) + 11.2))), .022, .0019, col="#8d9098")
+    # The frame of the visor, seen from behind, turning on its hinges.
+    c.at = (*hinge, 0); az, el = rim_(4.4, 128); p = on(np.r_[az, az[:2]], np.r_[el, el[:2]], .0405) - hinge; c.add(sweep([(-.0042, -.0011), (.0042, -.0011), (.0042, .0011), (-.0042, .0011)], p, "black"), "turn"); q = on(rad(-31.), rad(-25.4), .0415) - hinge; c.add(rbox(q, (.018, .007, .006), .0022, "yellow", (0, rad(31), 0)), "turn")
+    for s in (1, -1): c.add(lathe([(.106 * s, 0), (.106 * s, .015), (.112 * s, .015), (.112 * s, 0)], "dark", 30, "x"), "turn")
+    c.more = dict(shell=[*C.tolist(), *(R + .0405).tolist()], edge=[[round(float(np.degrees(x)), 2), round(float(np.degrees(y)), 2)] for x, y in zip(*rim_(4.4, 96))])
+    c.eyes = [np.array(e) for e in ((0, 0, 0), (.02, .004, 0), (-.02, .004, 0), (0, .02, .004), (0, -.02, .004), (0, -.06, -.004), (.02, -.09, 0), (-.02, -.09, 0), (0, -.14, -.01), (0, -.22, -.02), (0, -.34, -.04))]; return c
+
+
 SHELL = None
 def shell_of(name):
     """The bodywork without glass and without the simple cabin that belongs to it."""
     global SHELL
+    if name == "helmet": SHELL = np.zeros((0, 3, 3)); return SHELL
     here = os.getcwd(); os.chdir(HERE); from build import assemble; _, B, _, _ = assemble(name.replace("-", "_")); os.chdir(here); SHELL = np.concatenate([p for (mat, part), (p, _) in B.items() if part not in (5, 6) and mat not in ("glass", "lens", "drop", "farglass")]); return SHELL
 
 
-CARS_ = {"stock": stock, "cup": cup, "gt": gt, "proto": proto, "formula": formula, "formula-oval": formula, "volt": volt, "kart": kart}
+CARS_ = {"stock": stock, "cup": cup, "gt": gt, "proto": proto, "formula": formula, "formula-oval": formula, "volt": volt, "kart": kart, "helmet": helmet}
 
 
 def tris_of(c):
@@ -357,6 +415,16 @@ def tris_of(c):
                 P.append(p); N.append(n); m.append(np.full(len(p), names.index(mat)))
         out[g] = (np.concatenate(P), np.concatenate(N), np.concatenate(m))
     return names, out
+
+
+def seen(G, off, eyes):
+    """Leaves out whatever none of these eyes can see: the outside, and what lies inside something else."""
+    from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
+    T = np.concatenate([G["fix"][0], G["turn"][0] + off]); sc = rs.EmbreeScene(); TriangleMesh(sc, T.astype(np.float32)); ok = np.zeros(len(T), bool)
+    for w in ((.34, .33, .33), (.8, .1, .1), (.1, .8, .1), (.1, .1, .8), (.48, .48, .04), (.04, .48, .48), (.48, .04, .48)):
+        p = np.einsum("j,ijk->ik", w, T)
+        for e in eyes: d = p - e; l = np.linalg.norm(d, axis=1); r = sc.run(np.broadcast_to(e, d.shape).astype(np.float32).copy(), (d / l[:, None]).astype(np.float32), query="INTERSECT", output=True); ok |= (r["primID"] == np.arange(len(T))) | (np.abs(r["tfar"] - l) < 2e-4)
+    n = len(G["fix"][0]); return {"fix": tuple(a[ok[:n]] for a in G["fix"]), "turn": tuple(a[ok[n:]] for a in G["turn"])}
 
 
 def weld(P, N, m):
@@ -375,10 +443,10 @@ def open_sky(V, N, occ, own, rays=160):
 
 
 def pack(name, out):
-    t0 = time.time(); shell = shell_of(name); c = CARS_[name](); names, G = tris_of(c); t = -c.at[3]; R = np.array([[1, 0, 0], [0, np.cos(t), -np.sin(t)], [0, np.sin(t), np.cos(t)]]); W = {g: weld(*G[g]) for g in ("fix", "turn")}; car = lambda g, V: V @ R.T + c.at[:3] if g == "turn" else V; tr = {g: car(g, W[g][0])[W[g][3]] for g in W}; bag = Bag(); info = []
+    t0 = time.time(); shell = shell_of(name); c = CARS_[name](); names, G = tris_of(c); full = G; G = seen(G, np.array(c.at[:3]), c.eyes) if hasattr(c, "eyes") else G; t = -c.at[3]; R = np.array([[1, 0, 0], [0, np.cos(t), -np.sin(t)], [0, np.sin(t), np.cos(t)]]); W = {g: weld(*G[g]) for g in ("fix", "turn")}; car = lambda g, V: V @ R.T + c.at[:3] if g == "turn" else V; tr = {g: car(g, W[g][0])[W[g][3]] for g in W}; bag = Bag(); info = []
     for g, (V, N, m, I) in W.items():
-        o = "turn" if g == "fix" else "fix"; ao = open_sky(car(g, V), N @ R.T if g == "turn" else N, np.concatenate([tr[g], tr[o], shell]), I); info.append(bag.mesh(g, I, ("p", V, "h", 3, 1e-4), ("n", octa(N), "h", 2, 4e-3), ("m", m, "b", 1, 1), ("ao", np.clip(np.sqrt(ao), 0, 1) * 63, "b", 1, 1)))
-    size = bag.save(f"{out}/{name}.bin", at=[round(float(v), 4) for v in c.at], eye=[round(float(v), 4) for v in c.eye], grip=[round(float(v), 4) for v in c.grip], mats=[list(MATS[n]) for n in names], flats=c.flats); print(name, size, "bytes", info, len(c.flats), "flats", round(time.time() - t0, 1), "s")
+        o = "turn" if g == "fix" else "fix"; ao = open_sky(car(g, V), N @ R.T if g == "turn" else N, np.concatenate([tr[g], tr[o], shell] + ([] if full is G else [full["fix"][0], full["turn"][0] + np.array(c.at[:3])])), I); info.append(bag.mesh(g, I, ("p", V, "h", 3, 1e-4), ("n", octa(N), "h", 2, 4e-3), ("m", m, "b", 1, 1), ("ao", np.clip(np.sqrt(ao), 0, 1) * 63, "b", 1, 1)))
+    size = bag.save(f"{out}/{name}.bin", at=[round(float(v), 4) for v in c.at], eye=[round(float(v), 4) for v in c.eye], grip=[round(float(v), 4) for v in c.grip], box=[round(float(v), 4) for v in c.box], mats=[list(MATS[n]) for n in names], flats=c.flats, **c.more); print(name, size, "bytes", info, len(c.flats), "flats", round(time.time() - t0, 1), "s")
 
 
 if __name__ == "__main__" and len(sys.argv) > 2 and not sys.argv[2].endswith(".npz"): pack(sys.argv[1], os.path.abspath(sys.argv[2]))

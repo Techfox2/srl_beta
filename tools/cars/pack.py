@@ -63,7 +63,8 @@ def main(name, out):
     for (m, p), v in P.items():
         if m in ("mesh", "lens", "drop") or p in (5, 6) and not getattr(c, "open", False) or (m in INSIDE and hasattr(c, "closed")): continue
         k = ("farglass", 0) if m == "glass" else (m, p); far[k] = tuple(np.concatenate([a, b]) for a, b in zip(far[k], v)) if k in far else v
-    meshes = [("body", P, names, LODS[:1]), ("far", far, names, LODS[1:])] + [("w" + k, {(m, g): v for (m, g), v in w.items()}, wnames, WHEEL) for k, w in W.items()]; data = {}
+    import importlib; only = hasattr(importlib.import_module(name), "BODY")  # another body for a car that already has wheels
+    meshes = [("body", P, names, LODS[:1]), ("far", far, names, LODS[1:])] + ([] if only else [("w" + k, {(m, g): v for (m, g), v in w.items()}, wnames, WHEEL) for k, w in W.items()]); data = {}
     occ = [p for (m, q), (p, _) in P.items() if m not in GLASS]; 
     for k, z, t, r in (("f", -S["a"], S["tf"], S["rf"]), ("r", S["b"], S["tr"], S["rr"])):
         for s in (1, -1): occ += [p * [s, 1, 1] + [s * t, r, z] for (m, g), (p, _) in W[k].items() if g != 2]

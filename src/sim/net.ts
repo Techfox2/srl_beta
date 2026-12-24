@@ -48,7 +48,7 @@ export function applySnapshot(r: Race, b: Uint8Array): boolean {
 }
 
 // --- Messages ----------------------------------------------------------------------------------------
-export interface Paint { a: string; b: string; c: string; pattern: number; helmet: string; helmet2: string; finish?: number; /** Helmet pattern and visor coating. */ design?: number; visor?: number }
+export interface Paint { a: string; b: string; c: string; pattern: number; helmet: string; helmet2: string; finish?: number; /** Helmet pattern and visor coating. */ design?: number; visor?: number; /** Which body, by class. */ bodies?: Record<string, number> }
 export interface LobbySettings { track: TrackSpec | string; car: string; laps: number; wet: boolean; /** Light to race in, if not the circuit's own. */ time?: TimeOfDay; bots: number; botSkill: number; damage: number; contact: boolean; /** Pit stops everyone has to make. */ stops: number; /** A safety car comes out after crashes. */ safetyCar: boolean; /** Esports: fixed driving help, no bots, points over several races. */ event: boolean; rounds: number; /** Lowest rank tier allowed in, 0..5 (events). */ minTier: number }
 export interface Member { id: string; name: string; num: number; paint: Paint; ready: boolean; spectator: boolean; host: boolean; level: number; safety: number; tier: number; points: number; here: boolean }
 export interface LobbyState { code: string; kind: "private" | "public" | "ranked"; settings: LobbySettings; members: Member[]; round: number; racing: boolean; log: { at: number; name: string; text: string }[] }

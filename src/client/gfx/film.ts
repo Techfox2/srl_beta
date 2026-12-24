@@ -4,11 +4,11 @@
  */
 import * as THREE from "three";
 import { surround } from "./lean.ts";
-import { closing, closingUniforms, type Film, newPost, pass } from "./post.ts";
+import { closing, closingUniforms, type Film, newPost, type Over, pass } from "./post.ts";
 
 const STEPS = 4;
 export class LeanFilm implements Film {
-  readonly state = newPost(); readonly samples: number; private readonly r: THREE.WebGLRenderer; private readonly packed: boolean; private w = 0; private h = 0; private rt!: THREE.WebGLRenderTarget; private mips: THREE.WebGLRenderTarget[] = [];
+  readonly state = newPost(); over: Over | null = null; drawn = 0; readonly samples: number; private readonly r: THREE.WebGLRenderer; private readonly packed: boolean; private w = 0; private h = 0; private rt!: THREE.WebGLRenderTarget; private mips: THREE.WebGLRenderTarget[] = [];
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private readonly scene = new THREE.Scene();
   /** A quarter of the width at once: four looks, each between four dots, see all sixteen of them. Only what is bright stays. */
   private readonly first = pass({ t: { value: null }, px: { value: new THREE.Vector2() } }, "uniform sampler2D t; uniform vec2 px; vec3 s(vec2 o){ vec3 c=min(texture2D(t,vUv+o*px).rgb,vec3(60.)); float l=max(c.r,max(c.g,c.b)); return c*smoothstep(.75,2.2,l)/(1.+l*.06); } void main(){ gl_FragColor=vec4((s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.)))*.25,1.); }");
@@ -25,8 +25,8 @@ export class LeanFilm implements Film {
   cut(): void { /* Nothing streaks here. */ }
   private blit(m: THREE.ShaderMaterial, from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget): void { m.uniforms.t!.value = from.texture; (m.uniforms.px!.value as THREE.Vector2).set(1 / from.width, 1 / from.height); this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, time: number, _dt: number, view?: { x: number; y: number; w: number; h: number }): void {
-    const s = this.state, r = this.r, u = this.plain.uniforms, glow = s.bloom > 0.01; r.toneMapping = THREE.NoToneMapping; surround(r, scene);
-    const ac = r.autoClear; r.setRenderTarget(this.rt); r.autoClear = true; r.render(scene, cam); r.autoClear = false;
+    this.drawn++; const s = this.state, r = this.r, u = this.plain.uniforms, glow = s.bloom > 0.01; r.toneMapping = THREE.NoToneMapping; surround(r, scene);
+    const ac = r.autoClear; r.setRenderTarget(this.rt); r.autoClear = true; r.render(scene, cam); r.autoClear = false; if (this.over?.due) { this.over.set(time, this.w, this.h); r.render(this.over.scene, this.over.cam); }
     if (glow) { let from = this.rt; for (const [i, m] of this.mips.entries()) { this.blit(i ? this.down : this.first, from, m); from = m; } for (let i = this.mips.length - 1; i > 0; i--) { this.up.uniforms.k!.value = 0.9; this.blit(this.up, this.mips[i]!, this.mips[i - 1]!); } }
     u.t!.value = this.rt.texture; u.tB!.value = this.mips[0]!.texture; u.uTime!.value = time % 600; u.uAsp!.value = this.w / this.h; u.uSat!.value = s.saturation; u.uWarm!.value = s.warmth;
     (u.uA!.value as THREE.Vector4).set(0, glow ? s.bloom * 0.34 : 0, s.exposure, s.vignette + s.speed * 0.25); (u.uB!.value as THREE.Vector4).set(s.grain, s.aberration, s.splash, s.flash); (u.uC!.value as THREE.Vector4).set(s.fade, s.glitch, 0, 0);

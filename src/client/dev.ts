@@ -26,7 +26,8 @@ const ids = (q.get("car") ?? "gt").split(","); await Promise.all([loadCars(ids),
 ids.forEach((id, i) => {
   const look = aiLook(n("seed", 3) + i, n("num", 27)); if (q.get("pattern")) look.pattern = n("pattern", 1);
   if (q.get("ads")) look.ads = q.get("ads")!.split(",").map((m) => adCell(m)) as [number, number, number]; if (q.get("finish")) look.finish = n("finish", 0); if (q.get("plain")) Object.assign(look, { plain: true, helmet: "#f1efe9", helmet2: "#22252c", design: 0 }); if (q.get("a")) look.a = "#" + q.get("a"); if (q.get("b")) look.b = "#" + q.get("b"); if (q.get("c")) look.c = "#" + q.get("c");
-  const f = new Fleet(id, [look]); s.add(f.root); const p = newPose(), S = f.shape.spec;
+  /* car=gt-b is the second body of the GT. */ const [base, letter = "a"] = id === "formula-oval" ? [id] : (id.split("-") as [string, string?]); look.body = "abc".indexOf(letter);
+  const f = new Fleet(base!, [look]); s.add(f.root); const p = newPose(), S = f.shape.spec;
   p.p.set(i * 3.2 - (ids.length - 1) * 1.6, S.cg, 0); p.steer = n("steer", 0); p.flap = n("flap", 0); p.comp = [0, 1, 2, 3].map((w) => 9.81 / (2 * Math.PI * (w < 2 ? S.freqF : S.freqR)) ** 2); p.om = Array(4).fill(n("om", 0)); p.brake = n("brake", 0); p.heat = n("heat", 0);
   f.views[0]!.U.uReveal!.value = n("reveal", 2);
   if (q.get("dent")) for (const [x, z, nx, nz, dv] of [[0.5, -S.hz, -0.2, 1, 16], [S.hx, 0.6, -1, 0, 10]] as const) f.dent(0, { other: 0, x, y: 0.1, z, nx, ny: 0, nz, dv, slide: 0 });

@@ -39,8 +39,8 @@ Later the kart track is always open under Single player: any lesson, the board w
 - **The draw.** Twenty names take their seats. A counter falls from four million entries to one while strangers flicker through seat 21. Then your name lands there.
 - **The ticket.** "You won a seat", with your face, your number and your first race.
 - **The parcel.** The next evening a black box stands in your room, longer than your father. Seat 21 is not a figure of speech: it's a chair, and you put it together yourself, with a manual of seven pictures and an eighth that has been left blank. Whoever doesn't feel like building lets it build itself.
-- **The helmet.** The rig has no screens. You sit down, the helmet comes down from its tail over your eyes, it shuts, and three lines of light appear where others have a visor. That is how every race of the league begins, and how you come home.
-- **The light.** The lines open, the world comes apart into colour, a beam draws the car as a hologram, and the car drives itself in while Tilda explains the target.
+- **The helmet.** The rig has no screens. You sit down, the helmet comes down from its tail over your eyes: lining, cheek pads, a rubber edge, a guard over the nose, a microphone. The visor shuts, two small projectors under the brow light up, and the visor goes dark until three lines are all you see. That is how every race of the league begins, and how you come home.
+- **The light.** Particles in the colours of the league come in from the edge of your view and run together until there is nothing else. Then they come apart again, the middle first, and you stand on the road behind an empty place on the grid. A beam of them comes down from the sky and gives your car its shape grain by grain, from the wheels up. The outlines light up, the bodywork closes from nose to tail while the beam thins out, and you are drawn to your seat. In qualifying the car then drives itself in while Tilda explains the target. Any press makes all of this four times as fast, and "Calm the light" turns the particles into a fade.
 
 After each session you are back in your room, at the laptop. The window, the clock and the shelf change as you progress. Outside is a street in the rain, with a bakery, a bus stop and a sign on a roof that has lost a letter. It has the light of the hour it is where you are, and somebody drives past now and then. Until you are in the league the poster at the bus stop advertises one seat. After that it has your number on it. The first time you make the grid, your phone buzzes: it is Mika, and Mika can't believe it either.
 
@@ -160,6 +160,24 @@ The electric car follows the fourth generation of the real ones: its photographs
 
 From the cockpit camera the car itself tells you what you need to know. Every series has its own wheel and its own display: a tachometer and three round gauges in the stock car, a page of coloured boxes in the GT, the battery first in the Volt. The mirrors show who is behind you. Tilda has left a note next to the switches.
 
+You are meant to see the road from here. The eye sits as high as a head can, the roof of a closed car is only a dark edge at the top of the picture, no mirror hangs in the middle, and the pillar of the halo is a thin blade, as it looks to two eyes.
+
+## The line on the road
+
+Arrows lie on the best way round. Blue means stay on the gas, amber means lift, pink means brake, and a bar across the road shows where to begin. The arrows know how fast you are and what your tyres are still good for, so the bar comes earlier when you are quicker. Under Settings, Driving there are three choices: off, only where to brake, or braking and the best line.
+
+**In the rain the line is another one.** Dry races leave rubber on the usual line, and water on rubber is slippery. You can see it: that part of the road shines. Beside it the tarmac is rough and holds, painted kerbs are like soap. So the arrows, the rivals and the clock of the reference laps go round outside the old line in every bend where that is quicker, which it nearly always is. Tilda says so when it matters.
+
+## Three bodies for a car
+
+Stock, GT and Prototype each have three bodies on the same car:
+
+- **Stock:** a coupe, a pickup whose bed has never carried anything, a fastback with hips.
+- **GT:** a long nose, a mid-engined one with glass over the engine, a square saloon with box arches.
+- **Prototype:** one with a fin, one with sharp wings and a line of light at the tail, one with a long tail that covers the rear wheels.
+
+They differ only to the eye. Weight, grip, air and the box that others hit are the same, so nobody has to choose the quick one. You pick under Your driver, Suit and car, or where you set up a race. Rivals have their own taste, and online everybody sees yours.
+
 ## The circuits
 
 The league's nine circuits exist only inside the simulation, and the career stays on them. Everything outside it happens on real ground.
@@ -219,7 +237,7 @@ Almost every circuit has a pit lane beside the start line, with one box per driv
 The first night fits a phone better than any other device: you hold it upright and scroll the feed on it, full screen, without a drawn phone around it. For the race you turn it sideways, and the race waits until you have. "Drive upright" is there for people who lock the rotation.
 
 - **Steering.** A thumb that slides: where it comes down is straight ahead. Or turn the phone like a wheel, or use two arrows. How far you slide or turn for full lock is a setting.
-- **Pedals.** Brake left, gas right, both with pressure: the higher the finger, the more. Sliding from one to the other works without lifting. The special power sits above the gas, so you push up into it.
+- **Pedals.** Brake left, gas right, both with pressure: the higher the finger, the more. Sliding from one to the other works without lifting. Full gas starts in the middle of the pedal. The special power is a round button above it that only answers to a finger of its own: sliding up from the gas never sets it off. Hop over with the same thumb and the gas stays on until you let go.
 - **Help.** The car can accelerate by itself, and the sides can be swapped.
 - **Reading.** The road comes first. At the top left are your place, the lap, the one ahead and the one behind. In the middle at the bottom are speed and gear. Tilda, race control and the pits take turns at the top. A tap on your place shows everybody and the map for seven seconds.
 - **Buttons.** One: pause. The one for the pits comes when there is a reason, "Back on track" when you are stuck, a small picture of the car when it is bent. The names of the pedals go once you know them. Another view is two taps on the sky, looking back is a finger held there, and the pause menu has both in words.

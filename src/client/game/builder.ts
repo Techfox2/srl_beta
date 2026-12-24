@@ -39,7 +39,7 @@ export const store = (t: TrackSpec): void => { const i = save.tracks.findIndex((
 async function edit(spec: TrackSpec): Promise<void> {
   let view = { x: 0, z: 0, k: 0 };
   for (;;) {
-    const what = await screen(spec, view, (v) => { view = v; }); if (what === "leave") return; store(spec); const R = await run({ track: spec, car: what, mode: "practice", entrants: [{ id: "me", name: nameOf(), num: save.driver.num, look: 0 }], players: [{ car: 0, device: (await import("./play.ts")).bestDevice() }], loading: spec.name, restart: false, arrive: 2 }); for (const p of R.session.players) p.hud.show(false); engine.frame = null; R.session.dispose(); showroom().toMenu();
+    const what = await screen(spec, view, (v) => { view = v; }); if (what === "leave") return; store(spec); const R = await run({ track: spec, car: what, mode: "practice", entrants: [{ id: "me", name: nameOf(), num: save.driver.num, look: 0 }], players: [{ car: 0, device: (await import("./play.ts")).bestDevice() }], loading: spec.name, restart: false, arrive: 3.4 }); for (const p of R.session.players) p.hud.show(false); engine.frame = null; R.session.dispose(); showroom().toMenu();
   }
 }
 type View = { x: number; z: number; k: number };

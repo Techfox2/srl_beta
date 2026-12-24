@@ -93,7 +93,7 @@ export class Race {
     this.raceEnergy = this.spec.special === "surge" && cfg.mode === "race" ? Math.max(20, lapEnergy(track, this.line, this.spec) * cfg.laps * 1.05) : 0;
     entrants.forEach((e, i) => {
       const c = createVehicle(this.spec);
-      c.grip = cfg.wet ? 0.8 : 1; c.damageScale = cfg.damage; c.tough = cfg.gentle && !e.ai ? 1.8 : 1; c.spare = e.ai || cfg.mode !== "race" ? 0 : cfg.gentle ? 2 : 1; c.tyre = cfg.wet ? WET : 0; c.wearMul = wearFor(cfg.car, (cfg.laps * track.length) / 1000, this.stops);
+      c.grip = cfg.wet ? 0.8 : 1; c.rain = cfg.wet; c.damageScale = cfg.damage; c.tough = cfg.gentle && !e.ai ? 1.8 : 1; c.spare = e.ai || cfg.mode !== "race" ? 0 : cfg.gentle ? 2 : 1; c.tyre = cfg.wet ? WET : 0; c.wearMul = wearFor(cfg.car, (cfg.laps * track.length) / 1000, this.stops);
       this.cars.push(c); this.ctl.push(noControls()); const own = newSpecial(this.spec.special); if (own.kind === "surge" && cfg.mode !== "race") own.count = 0; this.sp.push(own); this.assists.push({ ...FULL_ASSISTS });
       this.ai.push(e.ai ? newAi(cfg.seed ^ hashString(e.id), e.ai.skill, e.ai.nerve, e.ai.steady) : null);
       this.ghost.push(!!cfg.noContact); this.marks.push(new Float64Array(this.nMarks).fill(-1));

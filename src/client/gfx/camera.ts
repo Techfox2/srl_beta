@@ -8,7 +8,7 @@ import type { Camera } from "../store.ts";
 
 const V = new THREE.Vector3(), W = new THREE.Vector3(), F = new THREE.Vector3(), U = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), TURN = new THREE.Euler(0, 0, 0, "YXZ");
 /** An upright phone sees little to the sides, so it gets a taller picture. */
-const tall = (fov: number, aspect: number): number => { const k = Math.min(1.5, Math.max(1, 0.9 / aspect)); return k === 1 ? fov : (Math.atan(Math.tan((fov * Math.PI) / 360) * k) * 360) / Math.PI; };
+export const tall = (fov: number, aspect: number): number => { const k = Math.min(1.5, Math.max(1, 0.9 / aspect)); return k === 1 ? fov : (Math.atan(Math.tan((fov * Math.PI) / 360) * k) * 360) / Math.PI; };
 export interface Ride { p: THREE.Vector3; q: THREE.Quaternion; v: THREE.Vector3; ax: number; ay: number; speed: number; rough: number }
 
 export class Rig {

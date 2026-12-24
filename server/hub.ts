@@ -1,7 +1,7 @@
 /** Everyone who is connected: who they are, which lobby they sit in, who is waiting for a race, and what a race did to their record. */
 import { randomBytes } from "node:crypto";
 import { leagueField, STAGES } from "../src/sim/career.ts";
-import { CARS } from "../src/sim/cars.ts";
+import { CARS, cleanBodies } from "../src/sim/cars.ts";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
 import { clamp } from "../src/sim/math.ts";
 import { levelOf, PROTOCOL, tierOf, TIERS, type ClientMsg, type LobbySettings, type LobbyState, type Paint, type Profile, type ServerMsg } from "../src/sim/net.ts";
@@ -21,7 +21,7 @@ interface Lobby { code: string; kind: LobbyState["kind"]; settings: LobbySetting
 const tap = (burst: number, flow: number) => { let n = 0, at = Date.now(); return (): boolean => { const t = Date.now(); n = Math.max(0, n - ((t - at) / 1000) * flow) + 1; at = t; if (n <= burst) return true; n = burst; return false; }; };
 const HEX = /^#[0-9a-f]{6}$/i, PAINT: Paint = { a: "#101219", b: "#75e8f1", c: "#d35faa", pattern: 2, helmet: "#fcf551", helmet2: "#d35faa" };
 export const cleanName = (s: unknown): string => (typeof s === "string" ? s : "").normalize("NFKC").replace(/[^\p{L}\p{N} ._'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 20);
-const cleanPaint = (p: unknown): Paint => { const q = (p ?? {}) as Partial<Paint>, h = (v: unknown, d: string) => (typeof v === "string" && HEX.test(v) ? v : d); return { a: h(q.a, PAINT.a), b: h(q.b, PAINT.b), c: h(q.c, PAINT.c), pattern: clamp(Math.floor(Number(q.pattern)) || 0, 0, 7), helmet: h(q.helmet, PAINT.helmet), helmet2: h(q.helmet2, PAINT.helmet2), finish: clamp(Math.floor(Number(q.finish)) || 0, 0, 2), design: clamp(Math.floor(Number(q.design)) || 0, 0, 7), visor: clamp(Math.floor(Number(q.visor)) || 0, 0, 4) }; };
+const cleanPaint = (p: unknown): Paint => { const q = (p ?? {}) as Partial<Paint>, h = (v: unknown, d: string) => (typeof v === "string" && HEX.test(v) ? v : d); return { a: h(q.a, PAINT.a), b: h(q.b, PAINT.b), c: h(q.c, PAINT.c), pattern: clamp(Math.floor(Number(q.pattern)) || 0, 0, 7), helmet: h(q.helmet, PAINT.helmet), helmet2: h(q.helmet2, PAINT.helmet2), finish: clamp(Math.floor(Number(q.finish)) || 0, 0, 2), design: clamp(Math.floor(Number(q.design)) || 0, 0, 7), visor: clamp(Math.floor(Number(q.visor)) || 0, 0, 4), bodies: cleanBodies(q.bodies) }; };
 const n01 = (v: unknown, d: number): number => (Number.isFinite(Number(v)) ? clamp(Number(v), 0, 1) : d);
 const cleanAssists = (a: unknown): Assists => { const q = (a ?? {}) as Partial<Assists>; return { abs: n01(q.abs, 1), tc: n01(q.tc, 1), stability: n01(q.stability, 0.6), auto: q.auto !== false, pit: q.pit !== false }; };
 /** Fixed for event races, so nobody wins on settings. */

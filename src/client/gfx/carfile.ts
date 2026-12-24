@@ -1,7 +1,7 @@
 /** Car models. Made by tools/cars (python pack.py), stored as small binary files, unpacked here into geometry. */
 import { bytesOf } from "../bytes.ts";
 import * as THREE from "three";
-import { type CarSpec, specOf } from "../../sim/cars.ts";
+import { bodyOf, type CarSpec, specOf } from "../../sim/cars.ts";
 
 /** Paint, trim and glass of one level of detail. */
 export interface CarLod { paint: THREE.BufferGeometry; trim: THREE.BufferGeometry; glass: THREE.BufferGeometry | null }
@@ -23,6 +23,12 @@ const EXTRA: Record<string, Extra> = {
   gt: { eye: [-0.33, 1.02, 0.44], hood: [0, 0.99, -0.55], lamps: [[0.64, 0.75, 2.38], [-0.64, 0.75, 2.38]], heads: [[0.66, 0.54, -2.26], [-0.66, 0.54, -2.26]], exhaust: [[1.0, 0.155, 0.85], [-1.0, 0.155, 0.85]], decals: [[0, 0.10, 0.53, 0.72, -1], [2, 0, -1.72, 0.66, 0], [0, 1.86, 0.71, 0.46, 1], [3, 0, 1.132, 0.34, 12], [1, 0, 1.92, 0.80, 2], [0, 0.42, 0.25, 0.32, 4], [0, -0.22, 0.25, 0.30, 6], [4, 0, 0.83, 0.34, 5]] },
   proto: { eye: [-0.17, 0.90, 0.02], hood: [0, 1.06, -0.6], lamps: [[0.76, 0.56, 2.5], [-0.76, 0.56, 2.5]], heads: [[0.8, 0.42, -2.3], [-0.8, 0.42, -2.3]], exhaust: [[0, 0.445, 2.56]], decals: [[0, 0.27, 0.42, 0.6, -1], [2, 0, -2.0, 0.60, -1], [0, 2.12, 0.6, 0.36, 0], [2, 0, -1.50, 0.62, 1], [0, 1.02, 0.44, 0.24, 5], [1, 0.8, 1.05, 0.001, 0]] },
   safety: { eye: [-0.33, 1.02, 0.44], hood: [0, 0.99, -0.55], lamps: [[0.64, 0.75, 2.38], [-0.64, 0.75, 2.38]], heads: [[0.66, 0.54, -2.26], [-0.66, 0.54, -2.26]], exhaust: [[0.46, 0.262, 2.34], [-0.46, 0.262, 2.34]], decals: [[0, 0.10, 0.56, 1.30, 0], [2, 0, -1.74, 0.92, 0], [3, 0, 1.132, 0.56, 12], [4, 0, 0.815, 0.62, 0], [1, 0, 1.92, 0.70, 1]] },
+  "stock-b": { eye: [-0.34, 1.07, 0.28], hood: [0, 1.08, -0.9], lamps: [[0.84, 0.775, 2.44], [-0.84, 0.775, 2.44]], heads: [[0.74, 0.605, -2.3], [-0.74, 0.605, -2.3]], exhaust: [[1.0, 0.175, 0.62], [-1.0, 0.175, 0.62]], decals: [[0, 0.07, 0.56, 0.88, -1], [1, 0, 0.32, 0.90, -1], [2, 0, -1.95, 0.60, 0], [0, 1.62, 0.875, 0.58, 1], [0, -1.98, 0.60, 0.28, 4], [3, 0, 1.206, 0.27, 12], [1, 0, 1.66, 1.10, 2], [0, -0.80, 0.30, 0.26, 6], [0, 0.32, 0.275, 0.34, 7]] },
+  "stock-c": { eye: [-0.34, 1.03, 0.28], hood: [0, 1.0, -0.92], lamps: [[0.59, 0.766, 2.44], [-0.59, 0.766, 2.44]], heads: [[0.66, 0.54, -2.3], [-0.66, 0.54, -2.3]], exhaust: [[1.0, 0.175, 0.62], [-1.0, 0.175, 0.62]], decals: [[0, 0.03, 0.55, 0.84, -1], [1, 0, 0.20, 0.86, -1], [2, 0, -2.02, 0.56, 0], [0, 1.98, 0.70, 0.56, 1], [0, -1.98, 0.525, 0.28, 4], [3, 0, 1.146, 0.24, 12], [4, 0, 0.555, 0.60, 2], [0, 0.32, 0.262, 0.34, 7], [0, -0.42, 0.262, 0.26, 6], [1, 0, 2.17, 0.60, 3]] },
+  "gt-b": { eye: [-0.33, 1.02, 0.02], hood: [0, 0.98, -0.98], lamps: [[0.62, 0.794, 2.34], [-0.62, 0.794, 2.34]], heads: [[0.70, 0.53, -2.16], [-0.70, 0.53, -2.16]], exhaust: [[0.055, 0.635, 2.4], [-0.055, 0.635, 2.4]], decals: [[0, -0.20, 0.50, 0.66, -1], [2, 0, -1.86, 0.52, 0], [0, 1.86, 0.76, 0.42, 1], [3, 0, 1.106, 0.32, 12], [1, 0, 1.90, 0.80, 2], [0, 0.10, 0.25, 0.30, 4], [0, -0.44, 0.25, 0.28, 6], [4, 0, 0.862, 0.34, 5]] },
+  "gt-c": { eye: [-0.33, 1.02, 0.44], hood: [0, 1.0, -0.62], lamps: [[0.62, 0.705, 2.34], [-0.62, 0.705, 2.34]], heads: [[0.50, 0.576, -2.3], [-0.50, 0.576, -2.3]], exhaust: [[0.56, 0.275, 2.4], [-0.56, 0.275, 2.4]], decals: [[0, 0.06, 0.44, 0.60, -1], [2, 0, -1.84, 0.74, 0], [0, 2.06, 0.76, 0.40, 1], [3, 0, 1.151, 0.38, 12], [1, 0, 1.84, 0.80, 2], [0, 0.52, 0.27, 0.28, 4], [0, -0.38, 0.27, 0.28, 6], [4, 0, 0.862, 0.34, 5]] },
+  "proto-b": { eye: [-0.17, 0.915, 0.0], hood: [0, 1.06, -0.6], lamps: [[0.89, 0.47, 2.46], [-0.89, 0.47, 2.46]], heads: [[0.82, 0.45, -2.2], [-0.82, 0.45, -2.2]], exhaust: [[0, 0.445, 2.56]], decals: [[0, 0.58, 0.36, 0.42, -1], [2, 0, -1.98, 0.50, -1], [0, 2.12, 0.62, 0.36, 0], [2, 0, -1.46, 0.60, 1], [0, -0.42, 0.42, 0.20, 5], [1, 0.8, 1.05, 0.001, 0]] },
+  "proto-c": { eye: [-0.17, 0.915, 0.0], hood: [0, 1.06, -0.6], lamps: [[0.575, 0.375, 2.42], [-0.575, 0.375, 2.42]], heads: [[0.77, 0.42, -2.24], [-0.77, 0.42, -2.24]], exhaust: [[0, 0.445, 2.56]], decals: [[0, 0.80, 0.36, 0.40, -1], [2, 0, -2.0, 0.60, -1], [0, 1.52, 0.44, 0.50, 0], [2, 0, -1.50, 0.62, 1], [0, 2.18, 0.42, 0.24, 5], [1, 0.8, 1.05, 0.001, 0]] },
   formula: FORMULA, "formula-oval": FORMULA,
   kart: { eye: [0, 0.86, 0.175], hood: [0, 0.78, -0.42], lamps: [], heads: [], exhaust: [[0.55, 0.235, 0.475]], decals: [[3, 0, 0.415, 0.23, -1], [0, 0.0, 0.145, 0.20, -1]] },
   volt: { eye: [0, 0.755, -0.105], hood: [0, 1.17, 0.30], lamps: [[0, 0.312, 2.30]], heads: [], exhaust: [], decals: [[0, 0.78, 0.735, 0.34, -1], [0, 0.02, 0.33, 0.62, 0], [0, -0.98, 0.33, 0.30, 3], [2, 0, -2.18, 0.22, -1], [0, 0.93, 0.30, 0.22, 5], [2, 0, -2.62, 0.15, 12]] },
@@ -38,6 +44,8 @@ export function loadCar(id: string): Promise<CarModel> {
   if (!p) { p = read(id).then((m) => (models.set(id, m), m)); p.catch(() => pending.delete(id)); pending.set(id, p); }
   return p;
 }
+/** A class and every body somebody in this list has chosen for it. */
+export const loadBodies = (car: string, looks: Iterable<{ body?: number }>): Promise<CarModel[]> => loadCars([car, ...[...looks].map((l) => bodyOf(car, l.body))]);
 export const loadCars = (ids: Iterable<string>): Promise<CarModel[]> => Promise.all([...new Set(ids)].map(loadCar));
 
 export async function inflate(b: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()); }
@@ -91,6 +99,8 @@ async function read(id: string): Promise<CarModel> {
     if (w) (mid === "wf" ? wheelF : wheelR)[k] = r.g; else lods[mid === "body" ? 0 : k + 1]![cls === 0 ? "paint" : cls === 1 ? "trim" : "glass"] = r.g;
   }
   for (const L of lods) if (L.trim) screens(L.trim, h.wheelAt[3]); const [mirrors, mirrorZ] = mirrorsOf(lods[0]!.trim);
+  // A second body stands on the wheels of the first.
+  const base = id.replace(/-[bc]$/, ""), own = base === id ? { wheelF, wheelR } : await loadCar(base);
   const E = EXTRA[id]!, v3 = (p: P3) => new THREE.Vector3(...p);
-  return { spec: specOf(id)!, lods, wheelF, wheelR, mirrors, mirrorZ, decals: E.decals, steer: new THREE.Vector4(...h.wheelAt), seat: v3(h.driver), eye: v3(E.eye), hood: v3(E.hood), lamps: E.lamps.map(v3), heads: E.heads.map(v3), exhaust: E.exhaust.map(v3) };
+  return { spec: specOf(base)!, lods, wheelF: own.wheelF, wheelR: own.wheelR, mirrors, mirrorZ, decals: E.decals, steer: new THREE.Vector4(...h.wheelAt), seat: v3(h.driver), eye: v3(E.eye), hood: v3(E.hood), lamps: E.lamps.map(v3), heads: E.heads.map(v3), exhaust: E.exhaust.map(v3) };
 }

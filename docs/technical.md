@@ -33,6 +33,7 @@ Units are metres, seconds and kilograms. `x` is east, `y` up, `z` south. A car l
 They steer and brake a car with the same physics as yours and see the same state of the race. Skill is only how close they get to the limit.
 
 - `line.ts` works out the racing line and two speeds for every metre of it. `v` is what the car reaches with its own engine, `m` is what corners and brakes would allow. With a tow or a boost they follow `m`, otherwise the extra power would be wasted on them.
+- **In the rain** it matters where on the road a tyre is (`damp` in `track.ts`): the groove of rubber that dry races leave (`groove`, the same for every car) has about a fifth less grip than the wet road on average, the tarmac beside it a tenth more. `makeLine` therefore tries four ways round, from the dry line to 4.2 m outside it, and lets every bend take the one that suits it best. The physics confirms it: on twelve combinations of circuit and car the driven lap is up to six seconds quicker on the wet line than on the dry one, and never slower.
 - To pass, they take a lane beside the line. First they look two seconds ahead: is the road wide enough there for line and lane together? On an oval the line runs out to the wall by itself.
 - Somebody who still slides on the way out of a corner stays off the gas until the front tyres hold again. Without that, half a grid leans on the wall of a short oval.
 - Worn tyres, bent bodywork and lost wings make them slower (`fit`).
@@ -53,9 +54,19 @@ Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on)
 
 Numbers and sponsor names are drawn by the paint shader from the lists in `src/client/gfx/carfile.ts`. On closed cars the marks for the flanks only land on surfaces at least 0.55 m out from the middle, so that fins and wing mounts don't pick up slices of a number.
 
+**Other bodies** (`proto_b.py`, `gt_c.py`, `stock_b.py` and so on) say `BODY = True`: they bring no wheels, those come from the first body of the class. `BODIES` in `src/sim/cars.ts` names them, `bodyOf` turns a choice into a file, `loadBodies` fetches what a grid needs, and `Fleet` gives every car its own. If a body has not arrived yet, the car wears the first one. A body may put the driver somewhere else (the mid-engined GT sits 42 cm further forward), then the whole cockpit moves along. The prototypes' windscreen is one egg without a corner (`dome.py`). `/dev.html?car=gt-b&az=0.7` shows a body by itself.
+
 The wet road reflects the same surroundings as the cars, with the bright lamps turned down. Lamps have a small glow but no light cone: over a road a cone reads as a stray beam.
 
 Lamps (`gfx/lamps.ts`) stand in a row round the lap, left and right in turn. The road and the barriers know the row as a formula, so a hundred lamps cost one line of shader. A car only ever sees two of them, the one behind and the one ahead: `PASSING` in `gfx/carmat.ts` adds those to paint, trim and glass, and `Inside` lets them into the cockpit.
+
+## From one place to another
+
+`gfx/swarm.ts` holds the particles that cover the picture: `form` runs from nothing to nothing else, `gone` lets them come apart. They are painted over the finished scene but before the glow is made (`Film.over`), so they work on both graphics paths and don't care which scene lies under them. `dissolve()` closes them, `clearLens()` opens them, and `cover()` lays a still picture of them over everything while something heavy is built: the browser moves that by itself, even while the game is busy.
+
+`gfx/arrival.ts` brings a car onto the road: a column of light, the lines falling in it, one point for each grain that ends on the car's skin, the ring on the road. `reveal(s)` says how far the car has come `s` seconds after the beam was called. `Session.stand()` holds the camera behind the car meanwhile. `/?dev=race&arrive=1000000&came=2.4` stops the clock 2.4 seconds in.
+
+`gfx/guide.ts` paints the arrows on the road. It drives ahead in the mind from the car's real speed and brakes a tenth of a second earlier than the best in the league would.
 
 ## The view from the seat (`tools/cars/inside.py`)
 
@@ -68,6 +79,9 @@ What other people see through the glass is a rough cabin. Whoever sits in it get
 - **Mirrors** (`gfx/rear.ts`): the scene behind the car is drawn small, one mirror per frame, and only those whose glass is on the screen. Grass and other small things stay out of them (`World.small`), and cars behind the camera are drawn in their simplest version (`Fleet.look`).
 - **No waiting for the first look.** A shader is built when something is drawn with it for the first time, and with the cockpit that stopped the picture. So `Session.prime()` shows everything once while the curtain is still closed: the seat with its mirrors, the pit crew, the safety car. Sessions are opened with `openSession()`, which waits for it.
 - **The seat costs more than the view from behind**, about 1.4 times as much (it was 1.9). The resolution that holds the frame rate is remembered for each of the two (`engine.view`), so changing places doesn't mean finding it again. `node tools/frames.mjs` measures every view: the first picture after changing, new shaders, draw calls and time.
+
+- **What is left out from the seat:** the roof and everything over the belt line of a closed car (`ROOFLESS` in `gfx/carmat.ts`), because the eye of a game sits further back than a head and would look at the ceiling. The cockpit brings a dark edge of its own instead (`brow`). Paint inside `box` counts as the inside of the car and is dark, and the skin is drawn from both sides, so that nobody sees through the floor.
+- **The helmet** is another file from the same workshop (`python tools/cars/inside.py helmet …`), seen from the eyes at the origin. Only what those eyes can ever see is stored. `gfx/helm.ts` moves it and draws the visor.
 
 `PY=… tools/cars/all.sh` builds the cars, `python tools/cars/inside.py gt src/client/assets/inside` one cockpit.
 

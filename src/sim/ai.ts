@@ -54,7 +54,7 @@ function spotAt(t: Track, s: number, d: number): typeof spot {
 }
 
 /** Corner speed this car is still good for, against a whole one on new hard tyres: rubber, bent bodywork, lost wings. */
-const fit = (c: Vehicle): number => (1 + (TYRES[c.tyre]!.grip - 1) * 0.5) * (1 - 0.085 * Math.max(c.wear[0]!, c.wear[1]!, c.wear[2]!, c.wear[3]!)) * (1 - 0.12 * c.dmg.front) * (c.dmg.wingF ? 0.94 : 1) * (c.dmg.wingR ? 0.9 : 1);
+export const fit = (c: Vehicle): number => (1 + (TYRES[c.tyre]!.grip - 1) * 0.5) * (1 - 0.085 * Math.max(c.wear[0]!, c.wear[1]!, c.wear[2]!, c.wear[3]!)) * (1 - 0.12 * c.dmg.front) * (c.dmg.wingF ? 0.94 : 1) * (c.dmg.wingR ? 0.9 : 1);
 
 export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Controls {
   const c = w.cars[me]!, t = w.track, L = w.line, S = c.spec, u = ai.out;

@@ -125,6 +125,16 @@ export const KART: CarSpec = {
 };
 /** The safety car: a road car from the GT's makers with a bar of lamps on the roof. It runs on rails (pace.ts) and is far too heavy to be pushed about. */
 export const SAFETY: CarSpec = { ...CARS.gt!, id: "safety", series: "safety", special: "none", mass: 90000 };
+/** What a car looks like is up to its driver: some classes have three bodies for the same car. Nothing under them changes, not even the box that other cars hit. */
+export const BODIES: Record<string, readonly (readonly [name: string, about: string])[]> = {
+  stock: [["Coupe", "Two doors, slab sides, louvres on the bonnet."], ["Pickup", "The bed has never carried anything. The tailgate says so."], ["Fastback", "Four round lamps, a scoop, and hips."]],
+  gt: [["Long nose", "The engine in front of you, the cabin set far back."], ["Mid-engine", "The engine behind you, and glass over it."], ["Saloon", "Square, with box arches. Somebody's uncle had one."]],
+  proto: [["Fin", "A fin down the back and a wing as wide as the car."], ["Blade", "No fin, sharp wings, one line of light at the tail."], ["Long tail", "Covered rear wheels, and a tail that takes its time."]],
+};
+/** The model for a body, by the number a driver has chosen. */
+export const bodyOf = (car: string, n = 0): string => (n > 0 && n < (BODIES[car]?.length ?? 0) ? `${car}-${"abc"[n]}` : car);
+/** Which body of which class: only what exists. */
+export const cleanBodies = (x: unknown): Record<string, number> => { const q = (typeof x === "object" && x !== null ? x : {}) as Record<string, unknown>, out: Record<string, number> = {}; for (const k of Object.keys(BODIES)) { const v = q[k]; if (Number.isInteger(v) && (v as number) > 0 && (v as number) < BODIES[k]!.length) out[k] = v as number; } return out; };
 /** The numbers of a car by its name, the kart and the safety car included. */
 export const specOf = (id: string): CarSpec | undefined => CARS[id] ?? (id === "kart" ? KART : id === "safety" ? SAFETY : undefined);
 

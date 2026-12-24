@@ -2,7 +2,7 @@
 import { PROTOCOL, type ClientMsg, type LobbyState, type Profile, type ServerMsg } from "../sim/net.ts";
 import { persist, save } from "./store.ts";
 
-const paint = () => { const d = save.driver; return { a: d.a, b: d.b, c: d.c, pattern: d.pattern, helmet: d.helmet, helmet2: d.helmet2, finish: d.finish, design: d.design, visor: d.visor }; };
+const paint = () => { const d = save.driver; return { a: d.a, b: d.b, c: d.c, pattern: d.pattern, helmet: d.helmet, helmet2: d.helmet2, finish: d.finish, design: d.design, visor: d.visor, bodies: d.bodies }; };
 const assists = () => { const s = save.settings; return { abs: s.abs, tc: s.tc, stability: s.stability, auto: s.auto, pit: s.pit }; };
 const about = () => ({ name: save.driver.name.trim() || "Guest", num: save.driver.num, paint: paint(), assists: assists() });
 /** Where the server is: the page's own host, unless another address was typed in. */

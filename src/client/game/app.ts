@@ -1,4 +1,5 @@
 /** What is on screen right now, and how one place turns into the next. */
+import * as THREE from "three";
 import { audio, line, pick, type Line } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
 import { Kitchen, type Meal } from "../gfx/kitchen.ts";
@@ -27,13 +28,18 @@ export function bedroom(): Room { cold(); if (show) { show.dispose(); show = nul
 const look = (e: PointerEvent): void => { (room ?? stove)?.mouse.set((e.clientX / win.w) * 2 - 1, (e.clientY / win.h) * 2 - 1); };
 export function leaveRooms(): void { show?.dispose(); show = null; room?.dispose(); room = null; cold(); removeEventListener("pointermove", look); }
 
-/** The world comes apart into colour. */
-export async function dissolve(): Promise<void> { audio.ui("beam"); const s = engine.post.state, calm = save.settings.calm; await tween(calm ? 1.4 : 2.3, (k) => { s.splash = calm ? 0 : k ** 1.6; s.glitch = calm ? 0 : Math.max(0, k - 0.5) * 0.9; s.flash = calm ? 0 : Math.max(0, k - 0.8) * 5 * 0.85; s.fade = calm ? k : 0; }); }
-export function clearLens(sec = 0.9): Promise<void> { const s = engine.post.state, a = { splash: s.splash, flash: s.flash, fade: s.fade, glitch: s.glitch }; return tween(sec, (k) => { s.splash = a.splash * (1 - k); s.flash = a.flash * (1 - k); s.fade = a.fade * (1 - k); s.glitch = a.glitch * (1 - k); }); }
-/** Covers the screen with three moving stripes while something heavy is built. */
-export async function cover<T>(what: string, build: () => T | Promise<T>): Promise<T> {
-  const c = el("div", { class: "cover", role: "status" }, el("div", { class: "cover-bars" }, el("i"), el("i"), el("i")), el("p", {}, what)); ui().append(c); await new Promise((r) => setTimeout(r, 60)); c.classList.add("in"); await new Promise((r) => setTimeout(r, 430));
-  try { const v = await build(); /* The view out of the window belongs to the room. Nobody waits for it for long. */ if (room) await Promise.race([room.ready, new Promise((r) => setTimeout(r, 4000))]); engine.post.cut(); return v; } finally { await new Promise((r) => setTimeout(r, 80)); c.classList.add("out"); setTimeout(() => c.remove(), 600); }
+/** Particles run together until nothing else can be seen. Whatever comes next begins behind them. */
+export async function dissolve(sec = 2.2): Promise<void> { audio.ui("beam"); const s = engine.post.state, w = engine.swarm, calm = save.settings.calm; if (!calm && !w.on) { w.form = 0.002; w.gone = 0; } await tween(calm ? Math.min(sec, 1.4) : sec, (k) => { if (calm) s.fade = k; else w.form = Math.max(w.form, k); }); }
+export function clearLens(sec = 0.9): Promise<void> { const s = engine.post.state, a = { splash: s.splash, flash: s.flash, fade: s.fade, glitch: s.glitch }, w = engine.swarm, dots = w.on; if (dots) w.form = 1; return tween(sec, (k) => { if (dots) { w.gone = k; if (k >= 1) w.form = w.gone = 0; } s.splash = a.splash * (1 - k); s.flash = a.flash * (1 - k); s.fade = a.fade * (1 - k); s.glitch = a.glitch * (1 - k); }); }
+/** Between two places somebody still has to draw the particles. Finds out whether anybody does, and if not, it is dark behind them. */
+function somewhere(): void { const n = engine.post.drawn; engine.frame?.(0.001, performance.now()); if (engine.post.drawn > n) return; const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(); engine.frame = (dt) => engine.post.render(s, c, engine.time, dt); }
+/** The picture of this moment, for the browser to move by itself while the game is busy. */
+function still(): HTMLCanvasElement { const E = engine.renderer.domElement, c = document.createElement("canvas"), k = Math.min(1, 1100 / Math.max(E.width, E.height)); c.width = Math.max(2, Math.round(E.width * k)); c.height = Math.max(2, Math.round(E.height * k)); engine.frame?.(0.001, performance.now()); c.getContext("2d")!.drawImage(E, 0, 0, c.width, c.height); return c; }
+/** Covers the screen while something heavy is built: with three moving stripes, or, on the way onto a track (`swarm`) and wherever the particles have already closed, with them. */
+export async function cover<T>(what: string, build: () => T | Promise<T>, swarm = false): Promise<T> {
+  const w = engine.swarm, dots = !save.settings.calm && (swarm || w.form >= 0.99); if (dots) somewhere(); if (dots && (w.form < 1 || w.gone)) await dissolve(1); const kids: HTMLElement[] = [el("div", { class: "cover-bars" }, el("i"), el("i"), el("i"))]; if (dots) { const a = still(), b = document.createElement("canvas"); b.width = a.width; b.height = a.height; b.getContext("2d")!.drawImage(a, 0, 0); kids.splice(0, 1, a, b); }
+  const c = el("div", { class: `cover${dots ? " dots" : ""}`, role: "status" }, ...kids, el("p", {}, what)); ui().append(c); await new Promise((r) => setTimeout(r, 60)); c.classList.add("in"); await new Promise((r) => setTimeout(r, dots ? 260 : 430));
+  try { const v = await build(); /* The view out of the window belongs to the room. Nobody waits for it for long. */ if (room) await Promise.race([room.ready, new Promise((r) => setTimeout(r, 4000))]); engine.post.cut(); return v; } catch (e) { if (dots) void clearLens(0.6); throw e; } finally { await new Promise((r) => setTimeout(r, 80)); c.classList.add("out"); setTimeout(() => c.remove(), 600); /* On a track the arrival clears the view. Anywhere else, if nobody has begun to by now, it happens by itself. */ if (dots && !swarm) setTimeout(() => { if (w.form >= 0.99 && !w.gone) void clearLens(1.2); }, 300); }
 }
 /** A spoken line outside the car, with its caption. Any press moves on. */
 let sub: HTMLElement | null = null;

@@ -13,7 +13,7 @@ import type { Rear } from "./rear.ts";
 
 type P3 = [number, number, number]; type Group = "fix" | "turn";
 interface Flat { k: "text" | "dial" | "screen" | "led" | "mirror"; t: string; g: Group; c: P3; x: P3; y: P3; col?: string; lit?: number; b?: number; tape?: number }
-interface Meta { /** Hub of the wheel, and how far its top leans away. */ at: [number, number, number, number]; eye: P3; /** Where the hands hold it: how far out, how far up. */ grip: [number, number]; mats: [number, number, number, number, number, number][]; flats: Flat[] }
+interface Meta { /** Hub of the wheel, and how far its top leans away. */ at: [number, number, number, number]; eye: P3; /** Where the hands hold it: how far out, how far up. */ grip: [number, number]; /** Half width, belt line, from where to where: what is painted in there is the inside of the car. */ box: [number, number, number, number]; /** The helmet: middle and radii of its visor, and the edge of what one sees through it, in degrees from the eyes. */ shell?: [number, number, number, number, number, number]; edge?: [number, number][]; mats: [number, number, number, number, number, number][]; flats: Flat[] }
 export interface InsideModel { meta: Meta; geo: Record<Group, THREE.BufferGeometry>; labels: Record<Group, THREE.BufferGeometry | null>; glow: Record<Group, THREE.BufferGeometry | null>; atlas: THREE.CanvasTexture }
 
 const files = import.meta.glob("../assets/inside/*.bin", { query: "?url", import: "default", eager: true }) as Record<string, string>;
@@ -106,16 +106,24 @@ export async function wheelModel(car: string, look: Look): Promise<THREE.Group |
   const dark = quads(I.meta.flats.filter((f) => f.k === "screen" && f.g === "turn").map((f) => ({ f, uv: [0, 0, 1, 1], more: [0, 0] }))); if (dark) g.add(new THREE.Mesh(dark, new THREE.MeshStandardMaterial({ color: 0x020304, roughness: 0.16 }))); return g;
 }
 
+/** The helmet of the rig from inside, the eyes at the origin. `fix` is the helmet, `turn` the frame of its visor on the hinges. `light`: the projectors, 0..1. */
+export interface HelmetModel { fix: THREE.Group; turn: THREE.Group; meta: Meta; light(k: number): void; setLook(l: Look): void }
+export async function helmetModel(look: Look): Promise<HelmetModel | null> {
+  const I = await loadInside("helmet"); if (!I) return null; const L = sunless(), P = painted(), still = { value: new THREE.Matrix4() }, lit = { value: 0.5 }, out = { fix: new THREE.Group(), turn: new THREE.Group() }; paint(P, look); L.uFill!.value = 0.03; (L.uGlowCol!.value as THREE.Color).set(0x9fe8ff);
+  for (const g of ["fix", "turn"] as const) { const m = new THREE.Mesh(I.geo[g], skin(L, still, P)); m.frustumCulled = false; out[g].add(m); if (I.labels[g]) { const q = new THREE.Mesh(I.labels[g]!, ink(I.atlas, L, still, lit)); q.renderOrder = 1; q.frustumCulled = false; out[g].add(q); } }
+  return { ...out, meta: I.meta, light: (k) => { P.uBlink!.value = 0.04 + k * 2.6; L.uFill!.value = 0.02 + k * 0.02; (L.uGlow!.value as THREE.Vector4).set(0, 0.02, -0.105, k * 0.17); }, setLook: (l) => paint(P, l) };
+}
+
 // --- The cockpit -------------------------------------------------------------------------------------
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), FR = new THREE.Vector3(), AX = new THREE.Vector3(), C1 = new THREE.Color();
 const SUN = 1.25;
 export class Inside {
-  /** Goes into the car's own space, like the bodywork. */ readonly group = new THREE.Group(); readonly eye: THREE.Vector3; readonly dash: Dash; private wheel = new THREE.Group(); private light: CabinLight; private paint: CabinLight; private turnM = { value: new THREE.Matrix4() }; private led = { uRev: { value: 0 }, uBlinkT: { value: 0 }, uLit: { value: 1 }, uStop: { value: 0 } }; private keep: { dispose(): void }[] = [];
+  /** Goes into the car's own space, like the bodywork. */ readonly group = new THREE.Group(); readonly eye: THREE.Vector3; /** The eye in the car's own space, whatever body it wears. */ readonly seen: THREE.Vector3; readonly dash: Dash; private wheel = new THREE.Group(); private light: CabinLight; private paint: CabinLight; private turnM = { value: new THREE.Matrix4() }; private led = { uRev: { value: 0 }, uBlinkT: { value: 0 }, uLit: { value: 1 }, uStop: { value: 0 } }; private keep: { dispose(): void }[] = [];
   private rt: THREE.WebGLRenderTarget | null = null; private shade = new THREE.Scene(); private lens = new THREE.OrthographicCamera(-SUN, SUN, SUN, -SUN, 0.1, 6); private shadeWheel = new THREE.Group(); private look = { value: 1 }; private wrists: [THREE.Vector3, THREE.Vector3];
   /** Everything has arrived, the driver's arms included. */ readonly ready: Promise<void>;
   readonly at: THREE.Vector4; private glass: THREE.ShaderMaterial[] = []; /** The middle of the inside mirror, if there is one. */ readonly mirrorAt: THREE.Vector3 | null;
-  constructor(I: InsideModel, spec: CarSpec, look: Look, seat: THREE.Vector3, body: THREE.BufferGeometry[], size: number) {
-    const [x, y, z, tilt] = I.meta.at;  this.at = new THREE.Vector4(x, y, z, tilt); this.eye = new THREE.Vector3(...I.meta.eye); const flats = I.meta.flats, mir = flats.find((f) => f.k === "mirror"); this.mirrorAt = mir ? new THREE.Vector3(...mir.c) : null; this.dash = new Dash(spec, flats.filter((f) => f.k === "screen").map((f) => [f.t, Math.hypot(...f.x) / Math.hypot(...f.y)]));
+  constructor(I: InsideModel, spec: CarSpec, look: Look, seat: THREE.Vector3, body: THREE.BufferGeometry[], size: number, /** How far this body moves the driver. */ moved = new THREE.Vector3()) {
+    const [x, y, z, tilt] = I.meta.at;  this.at = new THREE.Vector4(x, y, z, tilt); this.eye = new THREE.Vector3(...I.meta.eye); this.seen = this.eye.clone().add(moved); const flats = I.meta.flats, mir = flats.find((f) => f.k === "mirror"); this.mirrorAt = mir ? new THREE.Vector3(...mir.c) : null; this.dash = new Dash(spec, flats.filter((f) => f.k === "screen").map((f) => [f.t, Math.hypot(...f.x) / Math.hypot(...f.y)]));
     if (size) { const d = new THREE.DepthTexture(size, size, THREE.FloatType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; this.rt = new THREE.WebGLRenderTarget(size, size, { depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); }
     const L: CabinLight = (this.light = sunless()); Object.assign(L, { uSunMap: { value: this.rt?.depthTexture ?? null }, uSunOn: { value: this.rt ? 1 : 0 }, uSunPx: { value: 1 / (size || 1) } });
     this.paint = painted(); const still = { value: new THREE.Matrix4() };
@@ -128,7 +136,7 @@ export class Inside {
     // Hands: the same glove twice, held by the wheel.
     const grip = loadGrip.ready!, [gx, gy] = I.meta.grip, cuff = (): Cuff => ({ uWrist: { value: new THREE.Vector3() }, uBend: { value: new THREE.Vector4(0, 0, 0, 1) } }); this.cuffs = [cuff(), cuff()]; this.wrists = [new THREE.Vector3(-gx - grip.wrist.x, gy + grip.wrist.y, grip.wrist.z), new THREE.Vector3(gx + grip.wrist.x, gy + grip.wrist.y, grip.wrist.z)];
     for (const [i, s] of [[0, -1], [1, 1]] as const) { const geo = this.save(grip.geo[i]!.clone().translate(s * gx, gy, 0)), q = new THREE.Mesh(geo, this.save(gloveMaterial(L, this.turnM, this.paint, this.cuffs[i]!))); this.cuffs[i]!.uWrist.value.copy(this.wrists[i]!); q.receiveShadow = true; this.wheel.add(q); cast(geo, this.shadeWheel); }
-    for (const g of body) cast(g, this.shade);
+    for (const g of body) cast(g, this.shade).position.copy(moved).negate();
     // The driver: a finer body than the one other people see, in the same light as the rest of the cabin.
     this.suit = lookUniforms(look, ""); this.suit.uInside!.value = 2; const seatM = { value: new THREE.Matrix4().makeTranslation(seat) }; this.ready = makeBody(`seat-${poseOf(spec)}`, 0, this.suit, { L, M: seatM }).then((b) => { if (this.gone) return; b.group.position.copy(seat); b.mesh.castShadow = false; this.save(b.mesh.material as THREE.Material); this.group.add(b.group); this.seat = seat; this.arms = [new Arm(b, BONE.armL), new Arm(b, BONE.armR)]; }).catch((e) => console.warn("Driver model", e));
     this.setLook(look); this.group.visible = false;

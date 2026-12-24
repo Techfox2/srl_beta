@@ -7,6 +7,8 @@ import { type Driver, persist, save } from "../store.ts";
 import { clear, el } from "../ui/dom.ts";
 import { ask, backButton, button, layer, pick, swatches } from "../ui/kit.ts";
 import { showroom } from "./app.ts";
+import { bodyRow } from "./bodies.ts";
+import { STAGES } from "../../sim/career.ts";
 
 const HELMETS = ["#fcf551", "#75e8f1", "#d35faa", "#5cc2b0", "#9082f7", "#ff6a2b", "#e9e6df", "#8c1410", "#10285a", "#101219"];
 const PAINT = ["#101219", "#e9e6df", "#8c1410", "#10285a", "#0f4a43", "#40249a", "#7e1d6d", "#d9d23a", "#75e8f1", "#d35faa", "#fcf551", "#ff6a2b"];
@@ -36,7 +38,8 @@ export function driver(first = false): Promise<boolean> {
       } else if (t === "helmet") body.append(pick("Design", d.design, list(DESIGNS), (v) => { d.design = v; up(); }), swatches("Base", d.helmet, (v) => { d.helmet = v; up(); }, HELMETS), swatches("Pattern", d.helmet2, (v) => { d.helmet2 = v; up(); }, HELMETS), swatches("Lines", d.c, (v) => { d.c = v; up(); }, PAINT), pick("Visor", d.visor, list(VISORS), (v) => { d.visor = v; up(); }), pick("Finish", d.finish, list(FINISHES), (v) => { d.finish = v; up(); }), number());
       else {
         const sets = el("div", { class: "sets", role: "group", "aria-label": "Colour sets" }); for (const s of SETS) { const b = el("button", { type: "button", "aria-label": "Colour set" }, ...s.slice(0, 3).map((q) => el("i", { style: { background: q } }))); b.addEventListener("click", () => { [d.a, d.b, d.c, d.helmet, d.helmet2] = s; up(); const y = body.scrollTop; paint("colours"); body.scrollTop = y; }); sets.append(b); }
-        body.append(number(), pick("Pattern", d.pattern, list(PATTERNS), (v) => { d.pattern = v; up(); }), swatches("Base", d.a, (v) => { d.a = v; up(); }, PAINT), swatches("Second", d.b, (v) => { d.b = v; up(); }, PAINT), swatches("Third", d.c, (v) => { d.c = v; up(); }, PAINT), pick("Finish", d.finish, list(FINISHES), (v) => { d.finish = v; up(); }), el("div", { class: "row wide" }, el("span", {}, "Ready-made", el("small", {}, "Sets the helmet too")), sets));
+        const skin = bodyRow(up), car = room.car === "formula-oval" ? "formula" : room.car; skin.show(car);
+        body.append(pick("Class", car, STAGES.map((s) => [s.rounds.at(-1)!.car, s.short] as const), (v) => { room.setCar(v); room.present(); skin.show(v); look("car"); }), skin.root, number(), pick("Pattern", d.pattern, list(PATTERNS), (v) => { d.pattern = v; up(); }), swatches("Base", d.a, (v) => { d.a = v; up(); }, PAINT), swatches("Second", d.b, (v) => { d.b = v; up(); }, PAINT), swatches("Third", d.c, (v) => { d.c = v; up(); }, PAINT), pick("Finish", d.finish, list(FINISHES), (v) => { d.finish = v; up(); }), el("div", { class: "row wide" }, el("span", {}, "Ready-made", el("small", {}, "Sets the helmet too")), sets));
       }
     };
     for (const [v, t] of [["you", "You"], ["helmet", "Helmet"], ["colours", "Suit and car"]] as const) { const b = el("button", { type: "button", role: "tab", "data-v": v }, t); b.addEventListener("click", () => paint(v)); tabs.append(b); }

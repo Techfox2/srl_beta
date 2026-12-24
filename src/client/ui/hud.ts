@@ -84,7 +84,7 @@ export class Hud {
     // Thirty times a second is plenty for numbers, and half the work for a phone.
     const T = this.thumbs; if (!T || (this.odd = !this.odd)) {
       const v = c.speed * (S.units === "kmh" ? 3.6 : 2.23694), rf = clamp01((c.rpm / c.spec.redline - 0.45) / 0.53); text(this.speed, String(Math.round(v))); text(this.gear, st.pit.at === SERVICE ? "N" : c.gear < 0 ? "R" : c.spec.gears.length === 1 ? "D" : String(c.gear)); this.gear.classList.toggle("shift", rf > 0.95 && c.spec.gears.length > 1);
-      const charge = sp.kind === "surge" && !race ? clamp01(Math.abs(flow(c)) / VOLT.surge) : clamp(T && this.en ? sp.energy : sp.charge, 0, 1); cls(this.sp, `h-special ${sp.active ? "active" : sp.ready ? "ready" : ""} ${sp.kind === "redline" && sp.charge > 0.98 ? "hot" : ""}${T?.pushing ? " on" : ""}`);
+      const charge = sp.kind === "surge" && !race ? clamp01(Math.abs(flow(c)) / VOLT.surge) : clamp(T && this.en ? sp.energy : sp.charge, 0, 1); cls(this.sp, `h-special ${sp.active ? "active" : sp.ready ? "ready" : ""} ${sp.kind === "redline" && sp.charge > 0.98 ? "hot" : ""}${T?.special ? " on" : ""}`);
       if (T) { move(this.line, `scaleX(${(1 - rf).toFixed(2)})`); const k = Math.round(charge * 72) / 72; if (k !== this.ring) { this.ring = k; this.sp.style.setProperty("--k", k.toFixed(3)); } }
       else { const lit = Math.round(rf * 15); if (lit !== this.lit) { this.lit = lit; this.revs.forEach((r, i) => r.classList.toggle("on", i < lit)); } move(this.pedT, `scaleY(${c.throttle.toFixed(2)})`); move(this.pedB, `scaleY(${c.brake.toFixed(2)})`); move(this.spBar, `scaleX(${charge.toFixed(3)})`); }
     }

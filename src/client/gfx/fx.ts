@@ -1,4 +1,4 @@
-/** What the cars leave in the air and on the road: smoke, dust, spray, sparks, rubber, shards, and the beam that delivers a car. */
+/** What the cars leave in the air and on the road: smoke, dust, spray, sparks, rubber, shards. */
 import * as THREE from "three";
 import { clamp01 } from "../../sim/math.ts";
 import type { Mood } from "./env.ts";
@@ -51,7 +51,7 @@ const SPARK = [3.4, 1.5, 0.45] as const, SPLASHES = SPLASH.map((q) => hex(q, 2.2
 export class Fx {
   readonly group = new THREE.Group(); private smoke: Sprites; private glow: Sprites; readonly air: [number, number, number]; private wet: boolean;
   private skidGeo = new THREE.BufferGeometry(); private skidPos: Float32Array; private skidA: Float32Array; private skidAt = 0; private last = new Map<number, [number, number, number, number, number, number]>(); private skidN: number;
-  private blob: THREE.InstancedMesh; private beamM: THREE.ShaderMaterial; readonly beam: THREE.Mesh; private rain: THREE.LineSegments | null = null; private rainU = { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uV: { value: new THREE.Vector3() } }; private motes: THREE.Points; private moteU = { uC: { value: new THREE.Vector3() }, uA: { value: 0 } };
+  private blob: THREE.InstancedMesh; private rain: THREE.LineSegments | null = null; private rainU = { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uV: { value: new THREE.Vector3() } }; private motes: THREE.Points; private moteU = { uC: { value: new THREE.Vector3() }, uA: { value: 0 } };
   floor = 0;
 
   constructor(mood: Mood, cars: number, detail: number) {
@@ -65,11 +65,6 @@ export class Fx {
     // Soft contact shadow: sits the car on the road whatever the light does.
     const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, vertexShader: "varying vec2 vU; void main(){ vU=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }", fragmentShader: "varying vec2 vU; void main(){ vec2 q=abs(vU); float d=length(max(q-vec2(.42,.62),0.)*vec2(1.72,2.6)); gl_FragColor=vec4(vec3(0.),.78*smoothstep(1.,.0,d)); }" });
     this.blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bm, Math.max(1, cars)); this.blob.frustumCulled = false; this.blob.renderOrder = 2; this.group.add(this.blob);
-    this.beamM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uA: { value: 0 } }, vertexShader: "varying vec2 vU; varying vec3 vN,vV; void main(){ vU=uv; vec4 p=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-p.xyz); gl_Position=projectionMatrix*p; }",
-      fragmentShader: /* glsl */ `varying vec2 vU; varying vec3 vN,vV; uniform float uT,uA; float h(float p){ return fract(sin(p*91.7)*4375.5); }
-vec3 pal(float x){ x=fract(x)*4.; vec3 a=vec3(.97,.91,.09),b=vec3(.18,.80,.88),c=vec3(.65,.11,.40),d=vec3(.28,.22,.93); return x<1.?mix(a,b,x):x<2.?mix(b,c,x-1.):x<3.?mix(c,d,x-2.):mix(d,a,x-3.); }
-void main(){ float f=pow(abs(dot(normalize(vN),normalize(vV))),1.4); float c=floor(vU.x*46.); float st=.25+1.6*smoothstep(.55,1.,fract(h(c)+vU.y*(.6+h(c+3.))-uT*(.7+h(c+9.)*1.6))); vec3 k=mix(vec3(.75,.93,1.),pal(vU.x*2.+vU.y*.8-uT*.3),.72); gl_FragColor=vec4(k*st*f*uA*(1.-vU.y*.7),0.); }` });
-    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 2.7, 90, 48, 1, true).translate(0, 45, 0), this.beamM); this.beam.visible = false; this.beam.renderOrder = 8; this.beam.frustumCulled = false; this.group.add(this.beam);
     const box = 26, N = this.wet ? 5200 : 0;
     if (N) {
       const p = new Float32Array(N * 6), a = new Float32Array(N * 2); for (let i = 0; i < N; i++) { const x = Math.random() * box, y = Math.random() * box, z = Math.random() * box; p.set([x, y, z, x, y, z], i * 6); a[i * 2 + 1] = 1; }
@@ -96,9 +91,8 @@ void main(){ float f=pow(abs(dot(normalize(vN),normalize(vV))),1.4); float c=flo
   sparks(x: number, y: number, z: number, vx: number, vy: number, vz: number, n: number, spread = 5): void { for (let i = 0; i < n; i++) { const r = () => (Math.random() - 0.5) * spread; this.glow.put(x, y, z, vx * 0.7 + r(), vy * 0.4 + Math.random() * spread * 0.7, vz * 0.7 + r(), 0.035 + Math.random() * 0.03, 0, 0.25 + Math.random() * 0.6, 1, SPARK, 0.7, 9.8); } }
   shards(x: number, y: number, z: number, vx: number, vy: number, vz: number, n: number): void { for (let i = 0; i < n; i++) { const r = () => (Math.random() - 0.5) * 9; this.smoke.put(x, y, z, vx * 0.75 + r(), Math.random() * 5 + vy, vz * 0.75 + r(), 0.05 + Math.random() * 0.13, 0, 1 + Math.random(), 1.2, Math.random() < 0.5 ? [0.02, 0.02, 0.025] : [0.3, 0.32, 0.35], 0.5, 9.8); } }
   splash(x: number, y: number, z: number, n: number, speed: number, vx = 0, vz = 0): void { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, e = Math.random() * 1.2, s = speed * (0.3 + Math.random()); this.glow.put(x, y, z, vx + Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s, vz + Math.sin(a) * Math.cos(e) * s, 0.06 + Math.random() * 0.1, 0, 0.4 + Math.random() * 0.9, 1, SPLASHES[i % 6]!, 1.5, 2); } }
-  setBeam(p: THREE.Vector3 | null, a: number): void { this.beam.visible = a > 0.002; if (p) this.beam.position.copy(p); this.beamM.uniforms.uA!.value = a; this.beam.scale.set(0.25 + 0.75 * Math.min(1, a), 1, 0.25 + 0.75 * Math.min(1, a)); }
   step(dt: number, time: number, cam: THREE.Vector3, vel: THREE.Vector3, moteLevel: number): void {
-    this.smoke.step(dt, this.floor); this.glow.step(dt, this.floor); this.beamM.uniforms.uT!.value = time; this.rainU.uT.value = time % 500; this.rainU.uC.value.copy(cam); this.rainU.uV.value.copy(vel); this.moteU.uC.value.copy(cam); this.moteU.uA.value = moteLevel; this.motes.visible = moteLevel > 0.01;
+    this.smoke.step(dt, this.floor); this.glow.step(dt, this.floor); this.rainU.uT.value = time % 500; this.rainU.uC.value.copy(cam); this.rainU.uV.value.copy(vel); this.moteU.uC.value.copy(cam); this.moteU.uA.value = moteLevel; this.motes.visible = moteLevel > 0.01;
     if (this.dirty) { this.skidGeo.attributes.position!.needsUpdate = true; this.skidGeo.attributes.aA!.needsUpdate = true; this.dirty = false; }
   }
   clear(): void { this.smoke.clear(); this.glow.clear(); this.skidA.fill(0); this.last.clear(); this.dirty = true; }

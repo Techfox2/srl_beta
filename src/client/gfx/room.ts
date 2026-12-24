@@ -12,6 +12,7 @@ import { built, wheelOf } from "../kit.ts";
 import { save } from "../store.ts";
 import { carLoaded, loadCars } from "./carfile.ts";
 import { Fleet, newPose } from "./fleet.ts";
+import { bodyOf } from "../../sim/cars.ts";
 import { aiLook, PAL } from "./looks.ts";
 import { playerLook } from "./showroom.ts";
 import { BallGame, type Bounce } from "./ball.ts";
@@ -82,7 +83,7 @@ export class Room {
     const N = trackSpec("fernhallow-park").nodes, xs = N.map((q) => q.x), zs = N.map((q) => q.z), x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(Math.max(...xs) - x0, Math.max(...zs) - z0), star = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, d = i % 2 ? 0.42 : 1; star[i ? "lineTo" : "moveTo"](Math.sin(a) * d, Math.cos(a) * d); }
     const r = rng(12), at: [number, number, number][] = N.filter((_, i) => i % 2 === 0).map((q) => [-1.52 + ((q.x - x0) / w) * 1.05, 0.28 + ((q.z - z0) / w) * 1.05, 0.016 + r() * 0.007]); for (let i = 0; i < 26; i++) at.push([-1.7 + r() * 3.2, -1.8 + r() * 3.7, 0.008 + r() * 0.007]); const m = new THREE.InstancedMesh(new THREE.ShapeGeometry(star), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xb8f0a0).multiplyScalar(lerp(0.42, 0.9, day)), side: THREE.DoubleSide }), at.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(); at.forEach(([x, z, s], i) => { Q.setFromEuler(new THREE.Euler(Math.PI / 2, 0, r() * 6)); M.compose(new THREE.Vector3(x, 2.597, z), Q, new THREE.Vector3(s, s, s)); m.setMatrixAt(i, M); }); this.scene.add(m);
   }
-  rig: SimRig | null = null; crate: Crate | null = null; /** The helmet over your eyes. */ readonly helm = new Helm();
+  rig: SimRig | null = null; crate: Crate | null = null; /** The helmet over your eyes. */ readonly helm = new Helm(playerLook(), save.driver.visor);
   /** Puts the rig into the room with the parts that are on it, others beside it, and the wheel of the car you drive. */
   stand(on: readonly string[], lying: readonly string[], car: string): SimRig { if (!this.rig) { this.rig = new SimRig(playerLook()); this.rig.root.position.set(...RIG); this.scene.add(this.rig.root); } this.rig.set(on, lying); void this.rig.fit(car); dull(this.rig.root); this.stir = 3; return this.rig; }
   /** The rig as you have left it. Nothing stands there before it has been built. */
@@ -99,8 +100,8 @@ export class Room {
   spot(p: readonly [number, number, number]): [number, number] | null { V.set(...p).project(this.cam); return V.z > 1 ? null : [(V.x + 1) / 2, (1 - V.y) / 2]; }
   /** Model cars on the shelf: one for each series you have reached. The little proof that it happened. */
   shelf(): void {
-    const n = Math.min(STAGES.length, save.career.begun ? save.career.stage + 1 : 1), ids = STAGES.slice(0, n).map((q) => q.rounds.at(-1)!.car); if (!ids.every(carLoaded)) { void loadCars(ids).then(() => { if (!this.gone) this.shelf(); }); return; }
-    for (const f of this.fleets) { this.scene.remove(f.root); f.dispose(); } this.fleets = []; for (let i = 0; i < n; i++) { const id = STAGES[i]!.rounds.at(-1)!.car, f = new Fleet(id, [i === n - 1 && save.career.begun ? playerLook() : aiLook(i * 7 + 3, i + 2)], false), p = newPose(); f.fix(1); f.views[0]!.U.uReveal!.value = 2; p.p.y = f.shape.spec.cg; p.comp = [0, 1, 2, 3].map((w) => 9.81 / (2 * Math.PI * (w < 2 ? f.shape.spec.freqF : f.shape.spec.freqR)) ** 2); f.update(0, p, 0); f.flush(); const g = new THREE.Group(); g.add(f.root); g.scale.setScalar(0.033); g.position.set(0.55 + i * 0.18, 1.433, -2.09); g.rotation.y = 1.15; this.scene.add(g); (f as unknown as { root: THREE.Object3D }).root = g; this.fleets.push(f); }
+    const n = Math.min(STAGES.length, save.career.begun ? save.career.stage + 1 : 1), ids = STAGES.slice(0, n).map((q) => q.rounds.at(-1)!.car); if (save.career.begun) ids.push(bodyOf(ids.at(-1)!, playerLook(ids.at(-1)).body)); if (!ids.every(carLoaded)) { void loadCars(ids).then(() => { if (!this.gone) this.shelf(); }); return; }
+    for (const f of this.fleets) { this.scene.remove(f.root); f.dispose(); } this.fleets = []; for (let i = 0; i < n; i++) { const id = STAGES[i]!.rounds.at(-1)!.car, f = new Fleet(id, [i === n - 1 && save.career.begun ? playerLook(id) : aiLook(i * 7 + 3, i + 2)], false), p = newPose(); f.fix(1); f.views[0]!.U.uReveal!.value = 2; p.p.y = f.shape.spec.cg; p.comp = [0, 1, 2, 3].map((w) => 9.81 / (2 * Math.PI * (w < 2 ? f.shape.spec.freqF : f.shape.spec.freqR)) ** 2); f.update(0, p, 0); f.flush(); const g = new THREE.Group(); g.add(f.root); g.scale.setScalar(0.033); g.position.set(0.55 + i * 0.18, 1.433, -2.09); g.rotation.y = 1.15; this.scene.add(g); (f as unknown as { root: THREE.Object3D }).root = g; this.fleets.push(f); }
   }
   /** Puts everything you own where it goes. Called again when something is new. */
   things(only: string[] | null = null): void {
@@ -132,6 +133,6 @@ export class Room {
     const p = engine.post.state; p.exposure = lerp(1.9, 1.7, this.day); p.speed = 0; engine.eye.copy(c.position); engine.post.size(win.w * engine.scale, win.h * engine.scale); engine.post.render(this.scene, c, this.t, dt);
   }
   /** The street has been photographed. */ private seen = false; /** Who drives past: where, on which lane, whether at all. */ private by = new THREE.Vector3(); private wait = 6; private pace = 9; private beam = sweep(); /** Settles when there is something to see outside. */ ready: Promise<void> = Promise.resolve(); /** Pictures for which the shadows still have to be painted. */ stir = 3; private beat = 0; private gone = false; private from = 0; private to = 0; private get across(): number { return lerp(this.from, this.to, smooth(0, 1, this.k)); }
-  dispose(): void { this.gone = true; engine.renderer.shadowMap.autoUpdate = true; this.rig?.dispose(); for (const p of this.own.values()) p.root.userData.gone = true; for (const f of this.fleets) f.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) { (q as THREE.MeshStandardMaterial).map?.dispose(); q.dispose(); } } }); this.env.dispose(); }
+  dispose(): void { this.gone = true; engine.renderer.shadowMap.autoUpdate = true; this.rig?.dispose(); this.helm.dispose(); for (const p of this.own.values()) p.root.userData.gone = true; for (const f of this.fleets) f.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) { (q as THREE.MeshStandardMaterial).map?.dispose(); q.dispose(); } } }); this.env.dispose(); }
 }
 const V = new THREE.Vector3(), SPL = [PAL.yellow, PAL.cyan, PAL.pink]; void clamp01;

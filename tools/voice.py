@@ -156,7 +156,7 @@ def ffmpeg(x, rate, graph, *out): subprocess.run(["ffmpeg", "-y", "-v", "error",
 
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__)); ap = argparse.ArgumentParser(); ap.add_argument("model"); ap.add_argument("ears"); ap.add_argument("--takes", type=int, default=4); ap.add_argument("--lines", type=int, default=8, help="lines spoken at once"); ap.add_argument("--keep"); ap.add_argument("--out", default=os.path.join(here, "../src/client/audio/voice")); ap.add_argument("--voices", default=os.path.join(here, "voices")); ap.add_argument("--cast"); ap.add_argument("--seed", type=int, default=1); ap.add_argument("only", nargs="*"); o = ap.parse_args(); torch.set_num_threads(os.cpu_count() or 4)
-    if o.keep: os.makedirs(o.keep, exist_ok=True)
+    for d in filter(None, (o.keep, o.out)): os.makedirs(d, exist_ok=True)
     if o.cast:
         d, text, _, _ = CAST[o.cast]; T, E = Talker(o.model), Ears(o.ears); L = T.speak([f"({d}){text}"], None, o.takes, 10, 2.0, o.seed)[0]
         for k, (x, got) in enumerate(zip(L, E.hear(L, T.rate))): sf.write(f"{o.keep or '.'}/{o.cast}-{o.seed}{k}.wav", x, T.rate); print(f"{o.cast}-{o.seed}{k}", cost(x, T.rate, text, o.cast, pitch(x, T.rate)[0] or 150)[1], f"right {E.right(got, text):.2f} |", got.strip())

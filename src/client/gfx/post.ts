@@ -37,7 +37,7 @@ ${tricks ? `  float ab=uB.y+g*.012+uB.z*.006; if(ab>1e-4){ vec2 o=c0*ab*dot(c0,c
   col*=uA.z;
   col=mix(vec3(dot(col,vec3(.2126,.7152,.0722))),col,uSat); col*=mix(vec3(1.),vec3(1.1,1.,.86),uWarm);
 ${tricks ? `  // Splash light: the beam that takes you in and out of the simulation.
-  if(uB.z>.001){ float s=uB.z; vec2 q=c0*vec2(uAsp,1.); float rr=length(q), an=atan(q.y,q.x); float f=n(vec2(an*2.2,rr*3.-uTime*2.2))+.55*n(vec2(an*6.+3.,rr*7.-uTime*4.5))+.3*n(q*14.+uTime); float e=smoothstep(1.75-s*2.3,1.95-s*2.3+.35,f+(1.1-rr)*.55*s+rr*.25); vec3 pc=pal(an/6.283*2.+rr*1.3-uTime*.35+f*.35); float edge=exp(-pow((f+(1.1-rr)*.55*s+rr*.25-(1.95-s*2.3))*5.,2.)); col=mix(col,pc*pc*(1.4+2.2*f),e); col+=pc*edge*1.8*step(.01,s)*step(s,.99); col=mix(col,vec3(3.),smoothstep(.82,1.,s)); }` : ""}
+  if(uB.z>.001){ float s=uB.z; vec2 q=c0*vec2(uAsp,1.); float rr=length(q), an=atan(q.y,q.x); /* The way to the middle, not the angle: an angle has a beginning and an end, and there you saw a line. */ vec2 o=q/max(rr,1e-4); float f=n(o*1.5+vec2(7.,rr*3.-uTime*2.2))+.55*n(o*3.6+vec2(rr*7.-uTime*4.5,3.))+.3*n(q*14.+uTime); float e=smoothstep(1.75-s*2.3,1.95-s*2.3+.35,f+(1.1-rr)*.55*s+rr*.25); vec3 pc=pal(an/6.283*2.+rr*1.3-uTime*.35+f*.35); float edge=exp(-pow((f+(1.1-rr)*.55*s+rr*.25-(1.95-s*2.3))*5.,2.)); col=mix(col,pc*pc*(1.4+2.2*f),e); col+=pc*edge*1.8*step(.01,s)*step(s,.99); col=mix(col,vec3(3.),smoothstep(.82,1.,s)); }` : ""}
   col=mix(col,vec3(2.4),uB.w); 
   col=aces(col); col=pow(col,vec3(1./2.2));
   float gr=(h(gl_FragCoord.xy+fract(uTime*7.13)*311.)-.5); col+=gr*uB.x*.055*(1.-.6*dot(col,vec3(.333)));
@@ -46,11 +46,13 @@ ${tricks ? "  if(g>.001) col*=1.-g*.18*step(.5,fract(gl_FragCoord.y*.25));" : ""
 }`;
 
 export const closingUniforms = (inv: THREE.Matrix4 | null, prev: THREE.Matrix4 | null): Record<string, THREE.IUniform> => { const u = (value: unknown) => ({ value }); return { t: u(null), tB: u(null), uA: u(new THREE.Vector4()), uB: u(new THREE.Vector4()), uC: u(new THREE.Vector4()), uTime: u(0), uAsp: u(1), uSat: u(1), uWarm: u(0), ...(inv ? { tD: u(null), uInv: u(inv), uPrev: u(prev) } : {}) }; };
+/** Something that is painted over the finished scene, in the light of the scene. */
+export interface Over { /** There is something to paint. */ readonly due: boolean; readonly scene: THREE.Scene; readonly cam: THREE.Camera; set(time: number, w: number, h: number): void }
 /** What the engine asks of a film, whichever path it is. */
-export interface Film { readonly state: PostState; readonly samples: number; size(w: number, h: number): void; cut(): void; render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, time: number, dt: number, view?: { x: number; y: number; w: number; h: number }): void; swapHistory(m: THREE.Matrix4): void; dispose(): void }
+export interface Film { readonly state: PostState; /** Lies over everything and glows with it. */ over: Over | null; /** How many pictures it has made. */ drawn: number; readonly samples: number; size(w: number, h: number): void; cut(): void; render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, time: number, dt: number, view?: { x: number; y: number; w: number; h: number }): void; swapHistory(m: THREE.Matrix4): void; dispose(): void }
 
 export class Post implements Film {
-  readonly state = newPost();
+  readonly state = newPost(); over: Over | null = null; drawn = 0;
   private rt!: THREE.WebGLRenderTarget; private mips: THREE.WebGLRenderTarget[] = [];
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private scene = new THREE.Scene();
   private down = pass({ t: { value: null }, px: { value: new THREE.Vector2() }, first: { value: 0 } }, /* glsl */ `uniform sampler2D t; uniform vec2 px; uniform float first;
@@ -79,8 +81,8 @@ export class Post implements Film {
 
   /** views: one full-screen camera, or two for split screen. */
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, time: number, dt: number, view?: { x: number; y: number; w: number; h: number }): void {
-    const s = this.state, r = this.r, u = this.out.uniforms; r.toneMapping = THREE.NoToneMapping;
-    const ac = r.autoClear; r.setRenderTarget(this.rt); r.autoClear = true; r.render(scene, cam); r.autoClear = false;
+    const s = this.state, r = this.r, u = this.out.uniforms; this.drawn++; r.toneMapping = THREE.NoToneMapping;
+    const ac = r.autoClear; r.setRenderTarget(this.rt); r.autoClear = true; r.render(scene, cam); r.autoClear = false; if (this.over?.due) { this.over.set(time, this.w, this.h); r.render(this.over.scene, this.over.cam); }
     this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); if (this.fresh) { this.prevVP.copy(this.vp); this.fresh = false; }
     this.inv.copy(this.vp).invert();
     let src: THREE.WebGLRenderTarget = this.rt;

@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { clamp, clamp01, rng } from "../../sim/math.ts";
 import type { Impact, Vehicle } from "../../sim/vehicle.ts";
-import { carModel, type CarModel } from "./carfile.ts";
+import { carLoaded, carModel, type CarModel } from "./carfile.ts";
+import { bodyOf } from "../../sim/cars.ts";
 import { BOX, CrushTexture, glassMaterial, LN, LX, LY, LZ, paintMaterial, setLook, sharedUniforms, trimMaterial, type CarUniforms } from "./carmat.ts";
 import { makeDriver, poseOf, type Driver } from "./driver3d.ts";
 import type { Look } from "./looks.ts";
@@ -23,7 +24,7 @@ export function poseFrom(v: Vehicle, o: Pose, dt: number): Pose {
 }
 
 export interface Debris { mesh: THREE.Mesh; v: THREE.Vector3; w: THREE.Vector3; life: number; floor: number }
-export interface CarView { group: THREE.Group; body: THREE.LOD; /** How simple it is just now, and how far from the camera. */ at: number; far: number; U: CarUniforms; driver: Driver | null; hidden: boolean; /** Behind the camera, where only a mirror looks. */ back: boolean; lost: boolean[]; /** What throws a shadow, unless somebody sits inside. */ casts: THREE.Mesh[] }
+export interface CarView { group: THREE.Group; body: THREE.LOD; /** How simple it is just now, and how far from the camera. */ at: number; far: number; U: CarUniforms; driver: Driver | null; hidden: boolean; /** Behind the camera, where only a mirror looks. */ back: boolean; lost: boolean[]; /** What throws a shadow, unless somebody sits inside. */ casts: THREE.Mesh[]; /** Paint and trim: only from the seat are they seen from behind too. */ skins: THREE.Material[]; /** The body it wears. The wheels are those of the class. */ shape: CarModel }
 
 const Mtx = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V1 = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 
@@ -41,23 +42,26 @@ export class Fleet {
   constructor(car: string, looks: Look[], shadows = true, lod = 1, /** Nobody in them. */ empty = false) {
     const S = (this.shape = carModel(car)), n = looks.length; this.looks = looks; this.near = NEAR * lod; this.farther = FAR * lod;
     this.crush = new CrushTexture(Math.max(1, n)); this.disp = looks.map(() => new Float32Array(LN * 3));
-    looks.forEach((look, i) => {
-      const U = sharedUniforms(i, this.crush), g = new THREE.Group(), body = new THREE.LOD(), casts: THREE.Mesh[] = []; (U.uWheelAt!.value as THREE.Vector4).copy(S.steer);
-      const paint = paintMaterial(U, S.decals, look, S.spec.openWheel ? 0 : 0.55), trim = trimMaterial(U), glass = glassMaterial(U); let driver: Driver | null = null;
-      S.lods.forEach((L, k) => {
-        const l = dozes(new THREE.Group()); for (const [geo, mat] of [[L.paint, paint], [L.trim, trim]] as const) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadows; if (shadows) casts.push(m); l.add(m); }
-        if (L.glass) { const m = new THREE.Mesh(L.glass, glass); m.renderOrder = 3; l.add(m); }
-        if (!empty && (k === 0 || (k === 1 && S.spec.openWheel))) { const d = makeDriver(look, poseOf(S.spec), k); d.group.position.copy(S.seat); d.reach(S.steer); l.add(d.group); if (driver) { const first: Driver = driver; driver = { ...first, setLook: (q) => { first.setLook(q); d.setLook(q); }, show: (on) => { first.show(on); d.show(on); }, steer: (x) => { first.steer(x); d.steer(x); }, inside: (on) => { first.inside(on); d.inside(on); } }; } else driver = d; }
-        body.addLevel(l, [0, NEAR, FAR][k]! * lod, 0.08);
-      });
-      body.position.y = -S.spec.cg; g.add(body); this.root.add(g);
-      this.views.push({ group: g, body, U, driver, hidden: false, back: false, at: 0, far: 0, lost: [false, false, false, false], casts });
-    });
+    this.look0 = { shadows, lod, empty };
+    looks.forEach((look, i) => { const g = new THREE.Group(); this.root.add(g); this.views.push({ group: g, hidden: false, back: false, at: 0, far: 0, lost: [false, false, false, false], ...this.build(look, sharedUniforms(i, this.crush), g) }); });
     this.wheelU = sharedUniforms(0, this.crush);
     const tyres = trimMaterial(this.wheelU, true), mk = (geo: THREE.BufferGeometry): Rims => { const g = new THREE.BufferGeometry(); g.setIndex(geo.index); for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, a as THREE.BufferAttribute); const at = new THREE.InstancedBufferAttribute(new Float32Array(n * 2 * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aInst", at); const tint = new THREE.InstancedBufferAttribute(new Float32Array(n * 2 * 3), 3); tint.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aTint", tint); const m = new THREE.InstancedMesh(g, tyres, n * 2); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = m.receiveShadow = shadows; m.frustumCulled = false; m.count = 0; this.root.add(m); return { m, at, tint }; };
     this.wheels = [S.wheelF, S.wheelR].map((q) => [mk(q[0]!), mk(q[1]!), mk((drums.get(q[1]!) ?? drums.set(q[1]!, drum(q[1]!)).get(q[1]!))!)]) as unknown as readonly [Wheels, Wheels];
   }
-  setLook(i: number, l: Look): void { this.looks[i] = l; setLook(this.views[i]!.U, l); this.views[i]!.driver?.setLook(l); }
+  private readonly look0: { shadows: boolean; lod: number; empty: boolean };
+  /** One car: the body its driver has chosen, if that has arrived, and the driver in it. */
+  private build(look: Look, U: CarUniforms, g: THREE.Group): Pick<CarView, "body" | "U" | "driver" | "casts" | "skins" | "shape"> {
+    const { shadows, lod, empty } = this.look0, id = bodyOf(this.shape.spec.id, look.body), S = carLoaded(id) ? carModel(id) : this.shape, body = new THREE.LOD(), casts: THREE.Mesh[] = []; (U.uWheelAt!.value as THREE.Vector4).copy(S.steer);
+    const paint = paintMaterial(U, S.decals, look, S.spec.openWheel ? 0 : 0.55), trim = trimMaterial(U), glass = glassMaterial(U); let driver: Driver | null = null;
+    S.lods.forEach((L, k) => {
+      const l = dozes(new THREE.Group()); for (const [geo, mat] of [[L.paint, paint], [L.trim, trim]] as const) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadows; if (shadows) casts.push(m); l.add(m); }
+      if (L.glass) { const m = new THREE.Mesh(L.glass, glass); m.renderOrder = 3; l.add(m); }
+      if (!empty && (k === 0 || (k === 1 && S.spec.openWheel))) { const d = makeDriver(look, poseOf(S.spec), k); d.group.position.copy(S.seat); d.reach(S.steer); l.add(d.group); if (driver) { const first: Driver = driver; driver = { ...first, setLook: (q) => { first.setLook(q); d.setLook(q); }, show: (on) => { first.show(on); d.show(on); }, steer: (x) => { first.steer(x); d.steer(x); }, inside: (on) => { first.inside(on); d.inside(on); } }; } else driver = d; }
+      body.addLevel(l, [0, NEAR, FAR][k]! * lod, 0.08);
+    });
+    body.position.y = -S.spec.cg; g.add(body); return { body, U, driver, casts, skins: [paint, trim], shape: S };
+  }
+  setLook(i: number, l: Look): void { const v = this.views[i]!, id = bodyOf(this.shape.spec.id, l.body); this.looks[i] = l; if (carLoaded(id) && carModel(id) !== v.shape) { v.group.remove(v.body); for (const m of v.skins) m.dispose(); Object.assign(v, this.build(l, v.U, v.group)); if (this.level >= 0) this.fix(this.level); return; } setLook(v.U, l); v.driver?.setLook(l); }
 
   private fresh = true; private level = -1;
   /** Keeps every car at one level of detail, for models seen in miniature. */
@@ -80,7 +84,7 @@ export class Fleet {
     if (v.driver) { v.driver.show(reveal > 1.6 && !(U.uSeat!.value as number)); v.driver.steer(-o.steer * 1.9); } const at = v.at < 0 ? v.body.getCurrentLevel() : v.at, unseen = v.back && !this.mirrors && v.far > (lean ? 3 : 25), kind = v.back ? (lean ? 2 : 1) : at === 0 ? 0 : at === 2 && (lean || v.far > this.farther * 1.7) && this.level < 0 ? 2 : 1; if (this.flat && reveal > 1.9 && v.far < 40) this.flat.put(v.group.matrixWorld, S.cg, S.cg);
     for (let w = 0; w < 4; w++) {
       const front = w < 2, side = w & 1 ? 1 : -1, r = front ? S.rf : S.rr, { m, at: a, tint } = this.wheels[front ? 0 : 1][kind], B = U.uB!.value as THREE.Color;
-      if (unseen || v.lost[w]! || (v.hidden && !S.openWheel)) continue; const k = m.count++;
+      if (unseen || v.lost[w]! || (v.hidden && !S.openWheel && /* you look down on these from the seat */ (S.id !== "proto" || w > 1))) continue; const k = m.count++;
       const rest = (9.81 / (2 * Math.PI * (front ? S.freqF : S.freqR)) ** 2);
       V1.set(side * ((front ? S.tf : S.tr) + (1 - o.on) * 0.22), -S.cg + r + clamp((o.comp[w]! - rest) * 1, -0.09, 0.12), front ? -S.a : S.b);
       Q1.setFromAxisAngle(Y, (front ? -o.steer * S.steerMax : 0) + (side < 0 ? Math.PI : 0) + (o.susp[w]! > 0.15 ? side * o.susp[w]! * 0.22 : 0));
@@ -97,7 +101,7 @@ export class Fleet {
   /** Lets the cars throw their shadows flat on the road, along the light. */
   press(sun: THREE.Vector3, dark: number): void { const S = this.shape; if (!this.flat) { const L = this.shape.lods[2]!; this.flat = new Flat([L.paint, L.trim, ...[[S.wheelF, S.spec.tf, -S.spec.a, S.spec.rf], [S.wheelR, S.spec.tr, S.spec.b, S.spec.rr]].flatMap(([w, x, z, r]) => [-1, 1].map((q) => drum((w as THREE.BufferGeometry[])[1]!).translate(q * (x as number), r as number, z as number)))], 8); this.root.add(this.flat.mesh); } this.flat.light(sun, dark); }
   /** Hides a body for driver's-eye views; open-wheel cars keep their nose and wheels. own: the cockpit is a model of its own. */
-  setInside(i: number, inside: boolean, own = false): void { const v = this.views[i]!; v.hidden = inside; v.driver?.inside(inside); (v.U.uHide!.value as THREE.Vector4).w = 0; const s = own ? 1 : 0; if (v.U.uSeat!.value !== s) { v.U.uSeat!.value = s; for (const m of v.casts) m.castShadow = !own; } if (!inside) v.U.uMirOn!.value = 0; }
+  setInside(i: number, inside: boolean, own = false): void { const v = this.views[i]!; v.hidden = inside; v.driver?.inside(inside); (v.U.uHide!.value as THREE.Vector4).w = 0; const s = own ? 1 : 0; if (v.U.uSeat!.value !== s) { v.U.uSeat!.value = s; for (const m of v.casts) m.castShadow = !own; for (const m of v.skins) { m.side = own ? THREE.DoubleSide : THREE.FrontSide; m.needsUpdate = true; } } if (!inside) v.U.uMirOn!.value = 0; }
 
   /** Pushes the bodywork in where the car was hit. Depth follows the energy of the hit. */
   dent(i: number, h: Impact, scale = 1): void {

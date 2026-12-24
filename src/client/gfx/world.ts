@@ -158,7 +158,7 @@ float tubes(float s){ return ${roofs.length ? `exp(-pow(abs(fract((s-${roofs[0]!
         const same = Math.abs(loopDiff(loc.i, i, n)) < 3;
         pos[k] = x; pos[k + 1] = same ? loc.h : P.y; pos[k + 2] = z; nor[k] = same ? loc.nx : 0; nor[k + 1] = same ? loc.ny : 1; nor[k + 2] = same ? loc.nz : 0;
         const w4 = (q * m + j) * 4; a[w4] = q * t.ds; a[w4 + 1] = d; a[w4 + 2] = t.hw[i]!; a[w4 + 3] = lone ? 0 : d > 0 ? t.kerbR[i]! : t.kerbL[i]!;
-        b[w4] = o.line && !lone ? o.line.d[i]! : 0; b[w4 + 1] = lone ? 0 : brk; b[w4 + 2] = Math.abs(t.k[i]!) * 100; b[w4 + 3] = d > 0 ? t.wallR[i]! : t.wallL[i]!; if (pit) pitPoint(t, i, ap, (q * m + j) * 3);
+        /* The rubber lies where dry races leave it, also when the best way round is another one tonight. */ b[w4] = o.line && !lone ? (t.rubber && mood.wet ? t.rubber : o.line.d)[i]! : 0; b[w4 + 1] = lone ? 0 : brk; b[w4 + 2] = Math.abs(t.k[i]!) * 100; b[w4 + 3] = d > 0 ? t.wallR[i]! : t.wallL[i]!; if (pit) pitPoint(t, i, ap, (q * m + j) * 3);
         if (q < n && j < m - 1) { const e = q * m + j; idx.push(e, e + 1, e + m, e + 1, e + m + 1, e + m); }
       }
     }
@@ -197,7 +197,7 @@ float gb=0., back=uLen-s; ${lone ? "" : `if(min(s,back)<${rolling ? "3." : "190.
   ${rolling ? "" : `float slotN=floor((back-4.)/8.2), sl=fract((back-4.)/8.2)*8.2, col=mod(slotN,2.)<.5?-1.:1., gx=min(hw*.45,3.2), inSlot=step(4.,back)*step(slotN,${kart ? "5.5" : "20.5"}); gb=inSlot*max(aw(.07-abs(sl-.8),sw)*aw(1.25-abs(d-col*gx),dw),aw(.07-abs(abs(d-col*gx)-1.25),dw)*step(.8,sl)*step(sl,3.));`} }`}
 c=mix(c,vec3(.70,.69,.66)*wear,max(line,gb)*isRoad);
 ${paint?.body ?? ""}
-float wet=${kart ? "max(uWet,smoothstep(.42,.56,min(min(s-uPatch.x,uPatch.y-s)*.22,.75)+.55*(fb(vW.xz*.55)-.5))*isRoad)" : "uWet"}, puddle=0.; if(wet>0.){ puddle=wet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=mix(rough,mix(.42,.06,puddle),wet*max(isRoad,isKerb)); }
+float wet=${kart ? "max(uWet,smoothstep(.42,.56,min(min(s-uPatch.x,uPatch.y-s)*.22,.75)+.55*(fb(vW.xz*.55)-.5))*isRoad)" : "uWet"}, puddle=0.; if(wet>0.){ puddle=wet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=mix(rough,mix(.42,.06,puddle),wet*max(isRoad,isKerb)); /* Water on rubber shines, and that is where it is slippery. */ rough=mix(rough,.13,wet*isRoad*min(1.,groove*1.1)*.75); }
 diffuseColor.rgb=c*mix(1.,.55,wet*isRoad);` : /* glsl */ `
 float s=vA.x, d=vA.y, hw=vA.z, ad=abs(d), ed=ad-hw; float dist=length(vViewPosition);
 vec3 g1=texture2D(uGrain,vW.xz*.42).rgb, g2=texture2D(uGrain,vW.zx*.071).rgb; vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float far_=finely(gX,gY), big=fq(vW.xz*.045,far_-4.5), gn=fq(vW.xz*.35,far_-1.5), gd=fq(vW.xz*3.7,far_+1.9);
@@ -227,7 +227,7 @@ rough=mix(rough,.6,max(line*isRoad,gb));
 ${paint?.body ?? ""}
 float wet=${kart ? "max(uWet,smoothstep(.42,.56,min(min(s-uPatch.x,uPatch.y-s)*.22,.75)+.55*(fb(vW.xz*.55)-.5))*isRoad)" : "uWet"};
 diffuseColor.rgb=c*mix(1.,.55,wet*isRoad);
-float puddle=wet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=mix(rough,mix(.42,.06,puddle),wet*max(isRoad,isKerb)); rough=mix(rough,rough*(.82+.36*g1.g),isRoad);`)
+float puddle=wet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=mix(rough,mix(.42,.06,puddle),wet*max(isRoad,isKerb)); /* Water on rubber shines, and that is where it is slippery. */ rough=mix(rough,.13,wet*isRoad*min(1.,groove*streak*1.1)*.75); rough=mix(rough,rough*(.82+.36*g1.g),isRoad);`)
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor=rough;")
         .replace("#include <normal_fragment_maps>", /* glsl */ `#include <normal_fragment_maps>
 { float hh=mix(mix(hgt,tt.a*.0042,isRoad)*(1.-puddle), 0., smoothstep(12.,60.,dist)); vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition); vec3 r1=cross(dy,normal), r2=cross(normal,dx); float det=dot(dx,r1); vec3 gr=sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2); normal=normalize(abs(det)*normal-gr); }`)
