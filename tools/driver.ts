@@ -1,4 +1,5 @@
 /** A player without a picture: connects to a game server like a browser does, predicts, drives like a rival, and writes down how well the line holds. For the tests and for `npm run hostcheck`. */
+import { globalAgent } from "node:https";
 import WebSocket from "ws";
 import { driveAi, newAi } from "../src/sim/ai.ts";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
@@ -15,7 +16,7 @@ export class Driver {
   readonly ws: WebSocket; readonly name: string; you: Profile | null = null; token = ""; lobby: LobbyState | null = null; race: RaceStart | null = null; result: Extract<ServerMsg, { type: "result" }> | null = null; P: Predictor | null = null; errors: string[] = []; heard: ServerMsg["type"][] = []; closed = false; pace = 1;
   /** How far each correction moved the own car (m), how early inputs reached the server (ticks), round trips (ms), and seconds between two states. */ slips: number[] = []; margins: number[] = []; pings: number[] = []; gaps: number[] = []; sent = 0; events: RaceEvent[] = []; private last = 0; private timers: NodeJS.Timeout[] = [];
   constructor(url: string, name: string, token = "") {
-    this.name = name; const ws = (this.ws = new WebSocket(url)), bot = newAi(name.length, 0.6, 0.4, 0.95); let was = now();
+    this.name = name; const ws = (this.ws = new WebSocket(url, /^wss/.test(url) ? { agent: globalAgent /* Reads HTTPS_PROXY when NODE_USE_ENV_PROXY is 1. */ } : {})), bot = newAi(name.length, 0.6, 0.4, 0.95); let was = now();
     ws.on("open", () => this.say({ type: "hello", protocol: PROTOCOL, name, num: name.length, paint: PAINT, assists: ASSISTS, token })); ws.on("error", (e) => { this.errors.push(e.message); this.closed = true; }); ws.on("close", () => { this.closed = true; });
     ws.on("message", (d: Buffer, bin: boolean) => { if (!bin) { this.read(JSON.parse(d.toString()) as ServerMsg); return; } const t = now(); if (this.last && this.P?.race.phase === "run") this.gaps.push(t - this.last); this.last = t; this.P?.receive(new Uint8Array(d), t); });
     this.timers.push(setInterval(() => { if (ws.readyState === WebSocket.OPEN && this.you) this.say({ type: "ping", t: performance.now() }); }, 1000));

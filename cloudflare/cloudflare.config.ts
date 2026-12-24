@@ -19,6 +19,7 @@ export default defineConfig({
       ORIGINS: bindings.text(""),
     },
     exports: { Game: exports.durableObject({ storage: "sqlite" }) },
-    observability: { enabled: true, traces: { enabled: true } },
+    /** Errors are kept, single visits are not: such a record holds the address, the town and the browser of a player. To watch visits while they happen: `npx cf observability tail`. */
+    observability: { enabled: true, logs: { enabled: true, invocationLogs: false }, traces: { enabled: false } },
   },
 });

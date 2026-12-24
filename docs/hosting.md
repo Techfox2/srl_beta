@@ -33,6 +33,14 @@ npm run deploy
 
 It builds the game and prints the address, `https://srl.<your account>.workers.dev`. Settings are in `cloudflare/cloudflare.config.ts`: the name, your own domain, how many cars, and where in the world the game server is built. It is built once, near the place in `REGION` (`weur` is western Europe), and stays there.
 
+**Fewer rights.** By default the tool asks for nearly every right in your account, down to bills and domains. The game needs only these:
+
+```
+npx cf auth login --scopes account:read user:read workers:write workers_scripts:write workers_deployments:read workers_tail:read workers_observability:read
+```
+
+**No browser on that computer?** Add `--no-browser`. It prints a link and a code for another device, good for five minutes. Sign in to Cloudflare there first, otherwise the page with the code may get lost on the way.
+
 `npm run dev` in `cloudflare/` runs the same thing on your own computer, without an account.
 
 **Without a computer.** Cloudflare can build it from GitHub: in the dashboard under Workers & Pages, choose Create application, then GitHub, then this repository. After that every push goes online by itself. Nobody has tried this route with this repository yet. These are the settings it needs:
@@ -53,7 +61,7 @@ Pictures, sounds and the game itself are served [free and without a limit](https
 - **Paid plan:** from 5 dollars a month, with about 185 hours at the wheel included. Another 185 hours cost 15 cents.
 - The object only runs while somebody is connected. Even around the clock it stays inside what both plans include.
 
-One thing can only be seen on a real account. A Worker on the free plan gets [10 milliseconds of processor time per request](https://developers.cloudflare.com/workers/platform/limits/), while an object gets [30 seconds after every message](https://developers.cloudflare.com/durable-objects/platform/limits/). If races break off on the free plan and `npx cf observability tail` speaks of exceeded CPU, the first number is the one that counts, and the paid plan is the way out.
+A Worker on the free plan gets [10 milliseconds of processor time per request](https://developers.cloudflare.com/workers/platform/limits/), while an object gets [30 seconds after every message](https://developers.cloudflare.com/durable-objects/platform/limits/). On the first real account a race of twelve cars ran to the end, with up to 187 milliseconds in one call to the object, and nothing was cut off. The test couldn't see which plan that account has. If races break off and `npx cf observability tail` speaks of exceeded CPU, the paid plan is the way out.
 
 ## Your own server
 
@@ -91,7 +99,7 @@ What it puts on the server: the program in `/opt/srl`, accounts and nightly copi
 npm run hostcheck -- https://race.example.org accounts
 ```
 
-It asks for the page and the files, makes an account and deletes it again, and drives a race with two players and ten rivals. Then it says in plain words what is wrong, if anything is. `/api/health` shows how many people are on, how many cars are driving and how many more fit.
+It asks for the page and the files, makes an account and deletes it again, and drives a race with two players and ten rivals. Then it says in plain words what is wrong, if anything is. `/api/health` shows how many people are on, how many cars are driving and how many more fit. In a network where programs only get out through a proxy, put `NODE_USE_ENV_PROXY=1` in front.
 
 Browsers only hand controllers, wheels and tilt steering to a page with https, and passwords should never travel without it.
 
@@ -134,6 +142,7 @@ When all cars are taken, new races wait and the players are told why. They get i
 - Players can delete their account in the game (Online, Account). Results of others stay, without that player's name.
 - Everything about the career stays in the player's browser. The server never sees it.
 - The game writes down no addresses and sets no cookies. A web server in front may keep a log of its own.
+- On Cloudflare, records of single visits are switched off in `cloudflare.config.ts`, because they would hold each player's address and town. Errors are still recorded there.
 
 If your page is open to the public, look up what the law asks of you where you live. In Germany that is usually an imprint and a privacy notice. The game brings neither, because both need your details.
 
