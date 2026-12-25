@@ -123,7 +123,7 @@ Tilda and the Steward notice too. The Steward finds your father's way with route
 | Formula | 10 | Three ovals and half ovals: Larkmoor, Speedway, Loudon. The Grand Prix versions of Monza, Silverstone and Suzuka, the streets of Monaco and Singapore, then Fernhallow and Nordlys |
 | Volt | 9 | Mostly streets: Port Vellamy, Long Beach, Nuremberg, Halden, Baku, Monaco. For a change São Paulo, Fernhallow and Nordlys |
 | Prototype | 10 | The long versions: Francorchamps, Monza with its banking, Daytona, Le Mans, the whole Nordschleife. Between them Copperbeck, Larkmoor, Fernhallow, Halden and Nordlys |
-| Zenith | 10 | Seven places that can't exist, and three in reality that look as if they couldn't: Jeddah, Las Vegas, Abu Dhabi |
+| Zenith | 10 | Seven places where nobody builds roads, and three real ones that look as if nobody could: Jeddah, Las Vegas, Abu Dhabi. All of them on the Earth, all of them at night |
 
 - Whoever was in the middle of a shorter season when the calendar grew keeps points and nights, and goes on with the new one.
 - The series share their circuits, but no two in a row see one in the same light: Fernhallow at dusk, at dawn, at noon, by night. Only at Halden it always rains, and at Nordlys it is always dark.
@@ -186,35 +186,40 @@ The last stage has to be the fastest thing the league owns, so its numbers are t
 - **There is a word** that opens it early for quick races and lobbies: the name of the series, typed where track codes are typed. The Steward wants to know who told you.
 - The phone rings, and the ending comes, only after the seventh.
 
-**The car** has no example in reality and no rulebook. 1,555 hp from a turbine that drives all four wheels, 900 kg with the driver, 416 km/h, 1.4 seconds to 100. It should look like what a child draws when somebody says "fast", and still be a car with weight in it. The designs are the league's own:
+**The car** has no example in reality and no rulebook. 1,555 hp from a turbine that drives all four wheels, 900 kg with the driver, 416 km/h, 1.4 seconds to 100. It is as low as possible, as wide as the road allows, and there is little on it: a few large surfaces, all four wheels inside the body, black glass over the only seat, two colours. The two fans that hold it down sit in the tail for everybody behind to see, each in a ring of light in the second colour of the car, and a thin line of the same light runs along the sills. The designs are the league's own:
 
-- **Dart:** a needle with a glass bubble, crossed blades at the nose, two fins and a nozzle as wide as the driver.
-- **Jaw:** a shark, with teeth, gills, pipes along the sides and an engine that didn't fit under anything.
-- **Ray:** flat as a fish, one line of light along the front edge, a sting with a lamp.
+- **Dart:** an arrow. One edge runs from the tip of the nose over both wheels to the tail, and a fin stands on it.
+- **Hammer:** a flat front with one line of light from corner to corner, square shoulders, and a wing that grows out of the back, held by two props from the roof.
+- **Wave:** not a single edge, a tail like a boat, and two rudders that lean outwards.
 
-The colours of a team lie in blocks along the lines of the metal, and the thick rims wear the second one. The computer drivers leave it at that; whoever wants a pattern over it can have one.
+The colours of a team lie in blocks along the lines of the metal. The computer drivers leave it at that; whoever wants a pattern over it can have one.
 
 You sit in the middle, under glass, with a yoke in your hands. One handle is labelled "Don't".
 
 **Vortex.** Two fans under the floor pull with 650 kilos, whatever the speed, for five seconds. Speed winds them up again. That turns the usual order round: the trick of every other series is for the straight, this one is for the corner.
 
-**The places.** Honest roads with long bends, steep banks and hills. No loops and no jumps. What is special is what they stand on:
+**The places.** Honest roads with long bends, steep banks and hills. No loops and no jumps. What is special is what they stand on. The season stays on the Earth and drives at night, like the league always does:
 
-| Place | What it is |
-| --- | --- |
-| Cloudholm | Islands in the sky. The largest has the pits, bridges with cables join the others, and the streams run off the edge |
-| Cinder Rim | Round a crater, down to the lake of fire, over it and out again |
-| Glass Deep | From platform to platform in the sea, and twice down into a tube of glass among fish, coral and one whale |
-| Skyway Nine | A motorway above a city without a ground floor, in the rain. Once it goes through a house |
-| Frostspan | Over the cracks of a glacier and once through it, under northern lights |
-| Tranquil Basin | The Moon, with gardens under glass and the Earth over the hills |
-| Zenith Ring | A station above the Earth, with the steepest banks of all. The last night |
+| Night | Place | What it is |
+| --- | --- | --- |
+| 1 | Seven Isles | Seven islands in the sea and seven bridges between them, a lighthouse at the end of the start straight, villages, boats, and a ferry with all its lights on |
+| 2 | Jeddah | |
+| 3 | Cinder Rim | Round a crater, down to the lake of fire, over it and out again |
+| 4 | Glass Deep | From platform to platform in the sea, and twice down into a tube of glass among fish, coral and one whale |
+| 5 | Las Vegas | |
+| 6 | Ljosfjord | Out along one shore of a fjord, over it on a hanging bridge, back high up through the rock, under northern lights |
+| 7 | Skyway Nine | A motorway above a city without a ground floor, in the rain. Once it goes through a house |
+| 8 | Abu Dhabi | |
+| 9 | Frostspan | Over the cracks of a glacier and once through it |
+| 10 | Nightfall Run | Up through a wood, then down 206 metres of ski slope that somebody has paved, gate after gate, under a lift that is still running |
 
-Each of them has something to look at from the grid, right where the start straight points: the largest island with its rivers, the volcano, a city under glass, a tower with two rings of light, the Earth with its cities, a wheel as large as a town.
+Three more places are not on the Earth, so they are not in the season. They stay in the list for quick races, practice and lobbies: **Cloudholm**, islands in the sky, **Tranquil Basin**, the Moon with gardens under glass, and **Zenith Ring**, a station above the Earth with the steepest banks of all.
 
-Nobody wears a space suit, because all of it is a simulation. The Steward says it dreamed them and wasn't supposed to be able to.
+Each of them has something to look at from the grid, right where the start straight points: a lighthouse, the volcano, a city under glass, a tower with two rings of light, the mountains of the fjord.
 
-In the track builder these seven worlds can stand round any circuit, once somebody knows about them. Where there is less than two and a half metres between the road and the wall, the road becomes a bridge.
+All of it is a simulation. The Steward says it dreamed these places and wasn't supposed to be able to.
+
+In the track builder these ten worlds can stand round any circuit, once somebody knows about them. Where there is less than two and a half metres between the road and the wall, the road becomes a bridge.
 
 ## Guest cars
 
@@ -251,7 +256,7 @@ Stock, GT, Prototype and Zenith each have three bodies on the same car:
 - **Stock:** a coupe, a pickup whose bed has never carried anything, a fastback with hips.
 - **GT:** a long nose, a mid-engined one with glass over the engine, a square saloon with box arches.
 - **Prototype:** one with a fin, one with sharp wings and a line of light at the tail, one with a long tail that covers the rear wheels.
-- **Zenith:** Dart, Jaw and Ray, see [The seventh series](#the-seventh-series).
+- **Zenith:** Dart, Hammer and Wave, see [The seventh series](#the-seventh-series).
 
 They differ only to the eye. Weight, grip, air and the box that others hit are the same, so nobody has to choose the quick one. You pick under Your driver, Suit and car, or where you set up a race. Rivals have their own taste, and online everybody sees yours.
 

@@ -23,8 +23,8 @@ export interface TrackTheme {
   /** What stands around the circuit. */ setting: "forest" | "desert" | "coast" | "city" | "plain" | "void";
   /** A place that exists nowhere: it brings its own ground, sky and light. */ realm?: Realm;
 }
-/** Islands in the sky, a volcano, the sea and what is under it, a city without a ground floor, a glacier, the moon, a ring above everything. */
-export const REALM = ["islands", "magma", "abyss", "heights", "glacier", "lunar", "orbit"] as const;
+/** Islands in the sky, a volcano, the sea and what is under it, a city without a ground floor, a glacier, the moon, a ring above everything, islands in the sea, a fjord, a ski slope. New ones go to the end: track codes count them. */
+export const REALM = ["islands", "magma", "abyss", "heights", "glacier", "lunar", "orbit", "isles", "fjord", "piste"] as const;
 export type Realm = (typeof REALM)[number];
 export interface TrackSpec {
   v: 1;

@@ -39,7 +39,7 @@ const PLAN: Record<string, Plan> = {
   formula: { cones: ["nordlys-ring", undefined], gap: 28, secs: [35, 25, 19], pace: ["fernhallow-park", "night"], slack: [0.1, 0.06, 0.02], road: ["brinecliff-speedway", 7, "day"], car: "formula-oval" },
   volt: { cones: ["port-vellamy", "night"], gap: 26, secs: [34, 24, 18.5], pace: ["fernhallow-park", "dusk"], slack: [0.095, 0.055, 0.015], road: ["copperbeck-ridge", 2, "night"] },
   proto: { cones: ["fernhallow-park", "dawn"], gap: 28, secs: [35, 25, 19], pace: ["halden-docks", "wet"], slack: [0.095, 0.055, 0.015], road: ["fernhallow-park", 3, "night"] },
-  zenith: { cones: ["zenith-ring", undefined], gap: 30, secs: [36, 26, 20], pace: ["cloudholm", undefined], slack: [0.095, 0.055, 0.015], road: ["tranquil-basin", 2] },
+  zenith: { cones: ["seven-isles", undefined], gap: 33, secs: [36, 26, 20], pace: ["ljosfjord", undefined], slack: [0.095, 0.055, 0.015], road: ["cinder-rim", 2] },
 };
 /** The others in traffic: how quick the last and the first of them are, and the metres between them. Every one is a little quicker than the one behind, so there is always somebody to catch. */
 const SLOW = -1, QUICK = 0.2, APART = 38;

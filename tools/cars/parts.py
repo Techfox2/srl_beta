@@ -218,10 +218,16 @@ def wheel(r, w, rim=0.7, style="y10", rimmat="rim", nutmat="nut", bandmat=None, 
             sp += [spoke([(hub * 0.8, face, 0), (rr * 0.5, face - h * dish * 0.6, 0), (rr * 0.7, face - h * dish * 0.3, s * rr * 0.035), (rr * 0.965, e, s * rr * 0.13)], (0.030, 0.021, 0.017), (0.034, 0.016), a) for s in (-1, 1)]
         elif kind == "t":  # pairs of thin blades
             sp += [spoke([(hub * 0.8, face, s * 0.012), (rr * 0.6, face - h * dish * 0.5, s * rr * 0.075), (rr * 0.965, e, s * rr * 0.11)], (0.022, 0.015, 0.015), (0.032, 0.016), a) for s in (-1, 1)]
+        elif kind == "shut":  # a lid over the whole rim with a few slots, for air that has other plans
+            break
         elif kind == "blade":  # as few and as thick as on a toy, wider towards the rim
             sp.append(spoke([(hub * 0.8, face, 0), (rr * 0.55, face - h * dish * 0.30, 0), (rr * 0.965, e + 0.004, 0)], (0.058, 0.066, 0.112), (0.056, 0.030), a))
         else:
             sp.append(spoke([(hub * 0.8, face, 0), (rr * 0.55, face - h * dish * 0.55, 0), (rr * 0.965, e, 0)], (0.042, 0.034, 0.046), (0.036, 0.018), a))
+    if kind == "shut":
+        lid = lathe([(h * 0.60, 0.0), (h * 0.60, rr * 0.93), (h * 0.80, rr * 0.955), (h * 0.845, rr * 0.93), (h * 0.80, rr * 0.62), (face + 0.012, hub), (face + 0.012, 0.0)], spokemat or rimmat, 96)
+        for i in range(n): lid -= prism(shape([(-0.010, rr * 0.50), (0.016, rr * 0.50), (0.040, rr * 0.86), (-0.022, rr * 0.86)], 0.007), h * 0.3, h * 1.2, "x", "well").rotate([360 * i / n, 0, 0])
+        sp = [lid]
     s = union(*sp); out.append((s, 1))
     out.append((lathe([(face - 0.05, 0.0), (face + 0.012, 0.0), (face + 0.012, hub * 0.7), (face - 0.004, hub), (face - 0.05, hub * 1.05)], rimmat, 40), 0))
     nut = lathe([(face, 0.0), (face + 0.034, 0.0), (face + 0.034, hub * 0.30), (face + 0.03, hub * 0.44), (face, hub * 0.5)], nutmat, 6); out.append((nut - lathe([(face + 0.012, 0), (face + 0.06, 0), (face + 0.06, hub * 0.22), (face + 0.012, hub * 0.22)], "well", 20), 0))

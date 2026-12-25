@@ -38,7 +38,7 @@ import { buildFields } from "./fields.ts";
 import { Heap, propMaterial, shapes } from "./props.ts";
 import { bedSheets, Hangings } from "./signage.ts";
 import { buildTrackside, type Trackside } from "./trackside.ts";
-import { buildTurf, THIN, VERGE } from "./turf.ts";
+import { buildTurf, THIN, verge } from "./turf.ts";
 import { occupiedBy, plan, type Venue } from "./venue.ts";
 import { MOODS, skyMaterial, type Mood } from "./env.ts";
 import { buildKartPark, inYard } from "./kartpark.ts";
@@ -150,7 +150,8 @@ float tubes(float s){ return ${roofs.length ? `exp(-pow(abs(fract((s-${roofs[0]!
   /** Behind the row of garages or halls, where the plain barrier stops. */
   const garaged = (i: number): boolean => { if (!pit || rolling) return false; const u = pitU(t, i * t.ds); return u > pit.first - 17.6 && u < pit.first + 201.6; };
 
-  /** The plain colour of the grass beside the road. */ const grassy = spot ? new THREE.Color(look.grass) : new THREE.Color(0.068, 0.104, 0.030);
+  /** Beside the pits there are no blades, so nothing lies in their shade. */ const bald = paint ? `(d*${pit!.side}.>0.&&vP.x>0.&&vP.x<${pit!.len.toFixed(1)}?0.:1.)` : "1.";
+  /** The plain colour of the grass beside the road. */ const grassy = scape?.verge ? new THREE.Color(scape.verge).multiplyScalar(0.86) : spot ? new THREE.Color(look.grass) : new THREE.Color(0.068, 0.104, 0.030);
   // --- The surface ---------------------------------------------------------------------------------
   {
     // Outwards from the edge of the road. The pit side has more rows, so that the lane lies true on a banked apron.
@@ -195,9 +196,10 @@ ${NOISE}
 ${TILE_GLSL}
 ${poolGLSL}
 float aa(float d){ float w=fwidth(d)*.75+1e-5; return smoothstep(-w,w,d); }
-${VERGE}
-// What lies below the blades: dark where they stand close together, and lit up at a flat angle, where only tips are left to see.
-vec3 lawn(float ed,float room,float gn,float gd,float big,float dist,vec3 photo,float flat_){ float stand=1./(1.+dist*dist/${(THIN * THIN).toFixed(1)}); return verge(uGrass,ed,room,gn,big)*mix(photo,vec3(1.),${lean ? ".10" : ".45"})*(.82+.32*gd)*mix(1.,${lean ? ".72" : ".58"},stand)*(1.+.30*pow(1.-flat_,6.)); }
+${verge(spot ? 0.2 : 0.42)}
+${scape?.verge ? `// Snow, pressed flat by a machine: ribs along the road, slush where wheels throw dirt on it, a soft bank at the barrier.
+vec3 lawn(float ed,float room,float gn,float gd,float big,float dist,vec3 photo,float flat_,float bald){ float fw=fwidth(ed), rib=abs(fract(ed*4.)-.5)*2.; vec3 c=uGrass*(.84+.24*gn)*(.92+.14*gd); c*=1.-.20*smoothstep(.2,.8,rib)*smoothstep(.055,.015,fw)*smoothstep(15.,7.,dist)*step(1.1,ed)*step(ed,room-1.); c=mix(c,vec3(.17,.17,.18),.62*smoothstep(1.3,.0,ed+(gn-.5)*1.1)); return c*(1.-.18*smoothstep(room-1.2,room-.1,ed)); }` : `// What lies below the blades: dark where they stand close together, and lit up at a flat angle, where only tips are left to see.
+vec3 lawn(float ed,float room,float gn,float gd,float big,float dist,vec3 photo,float flat_,float bald){ float stand=bald*1./(1.+dist*dist/${(THIN * THIN).toFixed(1)}); return verge(uGrass,ed,room,gn,big)*mix(photo,vec3(1.),${lean ? ".10" : ".45"})*(.82+.32*gd)*mix(1.,${lean ? ".72" : ".58"},stand)*(1.+.30*pow(1.-flat_,6.)); }`}
 ${paint?.head ?? ""}`)
         .replace("#include <color_fragment>", lean ? /* glsl */ `
 float s=vA.x, d=vA.y, hw=vA.z, ad=abs(d), ed=ad-hw, dist=length(vViewPosition), big=vBig, rough=.86, hgt=0., ew=fwidth(ed)*.75+1e-5, dw=fwidth(d)*.75+1e-5, sw=fwidth(s)*.75+1e-5; vec3 g1=texture2D(uGrain,vW.xz*.42).rgb, g2=g1.brg, c; vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float dl=d-vB.x, isRoad=1.-smoothstep(-ew,ew,ed);
@@ -208,7 +210,7 @@ float isKerb=step(.22,vA.w)*(1.-isRoad)*aw(vA.w-ed,ew), isRim=step(.22,vA.w)*(1.
 float q_=abs(dl)-.82, groove=exp(-dl*dl*.32)*(.55+.45*vB.y)+exp(-q_*q_*9.)*.5*vB.y; ${lone ? "groove*=.2;" : ""} tar=mix(tar,vec3(.017,.017,.019),clamp(groove*.62*(.72+.55*g1.b),0.,.82)); c=tar;
 // Beyond the road. Only here is anything worked out for grass and stones.
 if(isRoad<1.){ float ld=log2(dist+1.); vec2 gg=textureLod(uLayers,vW.xz*.00547,max(0.,ld-5.)).rg; float gn=gg.r, gd=gg.g; vec4 gt=vec4(1.); if(dist<48.) gt=near_(patchOf(uGrassT,vW.xz,gX,gY,${PATCH.grass.toFixed(2)}),dist,48.);
-  vec3 grass=lawn(ed,vB.w-hw,gn,gd,big,dist,gt.rgb,abs(dot(normalize(vNormal),vViewPosition))/dist), off;
+  vec3 grass=lawn(ed,vB.w-hw,gn,gd,big,dist,gt.rgb,abs(dot(normalize(vNormal),vViewPosition))/dist,${bald}), off;
   ${spec.runoff === "tarmac" ? `off=tar*1.5+vec3(.012); { float st=aw(.38-abs(fract((s+ad)/7.)-.5)*2.,(sw+dw)*.28); off=mix(off,uAcc*.32,st*step(1.8,ed)*step(ed,4.6)*step(.45,vB.z)); }` : spec.runoff === "gravel" ? `float gv=smoothstep(.36,.44,vB.z+.06*(gn-.5))*smoothstep(1.4,2.4,ed+gd*.8); if(gv>0.) off=mix(grass,vec3(.225,.195,.150)*patchOf(uStoneT,vW.xz,gX,gY,${PATCH.stones.toFixed(2)}).rgb*(.75+.4*gn),gv); else off=grass;` : "off=grass;"}
   { float isRun=vR.x>.05?aw(vR.x-ed,ew*1.5):0.; if(isRun>0.){ vec3 rt=vec3(.062,.063,.067)*(.8+.4*g2.r)*(.85+.3*big); if(vR.y>.4) rt=stripes(rt,(ed-vA.w)/max(1.,vB.w-hw-vA.w),.82+.18*g1.g); off=mix(off,rt,isRun); } } if(isRim>isKerb) off=mix(off,uRim*(.72+.45*g2.r),isRim); if(isKerb>0.){ vec3 kc=kerbAt(s)*(.72+.4*g2.r); off=mix(off,mix(kc,vec3(.03),.26*g1.b),isKerb); }
   c=mix(off,tar,isRoad); }
@@ -235,7 +237,7 @@ float marbles=exp(-pow(abs(dl)-2.6,2.)*1.6)*step(.86,vn(vW.xz*7.)); tar*=1.-.25*
 // Grass hangs over the edge of the tarmac.
 float fringe=(gt.a-.25)*.16*(1.-smoothstep(25.,60.,dist))*step(vA.w,.3); float isRoad=aa(-ed-max(0.,fringe)); float isKerb=aa(ed)*aa(vA.w-ed)*step(.22,vA.w), isRim=aa(ed)*aa(vA.w*(1.+uKb.z)-ed)*step(.22,vA.w);
 // Beyond the road.
-${spec.runoff === "tarmac" ? "float st_=aa(.38-abs(fract((s+ad)/7.)-.5)*2.);" : ""} c=tar; if(isRoad<1.){ vec3 off, grass=lawn(ed,vB.w-hw,gn,gd,big,dist,gt.rgb,abs(dot(normalize(vNormal),vViewPosition))/dist);
+${spec.runoff === "tarmac" ? "float st_=aa(.38-abs(fract((s+ad)/7.)-.5)*2.);" : ""} c=tar; if(isRoad<1.){ vec3 off, grass=lawn(ed,vB.w-hw,gn,gd,big,dist,gt.rgb,abs(dot(normalize(vNormal),vViewPosition))/dist,${bald});
 ${spec.runoff === "tarmac" ? `off=mix(tar*1.5+vec3(.012),uAcc*.32,st_*step(1.8,ed)*step(ed,4.6)*step(.45,vB.z)); rough=.8;` : spec.runoff === "gravel" ? `float gv=smoothstep(.36,.44,vB.z+ .06*(gn-.5))*smoothstep(1.4,2.4,ed+gd*.8); off=grass; if(gv>0.) off=mix(grass,vec3(.225,.195,.150)*patchTwice(uStoneT,vW.xz,gX,gY,${PATCH.stones.toFixed(2)},gn).rgb*(.75+.4*gn),gv); hgt=gt.a*.03;` : `off=grass; hgt=gt.a*.012;`}
 c=mix(off,tar,isRoad); }
 // Kerbs in the circuit's own colours, worn by tyres.
@@ -394,8 +396,8 @@ ${paint?.glow ?? ""}`);
     if (kart) for (const q of all) { if (inYard(t, q.x, q.z)) q.h = 0; if (q.kind === 0 && q.tone > 0.72) { q.kind = 3; q.h *= 1.25; q.w = q.h * 0.72; } }
     if (hasTrees()) {
       const wood = new THREE.Color(look.wood), base = new THREE.Color("#1c2a12"), tone = (a: number, b: number) => clamp((a / b) ** 0.6, 0.72, 1.4), planted: Planted[] = [];
-      for (const q of all) { if (!q.h) continue; const h = land(q.x, q.z); if (!spot && setting === "coast" && h.y < B.minY - 16) continue; const sp = kart && q.kind === 3 ? { kind: 2, w: q.w, h: q.h } : species(q, spec.id, ground.noise(q.x / 95 + 7, q.z / 95)), dim = spot ? lerp(1, 0.1 + 0.9 * Math.exp(-Math.max(0, h.far) / 45), mood.lights) : 1; planted.push({ x: q.x, y: h.y - 0.25, z: q.z, ...sp, turn: q.turn, tone: (0.72 + q.tone * 0.28) * dim, dry: ground.noise(q.x / 40, q.z / 40 + 9) - 0.4, road: h.far }); }
-      grove = plant(planted, { ...tools, detail: o.detail, shadows: o.shadows > 0 && o.detail > 0.6, lights: mood.lights, tint: `#${new THREE.Color(tone(wood.r, base.r), tone(wood.g, base.g), tone(wood.b, base.b)).multiplyScalar(0.62).getHexString()}` });
+      for (const q of all) { if (!q.h || /* You want to see the sea from there. */ (realm === "isles" && q.tone * 71 % 1 > 0.42)) continue; const h = land(q.x, q.z); if (!spot && setting === "coast" && h.y < B.minY - 16) continue; const sp = kart && q.kind === 3 ? { kind: 2, w: q.w, h: q.h } : species(q, realm ?? spec.id, ground.noise(q.x / 95 + 7, q.z / 95)), dim = spot ? lerp(1, 0.1 + 0.9 * Math.exp(-Math.max(0, h.far) / 45), mood.lights) : 1; planted.push({ x: q.x, y: h.y - 0.25, z: q.z, ...sp, turn: q.turn, tone: (0.72 + q.tone * 0.28) * dim, dry: ground.noise(q.x / 40, q.z / 40 + 9) - 0.4, road: h.far }); }
+      grove = plant(planted, { ...tools, detail: o.detail, shadows: o.shadows > 0 && o.detail > 0.6, lights: mood.lights, ...(realm === "piste" ? { snow: 0.82 } : {}), tint: `#${new THREE.Color(tone(wood.r, base.r), tone(wood.g, base.g), tone(wood.b, base.b)).multiplyScalar(0.62).getHexString()}` });
     } else {
     for (const q of all) { if (!q.h) continue; const h = land(q.x, q.z); if (!spot && setting === "coast" && h.y < B.minY - 16) continue; const id = `${q.kind},${Math.floor(q.x / TILE)},${Math.floor(q.z / TILE)}`; (list.get(id) ?? list.set(id, []).get(id)!).push({ x: q.x, y: h.y - 0.5, z: q.z, r: q.turn, s: [q.w, q.h, q.w], c: new THREE.Color(q.tone * 0.98, q.tone, q.tone * 0.9).multiplyScalar(spot ? lerp(1, 0.1 + 0.9 * Math.exp(-Math.max(0, h.far) / 45), mood.lights) : 1) }); }
     const tex = keep(treeTexture(kart)), kinds = [0, 1, 2, 3].map((k) => { const gs = [0, 1, 2].map((r) => { const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY((r * Math.PI) / 3), u = g.attributes.uv!, nn = g.attributes.normal!; for (let e = 0; e < 4; e++) { u.setX(e, (u.getX(e) + k) / 4); nn.setXYZ(e, 0, 0.85, 0.5); } return g; }); const m = std({ map: tex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.9 }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal; float faceDirection=1.;"); }; return { g: keep(mergeGeometries(gs)!), m: keep(m) }; });
@@ -413,7 +415,7 @@ ${paint?.glow ?? ""}`);
 
   /** Everything from there to the horizon. */ const wide = ground as Ground, distance = wide.far && wide.inner && !lone ? buildDistance(t, { ...tools, mood, detail: o.detail, look: spot ? look : madeLook(setting, look), setting, far: wide.far, inner: wide.inner, sea: spot ? (spot.sea >= 0 ? spot.water[spot.sea]! : null) : setting === "coast" ? B.minY - 20 : null, rnd: rng(Math.round(t.length) + 5), free: (x, z, room) => { const [i, d] = nearest(x, z); return d - Math.max(t.wallL[i]!, t.wallR[i]!) > room; }, place: spot ? spec.id : null }) : null;
   // The same green as in the shader of the road, where nothing else covers it.
-  const turf = spec.runoff === "tarmac" ? null : buildTurf(t, { ...tools, detail: o.detail, colour: grassy, sun: new THREE.Vector3(Math.sin(mood.keyAz) * Math.cos(mood.keyEl), Math.sin(mood.keyEl), -Math.cos(mood.keyAz) * Math.cos(mood.keyEl)), pools: poolGLSL, uLampCol: lampCol, near: nearest, bare: (i, sd, ed) => (spec.runoff === "gravel" && Math.abs(t.k[i]!) * 100 > 0.35 && ed > 1.7) || covered(i) || (!!pit && pit.side === sd && ((u) => u > 0 && u < pit.len)(pitU(t, i * t.ds))) });
+  const turf = spec.runoff === "tarmac" || scape?.verge ? null : buildTurf(t, { ...tools, detail: o.detail, dry: spot ? 0.2 : 0.42, colour: grassy, sun: new THREE.Vector3(Math.sin(mood.keyAz) * Math.cos(mood.keyEl), Math.sin(mood.keyEl), -Math.cos(mood.keyAz) * Math.cos(mood.keyEl)), pools: poolGLSL, uLampCol: lampCol, near: nearest, bare: (i, sd, ed) => (spec.runoff === "gravel" && Math.abs(t.k[i]!) * 100 > 0.35 && ed > 1.7) || covered(i) || (!!pit && pit.side === sd && ((u) => u > 0 && u < pit.len)(pitU(t, i * t.ds))) });
   crowd.build({ ...tools, lights: mood.lights, real });
 
   let statue: ReturnType<typeof hologram> | null = null;
@@ -433,7 +435,7 @@ ${paint?.glow ?? ""}`);
     tint(a, b) { statue?.colours(a, b); },
     puddle(a, b) { uPatch.value.set(a, b); },
     zones(kind) { uZones.value = kind === "drs" ? 1 : kind === "surge" ? 2 : 0; },
-    update(cam, focus, time) { uTime.value = time; crowd.update(cam); grove?.update(cam); turf?.update(cam); fields?.update(time, cam); afar?.update(time); distance?.update(time); if (statue) statue.root.rotation.y = time * 0.16; const N0 = crowd.near.value[0]!; V.copy(N0.w > 0 ? V.set(N0.x, N0.y, N0.z) : focus); /* On a phone nobody makes out a tent five hundred metres away, but it would have to be drawn. */ if (lean) for (const m of camps) { const b = m.geometry.boundingSphere ?? (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere!); m.visible = Math.hypot(b.center.x - cam.x, b.center.z - cam.z) < b.radius + 330; } side?.follow(V); air?.update(time, cam, focus); skyM.uniforms.uT!.value = time; sky.position.copy(cam); beyond?.update(time, cam); if (beyond?.deep) { const k = beyond.deep.k; this.day = 1 - 0.5 * k; hemi.intensity = mood.ambient * 1.2 * fill * open_ * (1 - 0.35 * k); sun.intensity = mood.keyI * (1 - dark * 0.3) * (1 - 0.82 * k); }
+    update(cam, focus, time) { uTime.value = time; crowd.update(cam); grove?.update(cam); turf?.update(cam); fields?.update(time, cam); afar?.update(time); distance?.update(time); if (statue) statue.root.rotation.y = time * 0.16; const N0 = crowd.near.value[0]!; V.copy(N0.w > 0 ? V.set(N0.x, N0.y, N0.z) : focus); /* On a phone nobody makes out a tent five hundred metres away, but it would have to be drawn. */ if (lean) for (const m of camps) { const b = m.geometry.boundingSphere ?? (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere!); m.visible = Math.hypot(b.center.x - cam.x, b.center.z - cam.z) < b.radius + 330; } side?.follow(V); air?.update(time, cam, focus); skyM.uniforms.uT!.value = time; sky.position.copy(cam); beyond?.update(time, cam); if (beyond?.deep) { const k = beyond.deep.k; this.day = 1 - 0.5 * k; hemi.intensity = mood.ambient * 1.2 * fill * open_ * (1 + (mood.lights > 0.8 ? 1.1 : -0.35) * k); sun.intensity = mood.keyI * (1 - dark * 0.3) * (1 - 0.82 * k); }
       if (roofs.length) { const [i, d] = nearest(cam.x, cam.z), [j] = nearest(focus.x, focus.z), k = d < 14 ? under(roofs, i * t.ds) : 0, c = under(roofs, j * t.ds), a = roofs[0]![0]; this.day = 1 - 0.82 * k; hemi.intensity = mood.ambient * 1.2 * fill * open_ * (1 - 0.75 * k); bulbs.forEach((l, q) => { const s = a + (Math.round((j * t.ds - a) / LAMP - 0.5) + 0.5 + (q ? Math.sign(mod((j * t.ds - a) / LAMP, 1) - 0.5) || 1 : 0)) * LAMP; at(t, s, 0, P); l.position.set(P.x, P.y + 5.2, P.z); l.intensity = (realm === "glacier" ? 34 : 95) * c; }); }
       // The shadows reach further ahead of the camera than behind it.
       const g = 112 / Math.max(1, o.shadows); V.set(focus.x - cam.x, 0, focus.z - cam.z); const l = V.length(); if (l > 0.5) V.multiplyScalar(Math.min(26, l * 6) / l); V.add(focus);

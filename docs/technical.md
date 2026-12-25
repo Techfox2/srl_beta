@@ -137,11 +137,19 @@ A circuit is a closed loop of nodes: position, height, banking, width. Everythin
 - `place.ts` decides where trees and grandstands may stand: clear of every barrier, of the garages and of each other. It is free of browser code, so the tests check every circuit.
 - `venue.ts` plans everything else, for the league's circuits and the real ones alike: banks of grass, people at the fence, marshals, towers, screens, bridges, camps, car parks, the fair, the paddock, stalls. It asks what is free, so nothing stands on the circuit, in water or in a house, and `tests/scenery.test.ts` checks that for every circuit. Then the others build it:
   - `banks.ts` lays the banks as strips along the barrier and puts people on them. `crowd.ts` draws the people: small pictures that turn towards the camera, from one sheet of 126. Each one is calm or loud. How loud comes from the race (`Session.audience()`): the start, a pass for the lead, a car close by. Far away the stands show rows made from the same sheet.
-  - `trees.ts` grows eight kinds from clusters of leaves. The nearest few hundred are models that move in the wind, all others are pictures of the same models, painted when the game loads. `turf.ts` sows blades of grass round the camera only.
+  - `trees.ts` grows eight kinds from clusters of leaves. The nearest few hundred are models that move in the wind, all others are pictures of the same models, painted when the game loads. `turf.ts` sows the grass, see below.
   - `trackside.ts` has the marshals, cameras that follow the cars, screens and bridges; `signage.ts` everything with writing, and the flags and lamps. What they show is decided in `src/client/direction.ts` from the state of the race. It tells the player nothing the race doesn't know, and changes nothing.
   - `fields.ts` fills camps, car parks, paddock and fair, `air.ts` the sky (helicopter in the real world, drones in the league, balloons, an airship, birds, rockets), `afar.ts` hamlets, herds, wind turbines, banners on house fronts and the big car made of light.
   - `props.ts` holds the shapes. A shape is put together once from boxes, tubes and cloth, then stamped into one mesh for every 230 m square: a whole camp is one draw call.
 - `near.ts` finds the road next to any point of the land. `shade.ts` holds what all surfaces share: noise, the grain of tarmac, soft glows.
+
+**Grass** (`gfx/turf.ts`). From the seat you look at grass from the side: a blade thirty metres away hides three metres of what is behind it. So close to the camera there are up to 440 narrow blades to the square metre, and with the distance they get fewer and wider in the same measure (`THIN`). Together with the barriers below that adds about 160,000 triangles to a picture on a phone at medium quality and 150,000 on a PC at high quality. Three things keep it from looking like hair on a carpet:
+
+- Blades and ground take their colour from one formula, `verge()`: mown lanes along the road, dust beside it, long dry grass at the foot of the barrier. The ground is darker where blades stand on it.
+- Every tile of five or six metres deals its clumps in order of how long they stay, so thinning out is only a smaller `instanceCount`, and each blade shrinks into the ground instead of vanishing.
+- Blades turn towards the camera, bend in the wind, light up against the sun and get the light of the lamps like the road.
+
+**Barriers** (`gfx/barrier.ts`) are built in pieces of 240 m, inner face exactly where the physics has its wall: three corrugated rails on posts, concrete blocks of four metres that never stand quite in line, stacks of tyres where the map of run-offs says so, and boards as panels of their own in front. A phone gets profiles with fewer corners. `wall()` makes the pit wall out of the same blocks.
 
 **From the barrier to the horizon.** `ground.ts` has the land up to 620 m beyond a circuit, `country()` in it the coarse land up to 5 km, and `distance.ts` everything else up to 36 km:
 
@@ -152,11 +160,12 @@ A circuit is a closed loop of nodes: position, height, banking, width. Everythin
 
 **The sky.** `tools/sky/clouds.py` works out clouds as volumes, with light going through them, and keeps the result as three grey pictures in one: sunlight, light of the sky, and how much is hidden. There are three kinds (fair, low sun, grey), `skyMaterial` gives them the colours of the hour and turns them so that they are lit from where the sun is. The same clouds are in the reflections, above a dark treeline: that edge is what makes lacquer look like lacquer.
 
-**Places that can't exist** (`theme.realm`) are drawn as corners in `tools/realms.ts`: where, how tight, how high, how steep, and what the road after it runs on. `node tools/realms.ts write` checks them and writes `src/sim/realms.data.ts`. For the physics they are circuits like any other. A bridge is a stretch where the barrier stands right beside the road (`m` under 2.6 m), nothing else marks it. In `src/client/gfx/`:
+**Places where nobody builds roads** (`theme.realm`) are drawn as corners in `tools/realms.ts`: where, how tight, how high, how steep, and what the road after it runs on. `node tools/realms.ts write` checks them and writes `src/sim/realms.data.ts`. For the physics they are circuits like any other. A bridge is a stretch where the barrier stands right beside the road (`m` under 2.6 m), nothing else marks it. In `src/client/gfx/`:
 
 - `realm.ts` makes the land, in one of three ways: islands with a cut edge and an underside, built platforms with straight sides, or country that goes on to the horizon and falls away under the bridges. It answers the same questions as `ground.ts` (`land`, `taken`, `drawn`), so stands, crowds, camps and trees find their places by themselves. `SCAPES` has the measures and colours of each, `airOver()` its sky and light.
 - `beyond.ts` has what lies below and around: clouds, lava, sea, city, planets, and what moves there. Things in the sky go along with the camera (`heaven`). Where the sea would cut through a tube, a small picture of distances keeps it out (`Dry` in `ground.ts`).
-- `spans.ts` builds what carries the road: decks, cables, arches, piers, hoops, the tube of glass, the cave and the way through a house.
+- `earth.ts` is the same for the three places that could exist: the lighthouse and the windmills, the walls and waterfalls of the fjord, the lift, the gates and the snow guns. Mountains further out are one mesh round the land (`peaks`), wooden houses one shape in many colours (`huts`). `SCAPES[...].verge` says what lies beside the road if it isn't grass: snow has no blades, but ribs from the machine.
+- `spans.ts` builds what carries the road: decks, cables, arches, piers, hoops, the tube of glass, the cave, the tunnel through the rock and the way through a house.
 - Under water `World.deep` tells the session how to change the haze.
 
 `tests/realms.test.ts` drives over all of them on paper: ground under every piece of road that isn't a bridge, none under those that are, and no hill through the tarmac.

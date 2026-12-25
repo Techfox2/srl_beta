@@ -8,19 +8,31 @@ import { buildTrack, trackProblems, type TrackNode, type TrackSpec } from "../sr
 
 /** x, z: where the straights before and after the corner would meet. r: radius. y: height. b: banking in degrees, always into the corner. w: width of the road. */
 interface Bend { x: number; z: number; r: number; y: number; b?: number; w?: number; /** The road after this corner: a bridge with rails close by, or solid ground. */ after?: "bridge" | "land"; /** The corner itself is a bridge as well. */ over?: 1; }
-interface Plan { id: string; name: string; realm: string; time: TrackSpec["theme"]["time"]; width: number; /** Room beside the road on solid ground. */ room: number; /** Metres along the straight before the first corner where the line is. */ line: number; bends: Bend[] }
+interface Plan { id: string; name: string; realm: string; time: TrackSpec["theme"]["time"]; width: number; /** Room beside the road on solid ground. */ room: number; /** Metres along the straight before the first corner where the line is. */ line: number; /** What lies beside the road on solid ground. Tarmac if left out. */ run?: TrackSpec["runoff"]; bends: Bend[] }
 const RAIL = 1.3;
 export const PLANS: Plan[] = [
   // Six islands in the sky. The largest has the pits, two have the chicanes, bridges in between.
-  { id: "cloudholm", name: "Cloudholm", realm: "islands", time: "dawn", width: 15, room: 13, line: 760, bends: [
+  { id: "cloudholm", name: "Cloudholm", realm: "islands", time: "night", width: 15, room: 13, line: 760, bends: [
     { x: 700, z: 520, r: 115, y: 0, b: 9, after: "land" }, { x: 920, z: 110, r: 150, y: 20, b: 12, after: "bridge" }, { x: 600, z: -70, r: 62, y: 34, b: 3, after: "bridge" }, { x: 780, z: -450, r: 130, y: 54, b: 11, after: "bridge" }, { x: 380, z: -700, r: 150, y: 62, b: 15, after: "bridge" },
     { x: 70, z: -400, r: 58, y: 42, b: 0, after: "land" }, { x: -70, z: -520, r: 58, y: 38, b: 0, after: "bridge" }, { x: -470, z: -690, r: 160, y: 48, b: 14, after: "bridge" }, { x: -840, z: -370, r: 125, y: 30, b: 10, after: "bridge" }, { x: -500, z: -40, r: 52, y: 13, b: 2, after: "bridge" }, { x: -860, z: 190, r: 95, y: 3, b: 6, after: "land" }, { x: -800, z: 520, r: 120, y: 0, b: 9, after: "land" }] },
   // Once round the crater, down to the lake of fire, over it, and out again.
-  { id: "cinder-rim", name: "Cinder Rim", realm: "magma", time: "dusk", width: 14.5, room: 11, line: 560, bends: [
+  { id: "cinder-rim", name: "Cinder Rim", realm: "magma", time: "night", width: 14.5, room: 11, line: 560, bends: [
     { x: 520, z: 640, r: 140, y: 0, b: 10, after: "land" }, { x: 860, z: 260, r: 170, y: 26, b: 13, after: "land" }, { x: 900, z: -260, r: 190, y: 58, b: 15, after: "land" }, { x: 480, z: -640, r: 130, y: 78, b: 10, after: "land" }, { x: 160, z: -380, r: 60, y: 50, b: 2, after: "land" }, { x: 330, z: -80, r: 70, y: 16, b: 4, after: "bridge" },
     { x: -190, z: 120, r: 65, y: -6, b: 3, after: "bridge" }, { x: -60, z: -420, r: 80, y: 24, b: 5, after: "land" }, { x: -480, z: -640, r: 150, y: 52, b: 12, after: "land" }, { x: -880, z: -240, r: 165, y: 40, b: 13, after: "land" }, { x: -620, z: 120, r: 48, y: 18, b: 0, after: "land" }, { x: -840, z: 420, r: 90, y: 8, b: 6, after: "land" }, { x: -640, z: 640, r: 95, y: 1, b: 6, after: "land" }] },
+  // Seven islands in the sea, seven bridges between them. The road leaves each of them as soon as it knows its way round.
+  { id: "seven-isles", name: "Seven Isles", realm: "isles", time: "night", width: 15, room: 12, run: "grass", line: 720, bends: [
+    { x: 700, z: 560, r: 105, y: 5, b: 8, after: "bridge" }, { x: 1040, z: 170, r: 120, y: 17, b: 10, after: "land" }, { x: 770, z: -30, r: 52, y: 22, b: 2, after: "bridge" }, { x: 1130, z: -480, r: 115, y: 31, b: 10, after: "land" }, { x: 820, z: -730, r: 125, y: 24, b: 11, after: "bridge" },
+    { x: 330, z: -540, r: 58, y: 10, b: 0, after: "land" }, { x: 190, z: -680, r: 58, y: 9, b: 0, after: "bridge" }, { x: -420, z: -650, r: 140, y: 34, b: 13, after: "bridge" }, { x: -560, z: -210, r: 85, y: 16, b: 5, after: "land" }, { x: -300, z: 60, r: 54, y: 8, b: 0, after: "bridge" }, { x: -900, z: 10, r: 78, y: 13, b: 5, after: "bridge" }, { x: -1080, z: 560, r: 130, y: 4, b: 10, after: "land" }] },
+  // Out along one shore of a fjord, over it, back along the other one high up in the rock, and over it again.
+  { id: "ljosfjord", name: "Ljosfjord", realm: "fjord", time: "night", width: 14.5, room: 12, run: "grass", line: 700, bends: [
+    { x: 640, z: 390, r: 330, y: 3, b: 9, after: "land" }, { x: 1010, z: 470, r: 190, y: 12, b: 10, after: "land" }, { x: 1390, z: 300, r: 95, y: 26, b: 8, after: "bridge" }, { x: 1300, z: -330, r: 85, y: 47, b: 7, after: "land" }, { x: 900, z: -440, r: 190, y: 66, b: 12, after: "land" }, { x: 560, z: -330, r: 60, y: 60, b: 3, after: "land" }, { x: 420, z: -520, r: 62, y: 56, b: 3, after: "land" },
+    { x: 20, z: -400, r: 210, y: 44, b: 13, after: "land" }, { x: -420, z: -500, r: 170, y: 30, b: 11, after: "land" }, { x: -700, z: -330, r: 48, y: 17, b: 0, after: "bridge" }, { x: -560, z: 20, r: 60, y: 11, b: 2, after: "bridge" }, { x: -900, z: 180, r: 75, y: 7, b: 4, after: "land" }, { x: -900, z: 390, r: 80, y: 2, b: 5, after: "land" }] },
+  // Up through the wood, and then down the slope where people used to ski, gate after gate, into the stadium.
+  { id: "nightfall-run", name: "Nightfall Run", realm: "piste", time: "night", width: 14, room: 12, run: "grass", line: 640, bends: [
+    { x: 620, z: 640, r: 95, y: 0, b: 7, after: "land" }, { x: 930, z: 380, r: 130, y: 24, b: 9, after: "land" }, { x: 860, z: -60, r: 170, y: 72, b: 11, after: "land" }, { x: 1040, z: -480, r: 120, y: 118, b: 9, after: "bridge" }, { x: 660, z: -880, r: 105, y: 172, b: 8, after: "land" }, { x: 180, z: -960, r: 66, y: 206, b: 4, after: "land" },
+    { x: 60, z: -650, r: 92, y: 182, b: 7, after: "land" }, { x: 360, z: -420, r: 88, y: 143, b: 8, after: "land" }, { x: 60, z: -190, r: 96, y: 104, b: 8, after: "land" }, { x: 340, z: 60, r: 82, y: 66, b: 7, after: "land" }, { x: -60, z: 260, r: 150, y: 33, b: 11, after: "land" }, { x: -520, z: 230, r: 120, y: 12, b: 8, after: "land" }, { x: -760, z: 640, r: 105, y: 0, b: 8, after: "land" }] },
   // From platform to platform, and twice down into a tube of glass.
-  { id: "glass-deep", name: "Glass Deep", realm: "abyss", time: "day", width: 15, room: 12, line: 700, bends: [
+  { id: "glass-deep", name: "Glass Deep", realm: "abyss", time: "night", width: 15, room: 12, line: 700, bends: [
     { x: 640, z: 430, r: 105, y: 4, b: 8, after: "land" }, { x: 760, z: 60, r: 130, y: 0, b: 9, after: "bridge" }, { x: 1180, z: -240, r: 165, y: -34, b: 13, after: "bridge", over: 1 }, { x: 760, z: -560, r: 60, y: 4, b: 2, after: "land" }, { x: 560, z: -430, r: 60, y: 6, b: 0, after: "land" }, { x: 260, z: -640, r: 140, y: 12, b: 12, after: "bridge" },
     { x: -260, z: -520, r: 170, y: -30, b: 12, after: "bridge", over: 1 }, { x: -640, z: -700, r: 135, y: -14, b: 11, after: "bridge", over: 1 }, { x: -900, z: -300, r: 110, y: 8, b: 9, after: "land" }, { x: -560, z: -80, r: 50, y: 14, b: 0, after: "bridge" }, { x: -880, z: 190, r: 80, y: 7, b: 5, after: "land" }, { x: -780, z: 430, r: 105, y: 4, b: 7, after: "land" }] },
   // A motorway that nobody finished: storeys above each other, through a house, round a ramp.
@@ -32,7 +44,7 @@ export const PLANS: Plan[] = [
     { x: 560, z: 470, r: 100, y: 0, b: 7, after: "land" }, { x: 880, z: 180, r: 140, y: 18, b: 10, after: "bridge" }, { x: 780, z: -340, r: 150, y: 46, b: 12, after: "bridge" }, { x: 300, z: -540, r: 75, y: 72, b: 4, after: "land" }, { x: 420, z: -150, r: 85, y: 52, b: 6, after: "land" }, { x: 40, z: -60, r: 50, y: 40, b: 0, after: "bridge" }, { x: -120, z: -520, r: 120, y: 60, b: 10, after: "land" },
     { x: -620, z: -600, r: 130, y: 44, b: 11, after: "bridge" }, { x: -860, z: -180, r: 110, y: 22, b: 8, after: "land" }, { x: -470, z: 40, r: 58, y: 12, b: 2, after: "land" }, { x: -760, z: 300, r: 85, y: 4, b: 5, after: "land" }, { x: -700, z: 470, r: 80, y: 0, b: 5, after: "land" }] },
   // Long bends in grey dust, faster than anywhere else.
-  { id: "tranquil-basin", name: "Tranquil Basin", realm: "lunar", time: "day", width: 16, room: 14, line: 760, bends: [
+  { id: "tranquil-basin", name: "Tranquil Basin", realm: "lunar", time: "night", width: 16, room: 14, line: 760, bends: [
     { x: 760, z: 600, r: 190, y: 0, b: 13, after: "land" }, { x: 1120, z: 120, r: 230, y: 14, b: 16, after: "land" }, { x: 900, z: -480, r: 200, y: 34, b: 15, after: "bridge" }, { x: 340, z: -640, r: 90, y: 40, b: 6, after: "land" }, { x: 420, z: -230, r: 100, y: 22, b: 7, after: "land" }, { x: -20, z: -100, r: 65, y: 10, b: 2, after: "bridge" }, { x: -160, z: -620, r: 170, y: 28, b: 13, after: "land" },
     { x: -820, z: -720, r: 210, y: 44, b: 15, after: "land" }, { x: -1120, z: -160, r: 180, y: 26, b: 13, after: "bridge" }, { x: -640, z: 100, r: 60, y: 8, b: 2, after: "land" }, { x: -900, z: 600, r: 150, y: 0, b: 10, after: "land" }] },
   // A ring above the weather. Two long arcs with the steepest banks of all, and the hub in the middle.
@@ -61,7 +73,7 @@ export function lay(P: Plan): TrackSpec {
     const on = p.corner >= 0, c = on ? B[p.corner]! : null, hold = on ? Math.min(1, p.f * 3.2, (1 - p.f) * 3.2 + 0.25) : 0, bridge = on ? !!c!.over : p.free > 34 && B[-1 - p.corner]!.after === "bridge";
     return { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10, y: Math.round(height(p.s) * 100) / 100, b: c ? Math.round(-arcs[p.corner]!.side * (c.b ?? 0) * hold * 10) / 10 : 0, w: c?.w ?? P.width, ...(bridge ? { m: RAIL } : {}) };
   });
-  return { v: 1, id: P.id, name: P.name, author: "SRL", kind: "road", margin: P.room, runoff: "tarmac", theme: { time: P.time, setting: "void", realm: P.realm as NonNullable<TrackSpec["theme"]["realm"]> }, nodes };
+  return { v: 1, id: P.id, name: P.name, author: "SRL", kind: "road", margin: P.room, runoff: P.run ?? "tarmac", theme: { time: P.time, setting: "void", realm: P.realm as NonNullable<TrackSpec["theme"]["realm"]> }, nodes };
 }
 
 const specs = PLANS.map(lay);

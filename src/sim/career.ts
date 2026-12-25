@@ -47,12 +47,12 @@ export const STAGES: Stage[] = [
     { track: "halden-docks", car: "proto", laps: 6, wet: true, stops: 1 }, { track: "lemans", car: "proto", laps: 2, time: "dusk" }, { track: "nordschleife", car: "proto", laps: 2, time: "dawn" },
     { track: "nordlys-ring", car: "proto", laps: 5, stops: 1 },
   ] },
-  // Nobody has ever said that there were only six.
-  { id: "zenith", name: "SRL Zenith", short: "Zenith", line: "Roads that nobody could build, and a car that nobody should.", special: "vortex", skill: 0.77, rounds: [
-    { track: "cloudholm", car: "zenith", laps: 5, stops: 1 }, { track: "jeddah", car: "zenith", laps: 4, stops: 1, time: "night" }, { track: "cinder-rim", car: "zenith", laps: 5, stops: 1 },
-    { track: "glass-deep", car: "zenith", laps: 6, stops: 1 }, { track: "lasvegas", car: "zenith", laps: 4, stops: 1, time: "night" }, { track: "frostspan", car: "zenith", laps: 6, stops: 1 },
-    { track: "skyway-nine", car: "zenith", laps: 5, wet: true, stops: 1 }, { track: "abudhabi", car: "zenith", laps: 5, stops: 1, time: "dusk" }, { track: "tranquil-basin", car: "zenith", laps: 5, stops: 1 },
-    { track: "zenith-ring", car: "zenith", laps: 6, stops: 1 },
+  // Nobody has ever said that there were only six. All of it is on the ground, all of it is at night.
+  { id: "zenith", name: "SRL Zenith", short: "Zenith", line: "Roads where nobody builds roads, and a car that nobody should.", special: "vortex", skill: 0.77, rounds: [
+    { track: "seven-isles", car: "zenith", laps: 5, stops: 1 }, { track: "jeddah", car: "zenith", laps: 4, stops: 1, time: "night" }, { track: "cinder-rim", car: "zenith", laps: 5, stops: 1 },
+    { track: "glass-deep", car: "zenith", laps: 6, stops: 1 }, { track: "lasvegas", car: "zenith", laps: 4, stops: 1, time: "night" }, { track: "ljosfjord", car: "zenith", laps: 5, stops: 1 },
+    { track: "skyway-nine", car: "zenith", laps: 5, wet: true, stops: 1 }, { track: "abudhabi", car: "zenith", laps: 5, stops: 1, time: "night" }, { track: "frostspan", car: "zenith", laps: 6, stops: 1 },
+    { track: "nightfall-run", car: "zenith", laps: 6, stops: 1 },
   ] },
 ];
 /** So many series are on the posters. The last one is a door in a wall that looked like a wall. */

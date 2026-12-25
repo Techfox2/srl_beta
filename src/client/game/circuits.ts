@@ -21,7 +21,7 @@ const MIXED = new Set(["daytona", "speedway", "concord", "klettwitz", "loudon", 
 type Group = "league" | "beyond" | "road" | "street" | "speedway" | "mine";
 const GROUPS: readonly (readonly [Group, string, string])[] = [
   ["league", "League", "The league's own. They exist nowhere else."],
-  ["beyond", "Beyond", "Nobody could build these. Nobody did."],
+  ["beyond", "Beyond", "You won't find these on a map. Three of them aren't even on the Earth."],
   ["road", "Race tracks", "Real layouts and real hills, named after the place."],
   ["street", "Streets", "Real streets, with what stands beside them. The walls are close."],
   ["speedway", "Speedways", "Steep banks. Most of them send you through the infield in between."],

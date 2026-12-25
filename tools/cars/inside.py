@@ -328,7 +328,7 @@ def yoke(c):
 
 
 def zenith():
-    """A seat under a glass bubble. In front a screen as wide as the shoulders, on both sides levers whose purpose you find out by pulling them. One of them you shouldn't."""
+    """A seat under a black glass canopy. In front a screen as wide as the shoulders, on both sides levers whose purpose you find out by pulling them. One of them you shouldn't."""
     c = Inside(); x, z, y, roof, dash, belt, hw = 0., .10, .08, 1.040, -.46, .640, .295; c.box = (hw + .04, belt, dash - .40, z + .9); c.eye = eye = np.array([0, .925, .015]); c.at = (x, .640, -.340, .34); yoke(c)
     # The dash hangs in one curve from sill to sill.
     c.add(prism(shape([(dash - .34, belt - .03), (dash - .06, belt + .020), (dash + .02, belt + .004), (dash + .035, belt - .05), (dash - .05, belt - .17), (dash - .34, belt - .20)], .028), -hw, hw, "x", "carbon", .010)); c.add(tube([(-hw + .02, belt + .000, dash + .034), (hw - .02, belt + .000, dash + .034)], .0024, "glow", 6, 2, False))
@@ -337,7 +337,7 @@ def zenith():
         # Side walls with a lit seam, a rail to hold on to, and round vents.
         c.add(prism(shape([(dash + .02, y + .10), (dash + .02, belt - .01), (z + .30, belt + .020), (z + .42, y + .10)], .05), *sorted((s * (hw + .012), s * (hw + .004))), "x", "carbon", .002)); c.add(tube([(s * (hw + .002), belt - .085, dash + .06), (s * (hw + .002), belt - .075, z + .24)], .0022, "glow", 6, 2, False)); pipe(c, [(s * (hw - .010), belt + .020, dash - .02), (s * (hw - .004), belt + .045, dash + .16), (s * (hw + .010), belt + .060, z + .22)], .010, "accent", .05)
         c.add(put(vent(.022), frame((s * .238, belt + .018, dash + .040), (-s * .45, .25, 1)))); c.add(both(rbox((.235, y + .30, z - .16), (.075, .040, .56), .014, "suede2")) if s > 0 else rbox((0, y + .02, dash - .1), (.02, .01, .02), .002, "carbon"))
-    # The hoop where the two panes of the bubble meet.
+    # The hoop where the two panes of the canopy meet.
     c.add(tube([(-.325, .700, -.355), (-.315, .800, -.340), (-.255, .945, -.315), (-.140, 1.022, -.300), (0, 1.044, -.296), (.140, 1.022, -.300), (.255, .945, -.315), (.315, .800, -.340), (.325, .700, -.355)], .0065, "accent", 12, 60)); c.add(rbox((0, 1.026, -.286), (.110, .020, .018), .005, "plastic")); c.flat("led", "rev7/16", frame((0, 1.026, -.2765)), .020, .0050)
     # Left: a quadrant of levers. Right: switches under flaps, and the handle.
     G = frame((-.236, y + .330, -.080), (0, 1, .10), (0, 0, -1)); c.add(put(plate(.070, .200, .004, "dark", .010), G)); q = Panel(c, G)
