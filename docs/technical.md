@@ -308,6 +308,8 @@ Measured on a pretend iPhone with a software renderer, before and after, on medi
 
 Only the relation means something, the numbers themselves don't. A processor that paints is also bad at looking up pictures, which a graphics chip does on the side. So whatever saves pictures looks better in these numbers than it is, and whatever adds them looks worse: the ground on the full path takes longer here than it used to, although it asks for less.
 
+**What is fetched, and when.** The title needs three cars. A PC then fetches the others while somebody watches it, a phone only when one is chosen, because that is two and a half megabytes. If something is missing on the way into a race, `fetched()` in `game/app.ts` says so and tries again. Another body, scenery or the cockpit stops nobody: then the race goes on with what is there.
+
 **Before a race** most of the waiting is work that can be avoided or done side by side. `Session` puts everything in its place without drawing it, `prime()` then lets the graphics driver build all shaders at the same time, and only after that comes the first picture. Finished builds don't ask the driver whether each shader is all right, because every such question makes the page wait. The voices of the crowd are a recording that `node tools/crowd.ts` makes from vowels. Text on signs is measured once and then scaled (`fit` in `gfx/bits.ts`).
 
 `npm test` checks that the lean shaders still fit the version of three.js (`tests/lean.test.ts`). To compare the two, open the same address with both values of `gfx`.

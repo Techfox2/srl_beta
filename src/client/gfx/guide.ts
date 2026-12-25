@@ -41,7 +41,7 @@ void main(){ float s=vI.x, k=vI.y, x=abs(vX), wx=fwidth(vX)*.8+1e-4, ws=fwidth(s
     for (let i = 0; i < N; i++) {
       const s = s0 + i * GAP, d = sample(t, L.d, s), k = how[i]!, near = clamp01((s - c.loc.s - 6) / 9), show = near * clamp01((N - i) / 26) * (all ? 0.7 + 0.25 * k : clamp01((k - 0.1) / 0.16) * 0.9);
       if (mark < 0 && i > 3 && k > 0.45 && how[i - 1]! <= 0.45) mark = s - GAP * (1 - (0.45 - how[i - 1]!) / Math.max(1e-3, k - how[i - 1]!));
-      at(t, s, d - HALF, P); pos.set([P.x, P.y + 0.03, P.z], i * 6); at(t, s, d + HALF, P); pos.set([P.x, P.y + 0.03, P.z], i * 6 + 3); info.set([s, k, show, s, k, show], i * 6);
+      const o = i * 6; at(t, s, d - HALF, P); pos[o] = P.x; pos[o + 1] = P.y + 0.03; pos[o + 2] = P.z; at(t, s, d + HALF, P); pos[o + 3] = P.x; pos[o + 4] = P.y + 0.03; pos[o + 5] = P.z; info[o] = info[o + 3] = s; info[o + 1] = info[o + 4] = k; info[o + 2] = info[o + 5] = show;
     }
     // The bar moves with the speed, but it does not jump about.
     const m = this.mat.uniforms.uMark!.value as THREE.Vector2; if (mark < 0) m.y = Math.max(0, m.y - dt * 5); else { this.mark = this.mark < 0 || Math.abs(mark - this.mark) > 12 || !m.y ? mark : this.mark + (mark - this.mark) * Math.min(1, dt * 9); m.x = this.mark; m.y = Math.min(1, m.y + dt * 5); }

@@ -3,6 +3,7 @@ import "@fontsource-variable/archivo/standard-italic.css";
 import "@fontsource-variable/martian-mono/index.css";
 import "./ui/style.css";
 import "./ui/phone.css";
+import { touchy } from "./device.ts";
 import { engine } from "./engine.ts";
 import { keepCopies } from "./offline.ts";
 import { room } from "./store.ts";
@@ -18,7 +19,7 @@ if (import.meta.env.DEV && q.has("dots")) { engine.dots = Number(q.get("dots"));
 /** The three cars of the title come first, the others follow while you watch it. */
 const first = loadCars(["stock", "formula", "gt"]);
 try { await first; } catch (e) { console.error(e); if (boot) boot.dataset.failed = "The cars could not be downloaded. Check your connection and reload the page."; throw e; }
-void loadCars(["cup", "volt", "proto", "formula-oval"]).catch((e) => console.error("cars", e));
+/* Two and a half megabytes that most evenings on a phone never need. There each car comes when somebody chooses it. */ if (!touchy) void loadCars(["cup", "volt", "proto", "formula-oval"]).catch((e) => console.error("cars", e));
 boot?.remove();
 if (import.meta.env.DEV && q.get("dev") === "race") { await Promise.all([loadBodies(q.get("car") ?? "gt", [{}, { body: 1 }, { body: 2 }]), loadInside(q.get("car") ?? "gt"), loadPlace(q.get("track") ?? ""), ...(q.has("sc") ? [loadCar("safety")] : [])]); (await import("./devrace.ts")).devRace(q); }
 else if (import.meta.env.DEV && q.get("dev") === "title") { const { Showroom } = await import("./gfx/showroom.ts"); const s = new Showroom(); if (q.get("menu")) await loadCar(q.get("menu")!); const T = Number(q.get("t") ?? 6.5), M = q.get("menu"), K = q.get("key"); s.frame(0.01); s.restart(); if (K !== "0") s.fire(); if (K) { for (let i = 0; i < Number(K) * 30; i++) s.frame(1 / 30, false); } else if (!M) for (let i = 0; i < 100; i++) s.frame(1 / 30, false); if (M) { s.setCar(M); s.toMenu(); if (q.get("real")) { s.real(true, ["Vantry", "Lumbra", "Dingley"]); s.side = 1.55; s.zoom = 1.22; } for (let i = 0; i < 16; i++) s.frame(0.25); } else if (!K) for (let i = 0; i < T * 30; i++) s.frame(1 / 30, false); if (!M) s.frame(0.001); Object.assign(window, { ready: true, room: s, engine }); }

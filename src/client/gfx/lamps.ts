@@ -57,5 +57,5 @@ export function buildLamps(t: Track, o: LampOptions): Lamps {
   }
   // What a lamp gives at the road below it, brought to the distance it hangs at.
   const power = o.lights * (street ? 8.5 * 9 ** 2 : 5.5 * 29 ** 2);
-  return { colour, near(s, a, b) { const i = Math.floor(s / gap); for (const [k, v] of [[i, a], [i + 1, b]] as const) { const q = on ? spots[mod(k, n)] : null; if (q) v.set(q.x, q.y, q.z, power); else v.w = 0; } } };
+  const put = (k: number, v: THREE.Vector4): void => { const q = on ? spots[mod(k, n)] : null; if (q) v.set(q.x, q.y, q.z, power); else v.w = 0; }; return { colour, near(s, a, b) { const i = Math.floor(s / gap); put(i, a); put(i + 1, b); } };
 }

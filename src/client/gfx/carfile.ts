@@ -48,8 +48,8 @@ export function loadCar(id: string): Promise<CarModel> {
   if (!p) { p = read(id).then((m) => (models.set(id, m), m)); p.catch(() => pending.delete(id)); pending.set(id, p); }
   return p;
 }
-/** A class and every body somebody in this list has chosen for it. */
-export const loadBodies = (car: string, looks: Iterable<{ body?: number }>): Promise<CarModel[]> => loadCars([car, ...[...looks].map((l) => bodyOf(car, l.body))]);
+/** A class and every body somebody in this list has chosen for it. A body that doesn't arrive stops nobody, that car wears the first one. */
+export const loadBodies = (car: string, looks: Iterable<{ body?: number }>): Promise<unknown> => Promise.all([loadCar(car), ...[...new Set([...looks].map((l) => bodyOf(car, l.body)))].filter((id) => id !== car).map((id) => loadCar(id).catch((e) => console.warn("body", id, e)))]);
 export const loadCars = (ids: Iterable<string>): Promise<CarModel[]> => Promise.all([...new Set(ids)].map(loadCar));
 
 export async function inflate(b: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()); }

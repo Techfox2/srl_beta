@@ -8,9 +8,9 @@ import { Room } from "../gfx/room.ts";
 import { Showroom } from "../gfx/showroom.ts";
 import { sideways, win } from "../device.ts";
 import { mode } from "../input.ts";
-import { save } from "../store.ts";
+import { persist, save } from "../store.ts";
 import { el } from "../ui/dom.ts";
-import { ui } from "../ui/kit.ts";
+import { ask, button, layer, ui } from "../ui/kit.ts";
 
 /** Some other place, for a few minutes. */
 interface Set { readonly scene?: import("three").Scene; frame(dt: number): void; dispose(): void; mouse: { set(x: number, y: number): unknown } }
@@ -40,6 +40,13 @@ export async function cover<T>(what: string, build: () => T | Promise<T>, swarm 
   const w = engine.swarm, dots = !save.settings.calm && (swarm || w.form >= 0.99); if (dots) somewhere(); if (dots && (w.form < 1 || w.gone)) await dissolve(1); const kids: HTMLElement[] = [el("div", { class: "cover-bars" }, el("i"), el("i"), el("i"))]; if (dots) { const a = still(), b = document.createElement("canvas"); b.width = a.width; b.height = a.height; b.getContext("2d")!.drawImage(a, 0, 0); kids.splice(0, 1, a, b); }
   const c = el("div", { class: `cover${dots ? " dots" : ""}`, role: "status" }, ...kids, el("p", {}, what)); ui().append(c); await new Promise((r) => setTimeout(r, 60)); c.classList.add("in"); await new Promise((r) => setTimeout(r, dots ? 260 : 430));
   try { const v = await build(); /* The view out of the window belongs to the room. Nobody waits for it for long. */ if (room) await Promise.race([room.ready, new Promise((r) => setTimeout(r, 4000))]); engine.post.cut(); return v; } catch (e) { if (dots) void clearLens(0.6); throw e; } finally { await new Promise((r) => setTimeout(r, 80)); c.classList.add("out"); setTimeout(() => c.remove(), 600); /* On a track the arrival clears the view. Anywhere else, if nobody has begun to by now, it happens by itself. */ if (dots && !swarm) setTimeout(() => { if (w.form >= 0.99 && !w.gone) void clearLens(1.2); }, 300); }
+}
+/** What has to be downloaded before a place can be built. Where the line is gone, in a tunnel for example, it says so and tries again, instead of leaving somebody in front of an empty stage. */
+export async function fetched(get: () => Promise<unknown>): Promise<void> {
+  for (;;) try { await get(); return; } catch (e) {
+    console.warn("download", e); if (await ask<boolean>((done) => layer("dialog lost", el("h2", {}, "The line is gone"), el("p", { class: "dim" }, "Something this race needs could not be downloaded. Check your connection."), el("nav", { class: "row-nav" }, button("Try again", () => done(true), { class: "btn main", first: true }), button("Main menu", () => done(false)))))) continue;
+    /* The way back to the menu that works from anywhere. Everything is kept. */ persist(true); location.reload(); await new Promise(() => undefined);
+  }
 }
 /** A spoken line outside the car, with its caption. Any press moves on. */
 let sub: HTMLElement | null = null;
