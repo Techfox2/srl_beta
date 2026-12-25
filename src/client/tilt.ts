@@ -35,16 +35,16 @@ export class Middle {
 }
 
 type Ask = { requestPermission?: () => Promise<string> };
-class Tilt {
-  private held: Held = { right: 0, up: 1 }; private readonly middle = new Middle(); private seen = 0; private on = false; /** The angle the picture is drawn at: a hair behind the hand, without its trembling. */ private drawn = 0;
+export class Tilt {
+  private held: Held = { right: 0, up: 1 }; private readonly middle = new Middle(); private seen = 0; private heard = 0; private on = false; /** The angle the picture is drawn at: a hair behind the hand, without its trembling. */ private drawn = 0;
   /** iPhones ask the player, and only right after a tap. */
   get asks(): boolean { return typeof DeviceOrientationEvent !== "undefined" && !!(DeviceOrientationEvent as unknown as Ask).requestPermission; }
   async start(): Promise<boolean> {
     if (typeof DeviceOrientationEvent === "undefined") return false; try { /* Some answer that they still have to ask, and send the angles all the same. Whether any arrive is what counts, see `live`. */ if (this.asks && (await (DeviceOrientationEvent as unknown as Ask).requestPermission!()) === "denied") return false; } catch { return false; }
-    if (!this.on) { this.on = true; addEventListener("deviceorientation", (e) => { if (e.beta === null || e.gamma === null) return; this.held = heldAs(e.beta, e.gamma, screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0); this.seen = performance.now(); }); } return true;
+    if (!this.on) { this.on = true; addEventListener("deviceorientation", (e) => { if (e.beta === null || e.gamma === null) return; this.held = heldAs(e.beta, e.gamma, screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0); this.seen = performance.now(); this.heard++; }); } return true;
   }
-  /** The phone really sends something. Some browsers stay silent without saying so. */
-  get live(): boolean { return performance.now() - this.seen < 700; }
+  /** The phone really sends something. Some browsers stay silent without saying so. Others only speak up when an angle changes by a tenth of a degree: a phone that leans on something then says nothing for a while, and that must not take the steering away. */
+  get live(): boolean { return this.heard > 4 || performance.now() - this.seen < 700; }
   /** However you hold it now is straight ahead from here on: some people race lying on their side. */
   center(): void { this.middle.mid = rollOf(this.held).angle; }
   level(): void { this.middle.mid = 0; }

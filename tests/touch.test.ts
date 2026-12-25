@@ -1,7 +1,7 @@
 /** Steering with fingers and by turning the phone. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Hands } from "../src/client/hands.ts";
-import { bend, heldAs, lockAt, Middle, rollOf, turnFrom } from "../src/client/tilt.ts";
+import { bend, heldAs, lockAt, Middle, rollOf, Tilt, turnFrom } from "../src/client/tilt.ts";
 import { Latch, press, slide } from "../src/client/ui/thumb.ts";
 import { CARS } from "../src/sim/cars.ts";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
@@ -30,6 +30,10 @@ describe("tilt", () => {
   it("learns straight ahead from a phone that is held still, not from one that moves or lies flat", () => {
     const hold = (f: (t: number) => number, clear = 0.8, sec = 2) => { const m = new Middle(); for (let i = 0; i < sec * 60; i++) m.learn(f(i / 60) * DEG, clear, 1 / 60); return m.mid / DEG; };
     expect(hold(() => 7)).toBeCloseTo(7, 1); expect(hold((t) => -80 + Math.sin(t * 9) * 0.8)).toBeCloseTo(-80, 0); expect(Math.abs(hold((t) => Math.sin(t * 4) * 30))).toBeLessThan(6); expect(hold(() => 40, 0.1)).toBe(0); expect(hold(() => 9, 0.8, 0.25)).toBe(0);
+  });
+  it("keeps steering when a phone leans on something and has nothing new to say", async () => {
+    let hear: (e: unknown) => void = () => undefined; let now = 1000; vi.stubGlobal("DeviceOrientationEvent", class {}); vi.stubGlobal("addEventListener", (_: string, f: typeof hear) => { hear = f; }); vi.stubGlobal("screen", { orientation: { angle: 90 } }); const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const t = new Tilt(); expect(t.live).toBe(false); expect(await t.start()).toBe(true); expect(t.live).toBe(false); hear({ beta: null, gamma: null }); expect(t.live, "a PC without a sensor").toBe(false); hear({ beta: 1, gamma: -60 }); now += 2000; expect(t.live, "a single word is not enough").toBe(false); for (let i = 0; i < 8; i++) { now += 20; hear({ beta: 1, gamma: -60 - i }); } now += 60000; expect(t.live).toBe(true); clock.mockRestore(); vi.unstubAllGlobals();
   });
   /** Somebody who steers with a phone: looks down the road, turns it a sixth of a second later, and never holds it quite still. Holds it `askew` degrees off and leans it back. */
   const person = (track: string, car: string, askew: number, lean: number, sec: number): { line: number; off: number } => {
