@@ -43,7 +43,7 @@
 /* Upright there is no room beside the pedals: the gears stand in a row over the gas, or over the special power where the car accelerates by itself. Two arrows never reach past the middle, where the pedals begin. */
 .upright .touch { --arr: min(clamp(76px, 12.5vw, 124px), calc((50vw - var(--el) - 22px) / 2)); } .upright .touch:not(.tilted.auto) .t-gears { grid-auto-flow: column; right: calc(var(--er) + 0.3em); bottom: calc(1em + var(--sb) + var(--ph2) + 14px); } .upright .lefty:not(.tilted.auto) .t-gears { right: auto; left: calc(var(--el) + 0.3em); } .upright .touch.auto:not(.tilted) .t-gears { bottom: calc(var(--lift) + var(--sb) + var(--bo) + 14px); }
 /* The smallest phones, sideways: over the brake, or they would cover the speed. */
-@media (max-width: 620px) and (orientation: landscape) { .auto:not(.tilted) .t-gears { grid-auto-flow: column; right: calc(var(--er) + 0.3em); bottom: calc(1em + var(--sb) + var(--ph2) * 0.8 + 14px); } .lefty.auto:not(.tilted) .t-gears { right: auto; left: calc(var(--el) + 0.3em); } }
+.small.tiny .auto:not(.tilted) .t-gears { grid-auto-flow: column; right: calc(var(--er) + 0.3em); bottom: calc(1em + var(--sb) + var(--ph2) * 0.8 + 14px); } .small.tiny .lefty.auto:not(.tilted) .t-gears { right: auto; left: calc(var(--el) + 0.3em); } .small.tiny .touch .t-rescue { bottom: auto; top: 23.5vh; }
 
 /* --- Paused --- */
 .pause { overflow-y: auto; } .view-row { grid-template-columns: auto auto !important; border: 0; gap: 0.5em 1.4em; margin-top: 0.4em; max-width: 44em; } .view-row small { max-width: 24em; }

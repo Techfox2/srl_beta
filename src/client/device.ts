@@ -13,7 +13,7 @@ if (W) addEventListener("resize", () => { win.w = innerWidth; win.h = innerHeigh
 export const upright = (): boolean => win.h > win.w;
 /** A screen the size of a hand, or a window squeezed to that. Those get a layout of their own, see ui/phone.css. */
 export const small = (): boolean => Math.min(win.w, win.h) < 520;
-const shape = (): void => { const c = document.documentElement.classList; c.toggle("small", small()); c.toggle("upright", upright()); };
+const shape = (): void => { const c = document.documentElement.classList; c.toggle("small", small()); c.toggle("upright", upright()); /* The smallest phones, sideways. */ c.toggle("tiny", touchy && !upright() && win.w <= 620); };
 if (W) { shape(); addEventListener("resize", shape); }
 
 let left = false, held: { release(): Promise<void> } | null = null;
