@@ -74,13 +74,13 @@ function shape(t: Track, side: 1 | -1, start: number, line: number, oval: boolea
 }
 /** Moves the barriers to make room and lays the tarmac. Fills `pave`: how far from the road's edge it reaches. */
 export function buildPit(t: Track, P: PitLane): void {
-  const { n, ds, hw } = t, wall = P.side > 0 ? t.wallR : t.wallL, kerb = P.side > 0 ? t.kerbR : t.kerbL, was = wall.slice(), over = new Float64Array(n);
+  const { n, ds, hw } = t, wall = P.side > 0 ? t.wallR : t.wallL, kerb = P.side > 0 ? t.kerbR : t.kerbL, wide = P.side > 0 ? t.wideR : t.wideL, was = wall.slice(), over = new Float64Array(n);
   const each = (from: number, to: number, f: (i: number, u: number) => void) => { for (let q = Math.ceil(from / ds); q <= to / ds; q++) f(mod(Math.round(P.s0 / ds) + q, n), q * ds); };
   const boxes = (u: number, a: number, b: number, c: number, d: number) => smooth(P.a - a, P.a - b, u) * (1 - smooth(P.c + c, P.c + d, u));
   each(-60, P.len + 60, (i, u) => { const o = u < 0 || u > P.len ? -1.7 : pathO(P, u), b = boxes(u, 120, 55, 30, 95); over[i] = b; wall[i] = Math.max(hw[i]! + o + 3.4, was[i]! + (hw[i]! + P.front - was[i]!) * b); });
   const soft = wall.slice(); for (let p = 0; p < 10; p++) { const c = soft.slice(); each(-60, P.len + 60, (i) => { soft[i] = (c[mod(i - 1, n)]! + 2 * c[i]! + c[(i + 1) % n]!) / 4; }); }
   each(-60, P.len + 60, (i, u) => { wall[i] = over[i]! >= 1 ? hw[i]! + P.front : Math.max(soft[i]!, hw[i]! + (u < 0 || u > P.len ? -1.7 : pathO(P, u)) + 2.8); });
-  each(0, P.len, (i, u) => { const b = boxes(u, 60, 20, 10, 60); t.pave[i] = Math.max(0, (pathO(P, u) + 2.4) * (1 - b) + P.front * b); if (t.pave[i]! > 0) kerb[i] = 0; });
+  each(0, P.len, (i, u) => { const b = boxes(u, 60, 20, 10, 60); t.pave[i] = Math.max(0, (pathO(P, u) + 2.4) * (1 - b) + P.front * b); if (t.pave[i]! > 0) kerb[i] = wide[i] = 0; });
   // Elsewhere on the lap, the backs of the garages are in nobody's way.
   const backs: [number, number][] = []; each(P.a - 10, P.c + 20, (i) => { const d = P.side * (hw[i]! + P.front + GARAGE + 1); backs.push([t.px[i]! - t.tz[i]! * d, t.pz[i]! + t.tx[i]! * d]); }); const here = Math.round((P.s0 + (P.a + P.c) / 2) / ds), reach = (P.c - P.a) / 2 + 150;
   for (let i = 0; i < n; i++) { if (Math.abs(loopDiff(i, here, n)) * ds < reach) continue; for (const [x, z] of backs) { const dx = x - t.px[i]!, dz = z - t.pz[i]!; if (Math.abs(dx) > 40 || Math.abs(dz) > 40 || Math.abs(dx * t.tx[i]! + dz * t.tz[i]!) > 4) continue; const d = -t.tz[i]! * dx + t.tx[i]! * dz, w = d > 0 ? t.wallR : t.wallL; w[i] = Math.max(hw[i]! + 0.6, Math.min(w[i]!, Math.abs(d) - 1)); } }

@@ -3,7 +3,7 @@ import { specOf } from "../src/sim/cars.ts";
 import { getTrack } from "../src/sim/catalog.ts";
 import { racingLine, speedProfile } from "../src/sim/line.ts";
 import { Race } from "../src/sim/race.ts";
-const sets: Record<string, string[]> = { stock: ["dustvale-bowl", "proving-oval", "brinecliff-speedway", "larkmoor-superspeedway"], cup: ["fernhallow-park", "port-vellamy", "copperbeck-ridge"], gt: ["copperbeck-ridge", "fernhallow-park", "port-vellamy"], "formula-oval": ["brinecliff-speedway", "larkmoor-superspeedway", "proving-oval"], formula: ["copperbeck-ridge", "fernhallow-park"], volt: ["port-vellamy", "fernhallow-park"], proto: ["copperbeck-ridge", "fernhallow-park"], silhouette: ["fernhallow-park", "copperbeck-ridge", "larkmoor-superspeedway"] };
+const sets: Record<string, string[]> = { stock: ["dustvale-bowl", "proving-oval", "brinecliff-speedway", "larkmoor-superspeedway"], cup: ["fernhallow-park", "port-vellamy", "copperbeck-ridge"], gt: ["copperbeck-ridge", "fernhallow-park", "port-vellamy"], "formula-oval": ["brinecliff-speedway", "larkmoor-superspeedway", "proving-oval"], formula: ["copperbeck-ridge", "fernhallow-park"], volt: ["port-vellamy", "fernhallow-park"], proto: ["copperbeck-ridge", "fernhallow-park"], shadow: ["fernhallow-park", "copperbeck-ridge", "larkmoor-superspeedway"] };
 for (const car of Object.keys(sets)) for (const tr of sets[car]!) {
   if (process.argv[2] && process.argv[2] !== car) continue;
   const t = getTrack(tr), S = specOf(car)!, d = racingLine(t, S.hx); let row = "";

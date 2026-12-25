@@ -120,7 +120,15 @@ Lessons that need the tyres to give up switch the steering help off (`Slot.raw`)
 
 A circuit is a closed loop of nodes: position, height, banking, width. Everything else is worked out from them when it is loaded: the smooth line, kerbs, run-off, barriers, pit lane, racing line. Two optional marks turn a road course into a speedway for a while: `o` puts the wall right beside the road, with a wide apron on the other side, and `m` changes the room to the barrier at one node.
 
-**The real ones** (`src/sim/real.data.ts`) are written by the scripts in `tools/places/`, from open map data. The README there explains each step and how to add another circuit. Heights are fitted: as close to the terrain model as possible, but no crest or dip may push a car harder than the speed there allows.
+**The real ones** (`src/sim/real.data.ts`) are written by the scripts in `tools/places/`, from open map data. The README there explains each step and how to add another circuit. Heights are fitted: close to the terrain model, with the local ups and downs made stronger (`gain` in `conf.py`), but no crest or dip may push a car harder than the speed there allows. Where a famous climb is too coarse in the model, its heights are given by hand (`known`).
+
+**Kerbs** (`src/sim/kerbs.ts`): `bends()` finds every stretch that turns one way, `layKerbs()` writes strength and width for both sides (`kerbL`, `wideL` and so on). `REAL` has the measures of each real circuit: at the apex, on the way out, and the strip behind. Colours are in `LOOKS` in `gfx/real.ts` (`kerb`, `block`, `rim`, `run`). A circuit from the track builder can set `kerb`, the width at the apex.
+
+**Run-off** (`src/sim/runoff.ts`): `AREAS` lists where a real circuit has tarmac, stones, grass or painted stripes beside the road and how far away the barrier stands there. Every other corner of a road course gets a strip of tarmac. `locate()` turns it into a surface, the road shader into a picture.
+
+**Braking boards**: `brakingMarks()` in `src/sim/brakes.ts` works out where they stand, from the speed profile and the point where the road begins to turn. `gfx/marks.ts` draws them, all of a circuit in four draw calls.
+
+**Hills**: `src/sim/hills.ts` has what the track builder uses to raise, spread and flatten. `tools/heights.ts` wrote the hills of the league's circuits. Steeper than 25 per cent is refused (`LIMITS.steep`).
 
 **What stands around them** is one file of 5 to 52 KB per place in `src/client/assets/places/`: ground heights near and far, a map of what covers the ground, buildings with their real outline and height, single trees. It holds only what can be seen from the road. In `src/client/gfx/`:
 

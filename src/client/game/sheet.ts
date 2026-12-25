@@ -6,7 +6,7 @@ import { save } from "../store.ts";
 import { clear, el } from "../ui/dom.ts";
 
 const MAKE: Record<string, readonly [engine: string, drive: string]> = {
-  stock: ["V8", "Rear wheels"], cup: ["Flat six", "Rear wheels"], gt: ["Twin-turbo V8", "Rear wheels"], "formula-oval": ["V6 turbo hybrid", "Rear wheels"], formula: ["V6 turbo hybrid", "Rear wheels"], volt: ["Electric", "All four, active"], proto: ["V4 turbo, 2 litres", "Rear, and front on demand"], silhouette: ["V12, five litres", "Rear wheels"],
+  stock: ["V8", "Rear wheels"], cup: ["Flat six", "Rear wheels"], gt: ["Twin-turbo V8", "Rear wheels"], "formula-oval": ["V6 turbo hybrid", "Rear wheels"], formula: ["V6 turbo hybrid", "Rear wheels"], volt: ["Electric", "All four, active"], proto: ["V4 turbo, 2 litres", "Rear, and front on demand"], shadow: ["V12, five litres", "Rear wheels"],
 };
 const hp = (kw: number): number => Math.round((kw * 1.35962) / 2) * 2, m = (x: number): string => (Math.round(x * 100) / 100).toFixed(2);
 /** Name and value, the ones people ask for first in front. The Volt's come from the sheet its maker published, and a test drives them. */

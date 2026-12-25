@@ -36,8 +36,8 @@ export function condition(c: { dmg: Damage; wreck: boolean }): Condition {
 }
 export const noDamage = (): Damage => ({ front: 0, rear: 0, left: 0, right: 0, susp: [0, 0, 0, 0], engine: 0, wingF: false, wingR: false });
 
-/** Grip, rolling drag (N per N load) by surface: road, kerb, grass, gravel, tarmac run-off. */
-const GRIP = [1, 0.95, 0.5, 0.55, 0.93], ROLL = [0.012, 0.016, 0.09, 0.32, 0.016];
+/** Grip, rolling drag (N per N load) by surface: road, kerb, grass, gravel, tarmac run-off, painted ground behind a kerb. */
+const GRIP = [1, 0.95, 0.5, 0.55, 0.93, 0.82], ROLL = [0.012, 0.016, 0.09, 0.32, 0.016, 0.022];
 
 export interface Vehicle {
   spec: CarSpec;

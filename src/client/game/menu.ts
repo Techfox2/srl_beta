@@ -33,7 +33,7 @@ import { called, reached, started, wake } from "../slots.ts";
 
 export const CLASSES: [string, string][] = [["stock", "Stock"], ["cup", "Cup"], ["gt", "GT"], ["formula-oval", "Formula oval"], ["formula", "Formula"], ["volt", "Volt"], ["proto", "Prototype"]];
 /** Cars outside the classes: what they are called, and what somebody should know before getting in. Open to everybody, in races that count for nothing. */
-export const GUEST: Record<string, readonly [name: string, about: string]> = { silhouette: ["Silhouette", "A wedge from the eighties, widened until it filled the lane. Twelve cylinders, no trick, and it slides before it bites."] };
+export const GUEST: Record<string, readonly [name: string, about: string]> = { shadow: ["Shadow", "A wedge from the eighties, widened until it filled the lane. Twelve cylinders, no trick, and it slides before it bites."] };
 const RACES: [string, string][] = [...CLASSES, ...Object.entries(GUEST).map(([id, [n]]): [string, string] => [id, n])], trickOf = (car: string): [string, string] => { const x = SPECIAL[specOf(car)!.special]!; return GUEST[car] ? ["Guest car", GUEST[car][1]] : [x.name, x.how]; };
 /** Series somebody here has reached; the end of a career opens everything. */
 export const unlocked = reached;

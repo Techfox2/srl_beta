@@ -1,5 +1,6 @@
 /**
- * The funnel: six series, eight leagues in each, twenty-one drivers per league. A season is five or six nights. The best three go
+ * The funnel: six series, eight leagues in each, twenty-one drivers per league. A season is eight to ten nights, on the league's own
+ * circuits and on real ones that suit the cars. The best three go
  * up; fourth to tenth meet once more for the last seats. Pure rules, no storage and no drawing. The player is always entrant 0.
  */
 import type { TimeOfDay } from "./track.ts";
@@ -14,13 +15,43 @@ export interface Round { track: string; car: string; laps: number; wet?: boolean
 export interface Stage { id: string; name: string; short: string; line: string; special: string; rounds: Round[]; skill: number }
 export const LEAGUES = 8, GRID = 21, THROUGH = 3, /** Down to this place there is a last race for the last seats. */ CHANCE = 10;
 export const STAGES: Stage[] = [
-  { id: "stock", name: "SRL Stock", short: "Stock", line: "Heavy cars, steep banks, no secrets.", special: "slingshot", skill: 0.1, rounds: [{ track: "proving-oval", car: "stock", laps: 6 }, { track: "dustvale-bowl", car: "stock", laps: 11 }, { track: "brinecliff-speedway", car: "stock", laps: 6, time: "day" }, { track: "fernhallow-park", car: "stock", laps: 3, time: "dusk" }, { track: "larkmoor-superspeedway", car: "stock", laps: 5 }] },
-  { id: "cup", name: "SRL Cup", short: "Cup", line: "One make, one mistake at a time.", special: "push", skill: 0.24, rounds: [{ track: "fernhallow-park", car: "cup", laps: 4 }, { track: "port-vellamy", car: "cup", laps: 4 }, { track: "copperbeck-ridge", car: "cup", laps: 4 }, { track: "halden-docks", car: "cup", laps: 4, wet: true }, { track: "nordlys-ring", car: "cup", laps: 3 }] },
-  { id: "gt", name: "SRL GT", short: "GT", line: "Downforce, boost, and nerves.", special: "redline", skill: 0.38, rounds: [{ track: "copperbeck-ridge", car: "gt", laps: 5, stops: 1, time: "day" }, { track: "port-vellamy", car: "gt", laps: 5, stops: 1, time: "dusk" }, { track: "larkmoor-superspeedway", car: "gt", laps: 6, time: "dawn" }, { track: "fernhallow-park", car: "gt", laps: 5, stops: 1, time: "day" }, { track: "halden-docks", car: "gt", laps: 5, wet: true, stops: 1 }, { track: "nordlys-ring", car: "gt", laps: 3 }] },
-  { id: "formula", name: "SRL Formula", short: "Formula", line: "Two nights on ovals, four on the road.", special: "drs", skill: 0.52, rounds: [{ track: "larkmoor-superspeedway", car: "formula-oval", laps: 9, stops: 1, time: "day" }, { track: "fernhallow-park", car: "formula", laps: 6, stops: 1, time: "night" }, { track: "brinecliff-speedway", car: "formula-oval", laps: 13, stops: 1 }, { track: "port-vellamy", car: "formula", laps: 6, stops: 1, time: "dawn" }, { track: "copperbeck-ridge", car: "formula", laps: 6, stops: 1, time: "dawn" }, { track: "nordlys-ring", car: "formula", laps: 4 }] },
-  { id: "volt", name: "SRL Volt", short: "Volt", line: "Silence, streets, and a battery that is always half empty.", special: "surge", skill: 0.64, rounds: [{ track: "port-vellamy", car: "volt", laps: 6, stops: 1 }, { track: "copperbeck-ridge", car: "volt", laps: 6, stops: 1, time: "night" }, { track: "fernhallow-park", car: "volt", laps: 6, stops: 1, time: "dusk" }, { track: "halden-docks", car: "volt", laps: 6, wet: true, stops: 1 }, { track: "nordlys-ring", car: "volt", laps: 4 }] },
-  { id: "proto", name: "SRL Prototype", short: "Prototype", line: "The last stage. Nothing sits above it.", special: "hybrid", skill: 0.76, rounds: [{ track: "copperbeck-ridge", car: "proto", laps: 7, stops: 1 }, { track: "port-vellamy", car: "proto", laps: 6, stops: 1, time: "day" }, { track: "larkmoor-superspeedway", car: "proto", laps: 9, stops: 1 }, { track: "halden-docks", car: "proto", laps: 7, wet: true, stops: 1 }, { track: "fernhallow-park", car: "proto", laps: 7, stops: 1 }, { track: "nordlys-ring", car: "proto", laps: 5, stops: 1 }] },
+  { id: "stock", name: "SRL Stock", short: "Stock", line: "Heavy cars, steep banks, no secrets.", special: "slingshot", skill: 0.1, rounds: [
+    { track: "proving-oval", car: "stock", laps: 6 }, { track: "dustvale-bowl", car: "stock", laps: 11 }, { track: "daytonaoval", car: "stock", laps: 5, time: "day" },
+    { track: "brinecliff-speedway", car: "stock", laps: 6, time: "day" }, { track: "fernhallow-park", car: "stock", laps: 3, time: "dusk" }, { track: "concord", car: "stock", laps: 3, time: "night" },
+    { track: "speedwayoval", car: "stock", laps: 5, time: "day" }, { track: "daytona", car: "stock", laps: 3, time: "dusk" }, { track: "larkmoor-superspeedway", car: "stock", laps: 5 },
+  ] },
+  { id: "cup", name: "SRL Cup", short: "Cup", line: "One make, one mistake at a time.", special: "push", skill: 0.24, rounds: [
+    { track: "fernhallow-park", car: "cup", laps: 4 }, { track: "spielberg", car: "cup", laps: 4, time: "day" }, { track: "port-vellamy", car: "cup", laps: 4 },
+    { track: "zandvoort", car: "cup", laps: 3, time: "dusk" }, { track: "copperbeck-ridge", car: "cup", laps: 4 }, { track: "imola", car: "cup", laps: 3, time: "day" },
+    { track: "halden-docks", car: "cup", laps: 4, wet: true }, { track: "nordlys-ring", car: "cup", laps: 3 },
+  ] },
+  { id: "gt", name: "SRL GT", short: "GT", line: "Downforce, boost, and nerves.", special: "redline", skill: 0.38, rounds: [
+    { track: "copperbeck-ridge", car: "gt", laps: 5, stops: 1, time: "day" }, { track: "monterey", car: "gt", laps: 5, stops: 1, time: "day" }, { track: "port-vellamy", car: "gt", laps: 5, stops: 1, time: "dusk" },
+    { track: "bathurst", car: "gt", laps: 3, time: "dawn" }, { track: "larkmoor-superspeedway", car: "gt", laps: 6, time: "dawn" }, { track: "francorchamps", car: "gt", laps: 3, time: "day" },
+    { track: "fernhallow-park", car: "gt", laps: 5, stops: 1, time: "day" }, { track: "halden-docks", car: "gt", laps: 5, wet: true, stops: 1 }, { track: "nordlys-ring", car: "gt", laps: 3 },
+  ] },
+  { id: "formula", name: "SRL Formula", short: "Formula", line: "Three nights on ovals, two between walls, the rest wherever the road is widest.", special: "drs", skill: 0.52, rounds: [
+    { track: "larkmoor-superspeedway", car: "formula-oval", laps: 9, stops: 1, time: "day" }, { track: "monza", car: "formula", laps: 5, stops: 1, time: "day" }, { track: "fernhallow-park", car: "formula", laps: 6, stops: 1, time: "night" },
+    { track: "speedwayoval", car: "formula-oval", laps: 9, stops: 1, time: "dusk" }, { track: "monaco", car: "formula", laps: 5, stops: 1, time: "day" }, { track: "silverstone", car: "formula", laps: 4, wet: true, stops: 1 },
+    { track: "loudon", car: "formula-oval", laps: 6, stops: 1, time: "day" }, { track: "suzuka", car: "formula", laps: 4, stops: 1, time: "day" }, { track: "singapore", car: "formula", laps: 4, stops: 1, time: "night" },
+    { track: "nordlys-ring", car: "formula", laps: 4 },
+  ] },
+  { id: "volt", name: "SRL Volt", short: "Volt", line: "Silence, streets, and a battery that is always half empty.", special: "surge", skill: 0.64, rounds: [
+    { track: "port-vellamy", car: "volt", laps: 5, stops: 1 }, { track: "longbeach", car: "volt", laps: 5, stops: 1, time: "day" }, { track: "fernhallow-park", car: "volt", laps: 6, stops: 1, time: "dusk" },
+    { track: "nuremberg", car: "volt", laps: 8, stops: 1, time: "day" }, { track: "saopaulo", car: "volt", laps: 5, stops: 1, time: "dusk" }, { track: "halden-docks", car: "volt", laps: 5, wet: true, stops: 1 },
+    { track: "baku", car: "volt", laps: 4, stops: 1, time: "night" }, { track: "monaco", car: "volt", laps: 5, stops: 1, time: "dusk" }, { track: "nordlys-ring", car: "volt", laps: 4 },
+  ] },
+  { id: "proto", name: "SRL Prototype", short: "Prototype", line: "The last stage. Nothing sits above it, and no circuit is too long.", special: "hybrid", skill: 0.76, rounds: [
+    { track: "copperbeck-ridge", car: "proto", laps: 7, stops: 1 }, { track: "francorchamps", car: "proto", laps: 4, stops: 1, time: "dusk" }, { track: "larkmoor-superspeedway", car: "proto", laps: 9, stops: 1 },
+    { track: "monza10", car: "proto", laps: 3, time: "day" }, { track: "fernhallow-park", car: "proto", laps: 7, stops: 1 }, { track: "daytona", car: "proto", laps: 5, stops: 1, time: "night" },
+    { track: "halden-docks", car: "proto", laps: 6, wet: true, stops: 1 }, { track: "bathurst", car: "proto", laps: 4, stops: 1, time: "day" }, { track: "nordschleife", car: "proto", laps: 2, time: "dawn" },
+    { track: "nordlys-ring", car: "proto", laps: 5, stops: 1 },
+  ] },
 ];
+/** The circuits of the shorter seasons there used to be. Whoever was in the middle of one goes on with the new calendar, and the nights already driven stay what they were. */
+const FORMER = ["proving-oval dustvale-bowl brinecliff-speedway fernhallow-park larkmoor-superspeedway", "fernhallow-park port-vellamy copperbeck-ridge halden-docks nordlys-ring", "copperbeck-ridge port-vellamy larkmoor-superspeedway fernhallow-park halden-docks nordlys-ring", "larkmoor-superspeedway fernhallow-park brinecliff-speedway port-vellamy copperbeck-ridge nordlys-ring", "port-vellamy copperbeck-ridge fernhallow-park halden-docks nordlys-ring", "copperbeck-ridge port-vellamy larkmoor-superspeedway halden-docks fernhallow-park nordlys-ring"].map((x) => x.split(" "));
+/** Where night i of a season was, or will be. */
+export const circuitOf = (stage: number, i: number, night?: { track?: string }): string => (night && (night.track ?? FORMER[stage]![i])) || STAGES[stage]!.rounds[i]!.track;
 export const POINTS = [25, 20, 17, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 export const pointsFor = (pos: number): number => POINTS[pos - 1] ?? 0;
 

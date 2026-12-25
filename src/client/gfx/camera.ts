@@ -9,11 +9,13 @@ import type { Camera } from "../store.ts";
 const V = new THREE.Vector3(), W = new THREE.Vector3(), F = new THREE.Vector3(), U = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), TURN = new THREE.Euler(0, 0, 0, "YXZ");
 /** An upright phone sees little to the sides, so it gets a taller picture. */
 export const tall = (fov: number, aspect: number): number => { const k = Math.min(1.5, Math.max(1, 0.9 / aspect)); return k === 1 ? fov : (Math.atan(Math.tan((fov * Math.PI) / 360) * k) * 360) / Math.PI; };
-export interface Ride { p: THREE.Vector3; q: THREE.Quaternion; v: THREE.Vector3; ax: number; ay: number; speed: number; rough: number }
+export interface Ride { p: THREE.Vector3; q: THREE.Quaternion; v: THREE.Vector3; ax: number; ay: number; speed: number; rough: number; /** How much steeper than under the car the road ahead is: above 0 it rises in front of you. */ ahead?: number }
+/** The slope of the next few seconds of road, less the slope the car stands on. */
+export function ahead(t: Track, s: number, v: number): number { const j = Math.floor((((s % t.length) + t.length) % t.length) / t.ds), a = Math.round(20 / t.ds), b = Math.round((80 + v * 1.7) / t.ds), i0 = (j + a) % t.n, i1 = (j + b) % t.n; return (t.py[i1]! - t.py[i0]!) / ((b - a) * t.ds) - t.grade[j % t.n]!; }
 
 export class Rig {
   readonly cam: THREE.PerspectiveCamera; mode: Camera = "chase"; /** The driver looks back: what follows the car, and none of the car in the way. */ back = false; /** Films the car from ahead, for replays. */ front = false; /** A walk round the car while the crew works. side: 1 the garages are on the right. */ tour = { on: false, side: 1 }; private orbit = 0; private walked = 0; baseFov = 66; shake = 0.7; /** What the rig in your room adds to the views from inside, 0..1 each: it leans, the belts hold you, the seat shakes. */ readonly feel = { lean: 0, belts: 0, shaker: 0 }; private heave = 0; private tug = 0; private shift = 0;
-  private dir = new THREE.Vector3(0, 0, -1); private y = 0; private kick = 0; private g = new THREE.Vector2(); private fov = 66; private lean = 0; private fresh = true; private t = 0; private boost = 0;
+  private dir = new THREE.Vector3(0, 0, -1); private y = 0; private kick = 0; private g = new THREE.Vector2(); private fov = 66; private lean = 0; private fresh = true; private t = 0; private boost = 0; /** What rises ahead gets a longer lens: a wide one makes a molehill out of every mountain. */ private climb = 0;
   constructor(aspect: number) { this.cam = new THREE.PerspectiveCamera(66, aspect, 0.08, 4200); }
   snap(): void { this.fresh = true; }
   /** The gearbox gives you a push in the back. */
@@ -29,15 +31,16 @@ export class Rig {
       // From above the tail, so that a wing is no more than the lower edge of the picture.
       V.set(0, (S.id === "kart" ? 1.25 : S.openWheel ? 1.5 : 1.62) - S.cg + n(47) * amp, S.boxZ + S.hz - 0.3).applyQuaternion(r.q).add(r.p); c.position.copy(V); Q.setFromEuler(TURN.set(-0.1 + n(59) * amp * 0.4, Math.PI, n(43) * amp * 0.5)); c.quaternion.copy(r.q).multiply(Q); c.fov = tall(60, c.aspect); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.fresh = true; return;
     }
+    const climb = clamp(r.ahead ?? 0, -0.06, 0.2); this.climb = this.fresh ? climb : this.climb + (climb - this.climb) * Math.min(1, dt * 2.2);
     if (this.mode === "chase" || this.mode === "close") {
-      const close2 = this.mode === "close", dist = (close2 ? 4.6 : 6.2) * close + (S.hz - 2.3) * 1.2, h = (close2 ? 1.25 : 1.75) * (0.6 + 0.4 * close);
+      const close2 = this.mode === "close", dist = (close2 ? 4.6 : 6.2) * close + (S.hz - 2.3) * 1.2, h = (close2 ? 1.25 : 1.4) * (0.6 + 0.4 * close);
       // Follow where the car is going, not where it points: slides become visible.
-      W.copy(r.v); if (r.speed > 4) W.normalize().lerp(F, 0.45); else W.copy(F); if (this.front) W.negate(); W.y *= 0.5; W.normalize();
+      W.copy(r.v); if (r.speed > 4) W.normalize().lerp(F, 0.45); else W.copy(F); if (this.front) W.negate(); W.y *= 0.8; W.normalize();
       if (this.fresh) this.dir.copy(W); else this.dir.lerp(W, 1 - Math.exp(-dt * (8 + sp * 7))).normalize();
       const pull = dist * (1 + clamp(this.g.y, -14, 14) * 0.0035 + sp * 0.05);
-      V.copy(r.p).addScaledVector(this.dir, -pull); const want = V.y + h; if (this.fresh) this.y = want; this.y += (want - this.y) * (1 - Math.exp(-dt * 16)); V.y = this.y;
+      V.copy(r.p).addScaledVector(this.dir, -pull); /* a little late: over a crest the car drops away, in a dip it comes up at you */ const want = V.y + h; if (this.fresh) this.y = want; this.y += (want - this.y) * (1 - Math.exp(-dt * 12)); V.y = this.y;
       V.x += n(41) * amp * 3; V.y += n(53) * amp * 3; c.position.copy(V); this.lean += (clamp(this.g.x * -0.0009, -0.018, 0.018) - this.lean) * Math.min(1, dt * 4);
-      W.copy(r.p).addScaledVector(this.dir, 7 + sp * 9); W.y += close2 ? 0.75 : 0.85; this.orbit = clamp01(this.orbit + (this.tour.on ? dt / 0.8 : -dt / 0.5)); if (this.tour.on) this.walked += dt; else if (!this.orbit) this.walked = 0;
+      W.copy(r.p).addScaledVector(this.dir, 7 + sp * 9); W.y += (close2 ? 0.75 : 0.85) + Math.max(0, this.climb) * (3 + sp * 5); this.orbit = clamp01(this.orbit + (this.tour.on ? dt / 0.8 : -dt / 0.5)); if (this.tour.on) this.walked += dt; else if (!this.orbit) this.walked = 0;
       if (this.orbit > 0) { const k = this.orbit * this.orbit * (3 - 2 * this.orbit), a = Math.min(2.2, 0.55 + this.walked * 0.24), sa = -this.tour.side * Math.sin(a), ca = Math.cos(a), R = 4.7 + (S.hz - 2.3) * 0.8, fx = F.x, fz = F.z; V.set(r.p.x + (-fx * ca - fz * sa) * R, r.p.y + 1.15 - 0.1 * Math.min(3, this.walked), r.p.z + (-fz * ca + fx * sa) * R); c.position.lerp(V, k); V.copy(r.p); V.y += 0.05; W.lerp(V, k); }
       M.lookAt(c.position, W, UP); c.quaternion.setFromRotationMatrix(M).multiply(Q.setFromAxisAngle(V.set(0, 0, 1), this.lean + n(37) * amp));
     } else {
@@ -49,7 +52,7 @@ export class Rig {
       V.set(x + clamp(this.g.x * -0.0014, -0.03, 0.03), y - S.cg + clamp(-Math.abs(this.g.y) * 0.0006, -0.02, 0) + n(47) * amp + buzz - this.heave * L * 0.5, z + clamp(this.g.y * 0.0018, lerp(-0.045, -0.018, this.tug), 0.03)).applyQuaternion(r.q).add(r.p); c.position.copy(V);
       Q.setFromEuler(new THREE.Euler((cock ? -0.085 : -0.03) + clamp(this.g.y * 0.0012, -0.03, 0.02) + clamp(this.g.y * 0.0016, -0.032, 0.02) * L - this.heave * L * 0.35 - this.tug * 0.009 + n(59) * amp * 0.5 + buzz * 0.8, clamp(-this.g.x * 0.0035, -0.07, 0.07), clamp(this.g.x * 0.0012, -0.025, 0.025) + clamp(this.g.x * 0.0021, -0.046, 0.046) * L + n(43) * amp * 0.6, "YXZ")); c.quaternion.copy(r.q).multiply(Q);
     }
-    const inside = this.mode === "cockpit" || this.mode === "hood", seat = this.mode === "cockpit", target = this.baseFov + (seat ? -1 : inside ? 4 : 0) + sp * sp * (seat ? 8 : inside ? 12 : 21) + this.boost * (seat ? 3 : 5) - (inside ? this.tug * 2.6 : 0); this.fov = this.fresh ? target : lerp(this.fov, target, Math.min(1, dt * 3)); c.fov = tall(this.fov, c.aspect); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.fresh = false;
+    const inside = this.mode === "cockpit" || this.mode === "hood", seat = this.mode === "cockpit", target = this.baseFov + (seat ? -4 : inside ? -2 : -12) + sp * sp * (seat ? 8 : inside ? 12 : 17) - Math.max(0, this.climb) * (inside ? 34 : 46) + this.boost * (seat ? 3 : 5) - (inside ? this.tug * 2.6 : 0); this.fov = this.fresh ? target : lerp(this.fov, target, Math.min(1, dt * 3)); c.fov = tall(this.fov, c.aspect); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.fresh = false;
   }
 }
 

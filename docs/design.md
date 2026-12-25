@@ -112,7 +112,18 @@ Tilda and the Steward notice too. The Steward finds your father's way with route
 | 5 | SRL Volt | Surge: fetch more power from a lit zone off the line |
 | 6 | SRL Prototype | Hybrid: 440 horsepower more on the front wheels, as long as the battery lasts |
 
-- 21 drivers in a league, eight leagues in a stage. A season is five or six nights, each on another circuit.
+- 21 drivers in a league, eight leagues in a stage. A season is eight to ten nights, each on another circuit. About half of them are the league's own, the others are real ones that suit the car:
+
+| Series | Nights | Goes to |
+| --- | --- | --- |
+| Stock | 9 | Ovals and half ovals: Proving Oval, Dustvale, Daytona, Brinecliff, Concord, Speedway, Daytona with its infield, Larkmoor. One night on a road course, Fernhallow |
+| Cup | 8 | Short and busy circuits: Fernhallow, Spielberg, Port Vellamy, Zandvoort, Copperbeck, Imola, Halden, Nordlys |
+| GT | 9 | Fast road courses: Copperbeck, Monterey, Port Vellamy, Bathurst, Larkmoor, Francorchamps, Fernhallow, Halden, Nordlys |
+| Formula | 10 | Three ovals and half ovals: Larkmoor, Speedway, Loudon. The Grand Prix versions of Monza, Silverstone and Suzuka, the streets of Monaco and Singapore, then Fernhallow and Nordlys |
+| Volt | 9 | Mostly streets: Port Vellamy, Long Beach, Nuremberg, Halden, Baku, Monaco. For a change São Paulo, Fernhallow and Nordlys |
+| Prototype | 10 | The long versions: Francorchamps, Monza with its banking, Daytona, Bathurst, the whole Nordschleife. Between them Copperbeck, Larkmoor, Fernhallow, Halden and Nordlys |
+
+- Whoever was in the middle of a shorter season when the calendar grew keeps points and nights, and goes on with the new one.
 - The series share their circuits, but no two in a row see one in the same light: Fernhallow at dusk, at dawn, at noon, by night. Only at Halden it always rains, and at Nordlys it is always dark.
 - Each night: five minutes of qualifying against a target time, then the race. Nothing breaks in qualifying.
 - The top three on points go up.
@@ -169,7 +180,7 @@ The last stage has to be the fastest thing the league owns, so its numbers are t
 
 Some cars belong to no series. They stand at the end of the list where you set up a quick race, practice, split screen or a private lobby, and they are open to everybody from the first day. They don't count for anything: no league, no rank, no licence, no public queue. Everybody in the race drives the same one.
 
-- **Silhouette:** a folded-paper wedge from the eighties that somebody widened with riveted boxes until it filled the lane. Twelve cylinders, five litres, 660 hp, hardly any downforce, no trick. It slides before it bites. Inside nobody has tidied up since: a sheet of metal with levers, two clocks with needles, a gate of bright steel. As with every other car the shape, the name and the names on it are the league's own.
+- **Shadow:** a folded-paper wedge from the eighties that somebody widened with riveted boxes until it filled the lane. Twelve cylinders, five litres, 660 hp, hardly any downforce, no trick. It slides before it bites. Inside nobody has tidied up since: a sheet of metal with levers, two clocks with needles, a gate of bright steel. As with every other car the shape, the name and the names on it are the league's own.
 
 ## The seat
 
@@ -195,7 +206,7 @@ They differ only to the eye. Weight, grip, air and the box that others hit are t
 
 ## The circuits
 
-The league's nine circuits exist only inside the simulation, and the career stays on them. Everything outside it happens on real ground.
+Nine circuits belong to the league and exist only inside the simulation. The others are real ones, and the league goes to them as well: it has measured them down to the last crack, says Tilda.
 
 - **Race tracks:** Francorchamps, Monza, Suzuka, Silverstone, Zandvoort, São Paulo, Bathurst, Monterey, Spielberg, Imola and the whole Nordschleife.
 - **Streets:** Monaco, Macau, Baku, Singapore, Las Vegas, Long Beach, Nuremberg and Pau. The walls stand where they stand in reality, and so do the houses.
@@ -204,7 +215,14 @@ The league's nine circuits exist only inside the simulation, and the career stay
 - Light and weather can be chosen for every circuit: dawn, day, dusk, night or rain. Only rain changes the grip.
 - Quick races, private lobbies, split screen, the professional season and public online races use them. In the track builder every circuit can be copied and changed. A copy keeps the road and the hills, but not the town around it.
 
-What is not quite like the original: the chicane on the front straight at Concord is missing because a pit lane needs the room, and the Nordschleife starts on its long straight. Where the survey shows bumps that no car could take at speed, the road is smoother than the map.
+### Hills, kerbs and boards
+
+- **Hills are there to be felt.** A camera behind a car makes every slope look flat, so real circuits are drawn steeper than the map says, mostly by a third to a half, and more where the ground is nearly flat. At the bottom of the famous hill at Francorchamps you look at a wall of road, and over its crest you see only sky. Crests hide what comes after them. The league's five road and street circuits have real hills too, between 15 and 95 metres from bottom to top. Ovals stay flat. The chase camera sits lower, and looks up when the road does.
+- **Kerbs** lie on the inside of every corner, from before the apex until well after it, on the outside where it opens, and before it where cars swing out. In real places they have the colours and about the width they have there. Behind them comes a strip of painted or artificial ground, and at road courses of today a strip of tarmac before the grass begins. Turning in late costs you a rumble, not the race. As long as a part of the car is on the kerb, it is on the circuit.
+- **Run-off.** The well-known places have what they are known for: long stripes of paint beside the climb at Francorchamps, wide tarmac at Silverstone and Spielberg, stones at Suzuka and Zandvoort.
+- **Braking boards** stand on both sides before every corner that asks for the brakes: 200, 150, 100 and 50 metres to the point where the road begins to turn. Each distance has its own colour (white, yellow, orange, red) and one bar of light for every fifty metres still to go. In rain and at night the lights are turned up, so they can be read when nothing else can. In a street they hang on the barrier.
+
+What is not quite like the original: slopes, see above; the chicane on the front straight at Concord is missing because a pit lane needs the room, and the Nordschleife starts on its long straight. Where the survey shows bumps that no car could take at speed, the road is smoother than the map.
 
 ## Turning professional
 

@@ -13,11 +13,13 @@ const VIEW = {
   "proving-oval": [30, "38,1,1.7,17,1.6"], "dustvale-bowl": [62, "38,1,1.7,17,1.6"], "brinecliff-speedway": [150, "38,1,2.4,17,1.6"], "fernhallow-park": [34, "34,-1,1.5,15,1.2,3,0.1"], "larkmoor-superspeedway": [34, "42,1,2,17,1.6"],
   "port-vellamy": [70, "36,-1,1.8,17,1.5"], "copperbeck-ridge": [30, "28,1,0.7,20,2.2,3,0.14"], "halden-docks": [26, "36,1,1.7,17,1.5"], "nordlys-ring": [36, "28,1,0.7,20,2.2,3,0.14"],
 };
+/** For the real circuits: from the side without the pits. */
+const { getTrack } = await import("../src/sim/catalog.ts"), usual = (id) => { const t = getTrack(id), away = t.pit?.side === 1 ? -1 : 1; return t.spec.kind === "oval" || t.bowl[18] ? [34, `40,${away},1.8,17,1.6`] : [36, `34,${away},1.6,16,1.3,3,0.1`]; };
 const jobs = [...new Map(STAGES.flatMap((s) => s.rounds).map((r) => [`${r.track}-${r.car}`, r])).values()].filter((r) => !only.length || only.includes(r.track) || only.includes(`${r.track}/${r.car}`));
 const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }); mkdirSync(out, { recursive: true }); mkdirSync(dir, { recursive: true }); const made = [];
 const worker = async () => {
   for (;;) {
-    const r = jobs.shift(); if (!r) return; const [to, card] = VIEW[r.track], name = `${r.track}-${r.car}`, p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on("pageerror", (e) => console.log("ERR", name, e.message));
+    const r = jobs.shift(); if (!r) return; const [to, card] = VIEW[r.track] ?? usual(r.track), name = `${r.track}-${r.car}`, p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on("pageerror", (e) => console.log("ERR", name, e.message));
     await p.goto(`http://127.0.0.1:5173/?dev=race&track=${r.track}&car=${r.car}&n=21&skip=1&to=${to}&card=${card}&frames=8&detail=1${r.wet ? "&wet=1" : ""}${r.time ? `&time=${r.time}` : ""}`); await p.waitForFunction(() => window.ready, null, { timeout: 170000 }).catch(() => console.log("slow", name)); await p.screenshot({ path: join(dir, `${name}.png`) }); await p.close(); made.push(name); console.log(name);
   }
 };

@@ -7,7 +7,7 @@ const known = new Map<Line, Line[]>();
 export function wordings(id: Line): Line[] { let all = known.get(id); if (!all) { all = [id]; for (let i = 2; `${id}~${i}` in LINES; i++) all.push(`${id}~${i}` as Line); known.set(id, all); } return all; }
 /** One that was never heard, in the order they were written. When there is none left, one of those that were heard longest ago. `heard` has the latest at its end. */
 export function freshest(all: readonly Line[], heard: readonly string[], chance = Math.random()): Line {
-  const at = new Map(heard.map((x, i) => [x, i])), fresh = all.find((x) => !at.has(x)); if (fresh) return fresh; const old = [...all].sort((a, b) => at.get(a)! - at.get(b)!); return old[Math.floor(chance * Math.ceil(old.length / 3))]!;
+  const at = new Map(heard.map((x, i) => [x, i])), fresh = all.find((x) => !at.has(x)); if (fresh) return fresh; const old = [...all].sort((a, b) => at.get(a)! - at.get(b)!); /* Not one from the other day, only because there are few of them. */ const far = (at.get(old[0]!)! + heard.length) / 2, may = old.slice(0, Math.ceil(old.length / 3)).filter((x, i) => !i || at.get(x)! < far); return may[Math.floor(chance * may.length)]!;
 }
 /** How worn out a line is: 0 while one of its wordings is new, 1 when even the oldest was heard just now. */
 export function worn(id: Line, heard: readonly string[]): number { const at = Math.min(...wordings(id).map((x) => heard.indexOf(x))); return at < 0 ? 0 : (at + 1) / heard.length; }

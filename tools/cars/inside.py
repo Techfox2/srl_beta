@@ -266,7 +266,7 @@ def cup():
     brow(c, hw); door(c, x, z, y, dash, belt, hw); return c
 
 
-def silhouette():
+def shadow():
     """Nineteen eighty-something: a flat sheet of metal with round instruments, a row of levers, a stick with a wooden ball on it. Whoever widened the car did not get as far as in here."""
     c = Inside(); x, z, y, roof, dash, belt, hw = -.33, .02, .155, 1.135, -.76, .770, .66; c.box = (hw, belt, -.96, z + 1.0); c.eye = eye = np.array([-.33, 1.000, -.075]); c.at = (x, .648, -.455, .33); round_wheel(c, .166, "gum"); fascia(c, dash, belt, hw, "flock", .26, .02, .22); cage(c, z, y, roof, dash, belt, hw, x)
     hood(c, x, belt - .012, dash + .085, .335, .118, .17, "flock"); screen(c, (x, belt + .010, dash + .060), eye, .262, .098, "main", 0)
@@ -418,7 +418,7 @@ def shell_of(name):
     here = os.getcwd(); os.chdir(HERE); from build import assemble; _, B, _, _ = assemble(name.replace("-", "_")); os.chdir(here); SHELL = np.concatenate([p for (mat, part), (p, _) in B.items() if part not in (5, 6) and mat not in ("glass", "lens", "drop", "farglass")]); return SHELL
 
 
-CARS_ = {"stock": stock, "cup": cup, "gt": gt, "proto": proto, "formula": formula, "formula-oval": formula, "volt": volt, "kart": kart, "silhouette": silhouette, "helmet": helmet}
+CARS_ = {"stock": stock, "cup": cup, "gt": gt, "proto": proto, "formula": formula, "formula-oval": formula, "volt": volt, "kart": kart, "shadow": shadow, "helmet": helmet}
 
 
 def tris_of(c):

@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
-import { addNight, CHANCE, chanceField, cutTime, fieldSkill, GRID, gridOrder, leagueField, LEVELS, levelOf, mismatch, nightOf, qualiTimes, referenceLap, settled, STAGES, standings, THROUGH, toGo, verdict, strangers } from "../src/sim/career.ts";
+import { describe, expect, it } from "vitest";
+import { addNight, CHANCE, chanceField, circuitOf, cutTime, fieldSkill, GRID, gridOrder, leagueField, LEVELS, levelOf, mismatch, nightOf, qualiTimes, referenceLap, settled, STAGES, standings, THROUGH, toGo, verdict, strangers } from "../src/sim/career.ts";
+import { getTrack } from "../src/sim/catalog.ts";
 import { REFLAPS } from "../src/sim/reflaps.ts";
 import { decodeTrack, encodeTrack, cleanTrack } from "../src/sim/share.ts";
 import { BUILT_IN } from "../src/sim/tracks.data.ts";
@@ -21,4 +22,17 @@ it("has a reference lap for every career round", () => { for (const s of STAGES)
 it("track codes survive the trip and refuse rubbish", () => { for (const t of BUILT_IN) { const c = decodeTrack(encodeTrack(t)); expect(c.name).toBe(t.name); expect(c.nodes.length).toBe(t.nodes.length); expect(Math.abs(c.nodes[3]!.x - t.nodes[3]!.x)).toBeLessThan(0.06); } expect(() => decodeTrack("hello")).toThrow(/SRL1/); expect(() => decodeTrack("SRL1.aaaaaaaaaaaaaaaaaaaaaaaaaaa")).toThrow(/damaged/); expect(() => cleanTrack({ nodes: [{ x: "NaN" }, {}, {}, {}] })).toThrow(); expect(cleanTrack({ ...BUILT_IN[4]!, name: "<img src=x>\u0000 Hi" }).name).toBe("img src=x Hi"); });
 it("no two series in a row see a circuit in the same light", () => {
   const usual = (id: string) => BUILT_IN.find((t) => t.id === id)!.theme.time, last = new Map<string, string>(); for (const S of STAGES) for (const r of S.rounds) { const sky = r.wet ? "rain" : (r.time ?? usual(r.track)); if (!["halden-docks", "nordlys-ring"].includes(r.track)) expect(sky, `${S.id} at ${r.track}`).not.toBe(last.get(r.track)); expect(r.time).not.toBe("rain"); last.set(r.track, sky); }
+});
+describe("the calendar", () => {
+  const kind = (id: string) => BUILT_IN.find((t) => t.id === id)!.kind, real = (id: string) => BUILT_IN.find((t) => t.id === id)!.author !== "SRL", at = (id: string) => STAGES.find((s) => s.id === id)!.rounds.map((r) => r.track), half = new Set(["concord", "daytona", "loudon", "klettwitz", "speedway"]);
+  it("is eight to ten nights long, and part of them are on real ground", () => { for (const S of STAGES) { expect(S.rounds.length, S.id).toBeGreaterThanOrEqual(8); expect(S.rounds.length, S.id).toBeLessThanOrEqual(10); const n = S.rounds.filter((r) => real(r.track)).length / S.rounds.length; expect(n, S.id).toBeGreaterThan(0.3); expect(n, S.id).toBeLessThan(0.75); } });
+  it("sends every series where it belongs", () => {
+    for (const id of at("stock")) if (id !== "fernhallow-park") expect(kind(id) === "oval" || half.has(id), id).toBe(true);
+    for (const r of STAGES[3]!.rounds) expect(r.car === "formula-oval", r.track).toBe(kind(r.track) === "oval" || half.has(r.track)); expect(at("formula").filter((id) => kind(id) === "street").length).toBeGreaterThanOrEqual(2);
+    const V = at("volt"), street = V.filter((id) => kind(id) === "street").length; expect(street / V.length).toBeGreaterThan(0.6); expect(V.length - street).toBeGreaterThanOrEqual(3); expect(V.filter((id) => kind(id) === "road" && real(id)).length).toBeGreaterThan(0);
+    for (const id of ["francorchamps", "monza10", "daytona", "nordschleife"]) expect(at("proto")).toContain(id); for (const S of STAGES) expect(S.rounds.at(-1)!.track).toBe(S.id === "stock" ? "larkmoor-superspeedway" : "nordlys-ring");
+  });
+  it("asks for a race of three to eleven minutes", () => { for (const S of STAGES) for (const r of S.rounds) { const min = (REFLAPS[`${r.track}/${r.car}/${!!r.wet}`]! * r.laps) / 60; expect(min, `${S.id} at ${r.track}`).toBeGreaterThan(2.4); expect(min, `${S.id} at ${r.track}`).toBeLessThan(11); } });
+  it("asks for a stop only where there are pits", () => { for (const S of STAGES) for (const r of S.rounds) if (r.stops) { expect(getTrack(r.track).pit, r.track).toBeTruthy(); expect(r.laps).toBeGreaterThan(3); } });
+  it("a night that was driven stays where it was, also from the days of the shorter season", () => { expect(circuitOf(1, 1, { track: "monza" })).toBe("monza"); expect(circuitOf(1, 1, {})).toBe("port-vellamy"); expect(circuitOf(1, 1)).toBe(STAGES[1]!.rounds[1]!.track); expect(circuitOf(0, 7, {})).toBe(STAGES[0]!.rounds[7]!.track); });
 });

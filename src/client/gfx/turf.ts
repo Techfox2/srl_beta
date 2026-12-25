@@ -1,7 +1,7 @@
 /** Real blades of grass beside the road. Only the stretch round the camera exists; it is sown again as you drive on, always the same at the same spot. */
 import * as THREE from "three";
 import { mod, rng } from "../../sim/math.ts";
-import { at, KERB_WIDTH, type Track } from "../../sim/track.ts";
+import { at, soilAt, type Track } from "../../sim/track.ts";
 import { std, type Stage } from "./shade.ts";
 
 const TILE = 20;
@@ -31,7 +31,7 @@ vec2 q=position.xz*iB.y+aB.xy*(.0045+far_*.00042)+aB.zw*h_; q=vec2(q.x*c_+q.y*s_
     for (const side of [-1, 1]) {
       const mid = Math.floor(mod(s0 + len / 2, t.length) / t.ds) % t.n, wide = Math.min(11, (side > 0 ? t.wallR : t.wallL)[mid]! - t.hw[mid]!), want = Math.min(MOST / 2, len * wide * dense);
       for (let q = 0; q < want && c < MOST; q++) {
-        const s = s0 + r() * len, i = Math.floor(mod(s, t.length) / t.ds) % t.n, hw = t.hw[i]!, room = (side > 0 ? t.wallR : t.wallL)[i]! - hw, kerb = (side > 0 ? t.kerbR : t.kerbL)[i]! > 0.05 ? KERB_WIDTH + 0.12 : 0.28, foot = r() < 0.09, ed = foot ? room - 0.1 - r() * 0.3 : kerb + (Math.min(room, 11) - kerb - 0.1) * r() ** 1.25; if (ed < kerb || ed > room || o.bare(i, side, ed)) continue;
+        const s = s0 + r() * len, i = Math.floor(mod(s, t.length) / t.ds) % t.n, hw = t.hw[i]!, room = (side > 0 ? t.wallR : t.wallL)[i]! - hw, wide = (side > 0 ? t.wideR : t.wideL)[i]!, kerb = wide > 0.15 ? wide * (1 + t.rim) + 0.12 : 0.28, paved = (side > 0 ? t.runR : t.runL)[i]!, foot = r() < 0.09, ed = foot ? room - 0.1 - r() * 0.3 : kerb + (Math.min(room, 11) - kerb - 0.1) * r() ** 1.25; if (ed < kerb || ed < paved || (ed > 1.5 && !foot && soilAt(t, i, ed, side > 0) === 1) || ed > room || o.bare(i, side, ed)) continue;
         at(t, s, side * (hw + ed), P); A[c * 4] = P.x; A[c * 4 + 1] = P.y; A[c * 4 + 2] = P.z; A[c * 4 + 3] = foot ? 0.22 + r() * 0.3 : (0.075 + r() * 0.075) * (1 + 0.7 * (ed / 11)); B[c * 4] = r() * 6.28; B[c * 4 + 1] = 0.34 + r() * 0.3; B[c * 4 + 2] = 0.8 + r() * 0.45; B[c * 4 + 3] = r() < 0.1 ? 0.75 : r() * 0.22; lo = Math.min(lo, P.y); hi = Math.max(hi, P.y); c++;
       }
     }

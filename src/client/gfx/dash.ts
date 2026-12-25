@@ -42,8 +42,8 @@ export class Dash {
   }
   /** A dozen pictures a second: the lights for the revs run on their own, and nobody reads faster. */
   update(dt: number, R: Race, i: number): void {
-    if (dt > 0) this.compare(R, i); if ((this.t += dt) < (/* a needle has to move, not jump */ this.spec.series === "silhouette" ? 0.045 : 0.08)) return; const step = this.t; this.t = 0; const x = this.x, n = this.read(R, i), H = this.H; x.save(); x.beginPath(); x.rect(0, 0, 1024, H); x.clip(); x.fillStyle = BACK; x.fillRect(0, 0, 1024, H);
-    const id = this.spec.series; if (id === "stock") this.stock(n, H); else if (id === "cup") this.cup(n, H); else if (id === "gt") this.gt(n, H); else if (id === "formula") this.formula(n, H); else if (id === "volt") this.volt(n, H); else if (id === "kart") this.kart(n, H); else if (id === "silhouette") this.round(n, H); else this.proto(n, H);
+    if (dt > 0) this.compare(R, i); if ((this.t += dt) < (/* a needle has to move, not jump */ this.spec.series === "shadow" ? 0.045 : 0.08)) return; const step = this.t; this.t = 0; const x = this.x, n = this.read(R, i), H = this.H; x.save(); x.beginPath(); x.rect(0, 0, 1024, H); x.clip(); x.fillStyle = BACK; x.fillRect(0, 0, 1024, H);
+    const id = this.spec.series; if (id === "stock") this.stock(n, H); else if (id === "cup") this.cup(n, H); else if (id === "gt") this.gt(n, H); else if (id === "formula") this.formula(n, H); else if (id === "volt") this.volt(n, H); else if (id === "kart") this.kart(n, H); else if (id === "shadow") this.round(n, H); else this.proto(n, H);
     if (n.limiter) { box(x, 212, H * 0.36, 600, H * 0.28, WARM, 20); write(x, "PIT LIMITER", 512, H * 0.5, 84, "#161004"); } else if (n.damage && Math.floor(R.time * 2) % 2) { box(x, 0, H - 58, 1024, 58, HOT, 0); write(x, "DAMAGE. CHECK THE CAR", 512, H - 27, 38, "#fff"); } x.restore(); if (this.gauges.length) this.dials(n, step); this.tex.needsUpdate = true;
   }
   /** Revs as a row of blocks that grow towards the limiter. */

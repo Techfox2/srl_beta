@@ -14,8 +14,8 @@ const TABLE: Record<string, Figures> = {
   "formula-oval": { hp: 935, kg: 790, top: 381, to100: 2.7, to200: 5, stop: 75 },
   formula: { hp: 935, kg: 790, top: 346, to100: 2.5, to200: 4.8, stop: 65 },
   volt: { hp: 820, kg: 1036, top: 336, to100: 1.7, to200: 4.4, stop: 78 },
-  proto: { hp: 1160, kg: 925, top: 368, to100: 1.9, to200: 3.8, stop: 57 },
-  silhouette: { hp: 660, kg: 1160, top: 305, to100: 2.8, to200: 7.4, stop: 96 },
+  proto: { hp: 1160, kg: 925, top: 368, to100: 1.9, to200: 3.7, stop: 56 },
+  shadow: { hp: 660, kg: 1160, top: 305, to100: 2.8, to200: 7.4, stop: 96 },
 };
 export const figures = (id: string): Figures => TABLE[id]!;
 /** One line of the page that shows the next series. `low`: less is better. `most`: a full bar. */

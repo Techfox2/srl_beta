@@ -45,7 +45,7 @@ export const newDriver = (): Driver => ({ name: "", pronoun: "they", num: 27, fa
 /** The first version knew six drawn figures; each becomes the closest hair style. */
 export function driverFrom(old: (Partial<Driver> & { figure?: number }) | undefined): Driver { const { figure, ...rest } = old ?? {}, d: Driver = { ...newDriver(), ...rest }; if (figure !== undefined && old!.style === undefined) d.style = [0, 13, 5, 9, 7, 14][figure] ?? 0; return d; }
 
-export interface NightResult { pos: number; points: number; best: number; /** The car did not make it. */ out?: boolean }
+export interface NightResult { pos: number; points: number; best: number; /** Where it was. */ track?: string; /** The car did not make it. */ out?: boolean }
 // --- What you put on the feed, and what came of it ---
 /** r: what you wrote back, b: what came back to that, h: you liked it. */
 export interface Comment { w: string; t: string; k: number; r?: string; b?: string; h?: boolean }

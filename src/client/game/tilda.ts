@@ -7,7 +7,8 @@ export interface Tonight {
   track: string; /** Nights driven in this career so far. */ nights: number; stage: number; round: number; rounds: number; /** The race for the last seats. */ last: boolean;
   /** Your place in the league, 0 before its first night. */ place: number; /** How the night before went, if this season had one. */ before: { pos: number; out: boolean } | null;
 }
-const CIRCUIT: Record<string, Line> = { "proving-oval": "t_proving", "dustvale-bowl": "t_dustvale", "brinecliff-speedway": "t_brinecliff", "larkmoor-superspeedway": "t_larkmoor", "fernhallow-park": "t_fernhallow", "port-vellamy": "t_vellamy", "copperbeck-ridge": "t_copperbeck", "halden-docks": "t_halden", "nordlys-ring": "t_nordlys" };
+const CIRCUIT: Record<string, Line> = { "proving-oval": "t_proving", "dustvale-bowl": "t_dustvale", "brinecliff-speedway": "t_brinecliff", "larkmoor-superspeedway": "t_larkmoor", "fernhallow-park": "t_fernhallow", "port-vellamy": "t_vellamy", "copperbeck-ridge": "t_copperbeck", "halden-docks": "t_halden", "nordlys-ring": "t_nordlys",
+  daytonaoval: "t_daytonaoval", daytona: "t_daytona", concord: "t_concord", speedwayoval: "t_speedwayoval", loudon: "t_loudon", spielberg: "t_spielberg", zandvoort: "t_zandvoort", imola: "t_imola", monterey: "t_monterey", bathurst: "t_bathurst", francorchamps: "t_francorchamps", monza: "t_monza", monza10: "t_monzaten", monaco: "t_monaco", silverstone: "t_silverstone", suzuka: "t_suzuka", singapore: "t_singapore", longbeach: "t_longbeach", nuremberg: "t_nuremberg", saopaulo: "t_saopaulo", baku: "t_baku", nordschleife: "t_nordschleife" };
 /** Her own story, one piece a night and in this order. Some of it waits until it is true. */
 export const STORY = (Object.keys(LINES) as Line[]).filter((x) => x.startsWith("z_"));
 const WAITS: Partial<Record<Line, (t: Tonight) => boolean>> = { z_22: (t) => t.stage >= 4, z_27: (t) => t.stage >= 3, z_30: (t) => t.stage >= 5 };
@@ -19,8 +20,8 @@ export function wayOut(t: Tonight, heard: readonly string[], taken: number, talk
   const z = talk && !taken ? chapter(t, heard) : null; if (z) out.push(z); return out.length || taken ? out : ["e_quali2"];
 }
 const place = (grid: number): Line => (grid === 1 ? "g_pole" : grid <= 4 ? "g_front" : grid <= 13 ? "g_mid" : "g_back");
-/** Those that have not been used for the longest time, in the order they came in. */
-function rested(may: Line[], heard: readonly string[], most: number): Line[] { const w = new Map(may.map((x) => [x, worn(x, heard)])), best = new Set([...may].sort((a, b) => w.get(a)! - w.get(b)!).slice(0, Math.max(0, most))); return may.filter((x) => best.has(x)); }
+/** Those that have not been used for the longest time, in the order they came in. A second one only if it wasn't said the other day. */
+function rested(may: Line[], heard: readonly string[], most: number): Line[] { const w = new Map(may.map((x) => [x, worn(x, heard)])), best = new Set([...may].sort((a, b) => w.get(a)! - w.get(b)!).slice(0, Math.max(0, most)).filter((x, i) => !i || w.get(x)! < 0.8)); return may.filter((x) => best.has(x)); }
 /** On the grid, before the lights: at most two remarks. */
 export function onTheGrid(t: Tonight, grid: number, heard: readonly string[], most = 2): Line[] {
   const must: Line[] = [], may: Line[] = []; if (!t.last && t.place && t.round === t.rounds - 1) must.push(t.place <= THROUGH ? "l_lastin" : "l_lastout"); else if (!t.last && !t.round && t.nights) must.push("l_first"); else if (!t.last && t.place) may.push(t.place === 1 ? "l_lead" : t.place <= THROUGH ? "l_in" : t.place <= 7 ? "l_out" : "l_far");

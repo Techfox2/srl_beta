@@ -16,7 +16,7 @@ Without changes you get the circuits that are in the repository, as long as the 
 | Step | Does |
 | --- | --- |
 | `lines.py` | Joins the pieces of road in `ways.json.gz` to one closed line per circuit, in racing direction, from the start line. `python lines.py picture.png` draws them all. |
-| `make.py` | Makes a road out of the line: smooth curves, room between neighbouring parts, square street corners rounded, banking, bridges. Then the heights: from the terrain model, changed as little as possible, but so that no crest or dip is worse than the speed there allows. |
+| `make.py` | Makes a road out of the line: smooth curves, room between neighbouring parts, square street corners rounded, banking, bridges. Then the heights: from the terrain model, with the local relief made stronger, because a camera behind a car flattens everything, and so that no crest or dip is worse than the speed there allows. `conf.py` has the strength for each circuit (`gain`, `ride`), heights that are known better than the model has them (`known`), and `zero.json` the height each map calls zero. |
 | `export.py` | Writes `src/sim/real.data.ts`. |
 | `game.ts` | Asks the game how fast its cars are at each point (the height fit needs it) and where road, barriers and garages are (scenery keeps clear of them). |
 | `overture.py` | Reads buildings, water, woods and fields around each circuit from the Overture map, a few map tiles at a time. |

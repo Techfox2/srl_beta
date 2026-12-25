@@ -4,7 +4,7 @@ import { clamp, lerp, smooth } from "../../sim/math.ts";
 import { at, locate, newLoc, type Track } from "../../sim/track.ts";
 import type { Mood } from "./env.ts";
 import { crossings, nearestTo, onBridge, type Crossing, type Nearest } from "./near.ts";
-import { built, coverAt, FIELD, heightAt, PAVED, ROCK, SAND, TOWN, WATER, WOOD, type Grid, type Look, type Place } from "./real.ts";
+import { built, coverAt, FIELD, GRASS, heightAt, PAVED, ROCK, SAND, TOWN, WATER, WOOD, type Grid, type Look, type Place } from "./real.ts";
 import { lean } from "../path.ts";
 import { Faces, grain, NOISE, std, type Stage } from "./shade.ts";
 import { PATCH, TILE_GLSL, TILES } from "./tiles.ts";
@@ -102,7 +102,9 @@ ${lean ? "if(holo>0.)" : ""}{ vec2 q=vW.xz/26.; vec2 w=fwidth(q); vec2 l=smooths
 /** Ground coloured by the map: a small picture of the place, its edges roughened so that no square shows. */
 function realGround(p: Place, look: Look, rect: THREE.Vector4, o: GroundOptions): THREE.Material {
   const c = p.cover, px = new Uint8Array(c.nx * c.nz * 4), col = new THREE.Color(), of = (k: number): [string, number] => (k === WOOD ? [look.wood, 0.1] : k === TOWN ? [look.town, 0.8] : k === SAND ? [look.sand, 0.35] : k === FIELD ? [look.field, 0] : k === PAVED ? [look.paved, 1] : k === ROCK ? [look.rock, 0.5] : k >= WATER ? [look.rock, 0.8] : [look.grass, 0]);
-  for (let i = 0; i < c.data.length; i++) { const [q, hard] = of(c.data[i]!); col.set(q); const v = 0.92 + 0.16 * (((i * 2654435761) >>> 16) & 255) / 255; col.convertLinearToSRGB(); px[i * 4] = clamp(col.r * v, 0, 1) * 255; px[i * 4 + 1] = clamp(col.g * v, 0, 1) * 255; px[i * 4 + 2] = clamp(col.b * v, 0, 1) * 255; px[i * 4 + 3] = hard * 255; }
+  /* The map calls everything round a circuit built-up land. Out in the country that is mostly lawn, with car parks in between. */
+  const rural = look.sprawl < 0.7, at_ = (x: number, z: number): number => { const h = Math.imul(Math.imul(x, 374761393) ^ Math.imul(z, 668265263), 1274126177); return ((h ^ (h >>> 15)) >>> 8 & 1023) / 1023; }, lots = (i: number): boolean => { const U = 42 / c.cell, x = (i % c.nx) / U, z = Math.floor(i / c.nx) / U, a = Math.floor(x), b = Math.floor(z), u = x - a, v = z - b; return lerp(lerp(at_(a, b), at_(a + 1, b), u), lerp(at_(a, b + 1), at_(a + 1, b + 1), u), v) > 0.74 - 0.3 * look.sprawl; };
+  for (let i = 0; i < c.data.length; i++) { const [q, hard] = of(rural && c.data[i] === TOWN && !lots(i) ? GRASS : c.data[i]!); col.set(q); const v = 0.92 + 0.16 * (((i * 2654435761) >>> 16) & 255) / 255; col.convertLinearToSRGB(); px[i * 4] = clamp(col.r * v, 0, 1) * 255; px[i * 4 + 1] = clamp(col.g * v, 0, 1) * 255; px[i * 4 + 2] = clamp(col.b * v, 0, 1) * 255; px[i * 4 + 3] = hard * 255; }
   const tex = o.keep(new THREE.DataTexture(px, c.nx, c.nz)); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true;
   const m = std({ roughness: 0.95, envMapIntensity: 0.4 });
   m.onBeforeCompile = (s) => {

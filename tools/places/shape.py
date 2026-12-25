@@ -57,6 +57,10 @@ def fillet(P, R, lo=28, hi=140, join=16.0):
     out = []; cut = sorted(((x % T, y % T, z) for x, y, z in cut), key=lambda c: c[0]); inside = lambda s: any((x <= s <= y) if x <= y else (s >= x or s <= y) for x, y, _ in cut); ev = [(L[i], [P[i]]) for i in range(n) if not inside(L[i])] + [(x, z) for x, y, z in cut]; ev.sort(key=lambda e: e[0])
     for _, z in ev: out += list(z)
     return np.array(out), done
+def relief(y, ds, gain, wide=170.0):
+    """Hills as one remembers them. A survey with a dot every thirty metres has rounded off every crest, and a picture on a screen, much wider than what a driver looks at, flattens the rest. So whatever is
+    shorter than a few hundred metres gets `gain` more of itself; the long climbs and the highest and lowest point of the place stay nearly what they are."""
+    return y + gain * (y - gaussian_filter1d(y, wide / ds, mode="wrap"))
 def level(y, ds, v, crest, dip, steep=0.165, pairs=(), step=6.0, calm=4e3):
     """Heights a race track could have been built with: as close to the survey as the speed allows.
 

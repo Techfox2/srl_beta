@@ -18,7 +18,7 @@ export const shortOf = (id: string): string => (id.startsWith("daytona") ? "Dayt
 const MIXED = new Set(["daytona", "speedway", "concord", "klettwitz", "loudon", "monza10"]);
 type Group = "league" | "road" | "street" | "speedway" | "mine";
 const GROUPS: readonly (readonly [Group, string, string])[] = [
-  ["league", "League", "Where the SRL races at night. They exist nowhere else."],
+  ["league", "League", "The league's own. They exist nowhere else."],
   ["road", "Race tracks", "Real layouts and real hills, named after the place."],
   ["street", "Streets", "Real streets, with what stands beside them. The walls are close."],
   ["speedway", "Speedways", "Steep banks. Most of them send you through the infield in between."],

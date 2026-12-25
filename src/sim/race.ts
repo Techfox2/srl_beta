@@ -10,7 +10,7 @@ import { clamp, hashString, loopDiff, mod, rng } from "./math.ts";
 import { boxU, inLane, LANE_IN, LEAVING, newPit, orders, pathO, PIT_LIMIT, pitO, pitU, ROAD, SERVICE, stopTime, VOLT_CHARGE, wearFor, WET, type PitStatus } from "./pit.ts";
 import { CALLED, capFor, drivePace, findGate, GREEN, HOME, inFile, LEADING, newPace, ownSpeed, rail, type Pace } from "./pace.ts";
 import { findZones, lapEnergy, newSpecial, stepSpecial, type Special, type SpecialZones } from "./special.ts";
-import { KERB_WIDTH, sample, type Track } from "./track.ts";
+import { sample, type Track } from "./track.ts";
 import type { Remark, Why } from "./licence.ts";
 import { createVehicle, DT, FULL_ASSISTS, noControls, noDamage, place, stepVehicle, type Assists, type Controls, type Vehicle } from "./vehicle.ts";
 
@@ -369,7 +369,7 @@ export class Race {
     if (st.finished || st.out) return;
     const hw = t.hw[c.loc.i]!, along = c.v.x * c.loc.tx + c.v.z * c.loc.tz;
     if (!t.bowl[c.loc.i]) {
-      const off = Math.abs(c.loc.d) - this.spec.hx > hw + KERB_WIDTH * 0.6 && !(t.pit && (st.pit.at !== ROAD || st.pit.want > 0) && c.loc.d * t.pit.side > 0 && pitU(t, c.loc.s) > -60);
+      const off = /* As long as a part of the car is on the kerb, it is on the circuit. */ Math.abs(c.loc.d) - this.spec.hx > hw + Math.max(0.78, 0.85 * (c.loc.d > 0 ? t.wideR : t.wideL)[c.loc.i]!) && !(t.pit && (st.pit.at !== ROAD || st.pit.want > 0) && c.loc.d * t.pit.side > 0 && pitU(t, c.loc.s) > -60);
       if (off && c.speed > (this.spec.id === "kart" ? 7 : 18) && this.time - st.touchedT > 2) {
         st.offT += DT;
         if (st.offT > 0.18 && st.offT - DT <= 0.18) {

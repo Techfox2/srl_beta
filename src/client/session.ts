@@ -10,7 +10,7 @@ import { at, sample, type TimeOfDay, type Track } from "../sim/track.ts";
 import { DT, place, type Impact, type Vehicle } from "../sim/vehicle.ts";
 import { engine } from "./engine.ts";
 import { lean } from "./path.ts";
-import { Rig, tall, Tv, type Ride } from "./gfx/camera.ts";
+import { ahead, Rig, tall, Tv, type Ride } from "./gfx/camera.ts";
 import { makeEnv, MOODS, type Mood } from "./gfx/env.ts";
 import { Crews, jackUp, wheelsOn, type Job } from "./gfx/crew.ts";
 import { Inside, insideOf, loadInside } from "./gfx/inside.ts";
@@ -207,7 +207,7 @@ export class Session {
       const dist = Math.hypot(c.p.x - eye.x, c.p.z - eye.z); if (dist > 170) return; Q.set(c.q.x, c.q.y, c.q.z, c.q.w); R.set(1, 0, 0).applyQuaternion(Q); const far = dist > 70 ? 0.4 : 1;
       for (let w = 0; w < 4; w++) {
         const key = i * 4 + w, f = w < 2, side = w & 1 ? 1 : -1; if (c.load[w]! < 60 || c.dmg.susp[w]! >= 1) { this.fx.skid(key, 0, 0, 0, 0, 0, 0, 0, 0); continue; }
-        V.set(side * (f ? S.tf : S.tr), -S.cg + 0.015, f ? -S.a : S.b).applyQuaternion(Q); const x = c.p.x + V.x, y = c.p.y + V.y, z = c.p.z + V.z, sl = c.slip[w]!, su = c.surf[w]!, road = su === 0 || su === 1 || su === 4, over = clamp01((sl - 1.15) / 1.6) * clamp01((c.speed + Math.abs(c.om[w]! * S.rr - c.speed)) / 8);
+        V.set(side * (f ? S.tf : S.tr), -S.cg + 0.015, f ? -S.a : S.b).applyQuaternion(Q); const x = c.p.x + V.x, y = c.p.y + V.y, z = c.p.z + V.z, sl = c.slip[w]!, su = c.surf[w]!, road = su === 0 || su === 1 || su > 3, over = clamp01((sl - 1.15) / 1.6) * clamp01((c.speed + Math.abs(c.om[w]! * S.rr - c.speed)) / 8);
         this.fx.skid(key, x, y, z, R.x, R.y, R.z, (f ? S.wf : S.wr) * 0.42, road && !wet ? over * 0.75 : su === 2 && c.speed > 4 ? 0.3 : 0);
         if (road && !wet && over > 0.18 && Math.random() < over * dt * 75 * far) this.fx.tyreSmoke(x, y, z, c.v.x, c.v.y, c.v.z, over);
         if (!road && c.speed > 7 && Math.random() < dt * 34 * far) this.fx.dust(x, y, z, c.v.x, c.v.z, su === 3 ? DUST.gravel : DUST.grass, clamp01(c.speed / 30));
@@ -247,7 +247,7 @@ export class Session {
       if (this.film) { this.film.update(dt); cam = this.film.cam; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); if (p) this.aboard(p, dt, false); V2.set(0, 0, 0); }
       else if (this.watching >= 0 || !p) { this.watchCut += dt; if (this.tv.update(this.poses[Math.max(0, target)]!.p, c.loc.s, asp, dt)) engine.post.cut(); cam = this.tv.cam; V2.set(0, 0, 0); }
       else {
-        const o = this.poses[p.car]!, B = this.fleet.views[p.car]!.shape, vel = V2.set(c.v.x, c.v.y, c.v.z), ride: Ride = { p: o.p, q: o.q, v: vel, ax: c.ax, ay: c.ay, speed: c.speed, rough: c.surf.some((x) => x === 1) ? 0.5 : c.surf.some((x) => x === 2 || x === 3) ? 1 : 0 }; cam = p.rig.cam; cam.aspect = asp; { const g = c.gear; if (g !== p.gear) { p.gear = g; p.rig.gear(); } } p.rig.update(ride, p.cockpit?.seen ?? B.eye, B.hood, S.spec, Math.max(1e-4, dt), r.sp[p.car]!.active ? 1 : 0); const there = this.stand(p, cam); if (!this.dark) this.aboard(p, dt, there && p.rig.mode === "cockpit" && !p.rig.back);
+        const o = this.poses[p.car]!, B = this.fleet.views[p.car]!.shape, vel = V2.set(c.v.x, c.v.y, c.v.z), ride: Ride = { p: o.p, q: o.q, v: vel, ax: c.ax, ay: c.ay, speed: c.speed, rough: c.surf.some((x) => x === 1) ? 0.5 : c.surf.some((x) => x === 2 || x === 3) ? 1 : 0, ahead: ahead(this.race.track, c.loc.s, c.speed) }; cam = p.rig.cam; cam.aspect = asp; { const g = c.gear; if (g !== p.gear) { p.gear = g; p.rig.gear(); } } p.rig.update(ride, p.cockpit?.seen ?? B.eye, B.hood, S.spec, Math.max(1e-4, dt), r.sp[p.car]!.active ? 1 : 0); const there = this.stand(p, cam); if (!this.dark) this.aboard(p, dt, there && p.rig.mode === "cockpit" && !p.rig.back);
         if (!this.paused && !r.st[p.car]!.finished) { p.slot.feel(c, dt, p.hit); p.hit *= Math.exp(-dt * 9); }
       }
       if (i === 0) { this.seenBy = cam; engine.view(p && this.watching < 0 && !this.film && p.rig.mode === "cockpit" ? "seat" : "road"); engine.eye.copy(cam.position); if (!this.paused) this.wheels(sim); this.fx.step(sim, this.time, cam.position, V2, save.settings.calm ? 0.12 : 0.34 * this.world.mood.lights + 0.05); if (p) this.updateLine(p, dt); }

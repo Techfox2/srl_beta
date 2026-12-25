@@ -7,6 +7,7 @@ import { cleanBodies } from "../sim/cars.ts";
 import { cleanLicence } from "../sim/licence.ts";
 import { SERIES, SPONSORS, TRUST_MAX } from "../sim/pro.ts";
 import { cleanTrack } from "../sim/share.ts";
+import { BUILT_IN } from "../sim/tracks.data.ts";
 import { SPOTS } from "./laps.ts";
 import { BEDS } from "./slots.ts";
 import { CAMERAS, defaults, lineFrom, type Save } from "./store.ts";
@@ -16,12 +17,14 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object
 const num = (a: number, b: number): Rule => (x) => (typeof x === "number" && x >= a && x <= b ? x : undefined), int = (a: number, b: number): Rule => (x) => (Number.isInteger(x) ? num(a, b)(x) : undefined), count = int(0, 1e13), sum = num(0, 1e13), share = num(0, 1);
 const bool: Rule = (x) => (typeof x === "boolean" ? x : undefined), str = (max: number): Rule => (x) => (typeof x === "string" ? x.slice(0, max) : undefined), one = (...v: unknown[]): Rule => (x) => (v.includes(x) ? x : undefined), colour: Rule = (x) => (typeof x === "string" && /^#[0-9a-f]{6}$/i.test(x) ? x : undefined);
 const maybe = (r: Rule): Rule => (x) => (x === null ? null : r(x)), list = (r: Rule, max = 500): Rule => (x) => (Array.isArray(x) ? x.slice(0, max).map((v) => r(v)).filter(there) : undefined), row = (...r: Rule[]): Rule => (x) => { if (!Array.isArray(x)) return undefined; const v = r.map((f, i) => f(x[i])); return v.every(there) ? v : undefined; };
+/** A car that was called something else for a day. */
+const called = (r: Rule): Rule => (x) => r(isObj(x) ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k.replace("/silhouette", "/shadow"), v])) : x);
 const map = (r: Rule, max = 1000): Rule => (x) => (isObj(x) ? Object.fromEntries(Object.entries(x).slice(0, max).map(([k, v]) => [k, r(v)]).filter(([, v]) => there(v))) : undefined);
 const some = (rules: Record<string, Rule>): Rule => (x) => (isObj(x) ? Object.fromEntries(Object.entries(rules).map(([k, r]) => [k, r(x[k])]).filter(([, v]) => there(v))) : undefined);
 /** Like `some`, but one missing part spoils it. */
 const whole = (rules: Record<string, Rule>): Rule => (x) => { const v = some(rules)(x); return isObj(v) && Object.keys(v).length === Object.keys(rules).length ? v : undefined; };
 
-const night: Rule = (x) => part({ pos: int(1, 99), points: sum, best: sum }, { out: bool })(x), sponsor = one(...SPONSORS.map((s) => s.id)), key = list(str(24), 4), D = defaults();
+const night: Rule = (x) => part({ pos: int(1, 99), points: sum, best: sum }, { out: bool, track: one(...BUILT_IN.map((t) => t.id)) })(x), sponsor = one(...SPONSORS.map((s) => s.id)), key = list(str(24), 4), D = defaults();
 const SETTINGS = some({
   ...Object.fromEntries(Object.entries(D).filter(([, v]) => typeof v === "boolean").map(([k]) => [k, bool])), ...Object.fromEntries(["blur", "shake", "bloom", "master", "music", "engine", "effects", "voice", "abs", "tc", "stability", "help", "rumble", "ffb", "difficulty", "damage"].map((k) => [k, share])),
   quality: one("low", "medium", "high", "ultra"), path: one("auto", "lean", "full"), pace: one("smooth", "steady"), units: one("kmh", "mph"), camera: one(...CAMERAS), hud: one("full", "race", "none"), line: lineFrom, touch: one("slide", "tilt", "arrows"), padStick: one("left", "right"), chat: one("lots", "some", "little"), fov: num(50, 95), textSize: num(0.8, 1.6), deadzone: num(0, 0.4), curve: num(1, 3), wheelRange: num(180, 1080), reach: num(0.4, 2.5),
@@ -45,7 +48,7 @@ const CAREER = some({
   chat: map(list(row(one(0, 1), str(1000)), 600), 60), inbox: list(list(str(80), 9), 99), fresh: list(str(40), 60), mem: list(str(80)), pro: PRO, social: SOCIAL, wall: str(80), lights: num(0, 99),
   paper: list(part({ n: count, h: str(200), t: str(1200) }, { pic: str(60) }), 40), mail: list(part({ id: str(24), n: count, a: list(str(80), 6) }, { read: bool, said: list(int(0, 9), 9) }), 60), purse: int(0, 1e6), things: list(str(24), 60), kit: list(str(24), 30), parcels: list(str(24), 30),
 });
-const STATS = some({ ...Object.fromEntries(["firstSeen", "lastSeen", "sessions", "seconds", "metres", "races", "wins", "crashes", "topSpeed", "warnings", "rescues", "kart"].map((k) => [k, sum])), bests: map(sum, 5000), laps: map(lap, 60), licence: (x) => (isObj(x) ? cleanLicence(x) : undefined) });
+const STATS = some({ ...Object.fromEntries(["firstSeen", "lastSeen", "sessions", "seconds", "metres", "races", "wins", "crashes", "topSpeed", "warnings", "rescues", "kart"].map((k) => [k, sum])), bests: called(map(sum, 5000)), laps: called(map(lap, 60)), licence: (x) => (isObj(x) ? cleanLicence(x) : undefined) });
 const PARKED: Rule = (x) => { const p = some({ driver: DRIVER, career: CAREER, stats: STATS, at: count })(x); return isObj(p) && p.driver && p.career ? p : undefined; };
 const TRACK: Rule = (x) => { try { const t = cleanTrack(x), id = isObj(x) && typeof x.id === "string" && /^mine-[\w-]{1,60}$/.test(x.id) ? x.id : `mine-${t.id}`; return { ...t, id }; } catch { return undefined; } };
 const PARCEL = some({ at: count, touch: bool, settings: SETTINGS, driver: DRIVER, career: CAREER, stats: STATS, parked: list(PARKED, BEDS - 1), tracks: list(TRACK, 300), heard: list(str(24), 900) });

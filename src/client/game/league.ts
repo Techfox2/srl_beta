@@ -1,7 +1,7 @@
 /** The league as the player sees it: what it is, how the season stands, what a night has changed, and the way up. */
 import { win } from "../device.ts";
 import { CARS } from "../../sim/cars.ts";
-import { CHANCE, GRID, LEAGUES, RIVALS, STAGES, THROUGH, toGo, type Row } from "../../sim/career.ts";
+import { CHANCE, circuitOf, GRID, LEAGUES, RIVALS, STAGES, THROUGH, toGo, type Row } from "../../sim/career.ts";
 import { trackSpec } from "../../sim/catalog.ts";
 import { gains } from "../../sim/figures.ts";
 import type { Entrant } from "../../sim/race.ts";
@@ -26,7 +26,7 @@ export const ZONES = { up: "Go up", chance: "Last chance", stay: "Stay" } as con
 
 /** The nights of the season as tiles: where, how far, and how it went. */
 export function season(c: Career): HTMLElement {
-  return el("ol", { class: "season" }, ...STAGES[c.stage]!.rounds.map((r, i) => { const t = trackSpec(r.track), n = c.nights[i], now = !c.last && i === c.round; return el("li", { class: n ? "done" : now ? "now" : "" }, mapSvg(t), el("b", {}, brief(r.track)), el("small", {}, n ? `${ordinal(n.pos)}, ${n.points} pts` : `${r.laps} laps${r.wet ? ", wet" : ""}`)); }), c.last ? el("li", { class: "now last" }, el("b", {}, "Last chance"), el("small", {}, "Three seats")) : null);
+  return el("ol", { class: "season" }, ...STAGES[c.stage]!.rounds.map((r, i) => { const n = c.nights[i], where = circuitOf(c.stage, i, n), t = trackSpec(where), now = !c.last && i === c.round; return el("li", { class: n ? "done" : now ? "now" : "" }, mapSvg(t), el("b", {}, brief(where)), el("small", {}, n ? `${ordinal(n.pos)}, ${n.points} pts` : `${r.laps} laps${r.wet ? ", wet" : ""}`)); }), c.last ? el("li", { class: "now last" }, el("b", {}, "Last chance"), el("small", {}, "Three seats")) : null);
 }
 /** The league table with what each place is worth. */
 export function zoneTable(rows: Row[], F: readonly Entrant[], name: string): HTMLElement {

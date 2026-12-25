@@ -12,6 +12,7 @@ These parts were built without the hardware to check them.
 - How the leaning, pulling views of the finished rig feel to a stomach after an hour. One switch turns them off.
 - Online races over the real internet, with a full grid of people
 - Hosting. The game runs on a real Cloudflare account, and a race with two pretend players over the internet went well. The server script ran on a fresh Ubuntu 24.04. Building from GitHub, a rented server, Debian and ARM are still to come.
+- Kerb colours and run-off beside the real circuits. Only Francorchamps was compared with photos. São Paulo, Concord and Zandvoort follow descriptions, the others have the usual red and white.
 - The real circuits as the people who know them see them. Layout and heights come from open map data, and nobody has driven them against a video yet.
 - Balance: how hard each series feels to a person, and whether the marks of the licence tests are fair. They were set with robots, one of them with a slow and clumsy keyboard.
 

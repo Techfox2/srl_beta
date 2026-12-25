@@ -35,7 +35,7 @@ const see = async (k) => { await shot(k); await audit(k); }, S = {
   },
   /** A guest car: chosen on the page for cars, then out with it. */
   async guest() {
-    await saveWith({ driver: { name: "Robin", num: 58 } }); await p.goto(url + bot); await tap("Single player"); await tap("Quick race"); await wait(1200); await p.locator(".ch-card").first().tap(); await wait(600); await see("cars"); await tap("Silhouette", { exact: true }); await wait(3500); await see("silhouette"); await tap("Done"); await wait(500); await see("page"); await tap("Drive"); if (up) { await p.locator(".turn").waitFor({ timeout: 40000 }); await tap("Drive upright"); } for (let i = 0; i < 7; i++) { await shot("way"); await wait(500); } await p.waitForSelector(".hud", { timeout: 60000 }); await wait(5000); await see("race");
+    await saveWith({ driver: { name: "Robin", num: 58 } }); await p.goto(url + bot); await tap("Single player"); await tap("Quick race"); await wait(1200); await p.locator(".ch-card").first().tap(); await wait(600); await see("cars"); await tap("Shadow", { exact: true }); await wait(3500); await see("shadow"); await tap("Done"); await wait(500); await see("page"); await tap("Drive"); if (up) { await p.locator(".turn").waitFor({ timeout: 40000 }); await tap("Drive upright"); } for (let i = 0; i < 7; i++) { await shot("way"); await wait(500); } await p.waitForSelector(".hud", { timeout: 60000 }); await wait(5000); await see("race");
   },
   /** The kart track with fingers: what to hold, how to steer, the first two lessons and one with the picture of the tyres. */
   async school() {

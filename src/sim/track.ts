@@ -4,6 +4,8 @@
  * World axes: x east, y up, z south. "Lateral" d is metres to the RIGHT of the direction of travel.
  */
 import { clamp, lerp, loopDiff, mod, smooth } from "./math.ts";
+import { layKerbs } from "./kerbs.ts";
+import { depths, layRunoff } from "./runoff.ts";
 import { buildPit, findPit, type PitLane } from "./pit.ts";
 
 export interface TrackNode {
@@ -30,6 +32,7 @@ export interface TrackSpec {
   runoff: Runoff;
   theme: TrackTheme;
   /** Side of the pit lane. Left out: wherever it fits best. */ pit?: "left" | "right" | "none";
+  /** Width of the kerbs at an apex, m. Left out: what is usual. 0: none. */ kerb?: number;
   nodes: TrackNode[];
 }
 
@@ -44,22 +47,21 @@ export interface Track {
   /** Signed curvature 1/m, positive = left turn. */ k: Float64Array;
   /** Lateral distance (positive number) to the barrier on each side. */ wallL: Float64Array; wallR: Float64Array;
   /** Speedway sections: 1 where the wall stands at the road on the right, -1 on the left, 0 on ordinary road. */ bowl: Int8Array;
-  /** Kerb strength 0..1 on each side. */ kerbL: Float64Array; kerbR: Float64Array;
+  /** Kerb strength 0..1 on each side. */ kerbL: Float64Array; kerbR: Float64Array; /** How wide it is there, m, and how much of that again is painted or artificial ground behind it. */ wideL: Float64Array; wideR: Float64Array; rim: number; /** Metres of tarmac beside the road, and what lies beyond them, see runoff.ts. */ runL: Float64Array; runR: Float64Array; soilL: Uint8Array; soilR: Uint8Array;
   /** The pit lane, or why there is none. */ pit: PitLane | null; noPit: string;
   /** Metres of tarmac beside the road on the pit side. */ pave: Float64Array;
   /** Where dry races have left their rubber, as metres from the middle. Worked out when it first rains here (`groove` in line.ts). */ rubber: Float64Array | null;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number; minY: number; maxY: number };
 }
 
-export const KERB_WIDTH = 1.3;
 /** Speedways start rolling, also the ones with a road course inside. */
 export const rollingStart = (t: Track): boolean => t.bowl[0] !== 0;
 /** What a circuit may be made of. */
-export const LIMITS = { nodes: 700, reach: 6000, lap: 25000 } as const;
-export const SURFACE = { road: 0, kerb: 1, grass: 2, gravel: 3, tarmac: 4 } as const;
+export const LIMITS = { nodes: 700, reach: 6000, lap: 25000, /** Rise per metre. The steepest race track there is has a little less. */ steep: 0.25 } as const;
+export const SURFACE = { road: 0, kerb: 1, grass: 2, gravel: 3, tarmac: 4, /** Painted concrete or artificial grass behind a kerb. */ turf: 5 } as const;
 /** Grip in the rain, against the average of a wet road. The rubber and oil of dry days make the usual line slippery, the rough tarmac beside it lets the water go, and wet paint is like soap. */
 export function damp(t: Track, i: number, d: number, surface: number): number {
-  if (surface === SURFACE.kerb) return 0.84; if (surface > SURFACE.kerb || !t.rubber) return 1; const g = d - t.rubber[i]!; return 1.12 - 0.3 * Math.exp(-(g * g) / 1.9);
+  if (surface === SURFACE.kerb) return 0.84; if (surface === SURFACE.turf) return 0.78; if (surface > SURFACE.kerb || !t.rubber) return 1; const g = d - t.rubber[i]!; return 1.12 - 0.3 * Math.exp(-(g * g) / 1.9);
 }
 
 /** Second derivatives of a closed (periodic) cubic spline through ys at knots with spacing h. */
@@ -88,7 +90,7 @@ function steady(y: readonly number[], h: readonly number[]): Float64Array {
 }
 const steadyAt = (y0: number, y1: number, m0: number, m1: number, h: number, t: number): number => { const e = t * t * (3 - 2 * t); return y0 + (y1 - y0) * e + h * t * (1 - t) * (m0 * (1 - t) - m1 * t); };
 
-function smoothLoop(a: Float64Array, passes: number, radius = 1): void {
+export function smoothLoop(a: Float64Array, passes: number, radius = 1): void {
   const n = a.length, t = new Float64Array(n);
   for (let p = 0; p < passes; p++) {
     for (let i = 0; i < n; i++) t[i] = 0.25 * a[mod(i - radius, n)]! + 0.5 * a[i]! + 0.25 * a[mod(i + radius, n)]!;
@@ -145,8 +147,8 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
   }
   smoothLoop(k, 6);
   // Barriers: the margin, pulled in on the inside of tight bends and where two parts of the lap run close.
-  const wallL = F(), wallR = F(), kerbL = F(), kerbR = F();
-  const oval = spec.kind === "oval";
+  const wallL = F(), wallR = F();
+  const oval = spec.kind === "oval", far = depths(spec, len, n);
   const cell = 24, grid = new Map<string, number[]>();
   for (let i = 0; i < n; i += 2) {
     const key = `${Math.floor(px[i]! / cell)},${Math.floor(pz[i]! / cell)}`;
@@ -161,6 +163,7 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
       // More room on the outside of corners, where cars leave the road.
       const out = clamp(Math.abs(k[i]!) * 60, 0, 1) * m * (spec.kind === "street" ? 0.4 : 0.9);
       if (k[i]! > 0) r += out; else l += out;
+      if (far) { l = Math.max(l, w + far[0][i]!); r = Math.max(r, w + far[1][i]!); }
     }
     const kk = k[i]!;
     if (kk > 1e-4) l = Math.min(l, Math.max(w + 1.2, 0.72 / kk));
@@ -184,25 +187,19 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
     smoothLoop(t, 24);
     for (let i = 0; i < n; i++) wall[i] = Math.max(hw[i]! + 0.6, t[i]!);
   }
-  if (!oval) {
-    /** A kart has hardly any springs, so its kerbs are flatter. */ const kerbs = spec.kind === "kart" ? 0.6 : 1;
-    for (let i = 0; i < n; i++) {
-      const kk = k[i]!, ahead = k[mod(i + Math.round(30 / ds), n)]!, behind = k[mod(i - Math.round(22 / ds), n)]!;
-      const L = Math.max(kk, -ahead * 0.9, -behind * 0.9), R = Math.max(-kk, ahead * 0.9, behind * 0.9);
-      if (!bowl[i]) { kerbL[i] = kerbs * smooth(0.0045, 0.008, L); kerbR[i] = kerbs * smooth(0.0045, 0.008, R); }
-    }
-    smoothLoop(kerbL, 4); smoothLoop(kerbR, 4);
-  }
   const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, minY: Infinity, maxY: -Infinity };
   for (let i = 0; i < n; i++) {
     bounds.minX = Math.min(bounds.minX, px[i]!); bounds.maxX = Math.max(bounds.maxX, px[i]!);
     bounds.minZ = Math.min(bounds.minZ, pz[i]!); bounds.maxZ = Math.max(bounds.maxZ, pz[i]!);
     bounds.minY = Math.min(bounds.minY, py[i]!); bounds.maxY = Math.max(bounds.maxY, py[i]!);
   }
-  const t: Track = { spec, n, ds, length: len, px, py, pz, tx, tz, grade, bank, hw, k, wallL, wallR, bowl, kerbL, kerbR, pit: null, noPit: "", pave: F(), rubber: null, bounds }, lane = findPit(t);
+  const t: Track = { spec, n, ds, length: len, px, py, pz, tx, tz, grade, bank, hw, k, wallL, wallR, bowl, kerbL: F(), kerbR: F(), wideL: F(), wideR: F(), rim: 0, runL: F(), runR: F(), soilL: new Uint8Array(n), soilR: new Uint8Array(n), pit: null, noPit: "", pave: F(), rubber: null, bounds }, lane = findPit(t); layKerbs(t); layRunoff(t);
   if (typeof lane === "string") t.noPit = lane; else { t.pit = lane; buildPit(t, lane); }
   return t;
 }
+
+/** What the list of run-off areas says about a spot so far from the edge of the road. Their edges run at a slant, not straight across. */
+export const soilAt = (t: Track, i: number, over: number, right: boolean): number => (right ? t.soilR : t.soilL)[mod(i - Math.round((over * 0.9) / t.ds), t.n)]!;
 
 /** Where a point is on the track, and the ground under it. Reused between calls to avoid garbage. */
 export interface Loc {
@@ -260,14 +257,14 @@ export function locate(t: Track, x: number, z: number, loc: Loc): Loc {
   const over = Math.abs(d) - hw;
   if (over <= 0) loc.surface = SURFACE.road;
   else {
-    const kerb = d > 0 ? lerp(t.kerbR[i]!, t.kerbR[j]!, f) : lerp(t.kerbL[i]!, t.kerbL[j]!, f);
+    const kerb = d > 0 ? lerp(t.kerbR[i]!, t.kerbR[j]!, f) : lerp(t.kerbL[i]!, t.kerbL[j]!, f), wide = d > 0 ? lerp(t.wideR[i]!, t.wideR[j]!, f) : lerp(t.wideL[i]!, t.wideL[j]!, f);
     if (t.pit && over < t.pave[i]! && d > 0 === t.pit.side > 0) loc.surface = SURFACE.tarmac;
-    else if (over < KERB_WIDTH && kerb > 0.3) {
+    else if (over < wide && kerb > 0.3) {
       loc.surface = SURFACE.kerb;
       // Sloped kerb with ribs you can feel through the wheel.
-      h += kerb * (0.045 * Math.sin((over / KERB_WIDTH) * Math.PI * 0.75) + 0.009 * Math.sin(loc.s * 9));
-      gd += Math.sign(d) * kerb * 0.03;
-    } else loc.surface = t.spec.runoff === "grass" ? SURFACE.grass : t.spec.runoff === "gravel" ? (Math.abs(t.k[i]!) > 0.004 ? SURFACE.gravel : SURFACE.grass) : SURFACE.tarmac;
+      h += kerb * (0.045 * Math.sin((over / wide) * Math.PI * 0.75) + 0.009 * Math.sin(loc.s * 9));
+      gd += Math.sign(d) * kerb * (0.039 / Math.max(0.6, wide));
+    } else if (over < wide * (1 + t.rim) && kerb > 0.3) loc.surface = SURFACE.turf; else if (over < (d > 0 ? t.runR : t.runL)[i]!) loc.surface = SURFACE.tarmac; else { const soil = soilAt(t, i, over, d > 0); loc.surface = soil ? (soil === 1 && over > 1.6 ? SURFACE.gravel : SURFACE.grass) : t.spec.runoff === "grass" ? SURFACE.grass : t.spec.runoff === "gravel" ? (Math.abs(t.k[i]!) > 0.004 ? SURFACE.gravel : SURFACE.grass) : SURFACE.tarmac; }
     if (loc.surface === SURFACE.grass || loc.surface === SURFACE.gravel) h += 0.018 * Math.sin(x * 1.7) * Math.sin(z * 1.3) - 0.02 * smooth(0, 2, over);
   }
   // Normal from the two slopes: along the tangent (grade) and across it (gd).
@@ -306,7 +303,7 @@ export function trackProblems(spec: TrackSpec): string[] {
     tight = Math.max(tight, Math.abs(t.k[i]!)); steep = Math.max(steep, Math.abs(t.grade[i]!)); bank = Math.max(bank, Math.abs(t.bank[i]!));
   }
   if (tight > 1 / 9) out.push(`A corner has a ${(1 / tight).toFixed(0)} m radius. Open it to 9 m or more.`);
-  if (steep > 0.18) out.push(`A slope climbs ${(steep * 100).toFixed(0)}%. Keep it under 18%.`);
+  if (steep > LIMITS.steep) out.push(`A slope climbs ${(steep * 100).toFixed(0)}%. Keep it under ${LIMITS.steep * 100}%.`);
   if (bank > Math.tan(0.62)) out.push("Banking is over 35°.");
   if (spec.nodes.some((q) => q.w < 8 || q.w > 32)) out.push("Keep the road between 8 and 32 m wide.");
   const step = Math.max(1, Math.round(8 / t.ds));

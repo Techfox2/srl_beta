@@ -6,6 +6,8 @@ from conf import C, K
 from lines import HERE, lap, length, local
 from shape import *
 import terr
+# The zero of each map, metres above the sea. Kept, so that road and scenery still fit together when a height changes.
+Y0 = json.load(open(f"{HERE}/zero.json"))
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 def ramp(s, T, a, b, ease):
     """1 between a and b (metres, may be negative or beyond the lap), easing over `ease` outside."""
@@ -56,8 +58,12 @@ def ground(k, h, P, ds, r, T0):
     if h.get("fix"): y = gaussian_filter1d(y, 14 / ds, mode="wrap")
     m = float(y.mean()); h["mean"] = m
     if h.get("scale"): y = m + (y - m) * h["scale"]
+    y = relief(y, ds, h.get("gain", 0.7))
+    for group in h.get("known", []):  # places people know by heart: heights that were published, above the zero of the game's map
+        x = np.array([q * f for q, _ in group], float); v = np.array([a + Y0[k] if a is not None else np.interp((q * f) % T, s, y) for q, a in group]); f2 = PchipInterpolator(x, v); w = np.zeros(n)
+        for kk in (-1, 0, 1): z = s + kk * T; on = (z >= x[0]) & (z <= x[-1]); y[on] = f2(z[on])
     for _ in range(60):  # nothing steeper than a race car track
-        g = np.abs(np.roll(y, -1) - y) / ds; bad = maximum_filter1d((g > h.get("steep", 0.165)).astype(float), int(60 / ds) | 1, mode="wrap") > 0
+        g = np.abs(np.roll(y, -1) - y) / ds; bad = maximum_filter1d((g > h.get("steep", 0.2)).astype(float), int(60 / ds) | 1, mode="wrap") > 0
         if not bad.any(): break
         w = gaussian_filter1d(bad.astype(float), 12 / ds, mode="wrap"); y = y * (1 - w) + gaussian_filter1d(y, 12 / ds, mode="wrap") * w
     return y
@@ -85,7 +91,7 @@ def pick(P, y, A, limit, tol=0.22, ytol=0.07):
         idx = sorted(new)
     return idx, float(e.max()), float(ey.max())
 def make(k, log=print):
-    c, q = C[k], K[k]; r = lap(k); P = from_start(r); T0 = length(P)
+    c, q = C[k], K[k]; h_ = q["h"]; r = lap(k); P = from_start(r); T0 = length(P)
     if q.get("s0"): P, d0 = even(P, 1.0); P = np.roll(P, -int(round(q["s0"] / d0)), 0)
     street = c["kind"] == "street"
     if q.get("shift"):  # two passes over the same tarmac become two roads side by side
@@ -113,12 +119,12 @@ def make(k, log=print):
     # As the road was built: crests and dips that suit the speed, and banking that comes in gently. Speeds come from game.ts; the first time they are guessed from the bends.
     vf = f"{HERE}/out/spec/{k}.v.json"; vv = np.minimum(85, np.sqrt(22 / np.maximum(np.abs(gaussian_filter1d(kk, 10 / ds, mode="wrap")), 1e-4)))
     if os.path.exists(vf): vf = json.load(open(vf)); vv = np.interp(np.arange(n) / n, np.arange(len(vf)) / len(vf), vf)
-    cr, dp = [np.full(n, float(x)) for x in q.get("ride", (0.2, 0.3))]
+    cr, dp = [np.full(n, float(x)) for x in q.get("ride", (0.5, 0.95))]
     for a, z, x, u in q.get("rides", []): g = ramp(s, T, a * f, z * f, 60); cr = cr * (1 - g) + x * g; dp = dp * (1 - g) + u * g
     e, il = level(np.tan(np.radians(b)) * w / 2, ds, vv, 0.3, 0.3, steep=0.3, calm=5e2); b = np.degrees(np.arctan(e / (w / 2)))
-    st = np.full(n, 0.165)
+    st = np.full(n, h_.get("steep", 0.2))
     for a, z, x in q.get("flat", []): g = ramp(s, T, a * f, z * f, 60); st = st * (1 - g) + x * g
-    y, ih = level(gaussian_filter1d(y, 5 / ds, mode="wrap"), ds, vv, cr, dp, steep=st, pairs=[(j, i, 7.4 + abs(np.tan(np.radians(b[j]))) * 4) if q.get("over") else (i, j, 7.4 + abs(np.tan(np.radians(b[i]))) * 4) for i, j in X]); y0 = np.floor(y.min()); c0 = r["c"]
+    y, ih = level(gaussian_filter1d(y, 5 / ds, mode="wrap"), ds, vv, cr, dp, steep=st, pairs=[(j, i, 7.4 + abs(np.tan(np.radians(b[j]))) * 4) if q.get("over") else (i, j, 7.4 + abs(np.tan(np.radians(b[i]))) * 4) for i, j in X]); y0 = Y0.get(k, np.floor(y.min())); c0 = r["c"]
     if q.get("share"):  # two circuits at one place use one map
         base = json.load(open(f"{HERE}/out/spec/{q['share']}.json")); c0 = (base["lon"], base["lat"]); y0 = base["y0"]; to2, back2 = local(*c0); Q = np.c_[to2(*r["back"](Q[:, 0], Q[:, 1]))]; r["back"] = back2
     idx, e, ey = pick(Q, y - y0, [(0.35, b), (0.4, w)], q.get("nodes", 440))

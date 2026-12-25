@@ -8,11 +8,13 @@ import { clamp, lerp, loopDiff, mod, rng, smooth } from "../../sim/math.ts";
 import type { Line } from "../../sim/line.ts";
 import type { SpecialZones } from "../../sim/special.ts";
 import { boxOf, pitU } from "../../sim/pit.ts";
-import { at, KERB_WIDTH, locate, newLoc, rollingStart, type Track } from "../../sim/track.ts";
+import { brakingMarks } from "../../sim/brakes.ts";
+import { at, locate, newLoc, rollingStart, soilAt, type Track } from "../../sim/track.ts";
 import { buildBridges, buildTunnels, LAMP, SLAB, under } from "./bridge.ts";
 import { boats } from "./boats.ts";
 import { buildGround } from "./ground.ts";
 import { onBridge } from "./near.ts";
+import { buildMarks } from "./marks.ts";
 import { clearance, inStand, realWoods, standSpots, woods, type Tree } from "./place.ts";
 import { coverAt, FLATS, HALL, HOTEL, lookOf, OFFICE, placeOf, STAND, type Building, type Place } from "./real.ts";
 import { lean } from "../path.ts";
@@ -121,7 +123,7 @@ function fenceTexture(): THREE.CanvasTexture {
 export function buildWorld(t: Track, o: WorldOptions): World {
   const mood = o.mood ?? MOODS[t.spec.theme.time], group = new THREE.Group(), spec = t.spec, street = spec.kind === "street", kart = spec.kind === "kart", setting = spec.theme.setting;
   /** Where it is in the world, or null for the circuits of the league. */ const spot = placeOf(spec.id), look = lookOf(spec.id), real = !!o.real || !!spot, bowl = t.bowl, rolling = rollingStart(t), mixed = bowl.some((b) => b !== 0), roofs = spot?.tunnels[spec.id] ?? [], covered = (i: number): boolean => roofs.some(([a, b]) => i * t.ds > a - 2 && i * t.ds < b + 2);
-  const rnd = rng(spec.nodes.length * 131 + Math.round(t.length)), accent = kart ? "#b8231a" : spot ? look.accent : SPLASH[Math.round(t.length) % 6]!, accent2 = spot ? look.accent2 : SPLASH[(Math.round(t.length) + 2) % 6]!;
+  const rnd = rng(spec.nodes.length * 131 + Math.round(t.length)), accent = kart ? "#b8231a" : spot ? look.accent : SPLASH[Math.round(t.length) % 6]!, accent2 = spot ? look.accent2 : SPLASH[(Math.round(t.length) + 2) % 6]!, /* White beside a dark colour, nearly black beside a light one. */ bright = new THREE.Color(accent), kerbs = look.kerb ?? [accent, bright.r * 0.3 + bright.g * 0.6 + bright.b * 0.1 > 0.36 ? "#24262d" : "#ece8dd"];
   const uTime = { value: 0 }, uLights = { value: mood.lights }, uZones = { value: 0 }, uPatch = { value: new THREE.Vector2(-99, -98) }, own: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T): T => { own.push(x); return x; };
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast = false, recv = true): THREE.Mesh => { keep(g); keep(m); const q = new THREE.Mesh(g, m); q.castShadow = cast; q.receiveShadow = recv; group.add(q); return q; };
@@ -146,33 +148,41 @@ float tubes(float s){ return ${roofs.length ? `exp(-pow(abs(fract((s-${roofs[0]!
     // Outwards from the edge of the road. The pit side has more rows, so that the lane lies true on a banked apron.
     const LANE = [3.2, 4.8, 7, 10, 13.5];
     const cols = (i: number): number[] => {
-      const w = t.hw[i]!, out = (wall: number, pits: boolean): number[] => { const k = Math.min(w + KERB_WIDTH, wall), a = [w, w + (k - w) * 0.5, k]; if (!pits) return [...a, lerp(k, wall, 0.15), lerp(k, wall, 0.5), wall]; const f = Math.min(1, (wall - w) / 14); return [...a, ...LANE.map((q) => Math.max(k, w + q * f)), wall]; };
-      return [...out(t.wallL[i]!, pit?.side === -1).reverse().map((q) => -q), -w * 0.5, 0, w * 0.5, ...out(t.wallR[i]!, pit?.side === 1)];
+      const w = t.hw[i]!, out = (wall: number, pits: boolean, kerb: number): number[] => { const k = Math.min(w + Math.max(0.8, kerb), wall), a = [w, w + (k - w) * 0.5, k]; if (!pits) return [...a, lerp(k, wall, 0.15), lerp(k, wall, 0.5), wall]; const f = Math.min(1, (wall - w) / 14); return [...a, ...LANE.map((q) => Math.max(k, w + q * f)), wall]; };
+      return [...out(t.wallL[i]!, pit?.side === -1, t.wideL[i]!).reverse().map((q) => -q), -w * 0.5, 0, w * 0.5, ...out(t.wallR[i]!, pit?.side === 1, t.wideR[i]!)];
     };
-    const m = cols(0).length, ap = new Float32Array(pit ? (t.n + 1) * m * 3 : 0), n = t.n, pos = new Float32Array((n + 1) * m * 3), nor = new Float32Array((n + 1) * m * 3), a = new Float32Array((n + 1) * m * 4), b = new Float32Array((n + 1) * m * 4), idx: number[] = [];
+    const m = cols(0).length, ap = new Float32Array(pit ? (t.n + 1) * m * 3 : 0), n = t.n, pos = new Float32Array((n + 1) * m * 3), nor = new Float32Array((n + 1) * m * 3), a = new Float32Array((n + 1) * m * 4), b = new Float32Array((n + 1) * m * 4), run = new Float32Array((n + 1) * m * 2), idx: number[] = [];
     for (let q = 0; q <= n; q++) {
-      const i = q % n, c = cols(i), v = o.line ? o.line.v[i]! : 50, vb = o.line ? o.line.v[(i + 12) % n]! : 50, brk = clamp((v - vb) / 7, 0, 1);
+      const i = q % n, w = t.hw[i]!, c = cols(i), v = o.line ? o.line.v[i]! : 50, vb = o.line ? o.line.v[(i + 12) % n]! : 50, brk = clamp((v - vb) / 7, 0, 1);
       for (let j = 0; j < m; j++) {
         const d = c[j]!, k = (q * m + j) * 3, x = t.px[i]! - t.tz[i]! * d, z = t.pz[i]! + t.tx[i]! * d;
         loc.i = i; at(t, i * t.ds, d, P); locate(t, x, z, loc);
         const same = Math.abs(loopDiff(loc.i, i, n)) < 3;
         pos[k] = x; pos[k + 1] = same ? loc.h : P.y; pos[k + 2] = z; nor[k] = same ? loc.nx : 0; nor[k + 1] = same ? loc.ny : 1; nor[k + 2] = same ? loc.nz : 0;
-        const w4 = (q * m + j) * 4; a[w4] = q * t.ds; a[w4 + 1] = d; a[w4 + 2] = t.hw[i]!; a[w4 + 3] = lone ? 0 : d > 0 ? t.kerbR[i]! : t.kerbL[i]!;
-        /* The rubber lies where dry races leave it, also when the best way round is another one tonight. */ b[w4] = o.line && !lone ? (t.rubber && mood.wet ? t.rubber : o.line.d)[i]! : 0; b[w4 + 1] = lone ? 0 : brk; b[w4 + 2] = Math.abs(t.k[i]!) * 100; b[w4 + 3] = d > 0 ? t.wallR[i]! : t.wallL[i]!; if (pit) pitPoint(t, i, ap, (q * m + j) * 3);
+        const w4 = (q * m + j) * 4; a[w4] = q * t.ds; a[w4 + 1] = d; a[w4 + 2] = t.hw[i]!; a[w4 + 3] = lone ? 0 : d > 0 ? t.wideR[i]! : t.wideL[i]!;
+        /* The rubber lies where dry races leave it, also when the best way round is another one tonight. */ b[w4] = o.line && !lone ? (t.rubber && mood.wet ? t.rubber : o.line.d)[i]! : 0; b[w4 + 1] = lone ? 0 : brk; b[w4 + 2] = Math.abs(t.k[i]!) * 100; b[w4 + 3] = d > 0 ? t.wallR[i]! : t.wallL[i]!; { const r = q * m + j, soil = soilAt(t, i, Math.max(0, Math.abs(d) - w), d > 0); run[r * 2] = (d > 0 ? t.runR : t.runL)[i]!; run[r * 2 + 1] = soil === 3 ? 1 : 0; if (soil === 1) b[w4 + 2] = 3; else if (soil === 2) b[w4 + 2] = 0; } if (pit) pitPoint(t, i, ap, (q * m + j) * 3);
         if (q < n && j < m - 1) { const e = q * m + j; idx.push(e, e + 1, e + m, e + 1, e + m + 1, e + m); }
       }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("aA", new THREE.BufferAttribute(a, 4)); g.setAttribute("aB", new THREE.BufferAttribute(b, 4)); if (pit) g.setAttribute("aP", new THREE.BufferAttribute(ap, 3)); g.setIndex(idx);
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); g.setAttribute("aA", new THREE.BufferAttribute(a, 4)); g.setAttribute("aB", new THREE.BufferAttribute(b, 4)); g.setAttribute("aR", new THREE.BufferAttribute(run, 2)); if (pit) g.setAttribute("aP", new THREE.BufferAttribute(ap, 3)); g.setIndex(idx);
     // Winding: check one triangle faces up.
     const A = new THREE.Vector3().fromArray(pos, idx[0]! * 3), B = new THREE.Vector3().fromArray(pos, idx[1]! * 3), C = new THREE.Vector3().fromArray(pos, idx[2]! * 3);
     if (B.sub(A).cross(C.sub(A)).y < 0) { for (let i = 0; i < idx.length; i += 3) { const q = idx[i]!; idx[i] = idx[i + 1]!; idx[i + 1] = q; } g.setIndex(idx); }
     const mat = std({ color: 0xffffff, roughness: 0.9, envMapIntensity: 0.55 }, /* Only wet tarmac mirrors anything. */ mood.wet || kart), z = o.zones;
     const drs = z?.drs ?? [];
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, TILES, { uGrain: { value: grain() }, uTime, uLights, uLampCol: lampCol, uZones, uPatch, uAcc: { value: new THREE.Color(accent) }, uAcc2: { value: new THREE.Color(accent2) }, uGrass: { value: new THREE.Color(look.grass) }, uLen: { value: t.length }, uWet: { value: mood.wet ? 1 : 0 }, uDrs: { value: Array.from({ length: 3 }, (_, i) => new THREE.Vector2(...(drs[i] ?? [-1, -1]))) }, uSurge: { value: new THREE.Vector4(z?.surge.s0 ?? -1, z?.surge.s1 ?? -1, z?.surge.d0 ?? 0, z?.surge.d1 ?? 0) }, ...paint?.uniforms });
-      s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 aA,aB; varying vec4 vA,vB; varying vec3 vW;${paint ? " attribute vec3 aP; varying vec3 vP;" : ""}${lean ? " varying float vBig; uniform highp sampler2D uLayers;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvA=aA; vB=aB; vW=position;${paint ? " vP=aP;" : ""}${lean ? " vBig=textureLod(uLayers,vW.xz*.000703,0.).r;" : ""}`);
+      Object.assign(s.uniforms, TILES, { uGrain: { value: grain() }, uTime, uLights, uLampCol: lampCol, uZones, uPatch, uAcc: { value: new THREE.Color(accent) }, uAcc2: { value: new THREE.Color(accent2) }, uKc: { value: Array.from({ length: 4 }, (_, i) => new THREE.Color(kerbs[i % kerbs.length]!)) }, uKb: { value: new THREE.Vector4(kerbs.length, look.block ?? 1.6, t.rim, look.uneven ?? 0) }, uRim: { value: new THREE.Color(look.rim ?? "#2c6a35") }, uRun: { value: (look.run ?? [accent, "#ece8dd", accent2]).map((c) => new THREE.Color(c)) }, uGrass: { value: new THREE.Color(look.grass) }, uLen: { value: t.length }, uWet: { value: mood.wet ? 1 : 0 }, uDrs: { value: Array.from({ length: 3 }, (_, i) => new THREE.Vector2(...(drs[i] ?? [-1, -1]))) }, uSurge: { value: new THREE.Vector4(z?.surge.s0 ?? -1, z?.surge.s1 ?? -1, z?.surge.d0 ?? 0, z?.surge.d1 ?? 0) }, ...paint?.uniforms });
+      s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 aA,aB; attribute vec2 aR; varying vec2 vR; varying vec4 vA,vB; varying vec3 vW;${paint ? " attribute vec3 aP; varying vec3 vP;" : ""}${lean ? " varying float vBig; uniform highp sampler2D uLayers;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvA=aA; vB=aB; vR=aR; vW=position;${paint ? " vP=aP;" : ""}${lean ? " vBig=textureLod(uLayers,vW.xz*.000703,0.).r;" : ""}`);
       s.fragmentShader = s.fragmentShader.replace("#include <common>", /* glsl */ `#include <common>
-varying vec4 vA,vB; varying vec3 vW;${lean ? " varying float vBig;" : ""} uniform sampler2D uGrain; uniform float uTime,uLights,uLen,uWet,uZones; uniform vec3 uAcc,uAcc2,uGrass; uniform vec2 uDrs[3],uPatch; uniform vec4 uSurge;
+varying vec4 vA,vB; varying vec2 vR; varying vec3 vW;${lean ? " varying float vBig;" : ""} uniform sampler2D uGrain; uniform float uTime,uLights,uLen,uWet,uZones; uniform vec3 uAcc,uAcc2,uGrass; uniform vec2 uDrs[3],uPatch; uniform vec4 uSurge; uniform vec3 uKc[4],uRim,uRun[3]; uniform vec4 uKb;
+// Kerbs in the circuit's own colours: two of them, or three, in blocks. Far away they run into one before they can flicker.
+vec3 kerbOf(float q){ q=mod(q,uKb.x); return q<.5?uKc[0]:q<1.5?uKc[1]:q<2.5?uKc[2]:uKc[3]; }
+vec3 kerbAt(float s){ float u=s/uKb.y; u+=uKb.w*sin(u*1.9); float w=min(1.,fwidth(u)*1.2+1e-3), q=floor(u), f=u-q; return mix(kerbOf(q-1.+uKb.x),kerbOf(q),clamp(f/w,0.,1.)); }
+/* Long stripes on the tarmac beside the road. They fan out with it, from the kerb to the barrier. */
+vec3 stripes(vec3 c,float u,float wear){ float w=fwidth(u)*.8+1e-4;
+#define BAND(A,B,C,K) c=mix(c,C,smoothstep(-w,w,u-(A))*smoothstep(-w,w,(B)-u)*(K)*wear)
+BAND(.05,.09,uRun[0],.9); BAND(.13,.27,uRun[0],1.); BAND(.27,.31,mix(uRun[0],uRun[1],.6),.9); BAND(.35,.42,uRun[0],.95); BAND(.42,.45,uRun[1],.95); BAND(.50,.54,uRun[1],.9); BAND(.54,.70,uRun[2],1.); BAND(.73,.75,uRun[2],.9);
+return c; }
 ${NOISE}
 ${TILE_GLSL}
 ${poolGLSL}
@@ -181,7 +191,7 @@ ${paint?.head ?? ""}`)
         .replace("#include <color_fragment>", lean ? /* glsl */ `
 float s=vA.x, d=vA.y, hw=vA.z, ad=abs(d), ed=ad-hw, dist=length(vViewPosition), big=vBig, rough=.86, hgt=0., ew=fwidth(ed)*.75+1e-5, dw=fwidth(d)*.75+1e-5, sw=fwidth(s)*.75+1e-5; vec3 g1=texture2D(uGrain,vW.xz*.42).rgb, g2=g1.brg, c; vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float dl=d-vB.x, isRoad=1.-smoothstep(-ew,ew,ed);
 #define aw(D,W) smoothstep(-(W),W,D)
-float isKerb=step(.3,vA.w)*(1.-isRoad)*aw(${KERB_WIDTH.toFixed(2)}-ed,ew);
+float isKerb=step(.22,vA.w)*(1.-isRoad)*aw(vA.w-ed,ew), isRim=step(.22,vA.w)*(1.-isRoad)*aw(vA.w*(1.+uKb.z)-ed,ew);
 // Tarmac: aggregate, laid strips, repairs, rubber.
 /* Wet tarmac keeps its grain in the light, so the height is needed further down. */ vec4 tt=vec4(1.); if(isRoad>0.&&dist<26.) tt=near_(patchOf(uTarT,vW.xz,gX,gY,${PATCH.tar.toFixed(2)}),dist,26.); vec3 tar=vec3(.050,.051,.055)*tt.rgb*(.86+.28*g2.r)*(.8+.45*big); float lay_=fract(d/7.3+.25); tar*=.95+.1*step(.5,lay_)-.33*exp(-pow((lay_-.5)*7.3,2.)*900.); tar*=1.-.22*step(.86,h21(vec2(floor(s/23.),floor(d/3.6))));
 float q_=abs(dl)-.82, groove=exp(-dl*dl*.32)*(.55+.45*vB.y)+exp(-q_*q_*9.)*.5*vB.y; ${lone ? "groove*=.2;" : ""} tar=mix(tar,vec3(.017,.017,.019),clamp(groove*.62*(.72+.55*g1.b),0.,.82)); c=tar;
@@ -189,7 +199,7 @@ float q_=abs(dl)-.82, groove=exp(-dl*dl*.32)*(.55+.45*vB.y)+exp(-q_*q_*9.)*.5*vB
 if(isRoad<1.){ float ld=log2(dist+1.); vec2 gg=textureLod(uLayers,vW.xz*.00547,max(0.,ld-5.)).rg; float gn=gg.r, gd=gg.g; vec4 gt=vec4(1.); if(dist<48.) gt=near_(patchOf(uGrassT,vW.xz,gX,gY,${PATCH.grass.toFixed(2)}),dist,48.);
   vec3 grass=${spot ? "uGrass*mix(vec3(.80,.90,.80),vec3(1.25,1.12,.88),gn)" : "mix(vec3(.027,.056,.015),vec3(.066,.098,.027),gn)"}*gt.rgb*(.80+.36*gd); grass=mix(grass,vec3(.10,.085,.04)*gt.rgb,smoothstep(.52,.8,big)*${spot ? ".22" : ".55"}); grass*=.85+.3*step(.5,fract(s/16.)); vec3 off;
   ${spec.runoff === "tarmac" ? `off=tar*1.5+vec3(.012); { float st=aw(.38-abs(fract((s+ad)/7.)-.5)*2.,(sw+dw)*.28); off=mix(off,uAcc*.32,st*step(1.8,ed)*step(ed,4.6)*step(.45,vB.z)); }` : spec.runoff === "gravel" ? `float gv=smoothstep(.36,.44,vB.z+.06*(gn-.5))*smoothstep(1.4,2.4,ed+gd*.8); if(gv>0.) off=mix(grass,vec3(.225,.195,.150)*patchOf(uStoneT,vW.xz,gX,gY,${PATCH.stones.toFixed(2)}).rgb*(.75+.4*gn),gv); else off=grass;` : "off=grass;"}
-  if(isKerb>0.){ vec3 kc=mix(vec3(.72,.70,.66),uAcc*.85,step(.5,fract(s/2.6)))*(.55+.5*g2.r); off=mix(off,mix(kc,vec3(.03),.4*g1.b),isKerb); }
+  { float isRun=vR.x>.05?aw(vR.x-ed,ew*1.5):0.; if(isRun>0.){ vec3 rt=vec3(.062,.063,.067)*(.8+.4*g2.r)*(.85+.3*big); if(vR.y>.4) rt=stripes(rt,(ed-vA.w)/max(1.,vB.w-hw-vA.w),.82+.18*g1.g); off=mix(off,rt,isRun); } } if(isRim>isKerb) off=mix(off,uRim*(.72+.45*g2.r),isRim); if(isKerb>0.){ vec3 kc=kerbAt(s)*(.72+.4*g2.r); off=mix(off,mix(kc,vec3(.03),.26*g1.b),isKerb); }
   c=mix(off,tar,isRoad); }
 // Paint.
 float wear=.78+.3*g1.g, line=aw(.075-abs(ed+.18),ew); ${paint ? `if(d*${pit!.side}.>0.&&vP.x>-2.&&vP.x<${(pit!.len + 2).toFixed(1)}&&vP.z<2.7) line*=step(.5,fract(s/2.4));` : ""} ${lone ? "line=max(line,aw(.055-ad,dw)*step(.5,fract(s/9.)));" : ""}
@@ -210,13 +220,13 @@ float dl=d-vB.x; float groove=exp(-dl*dl*.32)*(.55+.45*vB.y)+exp(-pow(abs(dl)-.8
 tar=mix(tar,vec3(.017,.017,.019),clamp(groove*.62*streak,0.,.82)); 
 float marbles=exp(-pow(abs(dl)-2.6,2.)*1.6)*step(.86,vn(vW.xz*7.)); tar*=1.-.25*marbles;
 // Grass hangs over the edge of the tarmac.
-float fringe=(gt.a-.25)*.16*(1.-smoothstep(25.,60.,dist))*step(vA.w,.3); float isRoad=aa(-ed-max(0.,fringe)); float isKerb=aa(ed)*aa(${KERB_WIDTH.toFixed(2)}-ed)*step(.3,vA.w);
+float fringe=(gt.a-.25)*.16*(1.-smoothstep(25.,60.,dist))*step(vA.w,.3); float isRoad=aa(-ed-max(0.,fringe)); float isKerb=aa(ed)*aa(vA.w-ed)*step(.22,vA.w), isRim=aa(ed)*aa(vA.w*(1.+uKb.z)-ed)*step(.22,vA.w);
 // Beyond the road.
 ${spec.runoff === "tarmac" ? "float st_=aa(.38-abs(fract((s+ad)/7.)-.5)*2.);" : ""} c=tar; if(isRoad<1.){ vec3 off, grass=${spot ? "uGrass*mix(vec3(.80,.90,.80),vec3(1.25,1.12,.88),gn)" : "mix(vec3(.027,.056,.015),vec3(.066,.098,.027),gn)"}*gt.rgb*(.80+.36*gd); grass=mix(grass,vec3(.10,.085,.04)*(.6+.6*gd),smoothstep(.52,.8,big)*${spot ? ".22" : ".55"}); grass*=.85+.3*step(.5,fract(s/16.));
 ${spec.runoff === "tarmac" ? `off=mix(tar*1.5+vec3(.012),uAcc*.32,st_*step(1.8,ed)*step(ed,4.6)*step(.45,vB.z)); rough=.8;` : spec.runoff === "gravel" ? `float gv=smoothstep(.36,.44,vB.z+ .06*(gn-.5))*smoothstep(1.4,2.4,ed+gd*.8); off=grass; if(gv>0.) off=mix(grass,vec3(.225,.195,.150)*patchTwice(uStoneT,vW.xz,gX,gY,${PATCH.stones.toFixed(2)},gn).rgb*(.75+.4*gn),gv); hgt=gt.a*.03;` : `off=grass; hgt=gt.a*.03;`}
 c=mix(off,tar,isRoad); }
 // Kerbs in the circuit's own colours, worn by tyres.
-if(isKerb>0.){ float block=step(.5,fract(s/2.6)); vec3 kc=mix(vec3(.72,.70,.66),uAcc*.85,block); kc*=.55+.5*g2.r; kc=mix(kc,vec3(.03),.55*smoothstep(.35,.75,vn(vec2(d*6.,s*.23)))); c=mix(c,kc,isKerb); rough=mix(rough,.55,isKerb); }
+if(vR.x>.05&&ed>-.1){ float isRun=aa(vR.x-ed)*(1.-isRoad); if(isRun>0.){ vec3 rt=vec3(.062,.063,.067)*(tt.a>0.?tt.rgb:vec3(1.))*(.8+.4*g2.r)*(.85+.3*big); if(vR.y>.4) rt=stripes(rt,(ed-vA.w)/max(1.,vB.w-hw-vA.w),.70+.30*vn(vW.xz*3.1)); c=mix(c,rt,isRun); hgt*=1.-isRun; } } if(isRim>isKerb){ c=mix(c,uRim*(.68+.5*g2.r)*(.86+.28*vn(vW.xz*31.)),isRim); hgt*=1.-isRim; } if(isKerb>0.){ vec3 kc=kerbAt(s)*(.72+.4*g2.r); kc=mix(kc,vec3(.03),.42*smoothstep(.40,.80,vn(vec2(d*6.,s*.23)))); c=mix(c,kc,isKerb); rough=mix(rough,.72,isKerb); /* ribs */ hgt=mix(hgt,.010*abs(sin(s*5.2)),isKerb); }
 // Paint.
 float wear=.7+.3*step(.28,vn(vW.xz*5.3)); float line=aa(.075-abs(ed+.18)); ${paint ? `if(d*${pit!.side}.>0.&&vP.x>-2.&&vP.x<${(pit!.len + 2).toFixed(1)}&&vP.z<2.7) line*=step(.5,fract(s/2.4));` : ""}
 float st=min(s,uLen-s); float chk=step(.5,fract(d/1.0))*step(.5,fract(s/1.0+.0))+step(fract(d/1.0),.5)*step(fract(s/1.0),.5); float inStart=aa(1.-abs(s-0.)*step(s,uLen*.5)-min(uLen-s,1e4)*step(uLen*.5,s))*isRoad;
@@ -277,7 +287,7 @@ ${paint?.glow ?? ""}`);
         // inner foot, inner top, outer top, outer foot (deep, to meet the land)
         pos.push(x, y - 0.3, z, x, y + wallH, z, x + ox, y + wallH, z + oz, x + ox * 1.4, y - (ground.crossings.length && onBridge(t, ground.crossings, i) ? SLAB : 6), z + oz * 1.4); uv.push(u, -0.3, u, wallH, u, wallH + 0.35, u, -6);
         // Boards where the cameras look; from 2 on it is concrete instead of steel rails.
-        const near = Math.min(i0, t.n - i0) * t.ds < 420, b = lone ? 0 : (street || near || bowl[i] ? 1 : Math.abs(t.k[i]!) > 0.004 ? 0.5 : 0) + (street || bowl[i] ? 2 : 0); cl.push(b, b, b, b);
+        const near = Math.min(i0, t.n - i0) * t.ds < 420, b = lone ? 0 : (street || near || bowl[i] ? 1 : Math.abs(t.k[i]!) > 0.004 ? 0.5 : 0) + (street || bowl[i] ? 2 : 0) + /* a belt of tyres in the kerb's colours */ ((side > 0 ? t.soilR : t.soilL)[i] === 3 ? 8 : 0); cl.push(b, b, b, b);
         fp.push(x + ox * 0.6, y + wallH, z + oz * 0.6, x + ox * 0.6, y + wallH + 2.9, z + oz * 0.6, x + ox * 0.6 - ox * 2.4, y + wallH + 3.7, z + oz * 0.6 - oz * 2.4); fu.push(u / 1.6, 0, u / 1.6, 1.8, u / 1.6, 2.4);
         if (i0 !== last && !(pit?.side === side && garaged(i) && garaged((i + step) % t.n))) { for (let k = 0; k < 3; k++) { const a = q * 4 + k; idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); } if (fence[i * 2 + S]) for (let k = 0; k < 2; k++) { const a = q * 3 + k; fi.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); } }
         q++;
@@ -288,16 +298,16 @@ ${paint?.glow ?? ""}`);
       }
       const m = std({ roughness: 0.75, side: THREE.DoubleSide, envMapIntensity: 0.6 });
       m.onBeforeCompile = (s) => {
-        Object.assign(s.uniforms, { uBoards: { value: boards }, uAcc: { value: new THREE.Color(lone ? "#4a4d52" : accent) }, uLights, uLampCol: lampCol, uGrain: { value: grain() } });
+        Object.assign(s.uniforms, { uBoards: { value: boards }, uAcc: { value: new THREE.Color(lone ? "#4a4d52" : accent) }, uBelt: { value: kerbs.slice(0, 2).map((c) => new THREE.Color(c)) }, uLights, uLampCol: lampCol, uGrain: { value: grain() } });
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aB; varying float vB; varying vec2 vS;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvB=aB; vS=uv;");
-        s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vB; varying vec2 vS; uniform sampler2D uBoards,uGrain; uniform vec3 uAcc; uniform float uLights;\n${NOISE}\n${poolGLSL}`)
-          .replace("#include <color_fragment>", /* glsl */ `float y=vS.y, H=${wallH.toFixed(2)}, hard=step(1.5,vB), dens=vB-2.*hard; vec3 gg=texture2D(uGrain,vS*vec2(.12,.5)).rgb;
+        s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vB; varying vec2 vS; uniform sampler2D uBoards,uGrain; uniform vec3 uAcc,uBelt[2]; uniform float uLights;\n${NOISE}\n${poolGLSL}`)
+          .replace("#include <color_fragment>", /* glsl */ `float y=vS.y, H=${wallH.toFixed(2)}, belt=step(7.9,vB), vb_=vB-8.*belt, hard=step(1.5,vb_), dens=(vb_-2.*hard)*(1.-belt); vec3 gg=texture2D(uGrain,vS*vec2(.12,.5)).rgb;
 vec3 c=vec3(.30,.30,.29)*(.65+.4*gg.r)*(.75+.35*fb(vS*vec2(.2,2.)));
 if(hard<.5){ float rail=abs(fract(y*3.1)-.5); c=vec3(.33,.345,.36)*(.55+.8*smoothstep(.1,.4,rail)); }
 float bn=floor(vS.x/9.); float on=step(.35,dens)*step(.12,y)*step(y,H-.06)*step(h21(vec2(bn,3.)),.35+dens*.6);
 vec2 bu=vec2(fract(vS.x/9.),clamp((y-.12)/(H-.18),0.,1.)); float id=floor(h21(vec2(bn,${side + 5}.))*16.); vec2 cel=vec2(mod(id,8.),1.-floor(id/8.)); ${side > 0 ? "bu.x=1.-bu.x;" : ""}
 vec3 bc=texture2D(uBoards,(cel+vec2(.004+bu.x*.992,bu.y*.98+.01))/vec2(8.,2.)).rgb; c=mix(c,bc*.75,on*step(.01,bu.x)*step(bu.x,.99));
-c=mix(c,uAcc*.7,step(H-.06,y)*step(y,H+.4)); c*=1.-.5*smoothstep(.28,.0,y); c=mix(c,vec3(.02),.65*smoothstep(.6,.95,vn(vec2(vS.x*.16,y*3.)))*step(y,.7));
+c=mix(c,uAcc*.7,step(H-.06,y)*step(y,H+.4)); if(belt>.5){ vec2 ty=vec2(fract(vS.x/.62)-.5,fract(y/.21)-.5); c=mix(uBelt[0],uBelt[1],step(.5,fract(vS.x/7.44)))*(.62+.5*gg.r)*(1.-.55*smoothstep(.30,.5,abs(ty.y)))*(1.-.35*smoothstep(.36,.5,abs(ty.x))); } c*=1.-.5*smoothstep(.28,.0,y); c=mix(c,vec3(.02),.65*smoothstep(.6,.95,vn(vec2(vS.x*.16,y*3.)))*step(y,.7));
 diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${lit("vS.x", `${(side * 6).toFixed(1)}`, 0.62)}`);
       };
       for (const w of walls) add(w, m, true); if (pit?.side === side) pitWall = m;
@@ -371,11 +381,7 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
     group.add(g);
     // Timing posts at the two sector lines: knee high, at the edge of the road, nothing over it.
     for (const [k, f] of [[0, 1 / 3], [1, 2 / 3]] as const) for (const side of [-1, 1]) { const jj = Math.floor((t.length * f) / t.ds) % t.n; at(t, t.length * f, side * Math.min((side > 0 ? t.wallR : t.wallL)[jj]! - 0.35, t.hw[jj]! + 1.9), P); const post = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.07, 0.09, 0.8, 10)), steel), cap = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.085, 0.085, 0.1, 10)), keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(SPLASH[k + 1]!).multiplyScalar(1.6) }))); post.position.set(P.x, P.y + 0.4, P.z); cap.position.set(P.x, P.y + 0.82, P.z); post.castShadow = true; group.add(post, cap); }
-    if (o.line && spec.kind !== "oval") {
-      const bc = document.createElement("canvas"); bc.width = 384; bc.height = 128; const b = bc.getContext("2d")!; ["150", "100", "50"].forEach((q, i) => { b.fillStyle = "#f3f0ea"; b.fillRect(i * 128, 0, 128, 128); b.fillStyle = "#0b0c12"; b.font = `900 62px "Archivo Variable", sans-serif`; b.textAlign = "center"; b.textBaseline = "middle"; b.fillText(q, i * 128 + 64, 68); });
-      const bt = keep(new THREE.CanvasTexture(bc)); bt.colorSpace = THREE.SRGBColorSpace; const bm = keep(std({ map: bt, roughness: 0.6, emissive: 0xffffff, emissiveMap: bt, emissiveIntensity: 0.22, side: THREE.DoubleSide }));
-      for (let i = 0; i < t.n; i++) { const v = o.line.v, a = v[i]!, b2 = v[(i + 1) % t.n]!, prev = v[mod(i - 1, t.n)]!; let min = a; for (let q = 0; q < 90; q++) min = Math.min(min, v[(i + q) % t.n]!); if (prev <= a && a > b2 && a - min > 17 && !bowl[mod(i + 40, t.n)]) { const turn = Math.sign(sampleK(t, i)); [150, 100, 50].forEach((m, q) => { const s = i * t.ds + 60 - m + 50, jx = Math.floor(mod(s, t.length) / t.ds) % t.n, sd = turn > 0 ? 1 : -1; at(t, s, sd * Math.min((sd > 0 ? t.wallR : t.wallL)[jx]! - 0.6, t.hw[jx]! + 3.4), P); const pg = new THREE.PlaneGeometry(1.1, 1.1); const u = pg.attributes.uv!; for (let e = 0; e < 4; e++) u.setX(e, (u.getX(e) + q) / 3); const me = new THREE.Mesh(keep(pg), bm); me.position.set(P.x, P.y + 1.0, P.z); me.rotation.y = Math.atan2(-P.tx, -P.tz); group.add(me); }); } }
-    }
+    if (o.line && spec.kind !== "oval") buildMarks(t, brakingMarks(t, o.line.v), { ...tools, wet: mood.wet, dark: mood.lights, wallH, street, covered });
   }
 
   // The pits.
@@ -447,4 +453,3 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
 }
 /** A ball round some of the corners of a mesh. */
 function sphere(pos: Float32Array, a: number, b: number): THREE.Sphere { const q = new THREE.Box3(), v = new THREE.Vector3(); for (let i = a; i < b; i++) q.expandByPoint(v.fromArray(pos, i * 3)); return q.getBoundingSphere(new THREE.Sphere()); }
-const sampleK = (t: Track, i: number): number => { let b = 0; for (let q = 0; q < 120; q++) { const k = t.k[(i + q) % t.n]!; if (Math.abs(k) > Math.abs(b)) b = k; } return b; };

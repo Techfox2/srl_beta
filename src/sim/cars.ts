@@ -2,7 +2,7 @@
  * Car classes. One entry per SRL series; every car on a grid uses the same numbers, AI included.
  * Units: SI (kg, m, N, rad). Local axes: +x right, +y up, -z forward. z offsets are from the centre of mass.
  */
-export type SeriesId = "stock" | "cup" | "gt" | "formula" | "volt" | "proto" | "kart" | "safety" | "silhouette";
+export type SeriesId = "stock" | "cup" | "gt" | "formula" | "volt" | "proto" | "kart" | "safety" | "shadow";
 /** The one trick each series is known for (see special.ts). */
 export type SpecialKind = "slingshot" | "push" | "redline" | "drs" | "override" | "surge" | "hybrid" | "none";
 
@@ -109,9 +109,9 @@ export const CARS: Record<string, CarSpec> = {
     id: "proto", series: "proto", mass: 925, gyr: [1.36, 1.42, 0.52], cg: 0.3, a: 1.62, b: 1.52, tf: 0.84, tr: 0.82,
     rf: 0.35, rr: 0.355, wf: 0.32, wr: 0.34, hx: 1.0, hy: 0.5, hz: 2.5, boxY: 0.58, boxZ: 0.0,
     freqF: 5.8, freqR: 5.4, zeta: 0.8, arbF: 112000, arbR: 58000, travel: 0.055,
-    muF: 1.78, muR: 1.9, peakA: 0.074, peakK: 0.1, slide: 0.83, steerMax: 0.38,
+    muF: 1.8, muR: 1.92, peakA: 0.074, peakK: 0.1, slide: 0.83, steerMax: 0.38,
     torque: V4T, peakTq: 652, idle: 1600, redline: 9200, gears: [3.0, 2.28, 1.82, 1.5, 1.26, 1.08, 0.94], final: 3.42, shiftTime: 0.03,
-    driveF: 0, lock: 220, brake: 13500, bias: 0.57, cdA: 1.14, clF: 3.4, clR: 4.4, tow: 0.27, dirty: 0.2,
+    driveF: 0, lock: 220, brake: 13500, bias: 0.57, cdA: 1.14, clF: 3.54, clR: 4.58, tow: 0.27, dirty: 0.2,
     special: "hybrid", openWheel: false, aiGrip: 1,
   },
 };
@@ -131,8 +131,8 @@ const V12: [number, number][] = [[0, 0.42], [2000, 0.6], [4000, 0.8], [5800, 0.9
 /** Guests: cars outside the classes, for quick races, split screen and lobbies among friends. No series, no rank, no licence, and nobody has to unlock them. A new one needs its numbers here, a model and a cockpit (tools/cars), and a line in GUEST. */
 export const GUESTS: Record<string, CarSpec> = {
   // A wedge from the eighties that somebody widened: a lot of engine, a lot of rubber, very little air on its side. It slides, and it says so beforehand.
-  silhouette: {
-    id: "silhouette", series: "silhouette", mass: 1160, gyr: [1.26, 1.3, 0.56], cg: 0.4, a: 1.42, b: 1.24, tf: 0.865, tr: 0.84,
+  shadow: {
+    id: "shadow", series: "shadow", mass: 1160, gyr: [1.26, 1.3, 0.56], cg: 0.4, a: 1.42, b: 1.24, tf: 0.865, tr: 0.84,
     rf: 0.335, rr: 0.36, wf: 0.31, wr: 0.38, hx: 1.03, hy: 0.52, hz: 2.4, boxY: 0.62, boxZ: 0.0,
     freqF: 2.4, freqR: 2.3, zeta: 0.74, arbF: 24000, arbR: 16000, travel: 0.095,
     muF: 1.52, muR: 1.6, peakA: 0.1, peakK: 0.125, slide: 0.9, steerMax: 0.5,
