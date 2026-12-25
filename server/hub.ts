@@ -10,32 +10,44 @@ import { meets } from "../src/sim/pro.ts";
 import type { Entrant } from "../src/sim/race.ts";
 import { deservesStrike, rate, shown, suspension } from "../src/sim/rating.ts";
 import { cleanTrack } from "../src/sim/share.ts";
+import type { TrackSpec } from "../src/sim/track.ts";
 import { BUILT_IN } from "../src/sim/tracks.data.ts";
 import { FULL_ASSISTS, type Assists } from "../src/sim/vehicle.ts";
 import type { Store, User } from "./db.ts";
 import { Room, type Outcome, type Seat } from "./room.ts";
 
 export interface Wire { send(m: string | Uint8Array): void; close(): void; ip: string }
-interface Client { wire: Wire; id: string; name: string; num: number; paint: Paint; assists: Assists; user: User | null; token: string; lobby: Lobby | null; room: Room | null; queue: { car: string; ranked: boolean; since: number } | null; ready: boolean; spectator: boolean; hello: boolean; /** Kept in the database for accounts. Guests lose it with the day. */ licence: Licence; points: number; busy: boolean; chats: () => boolean; heard: number }
+interface Client { wire: Wire; id: string; name: string; num: number; paint: Paint; assists: Assists; user: User | null; token: string; lobby: Lobby | null; room: Room | null; queue: { car: string; ranked: boolean; since: number } | null; ready: boolean; spectator: boolean; hello: boolean; /** Kept in the database for accounts. Guests lose it with the day. */ licence: Licence; points: number; busy: boolean; chats: () => boolean; /** New tracks of their own. */ roads: () => boolean; heard: number }
 interface Lobby { code: string; kind: LobbyState["kind"]; settings: LobbySettings; members: Client[]; host: string; room: Room | null; round: number; log: LobbyState["log"]; points: Map<string, { name: string; points: number }>; /** Something changed that the members do not know yet. */ news: boolean; toldAt: number }
 /** A bucket with a hole: `burst` at once, `flow` a second for good. */
 const tap = (burst: number, flow: number) => { let n = 0, at = Date.now(); return (): boolean => { const t = Date.now(); n = Math.max(0, n - ((t - at) / 1000) * flow) + 1; at = t; if (n <= burst) return true; n = burst; return false; }; };
 const HEX = /^#[0-9a-f]{6}$/i, PAINT: Paint = { a: "#101219", b: "#75e8f1", c: "#d35faa", pattern: 2, helmet: "#fcf551", helmet2: "#d35faa" };
+/** Names nobody may carry. */
+const LEAGUE = /steward|srl/i;
 export const cleanName = (s: unknown): string => (typeof s === "string" ? s : "").normalize("NFKC").replace(/[^\p{L}\p{N} ._'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 20);
+const guestName = (s: unknown): string => { const n = cleanName(s); return LEAGUE.test(n) ? "" : n; };
 const cleanPaint = (p: unknown): Paint => { const q = (p ?? {}) as Partial<Paint>, h = (v: unknown, d: string) => (typeof v === "string" && HEX.test(v) ? v : d); return { a: h(q.a, PAINT.a), b: h(q.b, PAINT.b), c: h(q.c, PAINT.c), pattern: clamp(Math.floor(Number(q.pattern)) || 0, 0, 7), helmet: h(q.helmet, PAINT.helmet), helmet2: h(q.helmet2, PAINT.helmet2), finish: clamp(Math.floor(Number(q.finish)) || 0, 0, 2), design: clamp(Math.floor(Number(q.design)) || 0, 0, 7), visor: clamp(Math.floor(Number(q.visor)) || 0, 0, 4), bodies: cleanBodies(q.bodies) }; };
 const n01 = (v: unknown, d: number): number => (Number.isFinite(Number(v)) ? clamp(Number(v), 0, 1) : d);
 const cleanAssists = (a: unknown): Assists => { const q = (a ?? {}) as Partial<Assists>; return { abs: n01(q.abs, 1), tc: n01(q.tc, 1), stability: n01(q.stability, 0.6), auto: q.auto !== false, pit: q.pit !== false }; };
 /** Fixed for event races, so nobody wins on settings. */
 const EVENT_ASSISTS: Assists = { abs: 1, tc: 0.5, stability: 0, auto: true, pit: false };
 const LIGHT = ["dawn", "day", "dusk", "night"] as const;
-export function cleanSettings(x: unknown): LobbySettings {
-  const s = (x ?? {}) as Partial<LobbySettings>, i = (v: unknown, a: number, b: number, d: number) => (Number.isFinite(Number(v)) ? clamp(Math.round(Number(v)), a, b) : d); let track: LobbySettings["track"]; if (typeof s.track === "string") { if (!BUILT_IN.some((t) => t.id === s.track)) throw new Error("That circuit does not exist here."); track = s.track; } else track = cleanTrack(s.track); const event = !!s.event;
+/** Checking a foreign track means building it, up to a fifth of a second in which every race stands still. So the last few are remembered: changing the laps costs nothing. */
+const checked = new Map<string, TrackSpec>();
+function foreign(x: unknown, fresh?: () => void): TrackSpec {
+  const key = JSON.stringify(x ?? null); let t = checked.get(key); if (t) return t; fresh?.(); t = cleanTrack(x);
+  /* It comes back from the host in the form it was given out. */ for (const k of [key, JSON.stringify(t)]) checked.set(k, t); while (checked.size > 16) checked.delete(checked.keys().next().value!); return t;
+}
+/** `fresh` runs before a track that nobody has checked yet, and may refuse it. */
+export function cleanSettings(x: unknown, fresh?: () => void): LobbySettings {
+  const s = (x ?? {}) as Partial<LobbySettings>, i = (v: unknown, a: number, b: number, d: number) => (Number.isFinite(Number(v)) ? clamp(Math.round(Number(v)), a, b) : d); let track: LobbySettings["track"]; if (typeof s.track === "string") { if (!BUILT_IN.some((t) => t.id === s.track)) throw new Error("That circuit does not exist here."); track = s.track; } else track = foreign(s.track, fresh); const event = !!s.event;
   const time = LIGHT.find((x) => x === s.time);
-  return { track, car: raceable(s.car ?? "") ? s.car! : "gt", laps: i(s.laps, 1, 60, 5), wet: !!s.wet, ...(time && !s.wet ? { time } : {}), bots: event ? 0 : i(s.bots, 0, 20, 5), botSkill: n01(s.botSkill, 0.5), damage: event ? 1 : n01(s.damage, 1), contact: event || s.contact !== false, stops: i(s.stops, 0, 3, 0), safetyCar: s.safetyCar !== false, event, rounds: event ? i(s.rounds, 1, 12, 3) : 1, minTier: event ? i(s.minTier, 0, 5, 0) : 0 };
+  return { track, car: typeof s.car === "string" && raceable(s.car) ? s.car : "gt", laps: i(s.laps, 1, 60, 5), wet: !!s.wet, ...(time && !s.wet ? { time } : {}), bots: event ? 0 : i(s.bots, 0, 20, 5), botSkill: n01(s.botSkill, 0.5), damage: event ? 1 : n01(s.damage, 1), contact: event || s.contact !== false, stops: i(s.stops, 0, 3, 0), safetyCar: s.safetyCar !== false, event, rounds: event ? i(s.rounds, 1, 12, 3) : 1, minTier: event ? i(s.minTier, 0, 5, 0) : 0 };
 }
 /** May a page from this origin open a connection? Programs without a browser name none. */
 export const welcome = (origin: string | null | undefined, hosts: unknown[], listed: string[]): boolean => { if (!origin) return true; try { const u = new URL(origin); return hosts.includes(u.host) || listed.some((x) => x.replace(/\/$/, "") === u.origin) || /^(localhost|127\.0\.0\.1)$/.test(u.hostname); } catch { return false; } };
 /** With so many penalty points you race against others like you. */ const ROUGH = 8;
+/** Longest message: the largest track there can be, and room to spare. */ const MOST_BYTES = 64 * 1024;
 const MAX_CARS = 21, PUBLIC = 12, FULL = "The server is full right now. Try again when a race has finished.";
 export class Hub {
   /** Most cars the physics carries at once over all races, and most people connected at once. */ cars = 168; people = 400; /** Input groups a client puts into one message. */ pace = 1;
@@ -43,33 +55,35 @@ export class Hub {
   constructor(store: Store) { this.store = store; }
 
   connect(wire: Wire): { message(d: string | Uint8Array): void; close(): void } {
-    const c: Client = { wire, id: "", name: "Guest", num: 27, paint: PAINT, assists: { ...FULL_ASSISTS }, user: null, token: "", lobby: null, room: null, queue: null, ready: false, spectator: false, hello: false, licence: newLicence(), points: 0, busy: false, chats: tap(5, 0.7), heard: Date.now() }, says = tap(80, 20), drives = tap(400, 130); if (this.clients.size >= this.people) { this.to(c, { type: "error", text: FULL }); wire.close(); return { message: () => undefined, close: () => undefined }; } this.clients.add(c);
-    return { message: (d) => { c.heard = Date.now(); if (typeof d !== "string") { if (!drives()) wire.close(); else if (c.room) c.room.input(c.id, d); return; } if (!says()) { wire.close(); return; } let m: ClientMsg; try { m = JSON.parse(d) as ClientMsg; if (!m || typeof m !== "object") return; } catch { return; } Promise.resolve().then(() => this.handle(c, m)).catch((e: Error) => this.to(c, { type: "error", text: e.message })); }, close: () => this.gone(c) };
+    const c: Client = { wire, id: "", name: "Guest", num: 27, paint: PAINT, assists: { ...FULL_ASSISTS }, user: null, token: "", lobby: null, room: null, queue: null, ready: false, spectator: false, hello: false, licence: newLicence(), points: 0, busy: false, chats: tap(5, 0.7), roads: tap(4, 0.2), heard: Date.now() }, says = tap(80, 20), drives = tap(400, 130); if (this.clients.size >= this.people) { this.to(c, { type: "error", text: FULL }); wire.close(); return { message: () => undefined, close: () => undefined }; } this.clients.add(c);
+    return { message: (d) => { c.heard = Date.now(); if (d.length > MOST_BYTES) { wire.close(); return; } if (typeof d !== "string") { if (!drives()) wire.close(); else if (c.room) c.room.input(c.id, d); return; } if (!says()) { wire.close(); return; } let m: ClientMsg; try { m = JSON.parse(d) as ClientMsg; if (!m || typeof m !== "object") return; } catch { return; } Promise.resolve().then(() => this.handle(c, m)).catch((e: Error) => this.to(c, { type: "error", text: e.message })); }, close: () => this.gone(c) };
   }
   private to(c: Client, m: ServerMsg | Uint8Array): void { c.wire.send(m instanceof Uint8Array ? m : JSON.stringify(m)); }
   private profile(c: Client): Profile { return c.user ? this.store.profile(c.user) : { id: c.id, name: c.name, guest: true, level: 1, xp: 0, licence: c.licence, banned: 0, strikes: 0, ratings: {} }; }
   private waiting(): Record<string, number> { const q: Record<string, number> = {}; for (const c of this.clients) if (c.queue) { const k = `${c.queue.car}/${c.queue.ranked ? "ranked" : "open"}`; q[k] = (q[k] ?? 0) + 1; } return q; }
-  private signIn(c: Client, u: User): void { for (const o of this.clients) if (o !== c && o.user?.id === u.id) { this.to(o, { type: "error", text: "You signed in somewhere else." }); this.gone(o); o.wire.close(); } c.user = this.store.forgive(u); c.licence = this.store.licence(u.id); c.id = `u${u.id}`; c.name = u.name; }
+  private signIn(c: Client, u: User): void { for (const o of this.clients) if (o !== c && o.user?.id === u.id) { this.to(o, { type: "error", text: "You signed in somewhere else." }); this.shut(o); } c.user = this.store.forgive(u); c.licence = this.store.licence(u.id); c.id = `u${u.id}`; c.name = u.name; }
+  /** Hangs up. */
+  private shut(c: Client): void { this.gone(c); c.wire.close(); }
   private throttle(key: string): void { const now = Date.now(), t = this.tries.get(key) ?? { n: 0, at: now }; if (now - t.at > 600e3) { t.n = 0; t.at = now; } if (++t.n > 12) throw new Error("Too many tries. Wait ten minutes."); this.tries.set(key, t); }
 
   private async handle(c: Client, m: ClientMsg): Promise<void> {
     if (m.type === "ping") { this.to(c, { type: "pong", t: Number(m.t) }); return; }
     if (m.type === "hello") {
-      if (c.hello) return; if (m.protocol !== PROTOCOL) { this.to(c, { type: "error", text: "Your game is out of date. Reload the page." }); return; } c.hello = true; c.name = cleanName(m.name) || "Guest"; c.num = clamp(Math.round(Number(m.num)) || 27, 1, 99); c.paint = cleanPaint(m.paint); c.assists = cleanAssists(m.assists); const tok = typeof m.token === "string" ? m.token.slice(0, 80) : "", u = tok ? this.store.byToken(tok) : null; if (u) { this.signIn(c, u); c.token = tok; } else { const g = this.guests.get(tok); if (g && ![...this.clients].some((o) => o !== c && o.id === g.id)) { c.id = g.id; c.licence = g.licence; c.token = tok; } else { c.id = `g${randomBytes(6).toString("hex")}`; c.token = `g.${randomBytes(18).toString("base64url")}`; this.guests.set(c.token, { id: c.id, licence: c.licence, at: Date.now() }); } }
-      this.to(c, { type: "hello", protocol: PROTOCOL, you: this.profile(c), token: c.token, online: this.clients.size, queues: this.waiting(), ...(this.pace > 1 ? { pace: this.pace } : {}) }); const live = [...this.rooms].find((r) => !r.over && !r.s.exam && r.has(c.id)); if (live) { c.room = live; const l = [...this.lobbies.values()].find((x) => x.room === live); if (l && !l.members.includes(c)) { l.members = l.members.filter((x) => x.id !== c.id); l.members.push(c); c.lobby = l; } live.resume(this.seat(c)); } return;
+      if (c.hello) return; if (m.protocol !== PROTOCOL) { this.to(c, { type: "error", text: "Your game is out of date. Reload the page." }); /* Without this, the old copy would wait for an answer and then say there is none. */ this.shut(c); return; } c.hello = true; c.name = guestName(m.name) || "Guest"; c.num = clamp(Math.round(Number(m.num)) || 27, 1, 99); c.paint = cleanPaint(m.paint); c.assists = cleanAssists(m.assists); const tok = typeof m.token === "string" ? m.token.slice(0, 80) : "", u = tok ? this.store.byToken(tok) : null; if (u) { this.signIn(c, u); c.token = tok; } else { const g = this.guests.get(tok), old = g && [...this.clients].find((o) => o !== c && o.id === g.id); /* A line can be dead for a while before anybody here notices. Two windows of one browser, on the other hand, are two guests. */ if (old && m.back === true) this.shut(old); if (g && (!old || m.back === true)) { c.id = g.id; c.licence = g.licence; c.token = tok; } else { c.id = `g${randomBytes(6).toString("hex")}`; c.token = `g.${randomBytes(18).toString("base64url")}`; this.guests.set(c.token, { id: c.id, licence: c.licence, at: Date.now() }); } }
+      this.to(c, { type: "hello", protocol: PROTOCOL, you: this.profile(c), token: c.token, online: this.clients.size, queues: this.waiting(), ...(this.pace > 1 ? { pace: this.pace } : {}) }); const live = [...this.rooms].reverse().find((r) => !r.over && !r.s.exam && r.has(c.id)); if (live) { c.room = live; const l = [...this.lobbies.values()].find((x) => x.room === live); if (l && !l.members.includes(c)) { l.members = l.members.filter((x) => x.id !== c.id); l.members.push(c); c.lobby = l; } live.resume(this.seat(c)); } return;
     }
     if (!c.hello) return;
     switch (m.type) {
       case "register": case "login": {
-        if (c.busy) return; c.busy = true; try { const name = cleanName(m.name), pass = typeof m.pass === "string" ? m.pass : ""; if (c.lobby || c.queue) throw new Error("Leave the lobby first."); if (name.length < 2) throw new Error("Pick a name of two letters or more."); if (pass.length < 8 || pass.length > 200) throw new Error("Use a password of eight characters or more."); this.throttle(`ip:${c.wire.ip}`); if (m.type === "login") this.throttle(`n:${name.toLowerCase()}`); if (/steward|srl/i.test(name)) throw new Error("That name belongs to the league."); const u = m.type === "register" ? await this.store.register(name, pass) : await this.store.login(name, pass); this.signIn(c, u); c.token = this.store.issue(u.id); this.to(c, { type: "profile", you: this.profile(c), token: c.token }); } finally { c.busy = false; } break;
+        if (c.busy) return; c.busy = true; try { const name = cleanName(m.name), pass = typeof m.pass === "string" ? m.pass : ""; if (c.lobby || c.queue || c.room) throw new Error("Leave the lobby first."); if (name.length < 2) throw new Error("Pick a name of two letters or more."); if (pass.length < 8 || pass.length > 200) throw new Error("Use a password of eight characters or more."); this.throttle(`ip:${c.wire.ip}`); if (m.type === "login") this.throttle(`n:${name.toLowerCase()}`); if (LEAGUE.test(name)) throw new Error("That name belongs to the league."); const u = m.type === "register" ? await this.store.register(name, pass) : await this.store.login(name, pass); this.signIn(c, u); c.token = this.store.issue(u.id); this.to(c, { type: "profile", you: this.profile(c), token: c.token }); } finally { c.busy = false; } break;
       }
-      case "logout": { if (c.user) this.store.revoke(c.token); this.leave(c); this.gone(c); c.wire.close(); break; }
-      case "forget": { if (!c.user || c.busy) break; c.busy = true; try { if (c.lobby || c.queue || c.room) throw new Error("Leave the lobby first."); this.throttle(`ip:${c.wire.ip}`); await this.store.forget(c.user.id, typeof m.pass === "string" ? m.pass.slice(0, 200) : ""); this.boards.clear(); this.to(c, { type: "gone" }); this.gone(c); c.wire.close(); } finally { c.busy = false; } break; }
-      case "look": { if (!c.user) c.name = cleanName(m.name) || c.name; c.num = clamp(Math.round(Number(m.num)) || 27, 1, 99); c.paint = cleanPaint(m.paint); c.assists = cleanAssists(m.assists); if (c.lobby) this.tell(c.lobby); break; }
-      case "create": { this.leave(c); const l: Lobby = { code: this.code(), kind: "private", settings: cleanSettings(m.settings), members: [], host: c.id, room: null, round: 0, log: [], points: new Map(), news: false, toldAt: 0 }; this.lobbies.set(l.code, l); this.enter(c, l); break; }
+      case "logout": { if (c.user) this.store.revoke(c.token); this.leave(c); this.shut(c); break; }
+      case "forget": { if (!c.user || c.busy) break; c.busy = true; try { if (c.lobby || c.queue || c.room) throw new Error("Leave the lobby first."); this.throttle(`ip:${c.wire.ip}`); await this.store.forget(c.user.id, typeof m.pass === "string" ? m.pass.slice(0, 200) : ""); this.boards.clear(); this.to(c, { type: "gone" }); this.shut(c); } finally { c.busy = false; } break; }
+      case "look": { if (!c.user) c.name = guestName(m.name) || c.name; c.num = clamp(Math.round(Number(m.num)) || 27, 1, 99); c.paint = cleanPaint(m.paint); c.assists = cleanAssists(m.assists); if (c.lobby) this.tell(c.lobby); break; }
+      case "create": { const s = this.wish(c, m.settings); this.leave(c); const l: Lobby = { code: this.code(), kind: "private", settings: s, members: [], host: c.id, room: null, round: 0, log: [], points: new Map(), news: false, toldAt: 0 }; this.lobbies.set(l.code, l); this.enter(c, l); break; }
       case "join": { const l = this.lobbies.get(String(m.code).trim().toUpperCase()); if (!l || l.kind !== "private") throw new Error("No lobby with that code."); if (l.members.length >= 40) throw new Error("That lobby is full."); this.leave(c); this.enter(c, l); break; }
       case "leave": this.leave(c); break;
-      case "set": { const l = this.host(c); if (l.room) throw new Error("Wait until the race is over."); l.settings = cleanSettings(m.settings); l.round = 0; l.points.clear(); for (const q of l.members) q.ready = false; this.tell(l); break; }
+      case "set": { const l = this.host(c); if (l.room) throw new Error("Wait until the race is over."); l.settings = this.wish(c, m.settings); l.round = 0; l.points.clear(); for (const q of l.members) q.ready = false; this.tell(l); break; }
       case "ready": if (c.lobby) { c.ready = !!m.on; this.tell(c.lobby); } break;
       case "watch": if (c.lobby && !c.lobby.room) { c.spectator = !!m.on; this.tell(c.lobby); } break;
       case "chat": { if (!c.lobby) break; const t = (typeof m.text === "string" ? m.text : "").replace(/\p{C}/gu, "").trim().slice(0, 200); if (!t) break; if (!c.chats()) throw new Error("Not so fast. Give the others a moment to read."); c.lobby.log.push({ at: Date.now(), name: c.name, text: t }); c.lobby.log.splice(0, Math.max(0, c.lobby.log.length - 40)); this.tell(c.lobby); break; }
@@ -81,11 +95,13 @@ export class Hub {
       case "loaded": c.room?.ready(c.id); break;
       case "rescue": c.room?.rescue(c.id); break;
       case "report": this.report(c, String(m.race), String(m.id)); break;
-      case "board": if (CARS[m.car]) this.to(c, { type: "board", car: m.car, rows: this.board(m.car) }); break;
+      case "board": if (typeof m.car === "string" && Object.hasOwn(CARS, m.car)) this.to(c, { type: "board", car: m.car, rows: this.board(m.car) }); break;
     }
   }
   /** Everyone may ask for the table, so it is worked out at most every ten seconds. */
   private board(car: string): ReturnType<Store["board"]> { let b = this.boards.get(car); if (!b || Date.now() - b.at > 10e3) this.boards.set(car, (b = { at: Date.now(), rows: this.store.board(car) })); return b.rows; }
+  /** What a host asks for, checked. */
+  private wish(c: Client, x: unknown): LobbySettings { return cleanSettings(x, () => { if (!c.roads()) throw new Error("That is a lot of new tracks at once. Wait a few seconds."); }); }
   private host(c: Client): Lobby { if (!c.lobby || c.lobby.host !== c.id || c.lobby.kind !== "private") throw new Error("Only the host can do that."); return c.lobby; }
   private code(): string { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; for (;;) { const s = [...randomBytes(5)].map((b) => A[b % 32]).join(""); if (!this.lobbies.has(s)) return s; } }
   private tier(c: Client, car: string): number { return c.user ? this.store.tier(c.user.id, shown(this.store.skill(c.user.id, car))) : 0; }
@@ -94,12 +110,13 @@ export class Hub {
   /** Everyone in the lobby gets the new state with the next heartbeat, however often it changed until then. */
   private tell(l: Lobby): void { l.news = true; }
   private spread(now: number): void { for (const l of this.lobbies.values()) if (l.news && now - l.toldAt > 100) { l.news = false; l.toldAt = now; const s = this.state(l); for (const c of l.members) this.to(c, { type: "lobby", lobby: s }); } }
-  private leave(c: Client): void { const l = c.lobby; if (c.room) { c.room.drop(c.id); c.room = null; } if (!l) return; c.lobby = null; l.members = l.members.filter((x) => x !== c); this.to(c, { type: "lobby", lobby: null }); if (!l.members.length) { if (!l.room) this.lobbies.delete(l.code); return; } if (l.host === c.id) l.host = l.members[0]!.id; this.tell(l); }
-  private gone(c: Client): void { if (!this.clients.delete(c)) return; c.queue = null; this.leave(c); }
+  /** `lost`: the line broke. Then the car waits, otherwise it is given up. */
+  private leave(c: Client, lost = false): void { const l = c.lobby; if (c.room) { c.room.drop(c.id, !lost); c.room = null; } if (!l) return; c.lobby = null; l.members = l.members.filter((x) => x !== c); this.to(c, { type: "lobby", lobby: null }); if (!l.members.length) { if (!l.room) this.lobbies.delete(l.code); return; } if (l.host === c.id) l.host = l.members[0]!.id; this.tell(l); }
+  private gone(c: Client): void { if (!this.clients.delete(c)) return; c.queue = null; this.leave(c, true); }
 
   // --- Public races -----------------------------------------------------------------------------------
   private enqueue(c: Client, car: string, ranked: boolean, stage: number): void {
-    if (!CARS[car]) return; if (c.lobby || c.room) throw new Error("Leave the lobby first."); const u = c.user ? (c.user = this.store.byId(c.user.id)!) : null, L = c.licence; if (u && u.ban_until > Date.now()) throw new Error(`The Steward has shut you out of public races until ${new Date(u.ban_until).toISOString().slice(0, 16).replace("T", " ")} UTC. Private lobbies stay open.`); if (!u && L.held) throw new Error(`${MOST} penalty points. The Steward has shut you out of public races for now.`);
+    if (typeof car !== "string" || !Object.hasOwn(CARS, car)) return; if (c.lobby || c.room) throw new Error("Leave the lobby first."); const u = c.user ? (c.user = this.store.byId(c.user.id)!) : null, L = c.licence; if (u && u.ban_until > Date.now()) throw new Error(`The Steward has shut you out of public races until ${new Date(u.ban_until).toISOString().slice(0, 16).replace("T", " ")} UTC. Private lobbies stay open.`); if (!u && L.held) throw new Error(`${MOST} penalty points. The Steward has shut you out of public races for now.`);
     const need = STAGES.findIndex((s) => s.rounds.some((r) => r.car === car)); if (!(stage >= need)) throw new Error("You reach that series in the career first."); if (ranked) { if (!u) throw new Error("Ranked races need an account, so your rating has somewhere to live."); if (L.held) throw new Error("Your licence is suspended. Pass a test in traffic, and you get it back."); if (!covers(L, car)) { const T = testsFor(classOf(car)); throw new Error(`Ranked needs a licence for this car. ${T.filter((t) => L.tests[t.id]).length} of ${T.length} tests are done.`); } }
     c.queue = { car, ranked, since: Date.now() }; this.to(c, { type: "queue", car, ranked, waiting: this.waiting()[`${car}/${ranked ? "ranked" : "open"}`]!, since: c.queue.since });
   }
@@ -159,7 +176,7 @@ export class Hub {
     const o = this.recent.get(race); if (!o || !o.drives.has(c.id) || !o.drives.has(id) || id === c.id) throw new Error("There is nothing to report there."); const hits = o.blame.get(id)?.get(c.id) ?? 0, ok = hits > 0; if (!this.store.report(race, c.id, id, ok)) { this.to(c, { type: "note", text: "You already reported that driver for this race." }); return; } if (ok && id.startsWith("u")) { const u = this.store.byId(Number(id.slice(1))); if (u) { const L = fine(this.store.licence(u.id), 1); this.store.setLicence(u.id, L); const t = [...this.clients].find((x) => x.id === id); if (t) { t.licence = L; this.to(t, { type: "profile", you: this.profile(t) }); } } } this.to(c, { type: "note", text: ok ? "I saw it too. It has cost them." : "I looked again. I could not find a contact that was their fault." });
   }
   /** A line that fell silent is dead, whatever the network says. In a race that shows in seconds; a browser tab in the background speaks up only once a minute. */
-  private hush(): void { const t = Date.now(); for (const c of [...this.clients]) if (t - c.heard > (c.room ? 20e3 : 100e3)) { this.gone(c); c.wire.close(); } }
+  private hush(): void { const t = Date.now(); for (const c of [...this.clients]) if (t - c.heard > (c.room ? 20e3 : 100e3)) this.shut(c); }
   private jobs: (() => void)[] | null = null;
   /** Builds the circuits of the public races one by one while nobody is driving, so that a race which starts never holds up one which is running. False when all are done. */
   warm(): boolean { if (this.rooms.size) return true; this.jobs ??= Object.keys(CARS).flatMap((car) => meets(car).map((f) => () => { const r = f(); getLine(getTrack(r.track), car, !!r.wet); })); this.jobs.pop()?.(); return this.jobs.length > 0; }

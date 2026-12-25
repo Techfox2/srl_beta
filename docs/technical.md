@@ -266,7 +266,8 @@ Rules that keep both healthy:
 - One clock moves all races. In the object it stops when nobody is connected and no race is on, so an empty game costs nothing.
 - `hello.pace` tells a client how many groups of inputs to put into one message. Node asks for 1, Cloudflare for 2, because every message there is billed and takes processor time.
 - `cars` and `people` are hard limits. When a race doesn't fit, it waits, and `status.full` lets the game say why. `server/measure.ts` finds a number for a machine: it races twelve cars in real rhythm and leaves a good third of one core free.
-- Each connection may send only so many inputs, messages and chat lines. Sign-ins, new accounts and deletions are counted per address, so behind a proxy the server has to know the real one (`SRL_TRUST_PROXY`).
+- A page that dials again after a dropped line says so (`hello.back`). The hub then hangs up the old line, which may look alive for a while, and the car, the seat in the private lobby or the guest's name are there again. Whoever left a race on purpose is not put back into it.
+- Each connection may send only so many inputs, messages, chat lines and new tracks, because checking a foreign track means building it. The last few that passed are remembered, so changing the laps costs nothing. Sign-ins, new accounts and deletions are counted per address, so behind a proxy the server has to know the real one (`SRL_TRUST_PROXY`).
 - A track is built once and shared (`src/sim/catalog.ts` keeps the last 64). Building one takes a moment in which every race stands still, so Node does it for the public races right after the start, while nobody drives (`hub.warm()`).
 - On the way out the server says goodbye (`farewell()`), and clients come back by themselves.
 
