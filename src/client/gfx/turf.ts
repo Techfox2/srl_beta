@@ -1,44 +1,78 @@
-/** Real blades of grass beside the road. Only the stretch round the camera exists; it is sown again as you drive on, always the same at the same spot. */
+/**
+ * Grass that stands up. Close to the camera there are many narrow blades, further off fewer and wider ones, always just as many as it takes to hide the ground: from the seat you look at grass from the side,
+ * and one blade thirty metres away covers three metres of what is behind it. So a closed meadow costs hardly more triangles than a car, on a phone too.
+ * The blades take their colour from the same formula as the ground below them, or they would look like hair on a carpet.
+ */
 import * as THREE from "three";
 import { mod, rng } from "../../sim/math.ts";
 import { at, soilAt, type Track } from "../../sim/track.ts";
-import { std, type Stage } from "./shade.ts";
+import { lean } from "../path.ts";
+import { NOISE, std, type Stage } from "./shade.ts";
 
-const TILE = 20;
-export interface Turf { root: THREE.Group; update(cam: THREE.Vector3): void }
-/** `bare`: places where the ground is something else, by sample and side. */
-export function buildTurf(t: Track, o: Stage & { detail: number; colour: THREE.Color; near: (x: number, z: number) => readonly [number, number]; bare: (i: number, side: number, ed: number) => boolean }): Turf | null {
-  if (o.detail < 0.5) return null;
-  const reach = o.detail < 0.8 ? 32 : o.detail < 1 ? 50 : 72, dense = o.detail < 0.8 ? 3 : o.detail < 1 ? 5.5 : 8, MOST = Math.ceil(TILE * 2 * 9 * dense), n = Math.max(1, Math.floor(t.length / TILE)), span = Math.ceil(reach / TILE) + 1;
-  // One tuft: nine blades, each a bent strip of two pieces. position: foot and share of the height; aB: which way it is wide and which way it leans.
-  const pos: number[] = [], way: number[] = [], idx: number[] = [], q0 = rng(5); for (let k = 0; k < 9; k++) { const a = q0() * 6.28, d = 0.5 * Math.sqrt(q0()), x = Math.cos(a) * d, z = Math.sin(a) * d, y = q0() * 6.28, l = 0.25 + q0() * 0.55, h = 0.6 + q0() * 0.4, b = pos.length / 3; for (const [e, v] of [[-1, 0], [1, 0], [-0.7, 0.55], [0.7, 0.55], [0, 1]] as const) { pos.push(x, v * h, z); way.push(Math.cos(y) * e, Math.sin(y) * e, Math.cos(a + 0.6) * l * v * v * h, Math.sin(a + 0.6) * l * v * v * h); } idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4); }
-  const m = o.keep(std({ side: THREE.DoubleSide, roughness: 0.95, envMapIntensity: 0.4 }));
+/**
+ * The colour of a mown verge. `base`: the plain colour, `ed`: metres from the road, `room`: from the road to the barrier, `gn` and `big`: small and large differences, 0 to 1.
+ * It is mown in lanes along the road, trodden and dusty beside it, and nobody gets close enough to the barrier with the mower.
+ */
+export const VERGE = /* glsl */ `vec3 verge(vec3 base,float ed,float room,float gn,float big){ float l=abs(fract(ed/5.2+.05*gn)-.5)*2.; vec3 g=base*mix(vec3(.80,.90,.78),vec3(1.26,1.12,.86),gn)*(.87+.27*smoothstep(.42,.58,l)*step(1.,ed)*step(ed,room-1.4));
+ g=mix(g,vec3(1.12,.92,.50)*dot(base,vec3(.45,.75,.2)),smoothstep(.50,.82,big+.25*(gn-.5))*.42); g=mix(g,vec3(.085,.074,.050),.42*smoothstep(.7,.0,ed+(gn-.5)*.7)); return mix(g,g*vec3(1.22,1.04,.70),smoothstep(room-1.7,room-.6,ed)); }`;
+/** What share of the blades still stands at that distance. */
+export const THIN = lean ? 5.5 : 7.5;
+export interface Turf { root: THREE.Group; /** How far there are blades, m. */ reach: number; update(cam: THREE.Vector3): void }
+export interface TurfOptions extends Stage {
+  detail: number; /** The plain colour of the grass. */ colour: THREE.Color; /** Where the sun is. */ sun: THREE.Vector3; /** Shader code for the light of the lamps, and its colour. */ pools: string; uLampCol: { value: THREE.Color };
+  near(x: number, z: number): readonly [number, number]; /** Places where the ground is something else, by sample and side. */ bare(i: number, side: number, ed: number): boolean;
+}
+const BLADES = lean ? 9 : 11, WIDE = 16;
+/** One clump. position: which edge, how far up, how tall. aB: where it grows, which way it leans, and how much. */
+function clump(fine: boolean): { pos: number[]; way: number[]; idx: number[] } {
+  const pos: number[] = [], way: number[] = [], idx: number[] = [], r = rng(5);
+  for (let k = 0; k < BLADES; k++) { const a = r() * 6.28, d = Math.sqrt((k + 0.5) / BLADES), y = a + (r() - 0.5) * 2.4, l = 0.12 + r() * 0.62, h = 0.62 + r() * 0.38, b = pos.length / 3; for (const [e, v] of fine ? ([[-1, 0], [1, 0], [-0.72, 0.55], [0.72, 0.55], [0, 1]] as const) : ([[-1, 0], [1, 0], [0, 1]] as const)) { pos.push(e, v, h); way.push(Math.cos(a) * d, Math.sin(a) * d, y, l); } if (fine) idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4); else idx.push(b, b + 1, b + 2); }
+  return { pos, way, idx };
+}
+export function buildTurf(t: Track, o: TurfOptions): Turf {
+  /** Clumps to the square metre right in front of the camera. */ const dense = lean ? (o.detail < 0.4 ? 5 : o.detail < 0.55 ? 9 : o.detail < 0.8 ? 14 : 20) : o.detail < 0.5 ? 8 : o.detail < 0.8 ? 15 : o.detail < 1 ? 25 : 40, reach = lean ? (o.detail < 0.4 ? 26 : 38) : o.detail < 0.5 ? 34 : o.detail < 0.8 ? 48 : o.detail < 1 ? 66 : 84;
+  const LONG = lean ? 6 : 5, n = Math.max(1, Math.floor(t.length / LONG)), len = t.length / n, span = Math.ceil(reach / LONG), wide = (lean ? 0.0068 : 0.0048) * Math.sqrt(25 / dense), stand = (d: number): number => 1 / (1 + (d / THIN) ** 2);
+  /** Tickets: the lower the number, the longer a clump stays when the grass thins out. They are dealt in order, so the first so many of a tile are the ones to draw. */ const DEAL = Math.ceil(dense * len * 2 * 13), MOST = DEAL + 64;
+  const m = o.keep(std({ roughness: 0.95, envMapIntensity: 0.4 }, false));
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: o.uTime, uCol: { value: o.colour }, uReach: { value: reach } });
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 iA,iB,aB; uniform float uTime,uReach; varying vec3 vT;").replace("#include <beginnormal_vertex>", "vec3 objectNormal=normalize(vec3(aB.z*.35,1.,aB.w*.35));")
-      .replace("#include <begin_vertex>", `float far_=distance(cameraPosition,iA.xyz), near_=1.-smoothstep(uReach*.5,uReach,far_); vec2 w_=vec2(sin(uTime*1.6+iA.x*.31+iA.z*.2),cos(uTime*1.3+iA.z*.33))*.16+vec2(sin(uTime*5.1+iA.x*2.),0.)*.05; float c_=cos(iB.x), s_=sin(iB.x), h_=iA.w*near_;
-vec2 q=position.xz*iB.y+aB.xy*(.0045+far_*.00042)+aB.zw*h_; q=vec2(q.x*c_+q.y*s_,-q.x*s_+q.y*c_)+w_*h_*position.y*position.y; vec3 transformed=iA.xyz+vec3(q.x,position.y*h_-.01,q.y); if(near_<=.0) transformed=iA.xyz; vT=vec3(iB.z,iB.w,position.y);`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vT; uniform vec3 uCol;")
-      .replace("#include <color_fragment>", "vec3 dry=vec3(1.05,.88,.46)*dot(uCol,vec3(.4,.8,.2)); diffuseColor.rgb=mix(uCol*vec3(.95,1.,.9),dry,vT.y)*(.38+1.25*vT.z)*vT.x;")
-      .replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal; float faceDirection=1.;");
+    Object.assign(s.uniforms, { uTime: o.uTime, uCol: { value: o.colour }, uReach: { value: reach }, uSunAt: { value: o.sun }, uLampCol: o.uLampCol });
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 iA,iB,aB; attribute vec3 iS; uniform float uTime,uReach; uniform vec3 uCol,uSunAt; varying vec3 vT,vLamp; varying float vBack;\n${NOISE}\n${VERGE}\n${o.pools}`)
+      .replace("#include <beginnormal_vertex>", "float yaw_=aB.z+iB.x*6.2832; vec2 lean_=vec2(cos(yaw_),sin(yaw_)); vec3 objectNormal=normalize(vec3(lean_.x*.32,1.,lean_.y*.32));")
+      .replace("#include <begin_vertex>", /* glsl */ `vec3 to_=cameraPosition-iA.xyz; float far_=length(to_), thin_=1.+far_*far_/${(THIN * THIN).toFixed(1)}, grow_=clamp((1./thin_-iB.w)*thin_*4.,0.,1.)*(1.-smoothstep(uReach*.72,uReach,far_)), h_=iA.w*position.z*grow_, v_=position.y;
+vec2 gust_=vec2(sin(uTime*1.6+iA.x*.31+iA.z*.2),cos(uTime*1.3+iA.z*.33))*.16+vec2(sin(uTime*5.1+iA.x*2.),0.)*.06, c_=normalize(to_.xz+1e-4), r_=normalize(vec2(c_.y,-c_.x)+c_*(fract(aB.z*7.3+iB.x*5.)-.5)*1.1);
+vec2 q_=aB.xy*(.11+.10*iB.y)*(1.+far_*.07)+lean_*(aB.w*h_*v_*v_)+r_*(position.x*${wide.toFixed(5)}*sqrt(thin_)*(.75+.5*iB.y))+gust_*h_*v_*v_; vec3 transformed=iA.xyz+vec3(q_.x,h_*v_*(1.-.28*aB.w*v_)-.012,q_.y); if(grow_<=0.) transformed=iA.xyz;
+vec2 at_=iA.xz; float gn_=textureLod(uLayers,at_*.00547,1.).r, big_=textureLod(uLayers,at_*.000703,0.).r; vec3 tone_=verge(uCol,iS.y,iS.z,gn_,big_); tone_=mix(tone_,vec3(1.30,1.06,.52)*dot(tone_,vec3(.45,.75,.2)),iB.z);
+vT=tone_*mix(1.,mix(.40,1.42,v_),clamp(1.35-far_*.012,0.,1.))*(.80+.42*iB.y); float sd_=iS.x<0.?-1.:1.; vLamp=uLampCol*lamps(abs(iS.x)-1.,sd_*(iS.y+6.))*.9; vBack=1.6*v_*pow(max(0.,-dot(normalize(to_),uSunAt)),3.);`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vT,vLamp; varying float vBack;").replace("#include <color_fragment>", "diffuseColor.rgb=vT;")
+      // With the sun behind them blades light up from inside.
+      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directDiffuse*=1.+vBack*vec3(1.1,1.15,.6); reflectedLight.directDiffuse+=diffuseColor.rgb*vLamp;");
   };
-  interface Tile { k: number; used: number; mesh: THREE.Mesh; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; g: THREE.InstancedBufferGeometry }
-  const pool: Tile[] = [], P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 }; let clock = 0;
+  interface Tile { k: number; used: number; mesh: THREE.Mesh; full: THREE.InstancedBufferGeometry; plain: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; c: THREE.InstancedBufferAttribute; share: Float32Array; count: number; x: number; z: number }
+  const pool: Tile[] = [], P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 }, kinds = [clump(true), clump(false)] as const; let clock = 0;
   const root = new THREE.Group(); o.put(root);
-  const make = (): Tile => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute("aB", new THREE.Float32BufferAttribute(way, 4)); g.setIndex(idx); const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute("iA", a); g.setAttribute("iB", b); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); o.keep(g); const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; root.add(mesh); return { k: -1, used: 0, mesh, a, b, g }; };
-  const sow = (T: Tile, k: number): void => {
-    const r = rng(k * 7919 + 17), A = T.a.array as Float32Array, B = T.b.array as Float32Array; let c = 0, lo = Infinity, hi = -Infinity; const s0 = (k * t.length) / n, len = t.length / n;
-    for (const side of [-1, 1]) {
-      const mid = Math.floor(mod(s0 + len / 2, t.length) / t.ds) % t.n, wide = Math.min(11, (side > 0 ? t.wallR : t.wallL)[mid]! - t.hw[mid]!), want = Math.min(MOST / 2, len * wide * dense);
-      for (let q = 0; q < want && c < MOST; q++) {
-        const s = s0 + r() * len, i = Math.floor(mod(s, t.length) / t.ds) % t.n, hw = t.hw[i]!, room = (side > 0 ? t.wallR : t.wallL)[i]! - hw, wide = (side > 0 ? t.wideR : t.wideL)[i]!, kerb = wide > 0.15 ? wide * (1 + t.rim) + 0.12 : 0.28, paved = (side > 0 ? t.runR : t.runL)[i]!, foot = r() < 0.09, ed = foot ? room - 0.1 - r() * 0.3 : kerb + (Math.min(room, 11) - kerb - 0.1) * r() ** 1.25; if (ed < kerb || ed < paved || (ed > 1.5 && !foot && soilAt(t, i, ed, side > 0) === 1) || ed > room || o.bare(i, side, ed)) continue;
-        at(t, s, side * (hw + ed), P); A[c * 4] = P.x; A[c * 4 + 1] = P.y; A[c * 4 + 2] = P.z; A[c * 4 + 3] = foot ? 0.22 + r() * 0.3 : (0.075 + r() * 0.075) * (1 + 0.7 * (ed / 11)); B[c * 4] = r() * 6.28; B[c * 4 + 1] = 0.34 + r() * 0.3; B[c * 4 + 2] = 0.8 + r() * 0.45; B[c * 4 + 3] = r() < 0.1 ? 0.75 : r() * 0.22; lo = Math.min(lo, P.y); hi = Math.max(hi, P.y); c++;
-      }
-    }
-    T.k = k; T.g.instanceCount = c; T.a.needsUpdate = T.b.needsUpdate = true; at(t, s0 + len / 2, 0, P); T.g.boundingSphere!.center.set(P.x, P.y, P.z); T.g.boundingSphere!.radius = 34 + TILE / 2 + (hi > lo ? hi - lo : 0);
+  const make = (): Tile => {
+    const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4), b = new THREE.InstancedBufferAttribute(new Uint8Array(MOST * 4), 4, true), c = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3); for (const q of [a, b, c]) q.setUsage(THREE.DynamicDrawUsage);
+    const [full, plain] = kinds.map((K) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(K.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(K.pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute("aB", new THREE.Float32BufferAttribute(K.way, 4)); g.setIndex(K.idx); g.setAttribute("iA", a); g.setAttribute("iB", b); g.setAttribute("iS", c); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); return o.keep(g); }) as [THREE.InstancedBufferGeometry, THREE.InstancedBufferGeometry];
+    const mesh = new THREE.Mesh(full, m); mesh.receiveShadow = true; root.add(mesh); return { k: -1, used: 0, mesh, full, plain, a, b, c, share: new Float32Array(MOST), count: 0, x: 0, z: 0 };
   };
-  return { root, update(cam) {
+  const sow = (T: Tile, k: number): void => {
+    const r = rng(k * 7919 + 17), A = T.a.array as Float32Array, B = T.b.array as Uint8Array, C = T.c.array as Float32Array, s0 = k * len; let c = 0, lo = Infinity, hi = -Infinity;
+    for (let q = 0; q < DEAL && c < MOST; q++) {
+      const u = (q + 0.5) / DEAL, side = r() < 0.5 ? -1 : 1, s = s0 + r() * len, i = Math.floor(mod(s, t.length) / t.ds) % t.n, right = side > 0, hw = t.hw[i]!, room = (right ? t.wallR : t.wallL)[i]! - hw, rim = (right ? t.wideR : t.wideL)[i]!, from = Math.max(rim > 0.15 ? rim * (1 + t.rim) + 0.02 : 0, (right ? t.runR : t.runL)[i]!), luck = r();
+      // Most of it anywhere, some along the edge of the road so that no edge is a line, some at the foot of the barrier where nobody mows.
+      const foot = luck < 0.10, rim_ = !foot && luck < 0.17, f = r(), to = Math.min(room, WIDE), /* The far side of a wide verge is never close to the camera. */ out = foot ? room - 0.06 - f * f * 1.1 : rim_ ? from + f * 0.16 : from + (to - from) * f ** 1.35;
+      if (out < from || out > room - 0.03 || (!foot && !rim_ && u > 1.25 * stand(out * 0.85)) || (out > 1.5 && !foot && soilAt(t, i, out, right) === 1) || o.bare(i, side, out)) continue;
+      at(t, s, side * (hw + out), P); const long = room - out < 1.2 && room > 2.2; A[c * 4] = P.x; A[c * 4 + 1] = P.y; A[c * 4 + 2] = P.z; A[c * 4 + 3] = long ? 0.16 + r() * 0.26 : out < 0.6 ? 0.045 + r() * 0.055 : (0.075 + r() * 0.06) * (1 + 0.55 * Math.min(1, out / 7));
+      B[c * 4] = r() * 255; B[c * 4 + 1] = r() * 255; B[c * 4 + 2] = r() < (long ? 0.4 : 0.07) ? 110 + r() * 110 : r() * 26; B[c * 4 + 3] = Math.min(254, u * 255); C[c * 3] = side * (mod(s, t.length) + 1); C[c * 3 + 1] = out; C[c * 3 + 2] = room; T.share[c] = u; lo = Math.min(lo, P.y); hi = Math.max(hi, P.y); c++;
+    }
+    T.k = k; T.count = c; T.a.needsUpdate = T.b.needsUpdate = T.c.needsUpdate = true; at(t, s0 + len / 2, 0, P); T.x = P.x; T.z = P.z; for (const g of [T.full, T.plain]) { g.boundingSphere!.center.set(P.x, P.y, P.z); g.boundingSphere!.radius = 26 + len / 2 + (hi > lo ? hi - lo : 0); }
+  };
+  return { root, reach, update(cam) {
     clock++; const [i, d] = o.near(cam.x, cam.z), c = Math.floor((i * t.ds * n) / t.length); for (const T of pool) if (T.used !== clock) T.mesh.visible = false; if (d > 60) return; let fresh = 0;
-    for (let q = -span; q <= span; q++) { const k = mod(c + q, n); let T = pool.find((x) => x.k === k); if (!T) { if (fresh > 2 && pool.length >= span * 2 + 1) continue; T = pool.length < (span * 2 + 1) * 2 + 2 ? undefined : pool.reduce((a, b) => (b.used < a.used ? b : a)); if (!T) { T = make(); pool.push(T); } sow(T, k); fresh++; } T.used = clock; T.mesh.visible = T.g.instanceCount > 0; }
+    // Nearest first, so that nobody sees bare ground in front of the car while the far end is being sown.
+    for (let j = 0; j <= span * 2; j++) {
+      const q = j % 2 ? (j + 1) / 2 : -j / 2, k = mod(c + q, n); let T = pool.find((x) => x.k === k); if (!T) { if (fresh > 2 && pool.length >= span * 2 + 1) continue; T = pool.length < span * 2 + 5 ? undefined : pool.reduce((a, b) => (b.used < a.used ? b : a)); if (!T) { T = make(); pool.push(T); } sow(T, k); fresh++; }
+      const gap = Math.max(0, Math.hypot(T.x - cam.x, T.z - cam.z) - len * 0.6); T.used = clock; const most = stand(gap); let a = 0, b = T.count; while (a < b) { const h = (a + b) >> 1; if (T.share[h]! < most) a = h + 1; else b = h; } const g = gap > (lean ? 4 : 9) ? T.plain : T.full; if (T.mesh.geometry !== g) T.mesh.geometry = g; g.instanceCount = a; T.mesh.visible = a > 0 && gap < reach;
+    }
   } };
 }

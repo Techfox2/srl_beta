@@ -3,6 +3,7 @@
  * canopies on ovals, every box in the colours of the driver who stops there, and the lamp that sends them off.
  */
 import * as THREE from "three";
+import type { Barrier } from "./barrier.ts";
 import { fit } from "./bits.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mod } from "../../sim/math.ts";
@@ -144,7 +145,7 @@ function signs(place: string | null): THREE.CanvasTexture {
 
 export interface PitTools {
   group: THREE.Group; keep: <T extends { dispose(): void }>(x: T) => T; std: (o: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial; accent: string; lights: number; shadows: boolean;
-  /** The barrier's own material, for a wall that matches. */ wall: THREE.Material; wallH: number; /** People, for the terrace: the picture of them for far away with the height of its rows, and somebody at a spot for close by. */ crowd: THREE.Material; tall: number; guest: (x: number, y: number, z: number) => void; /** Out in the world the circuit signs its own walls, not the league. */ place: string | null;
+  /** Builds a wall like the barrier. */ wall: Barrier; wallH: number; /** People, for the terrace: the picture of them for far away with the height of its rows, and somebody at a spot for close by. */ crowd: THREE.Material; tall: number; guest: (x: number, y: number, z: number) => void; /** Out in the world the circuit signs its own walls, not the league. */ place: string | null;
 }
 /** Puts everything beside the lane. teams: by box. */
 export function buildPits(t: Track, teams: (Team | undefined)[], o: PitTools): Pick<PitView, "lamp"> {
@@ -174,10 +175,8 @@ else totalEmissiveRadiance+=vC*vE;${inside ? `\nif(vL.y<3.95&&vL.y>-.05&&vL.z>.3
 
   // The wall between lane and road.
   {
-    const pos: number[] = [], uv: number[] = [], b: number[] = [], H = o.wallH, half = 0.25, n = Math.ceil((P.w1 - P.w0) / 3), quad = (p: number[][], t2: number[][]) => { for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...p[i]!); uv.push(...t2[i]!); b.push(3); } };
-    const row = Array.from({ length: n + 1 }, (_, i) => { const u = P.w0 + ((P.w1 - P.w0) * i) / n; return [-half, half].map((h) => { const q = spot(u, P.wall + h); return [q.x, q.y, q.z, u + P.s0]; }); }), up = (q: number[], y: number) => [q[0]!, q[1]! + y, q[2]!];
-    for (let i = 0; i < n; i++) { const [a, c] = row[i]! as [number[], number[]], [d, e] = row[i + 1]! as [number[], number[]], u0 = a[3]!, u1 = d[3]!; quad([up(a, -0.3), up(d, -0.3), up(d, H), up(a, H)], [[u0, -0.3], [u1, -0.3], [u1, H], [u0, H]]); quad([up(c, -0.3), up(e, -0.3), up(e, H), up(c, H)], [[-u0, -0.3], [-u1, -0.3], [-u1, H], [-u0, H]]); quad([up(a, H), up(d, H), up(e, H), up(c, H)], [[u0, H], [u1, H], [u1, H + 0.3], [u0, H + 0.3]]); }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("aB", new THREE.Float32BufferAttribute(b, 1)); g.computeVertexNormals(); keep(g); const m = new THREE.Mesh(g, o.wall); m.castShadow = o.shadows; m.receiveShadow = true; m.frustumCulled = false; group.add(m);
+    const H = o.wallH, half = 0.25, n = Math.ceil((P.w1 - P.w0) / 4), g = keep(o.wall.wall(Array.from({ length: n + 1 }, (_, i) => { const u = P.w0 + ((P.w1 - P.w0) * i) / n, [a, b] = [-half, half].map((h) => { const q = spot(u, P.wall + h); return new THREE.Vector3(q.x, q.y, q.z); }) as [THREE.Vector3, THREE.Vector3]; return { a, b, s: u + P.s0 }; })));
+    const m = new THREE.Mesh(g, o.wall.material); m.castShadow = o.shadows; m.receiveShadow = true; m.frustumCulled = false; group.add(m);
     // Something soft at both ends, painted so that nobody misses it.
     const k = new Kit(); for (let i = 0; i < 6; i++) k.tube(0.42 - i * 0.025, 1.12, 1, i * 0.62, 0.5, 0, i % 2 ? "#101116" : "#d9c21e", 0, i % 2 ? 0 : 0.12, 16); k.box(0.06, 0.5, 0.9, 3.72, 0.75, 0, "#d9c21e", 0, 0.5); const nose = k.done(); dress(nose, [undefined, undefined]); const A = spot(P.w0 - 0.4, P.wall), Z = spot(P.w1 + 0.4, P.wall); if (side > 0) A.r += Math.PI; else Z.r += Math.PI; place(nose, shell(0.8, 0), [A, Z], true);
     const seats: Piece[] = [], who: (Team | undefined)[] = []; for (let i = 0; i < BOXES; i += 2) { seats.push(spot(P.first + i * BOX_GAP + 2.5, P.wall, H)); who.push(by[i]); } const pg = perch(); dress(pg, who); place(pg, shell(0.5, 0), seats, true);
