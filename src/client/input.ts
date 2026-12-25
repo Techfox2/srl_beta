@@ -16,7 +16,7 @@ export type Nav = "up" | "down" | "left" | "right" | "ok" | "back" | "menu" | "a
 export const PAD1: Partial<Record<Action, number[]>> = { throttle: [PB.rt], brake: [PB.lt], boost: [PB.south], hand: [PB.east], up: [PB.rb, PB.west], down: [PB.lb], look: [PB.r3, PB.down], camera: [PB.north], rescue: [PB.view], pause: [PB.menu], pit: [PB.up] };
 const padKeys = (a: Action): number[] => save.settings.pad[a] ?? PAD1[a] ?? [];
 
-const down = new Set<string>(); const hits = new Set<string>();
+const down = new Set<string>();
 let listening: ((code: string) => void) | null = null;
 export let lastDevice: "keys" | "pad" | "wheel" | "touch" = touchy ? "touch" : "keys";
 /** Where the thumbs are, written by ui/touch.ts. `tap` holds presses shorter than a frame until somebody has seen them. */
@@ -30,17 +30,20 @@ const typing = (): boolean => { const e = document.activeElement; return !!e && 
 /** True while a race is running: keys then belong to the car, not to the page. */
 export const mode = { on: false, get driving(): boolean { return this.on; }, set driving(v: boolean) { if (v === this.on) return; this.on = v; document.body.classList.toggle("driving", v); void awake(v); if (v) sideways(true); } };
 
+/** Ctrl and Alt belong to the browser, unless the driver has put something on one of them. Then the race gets it, and whatever is pressed together with it. */
+const mine = (e: KeyboardEvent): boolean => mode.driving && !e.metaKey && Object.values(save.settings.keys).some((l) => l.some((k) => (e.ctrlKey && k.startsWith("Control")) || (e.altKey && k.startsWith("Alt"))));
 window.addEventListener("keydown", (e) => {
   if (listening) { e.preventDefault(); const f = listening; listening = null; f(e.code); return; }
   if (typing()) { if (e.code === "Escape") (document.activeElement as HTMLElement).blur(); else if (e.code === "Enter") { e.preventDefault(); nav("ok", "keys"); } return; }
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (!down.has(e.code)) hits.add(e.code); down.add(e.code); lastDevice = "keys";
+  if (e.metaKey || e.ctrlKey || e.altKey) { if (!mine(e)) return; e.preventDefault(); }
+  down.add(e.code); lastDevice = "keys";
   if (mode.driving && ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "Slash", "Backspace"].includes(e.code)) e.preventDefault();
   const n = ({ ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "ok", Escape: "back", Backspace: "back" } as Record<string, Nav>)[e.code];
   if (n && !mode.driving) { if (n !== "ok" || document.activeElement === document.body || !document.activeElement) { if (["up", "down"].includes(n)) e.preventDefault(); nav(n, "keys"); } }
   else if (mode.driving && e.code === "Escape") nav("menu", "keys");
 });
-window.addEventListener("keyup", (e) => down.delete(e.code));
+/** A Mac says nothing about keys that are let go while Cmd is held. */
+window.addEventListener("keyup", (e) => { if (e.key === "Meta") down.clear(); else down.delete(e.code); });
 window.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") lastDevice = "touch"; }, true);
 window.addEventListener("blur", () => down.clear());
 /** The back gesture of a phone means "back" in a menu and "pause" in a race. One spare entry in the history catches it. */
@@ -136,7 +139,6 @@ export function pollMenus(now: number): void {
     const st: [Nav, boolean][] = [["up", b(12) || y < -0.6], ["down", b(13) || y > 0.6], ["left", b(14) || x < -0.6], ["right", b(15) || x > 0.6], ["ok", b(0)], ["back", b(1)], ["menu", b(9)], ["alt", b(3)], ["prev", b(4)], ["next", b(5)]];
     for (const [n, on] of st) { const k = `${g.index}${n}`, t = held.get(k); if (!on) { held.delete(k); continue; } const rep = ["up", "down", "left", "right"].includes(n); if (t === undefined) { held.set(k, now + 380); if (!mode.driving || n === "menu") nav(n, "pad"); } else if (rep && now > t && !mode.driving) { held.set(k, now + 110); nav(n, "pad"); } }
   }
-  hits.clear();
 }
 
 // --- Force feedback for Logitech wheels over WebHID -------------------------------------------------
@@ -155,7 +157,7 @@ class ForceFeedback {
   rest(): void { this.push(0); }
 }
 export const ffb = new ForceFeedback();
-const NAMES: Record<string, string> = { Space: "Space", ShiftLeft: "Left Shift", ShiftRight: "Right Shift", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Escape: "Esc", Enter: "Enter", Period: ".", Comma: ",", Slash: "/", Backspace: "Backspace", ControlLeft: "Left Ctrl" };
+const NAMES: Record<string, string> = { Space: "Space", ShiftLeft: "Left Shift", ShiftRight: "Right Shift", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Escape: "Esc", Enter: "Enter", Period: ".", Comma: ",", Slash: "/", Backspace: "Backspace", ControlLeft: "Left Ctrl", ControlRight: "Right Ctrl", AltLeft: "Left Alt", AltRight: "Right Alt" };
 export const keyName = (c: string): string => NAMES[c] ?? c.replace(/^Key|^Digit/, "");
 const padLabel = (a: Action, d: Device): string => { if (a === "steerL" || a === "steerR") return save.settings.padStick === "right" ? "Right stick" : "Left stick"; const g = pads().find((p) => p.index === Number(d.slice(3))), i = padKeys(a)[0]; return i === undefined ? "–" : buttonName(g?.id ?? "", i); };
 /** Name of a button on the controller in hand. */
