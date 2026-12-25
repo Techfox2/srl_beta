@@ -2,6 +2,8 @@
 import { rng } from "../../sim/math.ts";
 
 export const SR = 32000;
+/** Says once that something is new, up or down: the gear, for the click of the lever. */
+export class Change<T> { private now: T; constructor(now: T) { this.now = now; } to(x: T): boolean { if (x === this.now) return false; this.now = x; return true; } }
 interface Voice { cyl: number; /** Uneven firing gives the V8 its burble. */ uneven: number; res: [number, number, number][]; crack: number; hiss: number; low: number; top: number; whine: number; drive: number }
 /** Exhaust and intake resonances: [frequency Hz, decay ms, level]. */
 export const ENGINES: Record<string, Voice> = {

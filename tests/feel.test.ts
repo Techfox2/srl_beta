@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import { type Ride, Rig } from "../src/client/gfx/camera.ts";
+import { Change } from "../src/client/audio/synth.ts";
 import { CARS } from "../src/sim/cars.ts";
 
 /** Two seconds of the same thing, seen from the seat. Angles in degrees, places in centimetres. */
@@ -15,3 +16,4 @@ describe("what the rig does to the view from the seat", () => {
   it("nothing moves further than a hand's width", () => { const all = { lean: 1, belts: 1, shaker: 1 }; for (const r of [{ ax: -30, ay: 25, rough: 1 }, { ax: 14, ay: -25, rough: 0.5 }, { v: new THREE.Vector3(0, 12, -50) }]) expect(seat(all, r, 1).most).toBeLessThan(9); });
   it("is gone when the camera is not allowed to shake", () => { const r = { ax: -20, ay: 15, rough: 1 }, a = seat({}, r, 0), b = seat({ lean: 1, belts: 1, shaker: 1 }, r, 0); expect(b.roll).toBeCloseTo(a.roll, 4); expect(b.pitch).toBeCloseTo(a.pitch, 4); expect(b.fov).toBeCloseTo(a.fov, 3); });
 });
+it("the gear lever clicks once for every change, also on the way down", () => { const lever = new Change(1); let clicks = 0; for (const g of [1, 2, 3, 3, 3, 2, 2, 2, 2, 1, 1, 2]) if (lever.to(g)) clicks++; expect(clicks).toBe(5); });
