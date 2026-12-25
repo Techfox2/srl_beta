@@ -28,14 +28,14 @@ export const ZONES = { up: "Go up", chance: "Last chance", stay: "Stay" } as con
 export function season(c: Career): HTMLElement {
   return el("ol", { class: "season" }, ...STAGES[c.stage]!.rounds.map((r, i) => { const n = c.nights[i], where = circuitOf(c.stage, i, n), t = trackSpec(where), now = !c.last && i === c.round; return el("li", { class: n ? "done" : now ? "now" : "" }, mapSvg(t), el("b", {}, brief(where, c.stage)), el("small", {}, n ? `${ordinal(n.pos)}, ${n.points} pts` : `${r.laps} laps${r.wet ? ", wet" : ""}`)); }), c.last ? el("li", { class: "now last" }, el("b", {}, "Last chance"), el("small", {}, "Three seats")) : null);
 }
-/** The league table with what each place is worth. */
-export function zoneTable(rows: Row[], F: readonly Entrant[], name: string): HTMLElement {
-  const body: HTMLElement[] = []; let z = ""; for (const x of rows) { const now = zone(x.pos); if (now !== z) { z = now; body.push(el("tr", { class: `zone ${now}` }, el("td", { colspan: "3" }, { up: "Go up to the next series", chance: "One last race for three more seats", stay: "Start a new season" }[now]))); } body.push(el("tr", { class: `${x.i === 0 ? "me" : ""} ${now}` }, el("td", {}, String(x.pos)), el("th", { scope: "row" }, F[x.i]!.name), el("td", { class: "num" }, String(x.points)))); }
+/** The league table with what each place is worth. `end`: there is no other series after this one. */
+export function zoneTable(rows: Row[], F: readonly Entrant[], name: string, end = false): HTMLElement {
+  const body: HTMLElement[] = []; let z = ""; for (const x of rows) { const now = zone(x.pos); if (now !== z) { z = now; body.push(el("tr", { class: `zone ${now}` }, el("td", { colspan: "3" }, { up: end ? "Find out what it was all for" : "Go up to the next series", chance: "One last race for three more seats", stay: "Start a new season" }[now]))); } body.push(el("tr", { class: `${x.i === 0 ? "me" : ""} ${now}` }, el("td", {}, String(x.pos)), el("th", { scope: "row" }, F[x.i]!.name), el("td", { class: "num" }, String(x.points)))); }
   return el("table", { class: "table zones" }, el("thead", {}, el("tr", {}, el("th", {}, ""), el("th", {}, name), el("th", { class: "num" }, "Points"))), el("tbody", {}, ...body));
 }
 /** The season in one sentence. */
 export function outlook(c: Career): string {
-  const S = STAGES[c.stage]!, left = S.rounds.length - c.round; if (c.last) return "The season is over. Tonight's race has three more seats, and only tonight counts."; if (!c.points.length) return `${words(left)} nights, and the best three of ${GRID} go up.`;
+  const S = STAGES[c.stage]!, left = S.rounds.length - c.round; if (c.last) return "The season is over. Tonight's race has three more seats, and only tonight counts."; if (!c.points.length) return `${words(left)} nights, and the best three of ${GRID} ${c.stage === KNOWN ? "find out what it was all for" : "go up"}.`;
   const t = toGo(c.points), more = `${plural(left, "night")} left.`; return t.ahead ? (t.by ? `You are ${plural(t.by, "point")} ahead of fourth place. ${more}` : `You are level with fourth place. ${more}`) : t.by ? `Third place is ${plural(t.by, "point")} away. ${more}` : `You are level with third place. ${more}`;
 }
 

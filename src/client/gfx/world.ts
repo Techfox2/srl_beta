@@ -15,7 +15,7 @@ import { buildBridges, buildTunnels, LAMP, SLAB, under } from "./bridge.ts";
 import { buildRealm, SCAPES, type Terrain } from "./realm.ts";
 import { buildSpans } from "./spans.ts";
 import { boats } from "./boats.ts";
-import { buildGround } from "./ground.ts";
+import { buildGround, type Ground } from "./ground.ts";
 import { onBridge } from "./near.ts";
 import { buildMarks } from "./marks.ts";
 import { clearance, inStand, realWoods, standSpots, woods, type Tree } from "./place.ts";
@@ -30,6 +30,7 @@ import { buildTown } from "./town.ts";
 import { hasTrees, plant, species, type Grove, type Planted } from "./trees.ts";
 import { Crowd, PLAIN_CLOTHES, rowsOfPeople } from "./crowd.ts";
 import { buildAir, type Air } from "./air.ts";
+import { buildDistance, madeLook } from "./distance.ts";
 import { buildAfar, dressFronts, hologram, type Afar } from "./afar.ts";
 import { buildBanks, type Dressing } from "./banks.ts";
 import { buildFields } from "./fields.ts";
@@ -198,11 +199,11 @@ float s=vA.x, d=vA.y, hw=vA.z, ad=abs(d), ed=ad-hw, dist=length(vViewPosition), 
 #define aw(D,W) smoothstep(-(W),W,D)
 float isKerb=step(.22,vA.w)*(1.-isRoad)*aw(vA.w-ed,ew), isRim=step(.22,vA.w)*(1.-isRoad)*aw(vA.w*(1.+uKb.z)-ed,ew);
 // Tarmac: aggregate, laid strips, repairs, rubber.
-/* Wet tarmac keeps its grain in the light, so the height is needed further down. */ vec4 tt=vec4(1.); if(isRoad>0.&&dist<26.) tt=near_(patchOf(uTarT,vW.xz,gX,gY,${PATCH.tar.toFixed(2)}),dist,26.); vec3 tar=vec3(.050,.051,.055)*tt.rgb*(.86+.28*g2.r)*(.8+.45*big); float lay_=fract(d/7.3+.25); tar*=.95+.1*step(.5,lay_)-.33*exp(-pow((lay_-.5)*7.3,2.)*900.); tar*=1.-.22*step(.86,h21(vec2(floor(s/23.),floor(d/3.6))));
+/* Wet tarmac keeps its grain in the light, so the height is needed further down. */ vec4 tt=vec4(1.); if(isRoad>0.&&dist<26.) tt=near_(patchOf(uTarT,vW.xz,gX,gY,${PATCH.tar.toFixed(2)}),dist,26.); vec3 tar=vec3(.074,.074,.077)*mix(vec3(1.),tt.rgb,.62)*(.90+.20*g2.r)*(.74+.55*big); float lay_=fract(d/7.3+.25); tar*=.95+.1*step(.5,lay_)-.33*exp(-pow((lay_-.5)*7.3,2.)*900.); tar*=1.-.22*step(.86,h21(vec2(floor(s/23.),floor(d/3.6))));
 float q_=abs(dl)-.82, groove=exp(-dl*dl*.32)*(.55+.45*vB.y)+exp(-q_*q_*9.)*.5*vB.y; ${lone ? "groove*=.2;" : ""} tar=mix(tar,vec3(.017,.017,.019),clamp(groove*.62*(.72+.55*g1.b),0.,.82)); c=tar;
 // Beyond the road. Only here is anything worked out for grass and stones.
 if(isRoad<1.){ float ld=log2(dist+1.); vec2 gg=textureLod(uLayers,vW.xz*.00547,max(0.,ld-5.)).rg; float gn=gg.r, gd=gg.g; vec4 gt=vec4(1.); if(dist<48.) gt=near_(patchOf(uGrassT,vW.xz,gX,gY,${PATCH.grass.toFixed(2)}),dist,48.);
-  vec3 grass=${spot ? "uGrass*mix(vec3(.80,.90,.80),vec3(1.25,1.12,.88),gn)" : "mix(vec3(.027,.056,.015),vec3(.066,.098,.027),gn)"}*gt.rgb*(.80+.36*gd); grass=mix(grass,vec3(.10,.085,.04)*gt.rgb,smoothstep(.52,.8,big)*${spot ? ".22" : ".55"}); grass*=.85+.3*step(.5,fract(s/16.)); vec3 off;
+  vec3 grass=${spot ? "uGrass*mix(vec3(.80,.90,.80),vec3(1.25,1.12,.88),gn)" : "mix(vec3(.042,.080,.021),vec3(.094,.128,.038),gn)"}*gt.rgb*(.80+.36*gd); grass=mix(grass,vec3(.10,.085,.04)*gt.rgb,smoothstep(.52,.8,big)*${spot ? ".22" : ".55"}); grass*=.85+.3*step(.5,fract(s/16.)); vec3 off;
   ${spec.runoff === "tarmac" ? `off=tar*1.5+vec3(.012); { float st=aw(.38-abs(fract((s+ad)/7.)-.5)*2.,(sw+dw)*.28); off=mix(off,uAcc*.32,st*step(1.8,ed)*step(ed,4.6)*step(.45,vB.z)); }` : spec.runoff === "gravel" ? `float gv=smoothstep(.36,.44,vB.z+.06*(gn-.5))*smoothstep(1.4,2.4,ed+gd*.8); if(gv>0.) off=mix(grass,vec3(.225,.195,.150)*patchOf(uStoneT,vW.xz,gX,gY,${PATCH.stones.toFixed(2)}).rgb*(.75+.4*gn),gv); else off=grass;` : "off=grass;"}
   { float isRun=vR.x>.05?aw(vR.x-ed,ew*1.5):0.; if(isRun>0.){ vec3 rt=vec3(.062,.063,.067)*(.8+.4*g2.r)*(.85+.3*big); if(vR.y>.4) rt=stripes(rt,(ed-vA.w)/max(1.,vB.w-hw-vA.w),.82+.18*g1.g); off=mix(off,rt,isRun); } } if(isRim>isKerb) off=mix(off,uRim*(.72+.45*g2.r),isRim); if(isKerb>0.){ vec3 kc=kerbAt(s)*(.72+.4*g2.r); off=mix(off,mix(kc,vec3(.03),.26*g1.b),isKerb); }
   c=mix(off,tar,isRoad); }
@@ -218,16 +219,18 @@ float s=vA.x, d=vA.y, hw=vA.z, ad=abs(d), ed=ad-hw; float dist=length(vViewPosit
 vec3 g1=texture2D(uGrain,vW.xz*.42).rgb, g2=texture2D(uGrain,vW.zx*.071).rgb; vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float far_=finely(gX,gY), big=fq(vW.xz*.045,far_-4.5), gn=fq(vW.xz*.35,far_-1.5), gd=fq(vW.xz*3.7,far_+1.9);
 float rough=.86, hgt=0.; vec3 c; vec4 tt=vec4(1.), gt=vec4(1.); /* The photos are looked at only where something of them shows. */ if(dist<34.${spec.runoff === "tarmac" ? "" : "&&ed<.6"}) tt=near_(patchTwice(uTarT,vW.xz,gX,gY,${PATCH.tar.toFixed(2)},vn(vW.xz*.7)),dist,34.); if(ed>-.4&&dist<70.) gt=near_(patchTwice(uGrassT,vW.xz,gX,gY,${PATCH.grass.toFixed(2)},gn),dist,70.);
 // Tarmac: aggregate, laid strips, repairs, rubber.
-vec3 tar=vec3(.050,.051,.055)*tt.rgb*(.86+.28*g2.r)*(.8+.45*big);
+vec3 tar=vec3(.074,.074,.077)*mix(vec3(1.),tt.rgb,.62)*(.90+.20*g2.r)*(.74+.55*big);
 float strip=step(.5,fract(d/7.3+.25)); tar*=.95+.1*strip; tar*=1.-.35*exp(-pow(abs(fract(d/7.3+.25)-.5)*7.3-.0,2.)*900.);
-float patchy=step(.86,h21(vec2(floor(s/23.),floor(d/3.6)))); tar*=1.-.22*patchy;
+float pid=h21(vec2(floor(s/23.),floor(d/3.6))), patchy=step(.86,pid); tar*=1.-(pid>.95?.36:.20)*patchy;
+// Where a repair meets the old road there is a black seam, and cracks are filled with tar.
+{ vec2 pf=vec2(fract(s/23.)*23.,fract(d/3.6)*3.6), pe=min(pf,vec2(23.,3.6)-pf); tar*=1.-.5*patchy*smoothstep(.09,.03,min(pe.x,pe.y)); if(dist<90.){ float ck=d+.9*(vn(vec2(s*.11,2.))-.5)+.22*(vn(vec2(s*.9,3.))-.5); float cw=abs(fract(ck/9.+.21)-.5)*9.; tar*=1.-.42*smoothstep(.040,.014,cw)*step(.66,vn(vec2(s*.035,floor(ck/9.)*5.+1.)))*(1.-smoothstep(30.,90.,dist)); } }
 float dl=d-vB.x; float groove=exp(-dl*dl*.32)*(.55+.45*vB.y)+exp(-pow(abs(dl)-.82,2.)*9.)*.5*vB.y; float streak=.75+.5*vn(vec2(d*9.,s*.05)); ${lone ? "groove*=.2;" : ""}
 tar=mix(tar,vec3(.017,.017,.019),clamp(groove*.62*streak,0.,.82)); 
 float marbles=exp(-pow(abs(dl)-2.6,2.)*1.6)*step(.86,vn(vW.xz*7.)); tar*=1.-.25*marbles;
 // Grass hangs over the edge of the tarmac.
 float fringe=(gt.a-.25)*.16*(1.-smoothstep(25.,60.,dist))*step(vA.w,.3); float isRoad=aa(-ed-max(0.,fringe)); float isKerb=aa(ed)*aa(vA.w-ed)*step(.22,vA.w), isRim=aa(ed)*aa(vA.w*(1.+uKb.z)-ed)*step(.22,vA.w);
 // Beyond the road.
-${spec.runoff === "tarmac" ? "float st_=aa(.38-abs(fract((s+ad)/7.)-.5)*2.);" : ""} c=tar; if(isRoad<1.){ vec3 off, grass=${spot ? "uGrass*mix(vec3(.80,.90,.80),vec3(1.25,1.12,.88),gn)" : "mix(vec3(.027,.056,.015),vec3(.066,.098,.027),gn)"}*gt.rgb*(.80+.36*gd); grass=mix(grass,vec3(.10,.085,.04)*(.6+.6*gd),smoothstep(.52,.8,big)*${spot ? ".22" : ".55"}); grass*=.85+.3*step(.5,fract(s/16.));
+${spec.runoff === "tarmac" ? "float st_=aa(.38-abs(fract((s+ad)/7.)-.5)*2.);" : ""} c=tar; if(isRoad<1.){ vec3 off, grass=${spot ? "uGrass*mix(vec3(.80,.90,.80),vec3(1.25,1.12,.88),gn)" : "mix(vec3(.042,.080,.021),vec3(.094,.128,.038),gn)"}*gt.rgb*(.80+.36*gd); grass=mix(grass,vec3(.10,.085,.04)*(.6+.6*gd),smoothstep(.52,.8,big)*${spot ? ".22" : ".55"}); grass*=.85+.3*step(.5,fract(s/16.));
 ${spec.runoff === "tarmac" ? `off=mix(tar*1.5+vec3(.012),uAcc*.32,st_*step(1.8,ed)*step(ed,4.6)*step(.45,vB.z)); rough=.8;` : spec.runoff === "gravel" ? `float gv=smoothstep(.36,.44,vB.z+ .06*(gn-.5))*smoothstep(1.4,2.4,ed+gd*.8); off=grass; if(gv>0.) off=mix(grass,vec3(.225,.195,.150)*patchTwice(uStoneT,vW.xz,gX,gY,${PATCH.stones.toFixed(2)},gn).rgb*(.75+.4*gn),gv); hgt=gt.a*.03;` : `off=grass; hgt=gt.a*.03;`}
 c=mix(off,tar,isRoad); }
 // Kerbs in the circuit's own colours, worn by tyres.
@@ -245,7 +248,7 @@ diffuseColor.rgb=c*mix(1.,.55,wet*isRoad);
 float puddle=wet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=mix(rough,mix(.42,.06,puddle),wet*max(isRoad,isKerb)); /* Water on rubber shines, and that is where it is slippery. */ rough=mix(rough,.13,wet*isRoad*min(1.,groove*streak*1.1)*.75); rough=mix(rough,rough*(.82+.36*g1.g),isRoad);`)
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor=rough;")
         .replace("#include <normal_fragment_maps>", /* glsl */ `#include <normal_fragment_maps>
-{ float hh=mix(mix(hgt,tt.a*.0042,isRoad)*(1.-puddle), 0., smoothstep(12.,60.,dist)); vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition); vec3 r1=cross(dy,normal), r2=cross(normal,dx); float det=dot(dx,r1); vec3 gr=sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2); normal=normalize(abs(det)*normal-gr); }`)
+{ float hh=mix(mix(hgt,tt.a*.0022,isRoad)*(1.-puddle), 0., smoothstep(12.,60.,dist)); vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition); vec3 r1=cross(dy,normal), r2=cross(normal,dx); float det=dot(dx,r1); vec3 gr=sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2); normal=normalize(abs(det)*normal-gr); }`)
         // The lamps in the surroundings are there for bodywork. In a puddle they would be white blobs that follow the camera.
         .replace("#include <lights_fragment_end>", `radiance/=1.+wet*3.*max(radiance.r,max(radiance.g,radiance.b));
 #include <lights_fragment_end>
@@ -424,8 +427,9 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
     instanced(rock, std({ roughness: 1, flatShading: true }), rl);
   }
 
+  /** Everything from there to the horizon. */ const wide = ground as Ground, distance = wide.far && wide.inner && !lone ? buildDistance(t, { ...tools, mood, detail: o.detail, look: spot ? look : madeLook(setting, look), setting, far: wide.far, inner: wide.inner, sea: spot ? (spot.sea >= 0 ? spot.water[spot.sea]! : null) : setting === "coast" ? B.minY - 20 : null, rnd: rng(Math.round(t.length) + 5), free: (x, z, room) => { const [i, d] = nearest(x, z); return d - Math.max(t.wallL[i]!, t.wallR[i]!) > room; }, place: spot ? spec.id : null }) : null;
   // The same green as in the shader of the road, where nothing else covers it.
-  const turf = spec.runoff === "tarmac" ? null : buildTurf(t, { ...tools, detail: o.detail, colour: spot ? new THREE.Color(look.grass).multiplyScalar(0.98) : new THREE.Color(0.044, 0.074, 0.021), near: nearest, bare: (i, sd, ed) => (spec.runoff === "gravel" && Math.abs(t.k[i]!) * 100 > 0.35 && ed > 1.7) || covered(i) || (!!pit && pit.side === sd && ((u) => u > 0 && u < pit.len)(pitU(t, i * t.ds))) });
+  const turf = spec.runoff === "tarmac" ? null : buildTurf(t, { ...tools, detail: o.detail, colour: spot ? new THREE.Color(look.grass).multiplyScalar(0.98) : new THREE.Color(0.062, 0.100, 0.028), near: nearest, bare: (i, sd, ed) => (spec.runoff === "gravel" && Math.abs(t.k[i]!) * 100 > 0.35 && ed > 1.7) || covered(i) || (!!pit && pit.side === sd && ((u) => u > 0 && u < pit.len)(pitU(t, i * t.ds))) });
   crowd.build({ ...tools, lights: mood.lights, real });
 
   let statue: ReturnType<typeof hologram> | null = null;
@@ -445,7 +449,7 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
     tint(a, b) { statue?.colours(a, b); },
     puddle(a, b) { uPatch.value.set(a, b); },
     zones(kind) { uZones.value = kind === "drs" ? 1 : kind === "surge" ? 2 : 0; },
-    update(cam, focus, time) { uTime.value = time; crowd.update(cam); grove?.update(cam); turf?.update(cam); fields?.update(time, cam); afar?.update(time); if (statue) statue.root.rotation.y = time * 0.16; const N0 = crowd.near.value[0]!; V.copy(N0.w > 0 ? V.set(N0.x, N0.y, N0.z) : focus); /* On a phone nobody makes out a tent five hundred metres away, but it would have to be drawn. */ if (lean) for (const m of camps) { const b = m.geometry.boundingSphere ?? (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere!); m.visible = Math.hypot(b.center.x - cam.x, b.center.z - cam.z) < b.radius + 330; } side?.follow(V); air?.update(time, cam, focus); skyM.uniforms.uT!.value = time; sky.position.copy(cam); beyond?.update(time, cam); if (beyond?.deep) { const k = beyond.deep.k; this.day = 1 - 0.5 * k; hemi.intensity = mood.ambient * 1.2 * fill * open_ * (1 - 0.35 * k); sun.intensity = mood.keyI * (1 - dark * 0.3) * (1 - 0.82 * k); }
+    update(cam, focus, time) { uTime.value = time; crowd.update(cam); grove?.update(cam); turf?.update(cam); fields?.update(time, cam); afar?.update(time); distance?.update(time); if (statue) statue.root.rotation.y = time * 0.16; const N0 = crowd.near.value[0]!; V.copy(N0.w > 0 ? V.set(N0.x, N0.y, N0.z) : focus); /* On a phone nobody makes out a tent five hundred metres away, but it would have to be drawn. */ if (lean) for (const m of camps) { const b = m.geometry.boundingSphere ?? (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere!); m.visible = Math.hypot(b.center.x - cam.x, b.center.z - cam.z) < b.radius + 330; } side?.follow(V); air?.update(time, cam, focus); skyM.uniforms.uT!.value = time; sky.position.copy(cam); beyond?.update(time, cam); if (beyond?.deep) { const k = beyond.deep.k; this.day = 1 - 0.5 * k; hemi.intensity = mood.ambient * 1.2 * fill * open_ * (1 - 0.35 * k); sun.intensity = mood.keyI * (1 - dark * 0.3) * (1 - 0.82 * k); }
       if (roofs.length) { const [i, d] = nearest(cam.x, cam.z), [j] = nearest(focus.x, focus.z), k = d < 14 ? under(roofs, i * t.ds) : 0, c = under(roofs, j * t.ds), a = roofs[0]![0]; this.day = 1 - 0.82 * k; hemi.intensity = mood.ambient * 1.2 * fill * open_ * (1 - 0.75 * k); bulbs.forEach((l, q) => { const s = a + (Math.round((j * t.ds - a) / LAMP - 0.5) + 0.5 + (q ? Math.sign(mod((j * t.ds - a) / LAMP, 1) - 0.5) || 1 : 0)) * LAMP; at(t, s, 0, P); l.position.set(P.x, P.y + 5.2, P.z); l.intensity = (realm === "glacier" ? 34 : 95) * c; }); }
       // The shadows reach further ahead of the camera than behind it.
       const g = 112 / Math.max(1, o.shadows); V.set(focus.x - cam.x, 0, focus.z - cam.z); const l = V.length(); if (l > 0.5) V.multiplyScalar(Math.min(26, l * 6) / l); V.add(focus);

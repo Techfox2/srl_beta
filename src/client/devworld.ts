@@ -31,7 +31,7 @@ for (let i = 0; i < cars; i++) { const v = createVehicle(specOf(car)!), p = newP
 /** Wheels follow the level of detail the body had in the last frame. */
 const dress = () => { poses.forEach((p, i) => { const L = w.lamps, s1 = n("s", 100) + i * 7; if (L) f.lamps(i, (a, b) => L.near(s1, a, b), L.colour, i === 0); f.update(i, p, 1); }); f.flush(); }; dress();
 if (q.get("statue")) { const L = f.shape.lods[1]!; w.statue([L.paint, L.trim]); }
-const cam = new THREE.PerspectiveCamera(n("fov", 62), innerWidth / innerHeight, 0.1, 4000), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
+const cam = new THREE.PerspectiveCamera(n("fov", 62), innerWidth / innerHeight, 0.1, 40000), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
 if (n("guide", -1) >= 0) w.pits?.guide(0, n("guide", 0), 1);
 spot(n("s", 100) - n("back", 6.5), n("d", 0), P); cam.position.set(P.x, P.y + n("h", 1.9), P.z); spot(n("s", 100) + n("fwd", 12), n("ld", 0), P); cam.lookAt(P.x, P.y + n("lh", 0.8), P.z);
 // at=camps.0&far=30&turn=40&h=8 : from outside, `far` metres away from the first camp, seen from the road's side.
@@ -39,6 +39,7 @@ if (q.get("at")) { const [k, i] = q.get("at")!.split("."), l = (w.venue as unkno
 if (q.get("top")) { const b = t.bounds; cam.position.set((b.minX + b.maxX) / 2, n("top", 900), (b.minZ + b.maxZ) / 2 + n("tz", 400)); cam.lookAt((b.minX + b.maxX) / 2, 0, (b.minZ + b.maxZ) / 2); }
 const post = new Post(r); post.size(innerWidth, innerHeight); post.state.exposure = mood.exposure * n("exp", 1); post.state.splash = n("splash", 0); post.state.glitch = n("glitch", 0);
 { const run = n("run", 1.3); if (q.get("rockets")) { w.update(cam.position, new THREE.Vector3(P.x, P.y, P.z), 0); w.air?.rockets(30); } for (let k = 0; k <= run; k += 0.1) w.update(cam.position, new THREE.Vector3(P.x, P.y, P.z), k); } s.environmentIntensity = w.day;
+if (q.get("look")) { cam.position.y = P.y + n("h", 30); const a = (n("look", 0) * Math.PI) / 180; cam.lookAt(cam.position.x + Math.sin(a), cam.position.y + n("tilt", -0.06), cam.position.z - Math.cos(a)); }
 cam.updateMatrixWorld(); post.render(s, cam, 1.2, 1 / 60);
 if (q.get("move")) { const d = new THREE.Vector3(); cam.getWorldDirection(d); cam.position.addScaledVector(d, n("move", 1)); cam.updateMatrixWorld(); }
 dress(); r.info.autoReset = false; r.info.reset(); post.render(s, cam, 1.3, 1 / 60);

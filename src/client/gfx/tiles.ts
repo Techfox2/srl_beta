@@ -10,7 +10,7 @@ import { snap, tear } from "./photo.ts";
 
 export interface Tiles { grass: THREE.Texture; stones: THREE.Texture; tar: THREE.Texture }
 /** Metres that one photo covers. */
-export const PATCH = { grass: 2.4, stones: 1.7, tar: 1.9 } as const;
+export const PATCH = { grass: 2.4, stones: 1.7, tar: 1.35 } as const;
 let made: Tiles | null = null; const none = new THREE.DataTexture(new Uint8Array([102, 102, 102, 128]), 1, 1); none.needsUpdate = true;
 /** Before they are made there is a plain grey. */
 export const tiles = (): Tiles => made ?? { grass: none, stones: none, tar: none };

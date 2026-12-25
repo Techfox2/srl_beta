@@ -16,6 +16,8 @@ export type Sort = keyof typeof SORT;
 /** Marshals who hold something up or out, for the flag in their hand. */
 export const FLAGGERS = [85, 87, 89] as const;
 export const PLAIN_CLOTHES = ["#e7e3da", "#d8d4c8", "#30333d", "#1b1d25", "#8c1410", "#b8201c", "#10285a", "#1f4fa8", "#c8541a", "#454955", "#8a8f98", "#c9b487", "#2a4a34", "#e0b414", "#6f7f92", "#a8a49a", "#7a3b5e", "#3d7f86"];
+/** Cloth that has been washed a few times: hardly anybody wears a pure colour. */
+const worn = (k: THREE.Color): THREE.Color => { const l = 0.3 * k.r + 0.6 * k.g + 0.1 * k.b; return k.lerp(new THREE.Color(l, l, l), 0.34).multiplyScalar(0.8); };
 export interface CrowdLook { /** Shirts people wear here. */ cloth: string[]; /** What the supporters of the day wear, and how many of them do. */ colours: string[]; loyal: number }
 
 export class Crowd {
@@ -27,7 +29,7 @@ export class Crowd {
     this.look = look; this.reach = detail < 0.5 ? 55 : detail < 0.7 ? 110 : detail < 1 ? 190 : 280; const img = picture("crowd");
     if (img) { const t = keep(new THREE.Texture(img)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.premultiplyAlpha = false; t.needsUpdate = true; this.sheet = t; } else this.sheet = null;
   }
-  private rgb(c: string): [number, number, number] { let v = this.cols.get(c); if (!v) { const k = new THREE.Color(c); this.cols.set(c, (v = [k.r * 255, k.g * 255, k.b * 255])); } return v; }
+  private rgb(c: string): [number, number, number] { let v = this.cols.get(c); if (!v) { const k = worn(new THREE.Color(c)); this.cols.set(c, (v = [k.r * 255, k.g * 255, k.b * 255])); } return v; }
   /** Somebody at a spot; `far` people stay in the picture for longer because no rows stand in for them. */
   put(x: number, y: number, z: number, sort: Sort, o: { cell?: number; live?: number; far?: boolean; tall?: number; cloth?: string } = {}): void {
     if (!this.sheet) return; const r = this.r, [first, n] = SORT[sort], L = this.look, cell = o.cell ?? first + Math.floor(r() * n) * (sort === "fan" ? 2 : 1), c = this.rgb(o.cloth ?? (r() < L.loyal ? L.colours[Math.floor(r() * L.colours.length)]! : L.cloth[Math.floor(r() * L.cloth.length)]!)), k = `${Math.floor(x / TILE)},${Math.floor(z / TILE)},${o.far ? 1 : 0}`; let t = this.tiles.get(k); if (!t) this.tiles.set(k, (t = []));
@@ -62,10 +64,10 @@ float cell=iD.x+on; vQ=vec2((mod(cell,${COLS}.)+.5+position.x*.985)/${COLS}.,1.-
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 varying vec2 vQ; varying vec4 vWear; varying vec3 vHow; uniform sampler2D uPeople; uniform float uTime,uNight;\n${NOISE}`)
         .replace("#include <color_fragment>", `vec4 px=texture2D(uPeople,vQ); vec2 dq=fwidth(vQ*vec2(${COLS * 96}.,${ROWS * 192}.)); float a_=px.a*(1.+.22*clamp(log2(max(max(dq.x,dq.y),1.)),0.,3.5)); if(a_<.42) discard;
-float dye=smoothstep(.58,.66,px.a)*(1.-smoothstep(.82,.9,px.a)); vec3 pc=mix(px.rgb,px.rgb*vWear.rgb*1.18,dye); diffuseColor.rgb=pc;`)
+float dye=smoothstep(.58,.66,px.a)*(1.-smoothstep(.82,.9,px.a)); vec3 pc=mix(px.rgb,px.rgb*vWear.rgb*1.18,dye); /* They stand close, so only heads and shoulders get much of the sky. */ diffuseColor.rgb=pc*mix(.38,1.,smoothstep(.05,.85,vHow.y));`)
         .replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal; float faceDirection=1.;")
         .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-totalEmissiveRadiance+=diffuseColor.rgb*(.12+.03*uNight); float fl=step(.9988,h21(vec2(vHow.z*97.,floor(uTime*9.+vHow.z*31.))))*smoothstep(.09,.0,abs(vHow.y-.70)); totalEmissiveRadiance+=vec3(9.,9.4,10.)*fl;
+totalEmissiveRadiance+=diffuseColor.rgb*(.04+.11*uNight); float fl=step(.9988,h21(vec2(vHow.z*97.,floor(uTime*9.+vHow.z*31.))))*smoothstep(.09,.0,abs(vHow.y-.70)); totalEmissiveRadiance+=vec3(9.,9.4,10.)*fl;
 ${o.real ? "" : "if(vHow.x>.5&&vHow.z>.45&&vHow.y>.86) totalEmissiveRadiance+=vWear.rgb*uNight*5.;"}`);
     }; return m;
   }
@@ -77,7 +79,7 @@ export function rowsOfPeople(look: CrowdLook): HTMLCanvasElement | null {
   const stock = Array.from({ length: 72 }, (_, k) => { p.clearRect(0, 0, PW, PH); p.drawImage(img, (k % COLS) * 96, Math.floor(k / COLS) * 192, 96, 192, 0, 0, PW, PH); return p.getImageData(0, 0, PW, PH); });
   // Hands in the air stay inside their own row.
   for (let row = 0; row < 4; row++) { x.save(); x.beginPath(); x.rect(0, row * RH, W, RH); x.clip(); for (let i = 0; i < 62; i++) {
-    if (r() < 0.08) continue; const q = stock[Math.floor(r() * 36) * 2 + (r() < 0.34 ? 1 : 0)]!, d = new ImageData(new Uint8ClampedArray(q.data), PW, PH), a = d.data; col.set(r() < look.loyal ? look.colours[Math.floor(r() * look.colours.length)]! : look.cloth[Math.floor(r() * look.cloth.length)]!); const [R, G, B] = [col.r, col.g, col.b].map((v) => 1.12 * v ** (1 / 2.2)) as [number, number, number];
+    if (r() < 0.08) continue; const q = stock[Math.floor(r() * 36) * 2 + (r() < 0.34 ? 1 : 0)]!, d = new ImageData(new Uint8ClampedArray(q.data), PW, PH), a = d.data; col.set(r() < look.loyal ? look.colours[Math.floor(r() * look.colours.length)]! : look.cloth[Math.floor(r() * look.cloth.length)]!); worn(col); const [R, G, B] = [col.r, col.g, col.b].map((v) => 1.12 * v ** (1 / 2.2)) as [number, number, number];
     for (let k = 0; k < a.length; k += 4) { if (a[k + 3]! > 150 && a[k + 3]! < 215) { a[k] = a[k]! * R; a[k + 1] = a[k + 1]! * G; a[k + 2] = a[k + 2]! * B; } a[k + 3] = a[k + 3]! > 105 ? 255 : 0; } p.putImageData(d, 0, 0);
     const wide = (1.18 * W) / 30.8, high = (SPAN * RH) / 1.95; x.drawImage(one, i * (W / 62) + (r() - 0.5) * 9 * K - wide / 2, row * RH + RH - high, wide, high);
   } x.restore(); }

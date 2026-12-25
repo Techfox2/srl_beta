@@ -13,6 +13,9 @@ uniform highp sampler2D uNoise;
 float h21(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); return textureLod(uNoise,(i+f*f*(3.-2.*f)+.5)/256.,0.).r; }
 ${lean ? "uniform highp sampler2D uLayers; float fb(vec2 p){ return texture2D(uLayers,p/64.).r; }" : "float fb(vec2 p){ return vn(p)*.5+vn(p*2.1+7.)*.28+vn(p*4.3+3.)*.14+vn(p*8.7)*.08; }\n// The same with one look instead of four, for whatever fills the picture. The second number says how far away it is: finely(slopes) plus the logarithm of the scale.\nuniform highp sampler2D uLayers; float fq(vec2 p,float l){ return textureLod(uLayers,p/64.,l).r; } float finely(vec2 a,vec2 b){ return .25*log2(dot(a,a)*dot(b,b)+1e-18)+4.; }"}`;
+/** The same soft noise as `vn` in the shaders, for everything that has to stand where a shader says so. */
+let dice: Float32Array | null = null;
+export function vn(x: number, y: number): number { if (!dice) { const r = rng(23); dice = Float32Array.from({ length: 256 * 256 }, () => r()); } const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), at = (a: number, b: number): number => dice![(b & 255) * 256 + (a & 255)]!; return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; }
 /** What every shader with NOISE in it needs. The pictures are made once and stay. */
 export const CHANCE: { uNoise: { value: THREE.Texture | null }; uLayers: { value: THREE.Texture | null } } = { uNoise: { value: null }, uLayers: { value: null } };
 function chance(): typeof CHANCE {

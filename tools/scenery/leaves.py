@@ -1,10 +1,10 @@
-"""python leaves.py <out.webp>: what trees and grass are made of. Eight pictures of 256 x 256 on a sheet of 4 x 2, rendered from modelled leaves:
+"""python leaves.py <out.webp>: what trees and grass are made of. Eight pictures of 512 x 512 on a sheet of 4 x 2, rendered from modelled leaves:
 oak, maple, birch, pine, spruce bough, hedge, palm leaf, and a square whose lower half is bark and whose upper half is long grass. Needs bpy.
 """
 import math, os, sys
 import numpy as np
 
-R = np.random.default_rng(7); N = 256
+R = np.random.default_rng(7); N = 512
 
 
 def blade(length, width, points=5, bend=.25, lobes=0):
@@ -39,37 +39,37 @@ def twig(h, base, tip, leaves, make, col, wood=(.09, .065, .045), spread=1.0, th
     for i in range(6): h.stick(P(i / 6), P((i + 1) / 6), thick * (1 - i / 7), thick * (1 - (i + 1) / 7), wood)
     a = math.atan2(*(tip - base)[:2][::-1]) - math.pi / 2
     for i in range(leaves):
-        t = .06 + .94 * (i + R.random()) / leaves; s = 1 if i % 2 else -1; V, T = make(); g = 1 + R.normal(0, .16); k = col * np.array([g * (1 + R.normal(0, .09)), g, g * (1 + R.normal(0, .12))]); h.put(turn(V, a - s * (.55 + R.random() * .75) * spread * (1.1 - t * .8), R.normal(.12, .32), R.normal(0, .5)) + P(t) + [0, 0, R.normal(.0, .05)], T, k)
+        t = .06 + .94 * (i + R.random()) / leaves; s = 1 if i % 2 else -1; V, T = make(); g = 1 + R.normal(0, .22); k = col * np.array([g * (1 + R.normal(0, .09)), g, g * (1 + R.normal(0, .12))]); h.put(turn(V, a - s * (.55 + R.random() * .75) * spread * (1.1 - t * .8), R.normal(.12, .32), R.normal(0, .5)) + P(t) + [0, 0, R.normal(.0, .05)], T, k)
 
 
 def clump(n, reach, leaves, make, col, **k):
-    """Twigs growing out of the middle in all directions, longer ones underneath: a cluster that fills its square without showing it."""
+    """Short twigs all over, that point outwards more or less: a piece of a crown about three metres wide, so a leaf is as long as a finger. Deep inside it is dark."""
     h = Heap()
     for i in range(n):
-        a = i * 2.39996 + R.normal(0, .2); r = reach * (.45 + .55 * math.sqrt((i + 1) / n)) * (.86 + .28 * R.random()); b = np.array([math.cos(a), math.sin(a), 0]) * -r * R.uniform(.05, .42) + [*R.normal(0, .10, 2), 0]; twig(h, b + [0, 0, -.12], [math.cos(a) * r, math.sin(a) * r, .22 * (1 - (r / reach) ** 2) + R.normal(0, .05)], leaves, make, col, **k)
+        a = i * 2.39996 + R.normal(0, .3); r = reach * math.sqrt((i + .5) / n) * (.9 + .2 * R.random()); w = a + R.normal(0, .75); L = R.uniform(.22, .46) * (1.15 - .4 * r); tip = np.array([math.cos(a) * r, math.sin(a) * r, .30 * (1 - (r / reach) ** 2) + R.normal(0, .09)]); d = np.array([math.cos(w), math.sin(w), R.uniform(.1, .5)]); up = (tip[2] + .2) / .5; twig(h, tip - d * L, tip, leaves, make, col * np.clip(.50 + .55 * up, .35, 1.1), **k)
     return h
 
 
-def oak(): return clump(34, .88, 22, lambda: blade(.125 + .04 * R.random(), .034, 7, .2, 2.2), np.array([.105, .165, .042]))
-def maple(): return clump(32, .88, 20, lambda: blade(.12 + .04 * R.random(), .044, 5, .28), np.array([.135, .205, .052]))
-def birch(): return clump(42, .88, 26, lambda: blade(.076 + .03 * R.random(), .031, 4, .2), np.array([.175, .235, .070]), thick=.007)
-def hedge(): return clump(48, .92, 24, lambda: blade(.085 + .03 * R.random(), .034, 4, .15), np.array([.085, .135, .038]), thick=.008)
+def oak(): return clump(150, .86, 15, lambda: blade(.052 + .022 * R.random(), .016, 7, .2, 2.2), np.array([.105, .165, .042]))
+def maple(): return clump(140, .86, 14, lambda: blade(.054 + .022 * R.random(), .021, 5, .28), np.array([.135, .205, .052]))
+def birch(): return clump(135, .86, 17, lambda: blade(.036 + .015 * R.random(), .015, 4, .2), np.array([.175, .235, .070]), thick=.005)
+def hedge(): return clump(170, .90, 16, lambda: blade(.046 + .018 * R.random(), .018, 4, .15), np.array([.085, .135, .038]), thick=.005)
 
 
 def pine():
     h = Heap()
-    for i in range(24):
-        a = i * 2.39996; r = .74 * (.12 + .88 * math.sqrt((i + 1) / 24)); c = np.array([math.cos(a) * r, math.sin(a) * r, .25 * (1 - r)]); h.stick(c * .02, c, .016, .009, (.12, .075, .045))
-        for q in range(150): d = np.array([math.cos(a), math.sin(a), 0]) * .5 + R.normal(0, .62, 3); d /= np.linalg.norm(d); s = c * (1 - .28 * R.random()); g = 1 + R.normal(0, .18); h.stick(s, s + d * (.17 + .06 * R.random()), .0036, .0014, np.array([.070, .130, .060]) * g)
+    for i in range(62):
+        a = i * 2.39996; r = .82 * (.10 + .90 * math.sqrt((i + 1) / 62)); c = np.array([math.cos(a) * r, math.sin(a) * r, .25 * (1 - r)]); h.stick(c * (.62 + .2 * R.random()), c, .009, .005, (.10, .07, .045))
+        for q in range(130): d = np.array([math.cos(a), math.sin(a), 0]) * .5 + R.normal(0, .62, 3); d /= np.linalg.norm(d); s = c * (1 - .16 * R.random()); g = 1 + R.normal(0, .24); h.stick(s, s + d * (.085 + .035 * R.random()), .0026, .0012, np.array([.070, .130, .060]) * g)
     return h
 
 
 def spruce():
     """A flat bough, stalk at the bottom, fingers hanging out to both sides."""
     h = Heap(); h.stick((0, -.97, 0), (0, .93, 0), .02, .005, (.10, .07, .045))
-    for i in range(46):
-        t = i / 45; y = -.93 + 1.80 * t; L = (.62 * (1 - t) ** .75 + .06) * (.85 + .3 * R.random()); s = 1 if i % 2 else -1; tip = np.array([s * L, y + L * .52, -.10 * L]); h.stick((0, y, 0), tip, .008, .003, (.10, .075, .045))
-        for q in range(int(26 + 95 * L)): u = R.random(); p = np.array([0, y, 0]) + (tip - [0, y, 0]) * u; d = np.array([s * .55, .75, 0]) + R.normal(0, .55, 3) * [1, 1, .8]; d /= np.linalg.norm(d); g = 1 + R.normal(0, .17) + .25 * u; h.stick(p, p + d * (.062 + .02 * R.random()), .0052, .002, np.array([.052, .105, .050]) * g)
+    for i in range(64):
+        t = i / 63; y = -.93 + 1.80 * t; L = (.62 * (1 - t) ** .75 + .06) * (.85 + .3 * R.random()); s = 1 if i % 2 else -1; tip = np.array([s * L, y + L * .52, -.10 * L]); h.stick((0, y, 0), tip, .008, .003, (.10, .075, .045))
+        for q in range(int(50 + 230 * L)): u = R.random(); p = np.array([0, y, 0]) + (tip - [0, y, 0]) * u; d = np.array([s * .55, .75, 0]) + R.normal(0, .55, 3) * [1, 1, .8]; d /= np.linalg.norm(d); g = 1 + R.normal(0, .17) + .25 * u; h.stick(p, p + d * (.038 + .014 * R.random()), .0040, .0018, np.array([.052, .105, .050]) * g)
     return h
 
 
@@ -82,7 +82,7 @@ def palm():
 
 def grass():
     h = Heap()
-    for i in range(420): x = R.uniform(-.97, .97); L = (.45 + .5 * R.random()) * (1 - .25 * abs(x)); dry = R.random() < .24; V, T = blade(L, .0085 + .006 * R.random(), 6, .0); V[:, 0] += (V[:, 1] / L) ** 2 * R.normal(0, .17) * L; g = 1 + R.normal(0, .2); h.put(V + [x, 0, R.normal(0, .12)], T, (np.array([.30, .27, .12]) if dry else np.array([.115, .185, .045])) * g)
+    for i in range(620): x = R.uniform(-.97, .97); L = (.45 + .5 * R.random()) * (1 - .25 * abs(x)); dry = R.random() < .24; V, T = blade(L, .0060 + .005 * R.random(), 6, .0); V[:, 0] += (V[:, 1] / L) ** 2 * R.normal(0, .17) * L; g = 1 + R.normal(0, .2); h.put(V + [x, 0, R.normal(0, .12)], T, (np.array([.30, .27, .12]) if dry else np.array([.115, .185, .045])) * g)
     for i in range(26): x = R.uniform(-.9, .9); y = .55 + .33 * R.random(); h.stick((x, 0, .1), (x + R.normal(0, .04), y, .1), .004, .003, (.17, .20, .07)); [h.stick((x, y, .1), np.array([x, y, .1]) + d * .035, .010, .008, (.62, .54, .28)) for d in R.normal(0, .7, (5, 3))]
     return h
 

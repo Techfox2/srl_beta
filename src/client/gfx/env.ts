@@ -1,6 +1,7 @@
 /** Reflections: small painted worlds turned into environment maps. What the bodywork mirrors is half of what makes it read as metal. */
 import * as THREE from "three";
 import type { TimeOfDay } from "../../sim/track.ts";
+import { picture } from "./pictures.ts";
 
 export interface Mood {
   zenith: string; horizon: string; glow: string; glowAt: number; glowSize: number; ground: string;
@@ -10,9 +11,9 @@ export interface Mood {
 }
 export const MOODS: Record<TimeOfDay, Mood> = {
   night: { zenith: "#04060f", horizon: "#141c38", glow: "#6b3a78", glowAt: 0.6, glowSize: 0.35, ground: "#0a0b10", key: "#dfe8ff", keyI: 5.2, keyEl: 0.95, keyAz: 0.8, ambient: 0.9, fog: "#0c1124", fogD: 0.00125, stars: 1, clouds: 0.25, cloud: "#1a2038", exposure: 1.15, lights: 1, wet: false },
-  dusk: { zenith: "#24489a", horizon: "#f0a070", glow: "#ffc684", glowAt: 2.4, glowSize: 0.5, ground: "#1a1518", key: "#ffbe84", keyI: 6.4, keyEl: 0.24, keyAz: 2.4, ambient: 1.5, fog: "#9a8492", fogD: 0.0006, stars: 0.2, clouds: 0.6, cloud: "#ffb8a0", exposure: 1.24, lights: 0.55, wet: false },
-  dawn: { zenith: "#3a72b0", horizon: "#f6cda4", glow: "#ffeabf", glowAt: 1.2, glowSize: 0.55, ground: "#23262a", key: "#ffdca8", keyI: 6.6, keyEl: 0.36, keyAz: 1.2, ambient: 1.0, fog: "#bcc2cc", fogD: 0.001, stars: 0, clouds: 0.5, cloud: "#fff0e4", exposure: 1.32, lights: 0.1, wet: false },
-  day: { zenith: "#2468b8", horizon: "#b4d6ec", glow: "#ffffff", glowAt: 0.4, glowSize: 0.3, ground: "#33363a", key: "#fff4e0", keyI: 7.0, keyEl: 0.85, keyAz: 0.4, ambient: 1.0, fog: "#b4cbdc", fogD: 0.0005, stars: 0, clouds: 0.55, cloud: "#ffffff", exposure: 1.12, lights: 0, wet: false },
+  dusk: { zenith: "#24489a", horizon: "#f0a070", glow: "#ffc684", glowAt: 2.4, glowSize: 0.5, ground: "#1a1518", key: "#ffbe84", keyI: 7.8, keyEl: 0.24, keyAz: 2.4, ambient: 1.1, fog: "#9a8492", fogD: 0.0006, stars: 0.2, clouds: 0.6, cloud: "#ffb8a0", exposure: 1.24, lights: 0.55, wet: false },
+  dawn: { zenith: "#3a72b0", horizon: "#f6cda4", glow: "#ffeabf", glowAt: 1.2, glowSize: 0.55, ground: "#23262a", key: "#ffd9a0", keyI: 8.0, keyEl: 0.36, keyAz: 1.2, ambient: 0.8, fog: "#bcc2cc", fogD: 0.001, stars: 0, clouds: 0.5, cloud: "#fff0e4", exposure: 1.32, lights: 0.1, wet: false },
+  day: { zenith: "#2468b8", horizon: "#b4d6ec", glow: "#ffffff", glowAt: 0.4, glowSize: 0.3, ground: "#33363a", key: "#fff2da", keyI: 8.6, keyEl: 0.85, keyAz: 0.4, ambient: 0.8, fog: "#b4cbdc", fogD: 0.0005, stars: 0, clouds: 0.55, cloud: "#ffffff", exposure: 1.12, lights: 0, wet: false },
   rain: { zenith: "#0c1118", horizon: "#2b3644", glow: "#5c7a8c", glowAt: 0.8, glowSize: 0.6, ground: "#0e1013", key: "#cfe0ee", keyI: 3.6, keyEl: 1.0, keyAz: 0.8, ambient: 1.1, fog: "#1f2833", fogD: 0.0026, stars: 0, clouds: 1, cloud: "#26303c", exposure: 1.2, lights: 1, wet: true },
 };
 /** Where there is no air: stars all round, the milky way, a hard sun. For reflections, light from what lies below. */
@@ -28,11 +29,16 @@ const SPACE = /* glsl */ `varying vec3 vD; uniform vec3 uZ,uH,uG,uB,uC,uK,uF; un
       c+=uG*(smoothstep(.99976,.99988,sd)*60.+pow(sd,2600.)*6.+pow(sd,90.)*.12+pow(sd,14.)*.02); }
     else { c+=uB*smoothstep(.25,-.7,d.y)*.55+uG*(pow(sd,350.)*26.+pow(sd,12.)*.12); }
     gl_FragColor=vec4(c,1.); }`;
+/** Clouds are worked out by tools/sky/clouds.py: heaps on a fine day, the same with the sun low, and a grey lid. Which of them hangs there: */
+const cover = (m: Mood): "fair" | "low" | "grey" => (m.wet || m.clouds > 0.8 ? "grey" : m.keyEl < 0.6 ? "low" : "fair"), skies = new Map<string, THREE.Texture>();
+function clouds(m: Mood): THREE.Texture | null { const k = cover(m), i = picture(`sky-${k}`); if (!i) return null; let t = skies.get(k); if (!t) { t = new THREE.Texture(i); t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; skies.set(k, t); } return t; }
+/** By day the sky is brighter than anything on the ground. */ const liftOf = (m: Mood): number => (m.lights < 0.5 && !m.wet && !m.space ? 1.32 : 1);
+/** How bright the sun makes them, and the rest of the sky. */ const SHINE = { fair: [15, 0.95], low: [12, 0.8], grey: [9, 1.0] } as const;
 export const skyMaterial = (m: Mood, forEnv = false): THREE.ShaderMaterial => new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { uZ: { value: new THREE.Color(m.zenith) }, uH: { value: new THREE.Color(m.horizon) }, uG: { value: new THREE.Color(m.glow) }, uB: { value: new THREE.Color(m.ground) }, uC: { value: new THREE.Color(m.cloud) }, uS: { value: new THREE.Vector4(m.glowAt, m.glowSize, m.stars, m.clouds) }, uK: { value: new THREE.Vector3(m.keyEl, m.keyAz, forEnv ? 1 : 0) }, uT: { value: 0 }, uHolo: { value: forEnv ? 0 : 1 }, uF: { value: new THREE.Color(m.fog) } },
+  uniforms: { uZ: { value: new THREE.Color(m.zenith) }, uH: { value: new THREE.Color(m.horizon) }, uG: { value: new THREE.Color(m.glow) }, uB: { value: new THREE.Color(m.ground) }, uC: { value: new THREE.Color(m.cloud) }, uS: { value: new THREE.Vector4(m.glowAt, m.glowSize, m.stars, m.clouds) }, uK: { value: new THREE.Vector3(m.keyEl, m.keyAz, forEnv ? 1 : 0) }, uT: { value: 0 }, uHolo: { value: forEnv ? 0 : 1 }, uF: { value: new THREE.Color(m.fog) }, uSky: { value: m.space ? null : clouds(m) }, uKey: { value: new THREE.Color(m.key).multiplyScalar(Math.min(1, m.keyI / 7)) }, uCl: { value: new THREE.Vector4(...SHINE[cover(m)], m.space || !clouds(m) ? 0 : Math.min(1, m.clouds * 1.9), cover(m) === "grey" ? 1 : 0) }, uLift: { value: forEnv ? 1 : liftOf(m) } },
   vertexShader: "varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }",
-  fragmentShader: m.space ? SPACE : /* glsl */ `varying vec3 vD; uniform vec3 uZ,uH,uG,uB,uC,uK,uF; uniform vec4 uS; uniform float uT,uHolo;
+  fragmentShader: m.space ? SPACE : /* glsl */ `varying vec3 vD; uniform vec3 uZ,uH,uG,uB,uC,uK,uF,uKey; uniform vec4 uS,uCl; uniform float uT,uHolo,uLift; uniform sampler2D uSky;
   float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
   float fbm(vec2 p){ float a=.5,r=0.; for(int i=0;i<5;i++){ r+=a*n2(p); p=p*2.03+17.; a*=.5; } return r; }
@@ -46,15 +52,20 @@ export const skyMaterial = (m: Mood, forEnv = false): THREE.ShaderMaterial => ne
     if(e>0.){
       if(uS.z>0.){ vec2 g=vec2(az*42.,asin(e)*60.); vec2 id=floor(g); float s=h2(id); vec2 o=fract(g)-.5-(vec2(h2(id+7.),h2(id+13.))-.5)*.7; c+=vec3(.8,.87,1.)*step(.93,s)*smoothstep(.08,0.,length(o))*uS.z*(.3+2.*h2(id+3.))*smoothstep(.02,.3,e); }
       if(uK.z<.5) c+=mix(uG,vec3(.9,.95,1.),night)*open_*(smoothstep(mix(.99978,.99990,night),mix(.99990,.99996,night),sd)*mix(26.,2.6,night)+pow(sd,1400.)*mix(3.,.35,night));
-      // Thin veils high up, then heaped clouds: bright towards the sun, blue-grey on the far side.
-      vec2 q=d.xz/(e+.13), ks=k.xz/(k.y+.13); float veil=smoothstep(.42,.9,fbm(vec2(q.x*.35+q.y*.2,q.y*1.5-q.x*.4)+9.))*smoothstep(.05,.4,e)*min(1.,uS.w*1.3); c=mix(c,uC*.9+uG*.12*pow(sd,4.),veil*.34);
-      vec2 p=q*.8+uT*.004, to=ks-q; to=to/(length(to)+.7)*.30; float f=fbm(p), th=.66-.30*uS.w, dens=smoothstep(th,th+mix(.17,.5,smoothstep(.8,1.,uS.w)),f)*smoothstep(.0,.13,e);
-      float lit=clamp(.52+(f-fbm(p+to))*3.1,0.,1.); vec3 shade=mix(hz,uZ,.45)*mix(.74,.9,open_)*.86+uC*.10; vec3 cl=mix(shade,uC*1.06+uG*(.10+.55*pow(sd,5.))*open_,lit); cl*=1.-.16*smoothstep(.45,1.,dens)*(1.-lit); c=mix(c,mix(hz,cl,smoothstep(.0,.26,e)),dens*.93);
+      // Clouds: sunlight thrown at you, light of the sky, and how much of the blue they hide. Far away the haze takes them.
+      if(uCl.z>0.){ vec2 s=vec2(fract((az-uK.y)/6.283185+.5+uT*.00005),pow(asin(min(e,1.))/1.570796,1./1.7)); s.y=clamp(s.y,.002,.998); vec3 cl=vec3(texture2D(uSky,vec2(s.x,(s.y+2.)/3.)).r,texture2D(uSky,vec2(s.x,(s.y+1.)/3.)).r,texture2D(uSky,vec2(s.x,s.y/3.)).r);
+        vec2 q=d.xz/(e+.10); float n=fbm(q*9.+uT*.01)-.5; float a=clamp(cl.z+n*cl.z*(1.-cl.z)*2.2,0.,1.), sh=cl.x*cl.x*1.2*uCl.x; vec3 am=mix(mix(hz,uZ,.55),uC,uCl.w);
+        vec3 cc=mix(vec3(1.),uC,.35+.65*uCl.w)*uKey*sh*(1.+n*.35)*(1.-.82*night)+am*cl.y*uCl.y*(1.+n*.2)+uG*(.06*night)*cl.y; float far=exp(-e*7.); cc=mix(cc,hz*cl.z,far); a*=uCl.z*(1.-.8*pow(sd,900.)*open_); c=c*(1.-a)+cc*uCl.z*(cl.z>.001?a/(cl.z*uCl.z+1e-4):0.); }
+      c*=uLift;
     } else c=uK.z<.5&&uHolo<.5?uF:mix(uH*.5,uB,smoothstep(0.,.12,-e)); // out in the world the haze goes on below the horizon
-    if(uK.z>.5) c+=uG*pow(sd,350.)*20.;
+    if(uK.z>.5){ c+=uG*pow(sd,350.)*20.; /* What stands on the horizon is dark. It is that edge in the bodywork that makes it look like metal. */ float top=.045+.075*fbm(vec2(az*3.3,2.))+.035*n2(vec2(az*23.,5.)); vec3 wood=mix(uB*.8+vec3(.012,.020,.008)*(1.-night),uH*.22,.35); c=mix(c,wood,smoothstep(top+.012,top-.004,e)*smoothstep(-.03,.0,e)); }
     gl_FragColor=vec4(c,1.); }`,
 });
 
+/** The colour of the sky at the horizon, on the side somebody looks to. Everything far away fades into it. */
+export const HAZE = /* glsl */ `uniform vec3 uHH,uHG,uHK; uniform vec4 uHS;
+vec3 hazeAt(vec3 w){ vec3 d=normalize(w); float az=atan(d.x,-d.z), da=abs(mod(az-uHS.x+3.14159,6.28318)-3.14159), hl=dot(uHH,vec3(.3,.6,.1)), sd=max(dot(d,uHK),0.); vec3 c=mix(mix(uHH,hl*vec3(.86,.98,1.22),.62*step(uHS.z,.5)),uHH,exp(-da*da*.55)); return (c*.94+uHG*(exp(-da*da/(uHS.y*2.2))*.62+pow(sd,7.)*.12))*uHS.w; }`;
+export const hazeOf = (m: Mood): Record<string, THREE.IUniform> => ({ uHH: { value: new THREE.Color(m.horizon) }, uHG: { value: new THREE.Color(m.glow) }, uHK: { value: new THREE.Vector3(Math.sin(m.keyAz) * Math.cos(m.keyEl), Math.sin(m.keyEl), -Math.cos(m.keyAz) * Math.cos(m.keyEl)) }, uHS: { value: new THREE.Vector4(m.glowAt, m.glowSize, m.stars, liftOf(m)) } });
 /** Paints the reflection world: sky, a dark ground, and rows of lamps for the clearcoat to catch. */
 export function makeEnv(renderer: THREE.WebGLRenderer, m: Mood, studio = false): THREE.Texture {
   const s = new THREE.Scene();
@@ -75,7 +86,7 @@ export function makeEnv(renderer: THREE.WebGLRenderer, m: Mood, studio = false):
     lamp(0, 30, 0, 26, 5, 2.4 * m.lights);
   }
   // The far barrier line keeps the lower half of the bodywork from going flat.
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 2.2, 40, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(m.horizon).multiplyScalar(0.55), side: THREE.BackSide })); wall.position.y = 0.4; if (!studio) s.add(wall);
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 0.9, 40, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(m.horizon).multiplyScalar(0.4), side: THREE.BackSide })); wall.position.y = 0.1; if (!studio) s.add(wall);
   const gen = new THREE.PMREMGenerator(renderer), t = gen.fromScene(s, 0.012, 0.1, 200).texture; gen.dispose();
   return t;
 }

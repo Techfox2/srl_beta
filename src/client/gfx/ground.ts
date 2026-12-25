@@ -8,10 +8,11 @@ import { built, coverAt, FIELD, GRASS, heightAt, PAVED, ROCK, SAND, TOWN, WATER,
 import { lean } from "../path.ts";
 import { Faces, grain, NOISE, std, type Stage } from "./shade.ts";
 import { PATCH, TILE_GLSL, TILES } from "./tiles.ts";
+import { farFog, LAND, landUniforms, madeLook, madeUp } from "./distance.ts";
 
 export interface Ground {
   /** Height of the land at a point, and how many metres it is behind the barrier. */ land(x: number, z: number): { y: number; far: number };
-  nearest: Nearest; crossings: Crossing[];
+  nearest: Nearest; crossings: Crossing[]; /** The coarse country round about, and the square in it that is covered by better ground. A place nobody could build has neither. */ far?: Grid; inner?: THREE.Vector4;
   /** Is a building within `room` metres? */ built(x: number, z: number, room: number): boolean;
   /** Is a building or water within `room` metres? */ taken(x: number, z: number, room: number): boolean;
   /** Rounded noise, the same at the same spot. */ noise(x: number, z: number): number;
@@ -29,10 +30,11 @@ function onFaces(g: Grid, x: number, z: number): number {
 }
 
 export function buildGround(t: Track, p: Place | null, look: Look, o: GroundOptions): Ground {
-  const { mood, add, keep, rnd, uTime } = o, B = t.bounds, setting = t.spec.theme.setting, seed = rnd() * 90, loc = newLoc(), G = { x: 0, y: 0, z: 0, tx: 0, tz: 0 }, street = t.spec.kind === "street";
+  if (!p) look = madeLook(t.spec.theme.setting, look); const { mood, add, keep, rnd, uTime } = o, B = t.bounds, setting = t.spec.theme.setting, seed = rnd() * 90, loc = newLoc(), G = { x: 0, y: 0, z: 0, tx: 0, tz: 0 }, street = t.spec.kind === "street";
   const noise = (x: number, z: number): number => { const f = (a: number, b: number) => { const q = Math.sin(a * 127.1 + b * 311.7 + seed) * 43758.5453; return q - Math.floor(q); }; const ix = Math.floor(x), iz = Math.floor(z), u = smooth(0, 1, x - ix), v = smooth(0, 1, z - iz); return lerp(lerp(f(ix, iz), f(ix + 1, iz), u), lerp(f(ix, iz + 1), f(ix + 1, iz + 1), u), v); };
   const hill = (x: number, z: number): number => { const s = setting === "forest" ? 52 : setting === "desert" ? 40 : setting === "coast" ? 22 : 12; return (noise(x / 260, z / 260) * 0.7 + noise(x / 110, z / 110) * 0.22 + noise(x / 45, z / 45) * 0.08 - 0.35) * s; };
   const cross = crossings(t), nearest = nearestTo(t, PAD + 60, cross.length ? (i) => onBridge(t, cross, i) : undefined);
+  /** Where a simulation runs out of world there is nothing. Everywhere else the land goes on. */ const endless = !p && setting !== "void", wide = p?.far ?? madeUp(t, setting, 5000, seed);
   const block = p ? built(p) : () => false, cc = p?.cover.cell ?? 16;
   const taken = occupied(p, block);
   const land = (x: number, z: number): { y: number; far: number } => {
@@ -40,9 +42,9 @@ export function buildGround(t: Track, p: Place | null, look: Look, o: GroundOpti
     const d = loc.d, R = t.wallR[loc.i]!, L = t.wallL[loc.i]!, w = d > 0 ? R : L, over = Math.abs(d) < dist * 0.7 ? dist - w : Math.abs(d) - w;
     // A scratch point of its own: callers are still holding theirs.
     at(t, loc.s, d > 0 ? R : -L, G); const edge = G.y; at(t, loc.s, -L, G); const lowL = G.y; at(t, loc.s, R, G); const low = Math.min(lowL, G.y, t.py[loc.i]!), base = !p ? (over < 5 ? low - 1.3 : edge - 0.45) : over < (street ? 1 : 2.5) ? low - 0.9 : edge - 0.25;
-    if (!p) { let wild = hill(x, z) + lerp(edge, (B.minY + B.maxY) / 2, smooth(60, 380, over)); if (setting === "coast") wild -= smooth(120, 330, x - B.maxX + 60) * 46; const y = lerp(base, wild, smooth(8, 150, over)); return { y: o.shape && over > 1.5 ? o.shape(x, z, y, loc.s, d, t.py[loc.i]!) : y, far: over }; }
+    if (!p) { let wild = hill(x, z) + lerp(edge, (B.minY + B.maxY) / 2, smooth(60, 380, over)); if (setting === "coast") wild -= smooth(120, 330, x - B.maxX + 60) * 46; if (endless) { const far = Math.max(B.minX - x, x - B.maxX, B.minZ - z, z - B.maxZ); if (far > PAD - 300) wild = lerp(wild, onFaces(wide, x, z), smooth(PAD - 300, PAD - 40, far)); } const y = lerp(base, wild, smooth(8, 150, over)); return { y: o.shape && over > 1.5 ? o.shape(x, z, y, loc.s, d, t.py[loc.i]!) : y, far: over }; }
     const out = Math.max(B.minX - x, x - B.maxX, B.minZ - z, z - B.maxZ), c = coverAt(p, x, z); let wild = heightAt(p.near, x, z); if (c === WOOD) wild += 7 * smooth(130, 220, over);
-    if (out > PAD - 240) wild = lerp(wild, onFaces(p.far, x, z), smooth(PAD - 240, PAD - 40, out));
+    if (out > PAD - 240) wild = lerp(wild, onFaces(wide, x, z), smooth(PAD - 240, PAD - 40, out));
     let y = lerp(base, wild, smooth(street ? 3 : 6, street ? 34 : 75, over));
     if (c >= WATER && over > 2) y = Math.min(y, p.water[c - WATER]! - 2.6); else if (over > 2) for (const [a, b] of [[cc, 0], [-cc, 0], [0, cc], [0, -cc]] as const) { const q = coverAt(p, x + a, z + b); if (q >= WATER) y = Math.max(y, p.water[q - WATER]! + 0.5); }
     return { y, far: over };
@@ -59,37 +61,39 @@ export function buildGround(t: Track, p: Place | null, look: Look, o: GroundOpti
     if (j % Q === 0 && i % K && (!isFine(Math.floor(i / Q), j / Q - 1) || !isFine(Math.floor(i / Q), j / Q))) { const a = i - (i % K); return lerp(raw(a, j), raw(a + K, j), (i - a) / K); }
     return raw(i, j);
   };
-  const wide = (i: number, j: number): boolean => { const a = Math.floor(i / Q), b = Math.floor(j / Q); return !isFine(a, b) || (i % Q === 0 && !isFine(a - 1, b)) || (j % Q === 0 && !isFine(a, b - 1)) || (i % Q === 0 && j % Q === 0 && !isFine(a - 1, b - 1)); };
+  const coarse = (i: number, j: number): boolean => { const a = Math.floor(i / Q), b = Math.floor(j / Q); return !isFine(a, b) || (i % Q === 0 && !isFine(a - 1, b)) || (j % Q === 0 && !isFine(a, b - 1)) || (i % Q === 0 && j % Q === 0 && !isFine(a - 1, b - 1)); };
   const m = p ? realGround(p, look, rect, o) : madeGround(setting, o), T = 6;
   for (let tj = 0; tj < cz; tj += T) for (let ti = 0; ti < cx; ti += T) {
     const F = new Faces({ aF: 1 });
     for (let j = tj; j < Math.min(cz, tj + T); j++) for (let i = ti; i < Math.min(cx, ti + T); i++) {
       const s = isFine(i, j) ? 1 : K, n = Q / s, first = F.count;
-      for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) { const u = i * Q + a * s, v = j * Q + b * s, y = snap(u, v), e = wide(u, v) ? K : 1, dx = (raw(u - e, v) - raw(u + e, v)) / (2 * e * cell), dz = (raw(u, v - e) - raw(u, v + e)) / (2 * e * cell), l = 1 / Math.hypot(dx, 1, dz); raw(u, v); F.corner(x0 + u * cell, y, z0 + v * cell, dx * l, l, dz * l, fs[v * W + u]!); }
+      for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) { const u = i * Q + a * s, v = j * Q + b * s, y = snap(u, v), e = coarse(u, v) ? K : 1, dx = (raw(u - e, v) - raw(u + e, v)) / (2 * e * cell), dz = (raw(u, v - e) - raw(u, v + e)) / (2 * e * cell), l = 1 / Math.hypot(dx, 1, dz); raw(u, v); F.corner(x0 + u * cell, y, z0 + v * cell, dx * l, l, dz * l, fs[v * W + u]!); }
       for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const k = first + b * (n + 1) + a; F.tri(k, k + n + 1, k + 1); F.tri(k + 1, k + n + 1, k + n + 2); }
     }
     if (F.count) add(F.done(), m, false, true);
   }
-  if (!p) { if (setting === "coast") { const s = add(new THREE.PlaneGeometry(5000, 5000).rotateX(-Math.PI / 2), waterMaterial("#06141c", uTime, mood), false, false); s.position.set(0, B.minY - 20, 0); } }
-  else { country(p, look, rect, o); waters(p, look, rect, o, (x, z) => { const [i, d] = nearest(x, z); return d - Math.max(t.wallL[i]!, t.wallR[i]!); }); }
+  if (!p) { if (setting === "coast") { const s = add(new THREE.PlaneGeometry(80000, 80000).rotateX(-Math.PI / 2), waterMaterial("#06141c", uTime, mood), false, false); s.position.set(0, B.minY - 20, 0); s.frustumCulled = false; } if (endless) country(wide, -1e9, setting, look, rect, o); }
+  else { country(p.far, p.sea >= 0 ? p.water[p.sea]! : -1e9, setting, look, rect, o); waters(p, look, rect, o, (x, z) => { const [i, d] = nearest(x, z); return d - Math.max(t.wallL[i]!, t.wallR[i]!); }); }
   const drawn = (x: number, z: number): number => {
     const u = clamp((x - x0) / cell, 0, W - 1.001), v = clamp((z - z0) / cell, 0, H - 1.001), s = isFine(Math.floor(u / Q), Math.floor(v / Q)) ? 1 : K, i = Math.floor(u / s) * s, j = Math.floor(v / s) * s, a = (u - i) / s, b = (v - j) / s, h = (e: number, f: number): number => snap(i + e * s, j + f * s);
     return a + b <= 1 ? h(0, 0) + (h(1, 0) - h(0, 0)) * a + (h(0, 1) - h(0, 0)) * b : h(1, 1) + (h(0, 1) - h(1, 1)) * (1 - a) + (h(1, 0) - h(1, 1)) * (1 - b);
   };
-  void keep; return { land, nearest, crossings: cross, built: block, taken, noise, drawn, material: m };
+  void keep; return { land, nearest, far: wide, inner: rect, crossings: cross, built: block, taken, noise, drawn, material: m };
 }
 
 /** What changes slowly over the land doesn't need working out for every dot: a phone does it at the corners of the squares. */
 /** Metres from which on the land has no blades of its own any more. */ const FAR = lean ? "55." : "90.";
 const SLOW = lean ? " varying float vSlow; uniform highp sampler2D uLayers;" : "", slowly = (k: number): string => (lean ? ` vSlow=textureLod(uLayers,position.xz*${(k / 64).toFixed(7)},0.).r;` : "");
+/** Further away than the photo of the grass reaches there are tufts, tracks, damp hollows and dry humps: something for the eye at every distance, or the land looks like baize. */
+const MEADOW = /* glsl */ `vec3 meadow(vec2 p,float d){ float k=smoothstep(14.,70.,d); if(k<=0.) return vec3(1.); ${lean ? "vec2 l_=texture2D(uLayers,p*.019).rg; float a=l_.r, b=l_.g, c=b;" : "float a=fb(p*1.35), b=fb(p.yx*.27+9.), c=vn(p*.031+4.);"} float t=.66+.68*smoothstep(.25,.78,a)*mix(1.,.72+.56*b,.8); vec3 dry=mix(vec3(.88,1.02,.86),vec3(1.34,1.10,.72),smoothstep(.46,.72,b*.6+c*.4)); return mix(vec3(1.),t*dry,k*.85); }`;
 /** The ground of the league: grass that turns into lines of light where the simulation runs out of world. */
 function madeGround(setting: string, o: GroundOptions): THREE.Material {
-  const col = ({ forest: ["#283c17", "#4f5f26"], desert: ["#8a5a38", "#b98a5c"], coast: ["#465829", "#8a8156"], city: ["#2a2c30", "#3b3d42"], plain: ["#30451b", "#66702f"], void: ["#101218", "#181b24"] } as Record<string, [string, string]>)[setting]!, m = std({ roughness: 0.95, envMapIntensity: 0.4 }), covers: [string, number] = setting === "desert" ? ["uStoneT", PATCH.stones] : setting === "city" || setting === "void" ? ["uTarT", PATCH.tar] : ["uGrassT", PATCH.grass];
+  const col = ({ forest: ["#344c1d", "#61742f"], desert: ["#8a5a38", "#b98a5c"], coast: ["#506530", "#978d5e"], city: ["#2a2c30", "#3b3d42"], plain: ["#3b5421", "#7a8438"], void: ["#101218", "#181b24"] } as Record<string, [string, string]>)[setting]!, m = std({ roughness: 0.95, envMapIntensity: 0.4 }), covers: [string, number] = setting === "desert" ? ["uStoneT", PATCH.stones] : setting === "city" || setting === "void" ? ["uTarT", PATCH.tar] : ["uGrassT", PATCH.grass];
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: o.uTime, uC1: { value: new THREE.Color(col[0]) }, uC2: { value: new THREE.Color(col[1]) }, uAcc: { value: new THREE.Color(o.accent) }, uAcc2: { value: new THREE.Color(o.accent2) }, uGrain: { value: grain() }, uEdge: { value: o.real ? 1e6 : setting === "void" ? 20 : 260 } }, TILES);
+    Object.assign(s.uniforms, { uTime: o.uTime, uC1: { value: new THREE.Color(col[0]) }, uC2: { value: new THREE.Color(col[1]) }, uAcc: { value: new THREE.Color(o.accent) }, uAcc2: { value: new THREE.Color(o.accent2) }, uGrain: { value: grain() }, uEdge: { value: o.real || setting !== "void" ? 1e6 : 20 } }, TILES);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute float aF; varying float vF; varying vec3 vW;${SLOW}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvF=aF; vW=position;${slowly(0.02)}`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vF; varying vec3 vW; uniform vec3 uC1,uC2,uAcc,uAcc2; uniform float uTime,uEdge; uniform sampler2D uGrain;${lean ? " varying float vSlow;" : ""}\n${NOISE}\n${TILE_GLSL}`)
-      .replace("#include <color_fragment>", /* glsl */ `vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float n1=${lean ? "vSlow" : "fq(vW.xz*.02,0.)"}, n2=${lean ? "fb(vW.xz*.31)" : "fq(vW.xz*.31,finely(gX,gY)-1.7)"}; float far_=length(vViewPosition); vec4 pt=vec4(1.); if(far_<${FAR}) pt=near_(${lean ? "patchOf" : "patchTwice"}(${covers[0]},vW.xz,gX,gY,${covers[1].toFixed(2)}${lean ? "" : ",n2"}),far_,${FAR}); diffuseColor.rgb=mix(uC1,uC2,smoothstep(.3,.7,n1))*(.62+.62*n2)*pt.rgb;
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vF; varying vec3 vW; uniform vec3 uC1,uC2,uAcc,uAcc2; uniform float uTime,uEdge; uniform sampler2D uGrain;${lean ? " varying float vSlow;" : ""}\n${NOISE}\n${TILE_GLSL}\n${MEADOW}`)
+      .replace("#include <color_fragment>", /* glsl */ `vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float n1=${lean ? "vSlow" : "fq(vW.xz*.02,0.)"}, n2=${lean ? "fb(vW.xz*.31)" : "fq(vW.xz*.31,finely(gX,gY)-1.7)"}; float far_=length(vViewPosition); vec4 pt=vec4(1.); if(far_<${FAR}) pt=near_(${lean ? "patchOf" : "patchTwice"}(${covers[0]},vW.xz,gX,gY,${covers[1].toFixed(2)}${lean ? "" : ",n2"}),far_,${FAR}); diffuseColor.rgb=mix(uC1,uC2,smoothstep(.3,.7,n1))*(.62+.62*n2)*pt.rgb*meadow(vW.xz,far_);
 float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diffuseColor.rgb*=1.-holo;`)
       .replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
 ${lean ? "if(holo>0.)" : ""}{ vec2 q=vW.xz/26.; vec2 w=fwidth(q); vec2 l=smoothstep(w*1.6,w*.3,abs(fract(q-.5)-.5))*clamp(.35/ (w*8.),0.,1.); float ct=vW.y/5.; float cw=fwidth(ct); float cl=smoothstep(cw*1.6,cw*.3,abs(fract(ct-.5)-.5))*clamp(.4/(cw*6.),0.,1.);
@@ -111,9 +115,9 @@ function realGround(p: Place, look: Look, rect: THREE.Vector4, o: GroundOptions)
     Object.assign(s.uniforms, { uCover: { value: tex }, uAt: { value: new THREE.Vector4(p.near.x0, p.near.z0, 1 / (c.nx * c.cell), 1 / (c.nz * c.cell)) }, uJog: { value: c.cell * 1.5 }, uGrain: { value: grain() }, uWet: { value: o.mood.wet ? 1 : 0 }, uNight: { value: o.mood.lights }, uTurf: { value: new THREE.Color(look.grass) } }, TILES);
     // Banks are laid with turf, whatever the map says is below them.
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute float aF,aG; varying float vF,vG; varying vec3 vW;${SLOW}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvF=aF; vG=aG; vW=position;${slowly(0.013)}`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vF,vG; varying vec3 vW; uniform vec3 uTurf; uniform vec4 uAt; uniform float uJog,uWet,uNight; uniform sampler2D uGrain,uCover;${lean ? " varying float vSlow;" : ""}\n${NOISE}\n${TILE_GLSL}`)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vF,vG; varying vec3 vW; uniform vec3 uTurf; uniform vec4 uAt; uniform float uJog,uWet,uNight; uniform sampler2D uGrain,uCover;${lean ? " varying float vSlow;" : ""}\n${NOISE}\n${TILE_GLSL}\n${MEADOW}`)
       .replace("#include <color_fragment>", /* glsl */ `vec4 cc=mix(texture2D(uCover,(vW.xz+(texture2D(uLayers,vW.xz*.0021).rg-.5)*uJog*1.5-uAt.xy)*uAt.zw),vec4(uTurf,0.),vG);
-vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float n1=${lean ? "vSlow" : "fq(vW.xz*.013,0.)"}, n2=${lean ? "fb(vW.xz*.31)" : "fq(vW.xz*.31,finely(gX,gY)-1.7)"}, g1=texture2D(uGrain,vW.xz*.13).r; vec3 soft_=vec3(0.), hard_=vec3(0.); float far_=length(vViewPosition); vec4 pt=vec4(1.); if(cc.a<1.&&far_<${FAR}) pt=near_(${lean ? `patchOf(uGrassT,vW.xz,gX,gY,${PATCH.grass.toFixed(2)})` : `patchTwice(uGrassT,vW.xz,gX,gY,${PATCH.grass.toFixed(2)},n2)`},far_,${FAR}); if(cc.a<1.) soft_=cc.rgb*mix(vec3(.86,.94,.84),vec3(1.22,1.1,.86),smoothstep(.3,.72,n1))*(.66+.62*n2)*pt.rgb; if(cc.a>0.){ pt=vec4(1.); if(far_<34.) pt=near_(patchOf(uTarT,vW.xz,gX,gY,${PATCH.tar.toFixed(2)}),far_,34.); hard_=cc.rgb*(.80+.34*n2)*pt.rgb; }
+vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float n1=${lean ? "vSlow" : "fq(vW.xz*.013,0.)"}, n2=${lean ? "fb(vW.xz*.31)" : "fq(vW.xz*.31,finely(gX,gY)-1.7)"}, g1=texture2D(uGrain,vW.xz*.13).r; vec3 soft_=vec3(0.), hard_=vec3(0.); float far_=length(vViewPosition); vec4 pt=vec4(1.); if(cc.a<1.&&far_<${FAR}) pt=near_(${lean ? `patchOf(uGrassT,vW.xz,gX,gY,${PATCH.grass.toFixed(2)})` : `patchTwice(uGrassT,vW.xz,gX,gY,${PATCH.grass.toFixed(2)},n2)`},far_,${FAR}); if(cc.a<1.) soft_=cc.rgb*mix(vec3(.80,.94,.78),vec3(1.32,1.12,.80),smoothstep(.3,.72,n1))*(.66+.62*n2)*pt.rgb*meadow(vW.xz,far_); if(cc.a>0.){ pt=vec4(1.); if(far_<34.) pt=near_(patchOf(uTarT,vW.xz,gX,gY,${PATCH.tar.toFixed(2)}),far_,34.); hard_=cc.rgb*(.80+.34*n2)*pt.rgb; }
 diffuseColor.rgb=mix(soft_,hard_,cc.a);${"\n"}// Lanes for the marshals run behind the barrier.
 float lane=smoothstep(2.7,1.9,abs(vF-7.5)); if(lane>0.) lane*=smoothstep(.44,.52,vn(vW.xz*.006)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.075,.08)*(.7+.6*g1),lane*.85*step(cc.a,.6)); diffuseColor.rgb*=1.-.35*uWet;`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.96,.82,cc.a)-uWet*.35*cc.a;")
@@ -124,23 +128,23 @@ float lane=smoothstep(2.7,1.9,abs(vF-7.5)); if(lane>0.) lane*=smoothstep(.44,.52
 }
 
 /** Hills and plains up to the horizon. */
-function country(p: Place, look: Look, r: THREE.Vector4, o: GroundOptions): void {
-  const g = p.far, F = new Faces(); let lo = Infinity, hi = -Infinity; for (const h of g.h) if (h > (p.sea >= 0 ? p.water[p.sea]! - 5 : -1e9)) { lo = Math.min(lo, h); hi = Math.max(hi, h); }
+function country(g: Grid, sea: number, setting: string, look: Look, r: THREE.Vector4, o: GroundOptions): void {
+  const F = new Faces(); let lo = Infinity, hi = -Infinity; for (const h of g.h) if (h > sea - 5) { lo = Math.min(lo, h); hi = Math.max(hi, h); }
   const h = (i: number, j: number): number => g.h[clamp(j, 0, g.nz - 1) * g.nx + clamp(i, 0, g.nx - 1)]!;
   for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) { const a = (h(i - 1, j) - h(i + 1, j)) / (2 * g.cell), b = (h(i, j - 1) - h(i, j + 1)) / (2 * g.cell), l = 1 / Math.hypot(a, 1, b); F.corner(g.x0 + i * g.cell, h(i, j), g.z0 + j * g.cell, a * l, l, b * l); }
   for (let j = 0; j + 1 < g.nz; j++) for (let i = 0; i + 1 < g.nx; i++) { const x = g.x0 + i * g.cell, z = g.z0 + j * g.cell; if (x > r.x && z > r.y && x + g.cell < r.z && z + g.cell < r.w) continue; const k = j * g.nx + i; F.tri(k, k + g.nx, k + 1); F.tri(k + 1, k + g.nx, k + g.nx + 1); }
   const m = std({ roughness: 1, envMapIntensity: 0.4 }), C = (v: string) => ({ value: new THREE.Color(v) });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uC1: C(look.far[0]), uC2: C(look.far[1]), uRock: C(look.rock), uTown: C(look.walls[0]!), uRoof: C(look.roofs[0]!), uR: { value: r }, uH: { value: new THREE.Vector2(lo, Math.max(20, hi - lo)) }, uSprawl: { value: look.sprawl }, uNight: { value: o.mood.lights } });
+    Object.assign(s.uniforms, landUniforms(look, setting, lo, hi), { uTown: C(look.walls[0]!), uRoof: C(look.roofs[0]!), uR: { value: r }, uSprawl: { value: look.sprawl }, uNight: { value: o.mood.lights } });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW,vG;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=position; vG=normal;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vW,vG; uniform vec3 uC1,uC2,uRock,uTown,uRoof; uniform vec4 uR; uniform vec2 uH; uniform float uSprawl,uNight;\n${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vW,vG; uniform vec3 uTown,uRoof; uniform vec4 uR; uniform float uSprawl,uNight;\n${NOISE}\n${LAND}`)
       .replace("#include <color_fragment>", /* glsl */ `if(vW.x>uR.x+1.&&vW.x<uR.z-1.&&vW.z>uR.y+1.&&vW.z<uR.w-1.) discard;
-float n1=fb(vW.xz*.0021), n2=fb(vW.xz*.017), up=clamp((vW.y-uH.x)/uH.y,0.,1.), st=normalize(vG).y; vec3 c=mix(uC1,uC2,smoothstep(.3,.7,n1*.65+up*.5))*(.6+.75*n2)*(.8+.4*fb(vW.xz*.09)); c=mix(c,uRock*(.7+.6*n2),smoothstep(.84,.62,st));
+float n1=fb(vW.xz*.0021), up=clamp((vW.y-uHigh.x)/uHigh.y,0.,1.), st=normalize(vG).y; vec3 c=landAt(vW.xz,up,st);
 // Towns on the slopes: a speck for each house.
 float zone=smoothstep(1.02-uSprawl,1.25-uSprawl*.9,n1*1.15+(1.-up)*.25)*smoothstep(.6,.86,st); vec2 q=vW.xz/19., id=floor(q), w=fwidth(q); float fade=1.-smoothstep(.35,1.1,max(w.x,w.y)); float hs=h21(id), on=step(hs,.5)*step(max(abs(fract(q.x)-.5),abs(fract(q.y)-.5)),.36); vec3 hc=mix(uTown*.9,uRoof,step(.62,h21(id+9.))); c=mix(c,mix(mix(c,uTown*.62,.34),hc*(.6+.7*h21(id+4.)),on*fade),zone*.8);
 diffuseColor.rgb=c;`)
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ vec2 q2=vW.xz/31., i2=floor(q2); vec2 w2=fwidth(q2); float f2=1.-smoothstep(.5,1.6,max(w2.x,w2.y)); float s2=step(.6,h21(i2+3.))*smoothstep(.2,.05,length(fract(q2)-.5)); totalEmissiveRadiance+=mix(vec3(1.,.62,.3),vec3(.8,.9,1.),step(.8,h21(i2)))*zone*uNight*mix(.035,s2*.8,f2); }")
-      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directDiffuse*=1.-.93*uNight;");
+      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directDiffuse*=1.-.93*uNight;"); farFog(s, o.mood);
   };
   o.add(F.done(), m, false, false).frustumCulled = false;
 }
@@ -164,5 +168,5 @@ function waters(p: Place, look: Look, r: THREE.Vector4, o: GroundOptions, clear:
   const wet = (i: number, j: number): number => { const own = body(i, j); if (own >= 0) return own; for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) { const q = body(i + a, j + b); if (q >= 0) return clear(p.near.x0 + (i + 0.5) * c.cell, p.near.z0 + (j + 0.5) * c.cell) > 5 ? q : -1; } return -1; };
   for (let j = 0; j < c.nz; j++) { let from = 0, cur = -1; const z = p.near.z0 + j * c.cell; for (let i = 0; i <= c.nx; i++) { const v = i === c.nx ? -1 : wet(i, j); if (v === cur) continue; if (cur >= 0) { const y = p.water[cur]!, a = p.near.x0 + from * c.cell, b = p.near.x0 + i * c.cell, k = F.corner(a, y, z, 0, 1, 0); F.corner(a, y, z + c.cell, 0, 1, 0); F.corner(b, y, z + c.cell, 0, 1, 0); F.corner(b, y, z, 0, 1, 0); F.quad(k, k + 1, k + 2, k + 3); } cur = v; from = i; } }
   if (F.count) o.add(F.done(), waterMaterial(look.water, o.uTime, o.mood), false, true);
-  if (p.sea >= 0) { const s = o.add(new THREE.PlaneGeometry(13000, 13000).rotateX(-Math.PI / 2).translate((r.x + r.z) / 2, p.water[p.sea]!, (r.y + r.w) / 2), waterMaterial(look.water, o.uTime, o.mood, new THREE.Vector4(p.near.x0, p.near.z0, p.near.x0 + c.nx * c.cell, p.near.z0 + c.nz * c.cell)), false, false); s.frustumCulled = false; }
+  if (p.sea >= 0) { const s = o.add(new THREE.PlaneGeometry(80000, 80000).rotateX(-Math.PI / 2).translate((r.x + r.z) / 2, p.water[p.sea]!, (r.y + r.w) / 2), waterMaterial(look.water, o.uTime, o.mood, new THREE.Vector4(p.near.x0, p.near.z0, p.near.x0 + c.nx * c.cell, p.near.z0 + c.nz * c.cell)), false, false); s.frustumCulled = false; }
 }

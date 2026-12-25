@@ -11,6 +11,7 @@ import { away, mmss, plugCables, raceClock, searchDrawers, sortBins } from "./ch
 import { face, pic } from "./feed.ts";
 import type { Ui } from "./phone.ts";
 import type { Scene } from "./play.ts";
+import { KNOWN } from "../../sim/career.ts";
 
 const C = () => save.career;
 const knows = (k: string): boolean => C().mem.includes(k), note = (k: string): void => { if (!knows(k)) C().mem.push(k); };
@@ -49,6 +50,11 @@ export const CHATS = {
   proud: S("tilda", () => ["You're awake too, aren't you", "I've gone through the data from the last ten races", "You brake later when it's going well and earlier when you're thinking about something", "What are you thinking about?", { pick: [{ say: "What happens after this", then: ["Same", "Nobody told me what's after the last series either", "Whatever it is, I'm coming"] }, { say: "Chicken, mostly", then: ["I KNEW that was a microwave"] }] }]),
   grown: S("mum", () => ["I looked into your room and you were gone", "I mean you were there. But you were gone", "You looked happy", "I closed the door quietly xx"]),
   last: S("mika", () => ["it's the last one tonight isn't it", { pick: [{ say: "If it goes well", then: ["it will", "and if it doesn't i'm still coming over"] }, { say: "Don't say that", then: ["ok. it's just some race. on some night. no reason why i'm sitting on your stairs"] }] }]),
+  // The series nobody mentions.
+  seven: S("mika", () => ["ok so i went to look up your league", "the page stops at six", "you're in SEVEN", { pick: [{ say: "There's nothing above six", then: ["that's what the PAGE says", "that's exactly what i'm SAYING"] }, { say: "I drove over a cloud last night", then: ["ok good night", "no wait", "what kind of cloud"] }] }]),
+  manual: S("tilda", () => ["I went looking for the manual of that car", "There's a folder. There's one page in it, and the page says: careful", { pick: [{ say: "Good advice", then: ["I've framed it"] }, { say: "Who wrote it?", then: ["That's the thing", "It's my handwriting"] }] }]),
+  deep: S("gran", () => ["YOUR MOTHER SAYS YOU WERE DRIVING UNDER THE SEA", "DID YOU HAVE THE VEST ON", { pick: [{ say: "Of course, Gran", then: ["GOOD. WOOL KEEPS YOU WARM EVEN WHEN IT'S WET. GRAN"] }, { say: "There was glass all round me", then: ["THERE IS ALWAYS GLASS. THAT IS WHERE IT COMES IN. GRAN"] }] }]),
+  moon: S("dad", () => ["I came up for my glass", "You were on the Moon", { pick: [{ say: "It's only a simulation", then: ["I know what it is", "I stayed for two laps"] }, { say: "Did you wave?", then: ["You were busy", "I waved"] }] }]),
   // Friends, and people who become friends.
   jonah: S("jonah", () => ["hey it's jonah. mika gave me your number", "i have a question from biscuit", { pic: "dog", alt: "A golden retriever on a red sofa, looking past the camera" }, "would he fit in the car", { pick: [{ say: "He'd have to drive. I'm the passenger", then: ["he says he only turns left", "so ovals then"] }, { say: "There's no room for a dog in there", then: ["he's looking at me", "i didn't tell him who said it"] }] }, "we watch every race now btw. it started as a joke"]),
   jonah2: S("jonah", () => ["biscuit update", "he howled during the anthem. there was no anthem", { pick: [{ say: "Is he all right?", then: ["he's great. he's got a routine now", "bark at the start, sleep, ham"] }, { say: "He knows something we don't", then: ["he always looks at the corner of the screen before you crash", "i've started looking there too", "there's nothing there"] }] }]),
@@ -134,6 +140,7 @@ export function afterRace(o: Night): void {
   const c = C(), n = c.totalNights, how = o.out ? "out" : o.pos === 1 ? "win" : o.pos <= 3 ? "pod" : o.pos <= 12 ? "ok" : "bad", place = ordinal(o.pos), did = (k: string) => c.seen.includes(k);
   const beats: [string, boolean, () => void][] = [
     ["last", c.stage === 5 && c.round === 1, () => send("last")],
+    ["seven", c.stage === KNOWN, () => send("seven")], ["deep", c.stage === KNOWN && o.track.startsWith("Glass"), () => send("deep")], ["moon", c.stage === KNOWN && o.track.startsWith("Tranquil"), () => send("moon")], ["manual", c.stage === KNOWN && c.round >= 2, () => send("manual")],
     ["first", n >= 1, () => send("first", how === "ok" || how === "bad" ? place : how)], ["chicken", did("door:chicken"), () => send("chicken", c.mem.find((x) => x.startsWith("food:"))?.slice(5) ?? "no")], ["after", knows("came"), () => send("after", how)], ["app", n >= 2, () => send("app")], ["bang", o.bang && n >= 2, () => send("bang")], ["over", n >= 4, () => send("over")], ["truth", n >= 5 && did("app"), () => send("truth")], ["bday", n >= 6, () => send("bday")], ["wren", n >= 8, () => send("wren")], ["cake", n >= 9 && did("bday"), () => send("cake")], ["power", n >= 10, () => send("power")], ["watch", n >= 11 && o.best < 1e6, () => send("watch", time(o.best), o.track)], ["fair", n >= 12, () => send("fair")], ["wheel", n >= 13 && did("fair") && (!knows("fair") || did("fairday")), () => send("wheel")], ["bins", n >= 14, () => send("bins")], ["proud", n >= 15, () => send("proud")], ["grown", n >= 17, () => send("grown")],
   ];
   // Friends have their own pace, so that two people may write on one evening.

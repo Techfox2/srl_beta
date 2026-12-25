@@ -16,7 +16,7 @@ export function ahead(t: Track, s: number, v: number): number { const j = Math.f
 export class Rig {
   readonly cam: THREE.PerspectiveCamera; mode: Camera = "chase"; /** The driver looks back: what follows the car, and none of the car in the way. */ back = false; /** Films the car from ahead, for replays. */ front = false; /** A walk round the car while the crew works. side: 1 the garages are on the right. */ tour = { on: false, side: 1 }; private orbit = 0; private walked = 0; baseFov = 66; shake = 0.7; /** What the rig in your room adds to the views from inside, 0..1 each: it leans, the belts hold you, the seat shakes. */ readonly feel = { lean: 0, belts: 0, shaker: 0 }; private heave = 0; private tug = 0; private shift = 0;
   private dir = new THREE.Vector3(0, 0, -1); private y = 0; private kick = 0; private g = new THREE.Vector2(); private fov = 66; private lean = 0; private fresh = true; private t = 0; private boost = 0; /** What rises ahead gets a longer lens: a wide one makes a molehill out of every mountain. */ private climb = 0;
-  constructor(aspect: number) { this.cam = new THREE.PerspectiveCamera(66, aspect, 0.08, 4200); }
+  constructor(aspect: number) { this.cam = new THREE.PerspectiveCamera(66, aspect, 0.08, 40000); }
   snap(): void { this.fresh = true; }
   /** The gearbox gives you a push in the back. */
   gear(): void { this.shift = 1; }
@@ -58,7 +58,7 @@ export class Rig {
 
 /** Trackside cameras for replays: long lenses that pan, zoom and lose focus for a moment as cars go by. */
 export class Tv {
-  readonly cam = new THREE.PerspectiveCamera(30, 1, 0.5, 4200); private spots: { s: number; p: THREE.Vector3 }[] = []; private cur = -1; private aim = new THREE.Vector3(); private fov = 30; private len: number;
+  readonly cam = new THREE.PerspectiveCamera(30, 1, 0.5, 40000); private spots: { s: number; p: THREE.Vector3 }[] = []; private cur = -1; private aim = new THREE.Vector3(); private fov = 30; private len: number;
   constructor(t: Track) {
     this.len = t.length; const n = Math.max(6, Math.round(t.length / 210)), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
     for (let i = 0; i < n; i++) { const s = ((i + 0.5) / n) * t.length, j = Math.floor(s / t.ds) % t.n, k = t.k[j]!, side = t.bowl[j] ? -t.bowl[j]! : Math.abs(k) > 0.002 ? (k > 0 ? 1 : -1) : i % 2 ? 1 : -1, w = (side > 0 ? t.wallR : t.wallL)[j]!; // Along the pits the cameras stand on the pit wall, and nobody films from the middle of the pit lane.

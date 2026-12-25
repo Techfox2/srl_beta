@@ -35,7 +35,7 @@ export function airOver(m: Mood, realm: Realm): Mood {
     case "abyss": return { ...m, fog: m.horizon, fogD: m.fogD * 0.75, exposure: m.exposure * 0.94 };
     case "heights": return { ...m, zenith: night ? "#090a1c" : m.zenith, horizon: night ? "#33244e" : m.horizon, glow: night ? "#b83a78" : m.glow, glowSize: 0.6, ground: "#2a1838", fog: night ? "#2a1f42" : m.fog, fogD: 0.00095, ambient: m.ambient * 1.15, stars: night ? 0.25 : m.stars };
     case "glacier": return { ...m, zenith: night ? "#050d22" : m.zenith, horizon: night ? "#1a4256" : m.horizon, glow: night ? "#1f7a70" : m.glow, ground: "#4a6a80", fog: night ? "#16384a" : m.fog, fogD: m.fogD * 0.7, ambient: m.ambient * (night ? 1.7 : 1.05), exposure: m.exposure * (night ? 1.08 : 0.86) };
-    case "lunar": return { ...m, zenith: "#000002", horizon: "#020204", glow: "#fff6e6", glowSize: 0.2, ground: "#5a5855", key: "#fffaf0", keyI: 8.4, keyEl: 0.5, keyAz: 2.2, ambient: 0.55, fog: "#050506", fogD: 0.00002, stars: 1, clouds: 0, exposure: 1.02, lights: 0, wet: m.wet, space: 1 };
+    case "lunar": return { ...m, zenith: "#000002", horizon: "#020204", glow: "#fff6e6", glowSize: 0.2, ground: "#5a5855", key: "#fffaf0", keyI: 8.4, keyEl: 0.5, keyAz: -0.95, ambient: 0.55, fog: "#050506", fogD: 0.00002, stars: 1, clouds: 0, exposure: 1.02, lights: 0, wet: m.wet, space: 1 };
     case "orbit": return { ...m, zenith: "#000004", horizon: "#04060e", glow: "#ffe9c8", glowSize: 0.25, ground: "#2c5a92", key: "#fff4e2", keyI: 6.6, keyEl: 0.42, keyAz: 0.9, ambient: 1.05, fog: "#0a1426", fogD: 0.00005, stars: 1, clouds: 0, exposure: 1.12, lights: 0.5, wet: m.wet, space: 1 };
   }
 }
