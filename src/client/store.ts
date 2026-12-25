@@ -22,7 +22,7 @@ export interface Settings {
   quality: Quality; /** Which graphics path: see path.ts. */ path: "auto" | "lean" | "full"; /** Pictures a second on a phone: as smooth as the screen, or steady and cool. */ pace: "smooth" | "steady"; autoQuality: boolean; blur: number; shake: number; fov: number; bloom: number;
   /** Softens beams, flashes and glitches. */ calm: boolean; /** What the rig does to you in the views from inside, once it can. */ feel: boolean;
   master: number; music: number; engine: number; effects: number; voice: number; captions: boolean; /** How much Tilda talks when nothing is wrong. */ chat: "lots" | "some" | "little";
-  units: "kmh" | "mph"; camera: Camera; /** The line on the road: not at all, only where to brake, or all the way round. */ line: "off" | "brake" | "full"; hud: "full" | "race" | "none"; textSize: number;
+  units: "kmh" | "mph"; camera: Camera; /** The line on the road: not at all, only where to brake, or all the way round. */ line: "off" | "brake" | "full"; hud: "full" | "race" | "none"; /** The map: the road ahead where the lap is long, always the road ahead, always the lap, or none. */ map: "auto" | "ahead" | "whole" | "off"; textSize: number;
   abs: number; tc: number; stability: number; auto: boolean; /** The car drives itself from the pit entry to the exit. */ pit: boolean;
   /** Controller buttons the driver has changed, in the standard order. */ pad: Partial<Record<Action, number[]>>; padStick: "left" | "right"; /** The set-up under `rig` is a controller with a stick, not a wheel. */ rigStick: boolean;
   /** Steering help for keys and pads, 0..1. */ help: number; deadzone: number; curve: number; rumble: number; ffb: number; wheelRange: number;
@@ -31,7 +31,7 @@ export interface Settings {
 }
 export const defaults = (): Settings => ({
   quality: phone && !apple && ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) < 8 ? "low" : touchy ? "medium" : "high", path: "auto", pace: "smooth", autoQuality: true, blur: touchy ? 0.3 : 0.6, shake: 0.7, fov: 66, bloom: 0.55, feel: true, calm: typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
-  master: 0.85, music: 0.7, engine: 0.75, effects: 0.8, voice: 1, captions: true, chat: "some", units: "kmh", camera: "chase", line: "full", hud: "full", textSize: 1,
+  master: 0.85, music: 0.7, engine: 0.75, effects: 0.8, voice: 1, captions: true, chat: "some", units: "kmh", camera: "chase", line: "full", hud: "full", map: "auto", textSize: 1,
   abs: 1, tc: 1, stability: 0.6, auto: true, pit: true, pad: {}, padStick: "left", rigStick: false, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, touch: "slide", reach: 1, autoGas: false, lefty: false, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, askLevel: true, damage: 1,
 });
 

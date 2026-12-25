@@ -44,6 +44,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 - **The SRL racing licence:** three tests for every class of car, a letter that grows with clean races, and points for hitting people. A card with your face on it.
 - **Ranked** on the first page of the menu: six tiers per series, five placement races. The licence opens it, and its letter says how high you can go.
 - **Online:** private lobbies with a code, public races, events with spectators and a results export.
+- **A map that looks ahead:** the next stretch of road, turned the way you drive, with the next corner announced in metres.
 - **Split screen** for two.
 - **Input:** keyboard, controllers, wheels with separate pedals and shifters. Settings has a guide that maps any wheel.
 - **A save you can take along** to another browser, device or address, as a file or as text.

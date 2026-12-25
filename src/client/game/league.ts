@@ -14,11 +14,11 @@ import { ask, button, layer } from "../ui/kit.ts";
 import { clearLens, cover, dev, narrate, seconds, showroom, tween } from "./app.ts";
 import { mapSvg } from "./circuits.ts";
 
-const NUM = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+const NUM = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 /** A number in words, as far as a season needs it. */
 export const words = (n: number): string => NUM[n] ?? String(n);
 /** What people call a circuit when they are in a hurry. */
-const brief = (id: string): string => trackSpec(id).name.replace(/ (Superspeedway|Speedway|Oval|Bowl|Park|Ridge|Docks|Ring)$/, "");
+const brief = (id: string, stage: number): string => { const full = trackSpec(id).name, short = full.replace(/ (Superspeedway|Speedway|Oval|Bowl|Park|Ridge|Docks|Ring)$/, ""); /* Two of them in one season: then the whole name. */ return STAGES[stage]!.rounds.some((r) => r.track !== id && trackSpec(r.track).name === short) ? full : short; };
 const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}`;
 /** Where a place in the league leads. */
 const zone = (pos: number): "up" | "chance" | "stay" => (pos <= THROUGH ? "up" : pos <= CHANCE ? "chance" : "stay");
@@ -26,7 +26,7 @@ export const ZONES = { up: "Go up", chance: "Last chance", stay: "Stay" } as con
 
 /** The nights of the season as tiles: where, how far, and how it went. */
 export function season(c: Career): HTMLElement {
-  return el("ol", { class: "season" }, ...STAGES[c.stage]!.rounds.map((r, i) => { const n = c.nights[i], where = circuitOf(c.stage, i, n), t = trackSpec(where), now = !c.last && i === c.round; return el("li", { class: n ? "done" : now ? "now" : "" }, mapSvg(t), el("b", {}, brief(where)), el("small", {}, n ? `${ordinal(n.pos)}, ${n.points} pts` : `${r.laps} laps${r.wet ? ", wet" : ""}`)); }), c.last ? el("li", { class: "now last" }, el("b", {}, "Last chance"), el("small", {}, "Three seats")) : null);
+  return el("ol", { class: "season" }, ...STAGES[c.stage]!.rounds.map((r, i) => { const n = c.nights[i], where = circuitOf(c.stage, i, n), t = trackSpec(where), now = !c.last && i === c.round; return el("li", { class: n ? "done" : now ? "now" : "" }, mapSvg(t), el("b", {}, brief(where, c.stage)), el("small", {}, n ? `${ordinal(n.pos)}, ${n.points} pts` : `${r.laps} laps${r.wet ? ", wet" : ""}`)); }), c.last ? el("li", { class: "now last" }, el("b", {}, "Last chance"), el("small", {}, "Three seats")) : null);
 }
 /** The league table with what each place is worth. */
 export function zoneTable(rows: Row[], F: readonly Entrant[], name: string): HTMLElement {
@@ -101,7 +101,7 @@ export async function rise(from: number, with2: string[], head: string): Promise
   const list = el("ol", { class: "ri-three" }), one = layer("rise", el("p", { class: "ri-where" }, `${A.name}, the last night`), el("h1", {}, head), list), jump = button("Skip", () => { skip = true; }, { class: "btn skip" }); one.back = () => { skip = true; }; one.root.append(jump); await wait(0.9); const three = [save.driver.name || "You", ...with2.slice(0, 2)]; three.forEach((n, i) => { list.append(el("li", { class: i ? "" : "me", style: { "--i": String(i) } }, n)); }); audio.three(0.2); void narrate("e_through"); await wait(5.2); audio.hush(); one.close(); for (const x of document.querySelectorAll("#ui > .sub")) x.remove();
   // The old car goes back into the light it was made of.
   s.side = 0; s.zoom = 1; await seconds(skip ? 0.1 : 0.7); const st = engine.post.state, calm = save.settings.calm; audio.ui("beam"); s.swap(car); void (async () => { if (calm) return; await seconds(0.7); await tween(0.5, (k) => { st.flash = k * 0.5; st.glitch = k * 0.35; }); await tween(0.9, (k) => { st.flash = 0.5 * (1 - k); st.glitch = 0.35 * (1 - k); }); })(); await seconds(skip ? 0.6 : 1.7); audio.ignite(car); await seconds(skip ? 0.2 : 1.6); audio.score("podium"); s.side = 1.55; s.zoom = 1.18;
-  const x = SPECIAL[CARS[car]!.special]!, tiles = el("ol", { class: "season" }, ...B.rounds.map((r) => { const t = trackSpec(r.track); return el("li", {}, mapSvg(t), el("b", {}, brief(r.track)), el("small", {}, `${r.laps} laps${r.wet ? ", wet" : ""}`)); }));
+  const x = SPECIAL[CARS[car]!.special]!, tiles = el("ol", { class: "season" }, ...B.rounds.map((r) => { const t = trackSpec(r.track); return el("li", {}, mapSvg(t), el("b", {}, brief(r.track, from + 1)), el("small", {}, `${r.laps} laps${r.wet ? ", wet" : ""}`)); }));
   await ask<void>((done) => layer("rise up", el("p", { class: "ri-where" }, "Your next series"), el("h1", { class: "ri-name" }, B.name), el("p", { class: "ri-line" }, B.line), el("dl", { class: "ri-stats" }, ...gains(from).map((g) => bar(...g))), BUT[B.id] ? el("p", { class: "ri-but" }, BUT[B.id]!) : "", el("p", { class: "ri-trick" }, el("b", {}, x.name), ` ${x.how}`), el("h3", {}, `${words(B.rounds.length)} nights`), tiles, el("nav", { class: "row-nav" }, button("Back to your room", () => done(), { class: "btn main", first: true }))));
 }
 /** Who else comes along: the two rivals who climb with the player first, then whoever else was in the three. */

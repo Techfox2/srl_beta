@@ -194,6 +194,16 @@ Arrows lie on the best way round. Blue means stay on the gas, amber means lift, 
 
 **In the rain the line is another one.** Dry races leave rubber on the usual line, and water on rubber is slippery. You can see it: that part of the road shines. Beside it the tarmac is rough and holds, painted kerbs are like soap. So the arrows, the rivals and the clock of the reference laps go round outside the old line in every bend where that is quicker, which it nearly always is. Tilda says so when it matters.
 
+## The map
+
+On a lap of twenty kilometres a corner is a dot, so the map does not show the lap but the road ahead: large, turned the way you drive, with you at the bottom of it.
+
+- **The next corner** stands above it: an arrow bent the way the road bends and as far round as it goes, and the metres until it begins. Its colour says what it costs: teal is quick, yellow needs the brakes, red is slow. The same colours lie on the corners themselves, and how slow a corner is depends on the car.
+- **How much road** you see follows your speed, and it always reaches the next corner if that is less than a kilometre away. As you come closer, the corner grows.
+- **The whole lap** stays as a small picture beside it, with you on it. Rivals, the safety car, the start line and the pit lane are on the large one.
+- By itself it comes on every circuit longer than three kilometres. Ovals and short circuits keep the whole lap, because there is nothing to gain. Settings, Picture has "Road ahead", "Whole lap" and "Off" for everybody who wants it otherwise.
+- On a phone there was no map while driving. Now the road ahead stands small under your place, and a tap on your place still brings the whole lap.
+
 ## Three bodies for a car
 
 Stock, GT and Prototype each have three bodies on the same car:
@@ -302,7 +312,7 @@ The first night fits a phone better than any other device: you hold it upright a
 - **Steering.** A thumb that slides: where it comes down is straight ahead. Or turn the phone like a wheel, or use two arrows. How far you slide or turn for full lock is a setting.
 - **Pedals.** Brake left, gas right, both with pressure: the higher the finger, the more. Sliding from one to the other works without lifting. Full gas starts in the middle of the pedal. The special power is a round button above it that only answers to a finger of its own: sliding up from the gas never sets it off. Hop over with the same thumb and the gas stays on until you let go.
 - **Help.** The car can accelerate by itself, and the sides can be swapped.
-- **Reading.** The road comes first. At the top left are your place, the lap, the one ahead and the one behind. In the middle at the bottom are speed and gear. Tilda, race control and the pits take turns at the top. A tap on your place shows everybody and the map for seven seconds.
+- **Reading.** The road comes first. At the top left are your place, the lap, the one ahead and the one behind, and below them the road ahead with the next corner. In the middle at the bottom are speed and gear. Tilda, race control and the pits take turns at the top. A tap on your place shows everybody and the whole lap for seven seconds.
 - **Buttons.** One: pause. The one for the pits comes when there is a reason, "Back on track" when you are stuck, a small picture of the car when it is bent. The names of the pedals go once you know them. Another view is two taps on the sky, looking back is a finger held there, and the pause menu has both in words.
 - **Pages.** One thing at a time. The laptop has five entries at the thumb, and the button that starts the race is always in sight. A quick race is one page with what you have chosen, and a page of its own for each choice. A lobby has the drivers on one side and the talk on the other, upright one below the other.
 
