@@ -22,7 +22,7 @@ import { layOut } from "./gfx/tiles.ts";
 import { Fleet, newPose, poseFrom, type Pose } from "./gfx/fleet.ts";
 import { look, planStop, type Step } from "./gfx/stop.ts";
 import { Fx } from "./gfx/fx.ts";
-import { Arrival, CLOSING, DONE, FALL, reveal } from "./gfx/arrival.ts";
+import { Arrival, besideAt, CLOSING, DONE, FALL, reveal } from "./gfx/arrival.ts";
 import { Guide } from "./gfx/guide.ts";
 import type { Look } from "./gfx/looks.ts";
 import { Direction } from "./direction.ts";
@@ -275,10 +275,10 @@ export class Session {
     this.arrivals.forEach((x, i) => { const o = this.poses[this.players[i]?.car ?? 0]!; x.update(done ? 99 : s, this.time, o.p, o.q, calm, 1 + 1.3 * this.world.day); });
     if (this.dark || done) return; if (this.heardOf < 1 && s > -0.02) { this.heardOf = 1; audio.fall(FALL); } if (this.heardOf < 2 && s > FALL) { this.heardOf = 2; audio.boom(calm ? 0.25 : 0.6); for (const p of this.players) p.rig.hit(calm ? 2 : 7); } if (this.heardOf < 3 && s > DONE - 0.12) { this.heardOf = 3; audio.thud(); audio.three(0.08); }
   }
-  /** While the car arrives, its driver stands on the road behind it and looks. At the end they are drawn to their place. True once they are there. */
+  /** While the car arrives, its driver stands on the road by its rear corner and looks: from there it is seen growing to both ends. At the end they are drawn to their place. True once they are there. */
   private stand(p: LocalPlayer, cam: THREE.PerspectiveCamera): boolean {
     if (this.arrive >= 1 || this.o.real) return true; const t = this.came, s = t - CALL, k = smooth(3.62, LEN - 0.05, t), o = this.poses[p.car]!, S = this.fleet.shape.spec, seat = p.rig.mode === "cockpit"; if (k >= 1) return true;
-    const side = this.car(p.car).loc.d >= 0 ? 1 : -1, sway = save.settings.calm ? 0 : 1; V.set(side * 1.1, 1.66 - S.cg, S.hz + 4.7).applyQuaternion(o.q).add(o.p); V.x += Math.sin(t * 1.3) * 0.012 * sway; V.y += Math.sin(t * 1.9 + 1) * 0.014 * sway;
+    const c = this.car(p.car).loc, x = besideAt(this.race.track, c.s, c.d) * /* a narrow picture has no room for its length */ clamp(cam.aspect / 1.2, 0.3, 1), sway = save.settings.calm ? 0 : 1; V.set(x, 1.74 - S.cg, S.hz + 4.7 - (Math.abs(x) - 1.1) * 0.95).applyQuaternion(o.q).add(o.p); V.x += Math.sin(t * 1.3) * 0.012 * sway; V.y += Math.sin(t * 1.9 + 1) * 0.014 * sway;
     // Up to where the light comes from, and down with it.
     V3.set(0, lerp(3.1, 0.35, smooth(0.05, FALL + 0.7, s)) - lerp(0, 0.15, smooth(1, 2.4, s)), lerp(-14, 0, smooth(-0.5, 0.5, s))).applyQuaternion(o.q).add(o.p); M.lookAt(V, V3, UP); Q.setFromRotationMatrix(M); if (s > FALL) { const j = Math.exp(-(s - FALL) * 5) * 0.012 * sway; Q.multiply(Q2.setFromEuler(E.set(Math.sin(t * 91) * j, Math.sin(t * 77) * j, 0))); }
     cam.position.lerpVectors(V, V3.copy(cam.position), k); cam.position.y += Math.sin(Math.PI * k) * (seat ? 0.9 : 0.12); cam.quaternion.slerpQuaternions(Q, Q2.copy(cam.quaternion), k); cam.fov = lerp(tall(56, cam.aspect), cam.fov, k); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); return k > 0.9;

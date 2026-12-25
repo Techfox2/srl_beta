@@ -4,7 +4,7 @@ import { clamp, clamp01, rng } from "../../sim/math.ts";
 import type { Impact, Vehicle } from "../../sim/vehicle.ts";
 import { carLoaded, carModel, type CarModel } from "./carfile.ts";
 import { bodyOf } from "../../sim/cars.ts";
-import { BOX, CrushTexture, glassMaterial, LN, LX, LY, LZ, paintMaterial, setLook, sharedUniforms, trimMaterial, type CarUniforms } from "./carmat.ts";
+import { awayFrom, BOX, CrushTexture, glassMaterial, LN, LX, LY, LZ, paintMaterial, setLook, sharedUniforms, trimMaterial, type CarUniforms, wheelReveal } from "./carmat.ts";
 import { makeDriver, poseOf, type Driver } from "./driver3d.ts";
 import type { Look } from "./looks.ts";
 import type { Step } from "./stop.ts";
@@ -83,7 +83,7 @@ export class Fleet {
     v.group.position.copy(o.p); v.group.quaternion.copy(o.q); v.group.updateMatrixWorld();
     U.uBrake!.value = o.brake > 0.05 ? 1 : 0; U.uTime!.value = time; U.uFlap!.value = o.flap; U.uSteer!.value = -o.steer * 1.9; this.wheelU.uTime!.value = time;
     const reveal = U.uReveal!.value as number;
-    if (v.driver) { v.driver.show(reveal > 1.6 && !(U.uSeat!.value as number)); v.driver.steer(-o.steer * 1.9); } const at = v.at < 0 ? v.body.getCurrentLevel() : v.at, unseen = v.back && !this.mirrors && v.far > (lean ? 3 : 25), kind = v.back ? (lean ? 2 : 1) : at === 0 ? 0 : at === 2 && (lean || v.far > this.farther * 1.7) && this.level < 0 ? 2 : 1; if (this.flat && reveal > 1.9 && v.far < 40) this.flat.put(v.group.matrixWorld, S.cg, S.cg);
+    if (v.driver) { v.driver.show(reveal > 1.5 && !(U.uSeat!.value as number)); v.driver.steer(-o.steer * 1.9); } const at = v.at < 0 ? v.body.getCurrentLevel() : v.at, unseen = v.back && !this.mirrors && v.far > (lean ? 3 : 25), kind = v.back ? (lean ? 2 : 1) : at === 0 ? 0 : at === 2 && (lean || v.far > this.farther * 1.7) && this.level < 0 ? 2 : 1; if (this.flat && reveal > 1.9 && v.far < 40) this.flat.put(v.group.matrixWorld, S.cg, S.cg);
     for (let w = 0; w < 4; w++) {
       const front = w < 2, side = w & 1 ? 1 : -1, r = front ? S.rf : S.rr, { m, at: a, tint } = this.wheels[front ? 0 : 1][kind], B = U.uB!.value as THREE.Color;
       if (unseen || v.lost[w]! || (v.hidden && !S.openWheel && /* you look down on these from the seat */ ((S.id !== "proto" && S.id !== "zenith") || w > 1))) continue; const k = m.count++;
@@ -93,7 +93,7 @@ export class Fleet {
       Q2.setFromAxisAngle(X, (side < 0 ? 1 : -1) * o.spin[w]!); Q1.multiply(Q2);
       if (o.susp[w]! > 0.3) Q1.premultiply(Q2.setFromAxisAngle(new THREE.Vector3(0, 0, 1), side * o.susp[w]! * 0.2));
       Mtx.compose(V1, Q1, ONE); M2.multiplyMatrices(v.group.matrixWorld, Mtx); m.setMatrixAt(k, M2);
-      a.setXYZW(k, o.on >= 1 ? reveal : o.on > 0.5 ? 1.4 + (o.on - 0.5) * 0.4 : o.on * 2.8, o.on < 1 ? 0 : o.heat, clamp01((Math.abs(o.om[w]!) - 22) / 60), o.tyre); tint.setXYZ(k, B.r, B.g, B.b);
+      a.setXYZW(k, o.on >= 1 ? (reveal >= 2 ? 2 : wheelReveal(reveal, awayFrom(V1.x, r, V1.z))) : o.on > 0.5 ? 1.4 + (o.on - 0.5) * 0.4 : o.on * 2.8, o.on < 1 ? 0 : o.heat, clamp01((Math.abs(o.om[w]!) - 22) / 60), o.tyre); tint.setXYZ(k, B.r, B.g, B.b);
     }
   }
   /** The lamps over a car, for its paint. `mine`: its wheels stand for everybody's. */

@@ -1,11 +1,15 @@
 /**
  * How a car gets onto a road that was empty a moment ago: a thin white-hot beam comes down from the sky, a star flares up where it strikes, rings run out over the ground, and strokes and chips of paint fall
- * in with it, go round and give the car its shape, from the wheels up. Then the outlines light up (carmat.ts draws those), the bodywork closes from the nose to the tail, and the beam thins out until it is gone.
+ * in with it. All of them come down along the beam, splash on the ground and run outwards and up to where the car is going to be. The outlines follow them from the middle of the floor (carmat.ts draws those),
+ * then the bodywork, upwards and to both ends at once, and the beam thins out until it is gone.
  */
 import * as THREE from "three";
-import { clamp01, rng, smooth } from "../../sim/math.ts";
+import { clamp, clamp01, rng, smooth } from "../../sim/math.ts";
+import { pitU, WALL_HALF } from "../../sim/pit.ts";
+import type { Track } from "../../sim/track.ts";
 import { lean } from "../path.ts";
 import type { CarModel } from "./carfile.ts";
+import { SPREADS } from "./carmat.ts";
 import { bristles, BRUSH, FLARE, PAIRS, POTS } from "./ink.ts";
 import { band } from "./swarm.ts";
 
@@ -13,6 +17,11 @@ import { band } from "./swarm.ts";
 export const FALL = 0.34, OUTLINE = 0.62, CLOSING = 1.75, DONE = 3.1;
 /** How far a car has come at that moment, for `uReveal`: 0 nothing, 1 its outlines, 2 the car. */
 export const reveal = (s: number): number => clamp01((s - OUTLINE) / (CLOSING - OUTLINE)) + clamp01((s - CLOSING) / (DONE - CLOSING));
+/** Where its driver stands meanwhile, m to the side of the car (right is positive) at s, d on the road: on the outside, where nobody else is waiting, far enough to see all of the car, and never inside a barrier or the pit wall. */
+export function besideAt(t: Track, s: number, d: number): number {
+  const side = d >= 0 ? 1 : -1, i = ((Math.round(s / t.ds) % t.n) + t.n) % t.n, p = t.pit, u = p ? pitU(t, s) : 0, solid = p && p.side === side && u > p.w0 - 6 && u < p.w1 + 6 ? t.hw[i]! + p.wall - WALL_HALF : (side > 0 ? t.wallR : t.wallL)[i]!;
+  return side * clamp(solid - Math.abs(d) - 0.8, 1.1, 4.1);
+}
 const HIGH = 95;
 const targets = new WeakMap<CarModel, Float32Array>();
 /** Points spread evenly over the skin of a car, wheels included. The same for every car of a kind. */
@@ -49,15 +58,16 @@ void main(){ ${FRONT} if(vP.y<low||uS<0.) discard; float y=vP.y, hit=exp(-max(0.
     // Ribbons of paint that come down with it, go round the car, and lie down on it where it takes shape.
     const spec = S.spec, ring = `vec2(${(spec.hx + 0.42).toFixed(2)},${(spec.hz + 0.30).toFixed(2)})`, turns = lots(R, 21), pots = new Float32Array(R * 4), pr = rng(8); for (let i = 0; i < R; i++) { const q = PAIRS[Math.floor(pr() * PAIRS.length)]!, sw = pr() < 0.5; pots.set([q[sw ? 1 : 0], q[sw ? 0 : 1], pr(), pr()], i * 4); }
     add(this.flat, many(R, band(52), { aR: turns, aC: pots }), { ...PAINT, vertexShader: /* glsl */ `attribute vec4 aR,aC; uniform float uS,uT; varying vec2 vU; varying vec3 vK; varying vec3 vA,vB; ${POTS}
-vec3 way(float t){ float sgn=aC.z<.8?1.:-1., an=aR.x*6.2831853+sgn*t*(5.2+3.*aR.y), down=pow(1.-t,1.7), k=smoothstep(.0,.62,t); vec2 o=mix(vec2(.35+.9*aR.z),${ring}*(1.02+.30*aR.z),k); float y=mix(.10+1.05*aC.w,4.5+6.*aR.w,down)+.16*sin(t*9.+aR.z*9.)*k; return vec3(cos(an)*o.x,y,sin(an)*o.y+${spec.boxZ.toFixed(2)}); }
+vec3 way(float t){ float sgn=aC.z<.8?1.:-1., an=aR.x*6.2831853+sgn*t*(4.4+2.6*aR.y), fall=clamp(t/.32,0.,1.), out_=smoothstep(.26,.92,t); vec2 o=mix(vec2(.10+.16*aR.z),${ring}*(1.02+.30*aR.z),out_); float y=mix(4.5+6.*aR.w,.05,fall)*step(t,.32)+step(.32,t)*mix(.05,.10+1.05*aC.w,smoothstep(.0,1.,out_*1.15))+.14*sin(t*9.+aR.z*9.)*out_*(1.-out_)*2.; return vec3(cos(an)*o.x,y,sin(an)*o.y+${spec.boxZ.toFixed(2)}*out_); }
 void main(){ float t0=${(FALL - 0.2).toFixed(2)}+aR.y*.55, k=(uS-t0)/1.2, head=clamp(1.-pow(1.-clamp(k,0.,1.),1.8),0.,1.), tail=clamp((k-.34)/.86,0.,1.); tail=tail*tail*(3.-2.*tail); float t=mix(tail,head,position.y), s=position.y, w=mix(.05,.30,aR.w*aR.w)*pow(max(0.,1.-pow(abs(s*2.-1.),2.4)),.8);
   vec3 p=way(t), e=(modelMatrix*vec4(p,1.)).xyz, d=(modelMatrix*vec4(way(t+.02),1.)).xyz-e, side=normalize(cross(d,cameraPosition-e)+vec3(0.,1e-5,0.)); e+=side*position.x*w; gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); if(k<=0.||head-tail<.004) gl_Position=vec4(2.,2.,2.,1.); vU=vec2(t*22./max(w,.05)*.35,position.x); vK=vec3(s,aC.w*7.+aR.x,smoothstep(.75,1.,tail)); vA=pot(aC.x); vB=pot(aC.y); }`,
       fragmentShader: /* glsl */ `varying vec2 vU; varying vec3 vK; varying vec3 vA,vB; uniform float uK; ${BRUSH} void main(){ vec3 b; float ends=smoothstep(0.,.12,vK.x)*smoothstep(1.,.7,vK.x), a=stroke(vU,vK.y,.45+.55*ends,.14*(1.-ends)+vK.z,b); if(a<.01) discard; gl_FragColor=vec4(coat(vA,vB,vK.x-.45,b)*a*(1.05+.35*smoothstep(.6,1.,vK.x))*min(1.3,uK),a*min(1.,uK*1.4)); }` }, 9);
-    // Chips of the same paint: every one has its place on the car, low places are taken first. When the bodywork closes over a place, its chip comes off again.
+    // Chips of the same paint: every one has its place on the car. They splash up from the foot of the beam, and the places close to it are taken first. When the bodywork closes over a place, its chip is thrown off, away from the middle.
     const chip = `varying vec2 vQ; varying vec3 vC; varying float vS; uniform float uK; void main(){ float k=abs(vQ.y+(vS-.5)*.8*vQ.x)-(1.-vQ.x)*(.20+.36*vS)*smoothstep(-1.,-.55-.4*vS,vQ.x), a=smoothstep(.0,-.14,k)*min(1.,uK*1.4); if(a<.01) discard; gl_FragColor=vec4(vC*a,a); }`, lay = `vec3 e=(modelMatrix*vec4(p,1.)).xyz, d=(modelMatrix*vec4(p+go,1.)).xyz-e; d=normalize(d+vec3(1e-5)); vec3 side=normalize(cross(d,cameraPosition-e)); e+=d*position.x*s*(1.5+2.2*aR.y)+side*position.y*s; gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); vQ=position.xy; vS=aR.y;`;
     add(this.flat, many(BODY, quad, { aP: skinOf(S, BODY), aR: lots(BODY, 5) }), { ...PAINT, vertexShader: /* glsl */ `attribute vec3 aP; attribute vec4 aR; uniform float uS,uT,uReveal; varying vec2 vQ; varying vec3 vC; varying float vS; ${POTS}
-void main(){ vec3 to=aP; float t0=${(FALL - 0.05).toFixed(2)}+to.y*.34+aR.x*.62, k=clamp((uS-t0)/.66,0.,1.), q=1.-pow(1.-k,3.), an=aR.z*6.2831853+uS*2.6; vec3 from=vec3(cos(an)*mix(.2,1.5,aR.w),to.y+2.5+7.*aR.y,sin(an)*mix(.2,1.5,aR.w)), p=mix(from,to,q), go=mix(vec3(-sin(an),-2.2,cos(an)),vec3((aR.x-.5)*.3,(aR.w-.5)*.3,1.),q);
-  float cut=to.z-mix(3.3,-3.5,clamp(uReveal-1.,0.,1.)), off=smoothstep(-.05,.9,cut); p+=vec3((aR.x-.5)*.9,.25+aR.y*.8,.5+aR.z)*off*off; float s=mix(.013,.034,aR.w*aR.w)*(1.+.9*(1.-q))*(1.-off)*smoothstep(0.,.05,k); ${lay} if(s<=.0004) gl_Position=vec4(2.,2.,2.,1.); vC=pot(floor(mod(to.y*2.6+to.z*.9+aR.x*1.6,8.)))*(1.05+.5*(1.-q)); }`, fragmentShader: chip }, 9);
+${SPREADS}
+void main(){ vec3 to=aP; float far=away_(to), t0=${(FALL - 0.02).toFixed(2)}+far*.27+aR.x*.30, k=clamp((uS-t0)/.62,0.,1.), q=1.-pow(1.-k,2.6), an=aR.z*6.2831853; vec3 from=vec3(cos(an)*mix(.02,.22,aR.w),.04,sin(an)*mix(.02,.22,aR.w)), way=to-from, p=from+way*q, go=normalize(way+vec3(0.,.001,0.)); float hop=.18+.55*aR.y; p.y+=hop*4.*q*(1.-q); go=mix(normalize(go+vec3(0.,hop*2.*(1.-2.*q),0.)),vec3((aR.x-.5)*.3,(aR.w-.5)*.3,1.),q*q*q);
+  float cut=solid_(clamp(uReveal-1.,0.,1.))-far+.2, off=smoothstep(-.05,.9,cut)*step(1.,uReveal); p+=(normalize(to+vec3(0.,.35,0.))*(.5+.6*aR.z)+vec3((aR.x-.5)*.5,.2*aR.y,(aR.w-.5)*.5))*off*off; float s=mix(.013,.034,aR.w*aR.w)*(1.+.9*(1.-q))*(1.-off)*smoothstep(0.,.05,k); ${lay} if(s<=.0004) gl_Position=vec4(2.,2.,2.,1.); vC=pot(floor(mod(to.y*2.6+to.z*.9+aR.x*1.6,8.)))*(1.05+.5*(1.-q)); }`, fragmentShader: chip }, 9);
     // What misses the car skids away over the road.
     add(this.flat, many(OFF, quad, { aR: lots(OFF, 9) }), { ...PAINT, vertexShader: /* glsl */ `attribute vec4 aR; uniform float uS,uT; varying vec2 vQ; varying vec3 vC; varying float vS; ${POTS}
 void main(){ float t=max(0.,uS-${FALL.toFixed(2)}-aR.w*.10), life=.6+aR.y*.9, k=clamp(t/life,0.,1.), an=aR.z*6.2831853, v=mix(3.,16.,aR.x*aR.x), r=.4+v*(1.-exp(-t*2.6))/2.6; vec3 p=vec3(cos(an)*r,.03+abs(sin(t*(4.+3.*aR.y)))*exp(-t*2.4)*(.15+.6*aR.w),sin(an)*r), go=vec3(cos(an),0.,sin(an)); float s=mix(.014,.046,aR.w*aR.w)*(1.-k*k); ${lay} if(t<=0.||k>=1.) gl_Position=vec4(2.,2.,2.,1.); vC=pot(floor(aR.y*7.99))*(1.6-.5*k); }`, fragmentShader: chip }, 9);
