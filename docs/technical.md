@@ -296,7 +296,7 @@ Both are WebGL 2. A phone's time doesn't go into the driver but into dots, corne
 - **Shadows.** Things that stand still are drawn into the shadow map every 24 metres, cars throw a flat shadow in one go (`Flat` in `gfx/spare.ts`).
 - **The sky** is painted onto six sides once. Noise comes from a small random picture instead of being rolled for every dot.
 - **Less at a time:** simpler cars in a race, simple tyre stacks and barriers from 30 to 50 metres on (`row` in `gfx/kartpark.ts`), things in small groups that can be left out (`scatter`), signs, crowd and numbers at half the size. A whole picture has 0.8 to 4.2 million dots at most, depending on the quality, so that a tablet or a slow PC with a large window doesn't paint three times as much as a phone.
-- **Pace** (`engine.ts`). 60 pictures a second at most, also on a screen that could show 120. If the resolution falls and it still doesn't get faster, dots weren't the reason: then the resolution comes back and the phone goes to 30 even pictures. Menus and the room behind the open laptop are drawn less often (`lazy`).
+- **Pace** (`engine.ts`). 60 pictures a second at most, also on a screen that could show 120. If the resolution falls and it still doesn't get faster, dots weren't the reason: then the resolution comes back and the phone goes to 30 even pictures. Menus and the room behind the open laptop are drawn less often (`lazy`), and so is a race behind the pause menu (`veil`, until `wake()`).
 
 Measured on a pretend iPhone with a software renderer, before and after, on medium:
 

@@ -33,6 +33,8 @@ class Engine {
   }
   /** Calls `stop` whenever nobody can see the road: the page was put away, or the graphics are gone. Gives back what ends this. */
   away(stop: () => void): () => void { const hidden = (): void => { if (document.hidden) stop(); }, c = this.renderer.domElement; document.addEventListener("visibilitychange", hidden); c.addEventListener("webglcontextlost", stop); return () => { document.removeEventListener("visibilitychange", hidden); c.removeEventListener("webglcontextlost", stop); }; }
+  /** Whatever lay on top is gone. The next picture comes at once, and the time since the last one is nobody's. */
+  wake(): void { this.veil = this.lazy = 1; this.owed = this.skipped = 0; }
   /** Every how many refreshes a phone draws. A screen that refreshes 120 times a second would have it draw twice as much for nothing but warmth. */
   private get turns(): number { return !lean ? 1 : Math.max(1, Math.round((save.settings.pace === "steady" || this.half ? 1 / 30 : 1 / 60) / this.screen - 0.17)); }
   /** For the scripts that play the game on a machine without a graphics chip: a part of the dots is enough there. */ dots = 1;
