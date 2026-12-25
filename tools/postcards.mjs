@@ -12,6 +12,8 @@ const { chromium } = createRequire("/opt/")("playwright"), { STAGES } = await im
 const VIEW = {
   "proving-oval": [30, "38,1,1.7,17,1.6"], "dustvale-bowl": [62, "38,1,1.7,17,1.6"], "brinecliff-speedway": [150, "38,1,2.4,17,1.6"], "fernhallow-park": [34, "34,-1,1.5,15,1.2,3,0.1"], "larkmoor-superspeedway": [34, "42,1,2,17,1.6"],
   "port-vellamy": [70, "36,-1,1.8,17,1.5"], "copperbeck-ridge": [30, "28,1,0.7,20,2.2,3,0.14"], "halden-docks": [26, "36,1,1.7,17,1.5"], "nordlys-ring": [36, "28,1,0.7,20,2.2,3,0.14"],
+  // The places that can't exist are shown where one sees that they can't.
+  cloudholm: [1690, "46,1,2.6,34,5,3,0.12"], "cinder-rim": [3560, "44,-1,4.5,40,1.5,3,0.12"], "glass-deep": [1560, "36,1,2.2,42,4,3,0.1"], "skyway-nine": [2080, "44,-1,2.6,38,6,3,0.12"], frostspan: [1830, "46,1,2.4,36,6,3,0.12"], "tranquil-basin": [5420, "40,1,2,40,9,3,0.1"], "zenith-ring": [5610, "46,-1,3.4,42,4,3,0.12"],
 };
 /** For the real circuits: from the side without the pits. */
 const { getTrack } = await import("../src/sim/catalog.ts"), usual = (id) => { const t = getTrack(id), away = t.pit?.side === 1 ? -1 : 1; return t.spec.kind === "oval" || t.bowl[18] ? [34, `40,${away},1.8,17,1.6`] : [36, `34,${away},1.6,16,1.3,3,0.1`]; };

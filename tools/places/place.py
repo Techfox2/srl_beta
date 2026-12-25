@@ -129,6 +129,7 @@ def build(a, log=print):
             if ov: piece = shapely.union_all([t[0] for t in ov]).intersection(g); lift = max(t[2]["y"][t[1]] for t in ov) + 7.0; body += [(p, lift) for p in polys(piece)]
         for p, lift in body:
             stand = cl == "grandstand" and p.area > 90 and not lift; p = p.simplify(0.9 if stand else tol)
+            if not lift and road.intersects(p): p = max(polys(p.difference(road)) or [p], key=lambda q: q.area)  # a corner that was rounded off into the barrier
             if p.is_empty or p.geom_type != "Polygon" or p.area < 18 or not p.is_valid: continue
             p = shapely.geometry.polygon.orient(p, 1.0); v = np.array(p.exterior.coords)[:-1]
             if len(v) < 3 or len(v) > 200: continue

@@ -143,6 +143,15 @@ A circuit is a closed loop of nodes: position, height, banking, width. Everythin
   - `props.ts` holds the shapes. A shape is put together once from boxes, tubes and cloth, then stamped into one mesh for every 230 m square: a whole camp is one draw call.
 - `near.ts` finds the road next to any point of the land. `shade.ts` holds what all surfaces share: noise, the grain of tarmac, soft glows.
 
+**Places that can't exist** (`theme.realm`) are drawn as corners in `tools/realms.ts`: where, how tight, how high, how steep, and what the road after it runs on. `node tools/realms.ts write` checks them and writes `src/sim/realms.data.ts`. For the physics they are circuits like any other. A bridge is a stretch where the barrier stands right beside the road (`m` under 2.6 m), nothing else marks it. In `src/client/gfx/`:
+
+- `realm.ts` makes the land, in one of three ways: islands with a cut edge and an underside, built platforms with straight sides, or country that goes on to the horizon and falls away under the bridges. It answers the same questions as `ground.ts` (`land`, `taken`, `drawn`), so stands, crowds, camps and trees find their places by themselves. `SCAPES` has the measures and colours of each, `airOver()` its sky and light.
+- `beyond.ts` has what lies below and around: clouds, lava, sea, city, planets, and what moves there. Things in the sky go along with the camera (`heaven`). Where the sea would cut through a tube, a small picture of distances keeps it out (`Dry` in `ground.ts`).
+- `spans.ts` builds what carries the road: decks, cables, arches, piers, hoops, the tube of glass, the cave and the way through a house.
+- Under water `World.deep` tells the session how to change the haze.
+
+`tests/realms.test.ts` drives over all of them on paper: ground under every piece of road that isn't a bridge, none under those that are, and no hill through the tarmac.
+
 `/dev.html?track=monaco&s=1200&car=formula&time=dusk` shows a circuit at a given metre; `src/client/devworld.ts` lists the options. `&at=camps.0&far=60&h=20` looks at something from the plan, and so does `/?dev=race&track=…&see=screens.0` in the middle of a race. The pictures behind it are made by `tools/people/crowd.py` and `tools/scenery/leaves.py`.
 
 ## Drivers (`tools/people/`)
@@ -204,6 +213,7 @@ The lane is worked out from the shape of a circuit, so home-made tracks get one 
 - `drivePit` in `ai.ts` drives the lane for the AI and for players who want that. It only looks at the state of the race, so client and server agree.
 - With stops to make, tyres wear faster, scaled to the length of the race. A hard set is about 40 per cent gone when it is due.
 - `gfx/pits.ts` builds garages, wall, signs and paint. `gfx/crew.ts` draws the crew.
+- The rules only know how long a stop takes (`stopTime`) and mend everything at its end. What is seen is worked out from the damage when the car stands: `planStop()` in `gfx/stop.ts` gives every broken part its share of the time, by the same weights as `fixTime`. `Session.work()` shows the step that is due: `uFix` and `uFixR` in `gfx/carmat.ts` make one place or one part of the car less there than the rest, `Fleet.renew()` takes the dents out of it.
 
 ## Online play
 
@@ -295,7 +305,7 @@ Only the relation means something, the numbers themselves don't. A processor tha
 
 - **Laps.** While you drive alone, `LapLog` in `laps.ts` notes speed and pedals at 120 places round the circuit. Your best lap for each circuit and car is kept in `stats.laps`, 48 at most, about 600 bytes each. `Example` lets the AI at full skill drive three laps with the same physics, a few milliseconds per picture, and `compare()` finds the bends and what you lose in each.
 - **Things** are built in `src/client/gfx/things.ts`, each with its place in the room and a place to look at it from. The product photos come from `node tools/thumbs.mjs <python>`.
-- **Pictures behind "Tonight"** are taken by the game: `node tools/postcards.mjs <python>` drives all 33 combinations of circuit and car to the same spot and photographs them. Run it again when a circuit changes its looks. Both tools need the development server and a Python with Pillow.
+- **Pictures behind "Tonight"** are taken by the game: `node tools/postcards.mjs <python>` drives all 66 combinations of circuit and car to the same spot and photographs them. Run it again when a circuit changes its looks. Both tools need the development server and a Python with Pillow.
 - **To look at a page:** `/?dev=league&show=data` (or `news mail live attic tonight`), with `&nights=12&stage=2`, and `&tap=Emil|trolley` to press buttons. `show=room` is the room with everything in it, `show=thing&id=fish` one of the things.
 - **On a phone** the laptop has five entries: Tonight, League, Phone, Mail and More. Everything else stands behind the last one, and `l.back` finds the way from there.
 

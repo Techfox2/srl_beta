@@ -27,7 +27,7 @@ Without changes you get the circuits that are in the repository, as long as the 
 ## Adding a circuit
 
 1. Find it on openstreetmap.org. Most circuits are a relation of type "circuit" or "route"; its number is in the address bar. Then `python planet.py mycircuit=1234567`.
-2. Add it to `C` in `conf.py` (which pieces, direction, start line, official length), then look at `python lines.py out.png mycircuit`. If the pieces do not form one ring, leave some out with `skip` or name the way with `via`.
+2. Add it to `C` in `conf.py` (which pieces, direction, start line, official length), then look at `python lines.py out.png mycircuit`. If the pieces do not form one ring, leave some out with `skip` or name the way with `via`. A lap over public roads, like Le Mans, needs a group instead of a relation: `python planet.py 9101=w123,w456`.
 3. Add it to `K` (width, room to the barrier, run-off, time of day, setting) and to `P` (how high houses usually are, sea or no sea).
 4. `sh all.sh mycircuit`, then the game's own checks: `npm test`, `npm run bench -- grid gt@mycircuit`.
 5. Put it in a group and give it a country in `src/client/game/circuits.ts`.

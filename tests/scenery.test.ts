@@ -12,13 +12,13 @@ import { areaOf, BALL, built, lookOf, unpackPlace, type Place } from "../src/cli
 import { occupied } from "../src/client/gfx/ground.ts";
 import { bankAt, inField, occupiedBy, plan, type Venue } from "../src/client/gfx/venue.ts";
 
-/** Every piece of road within reach of a spot: which sample, how far to the side, and how far along. */
-function roads(t: Track): (x: number, z: number, reach: number) => { i: number; side: number }[] {
+/** Every piece of road within reach of a spot: which sample, how far to the side, and how far away the barrier is right there, also between two samples. */
+function roads(t: Track): (x: number, z: number, reach: number) => { i: number; side: number; wall: number }[] {
   const C = 40, cells = new Map<string, number[]>(); for (let i = 0; i < t.n; i++) { const k = `${Math.floor(t.px[i]! / C)},${Math.floor(t.pz[i]! / C)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(i); }
-  return (x, z, reach) => { const out: { i: number; side: number }[] = [], r = Math.ceil(reach / C), cx = Math.floor(x / C), cz = Math.floor(z / C); for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (const i of cells.get(`${cx + a},${cz + b}`) ?? []) { const dx = x - t.px[i]!, dz = z - t.pz[i]!; if (Math.abs(dx * t.tx[i]! + dz * t.tz[i]!) <= t.ds) out.push({ i, side: dz * t.tx[i]! - dx * t.tz[i]! }); } return out; };
+  return (x, z, reach) => { const out: { i: number; side: number; wall: number }[] = [], r = Math.ceil(reach / C), cx = Math.floor(x / C), cz = Math.floor(z / C); for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (const i of cells.get(`${cx + a},${cz + b}`) ?? []) { const dx = x - t.px[i]!, dz = z - t.pz[i]!, along = (dx * t.tx[i]! + dz * t.tz[i]!) / t.ds; if (Math.abs(along) > 1) continue; const side = dz * t.tx[i]! - dx * t.tz[i]!, W = side > 0 ? t.wallR : t.wallL, a = W[i]!, b = W[(i + (along > 0 ? 1 : t.n - 1)) % t.n]!; out.push({ i, side, wall: a + (b - a) * Math.abs(along) }); } return out; };
 }
 /** How far the closest crown stays behind the barriers. */
-function gap(t: Track, trees: Tree[]): number { const near = roads(t), widest = Math.max(...t.wallL, ...t.wallR); let worst = Infinity; for (const q of trees) for (const { i, side } of near(q.x, q.z, widest + q.w)) worst = Math.min(worst, Math.abs(side) - (side > 0 ? t.wallR : t.wallL)[i]! - q.w / 2); return worst; }
+function gap(t: Track, trees: Tree[]): number { const near = roads(t), widest = Math.max(...t.wallL, ...t.wallR); let worst = Infinity; for (const q of trees) for (const { side, wall } of near(q.x, q.z, widest + q.w)) worst = Math.min(worst, Math.abs(side) - wall - q.w / 2); return worst; }
 const file = (id: string): Place => { const raw = readFileSync(new URL(`../src/client/assets/places/${areaOf(id)}.bin`, import.meta.url)), n = raw.readUInt32LE(4); return unpackPlace(JSON.parse(raw.subarray(8, 8 + n).toString()), inflateRawSync(raw.subarray(8 + n))); };
 
 describe("scenery of the league's circuits", () => {
@@ -32,7 +32,7 @@ describe("scenery of the real circuits", () => {
     const t = getTrack(id), p = file(id), near = roads(t), house = built(p), cross = crossings(t), trees = realWoods(t, p, lookOf(id), rng(7), 0.5, clearance(t), (x, z, r) => house(x, z, r), nearestTo(t, 680)); expect(trees.length).toBeGreaterThan(40); expect(gap(t, trees)).toBeGreaterThan(0);
     // A house may stand over a tunnel, and under a bridge there is only road.
     const roof = (i: number): boolean => (p.tunnels[id] ?? []).some(([a, b]) => loopDiff(i * t.ds, a, t.length) > -30 && loopDiff(i * t.ds, b, t.length) < 30); const widest = Math.max(...t.wallL, ...t.wallR); let worst = Infinity;
-    for (const b of p.buildings) { if (b.lift || b.style === BALL) continue; for (let k = 0; k < b.p.length; k += 2) for (const { i, side } of near(b.p[k]!, b.p[k + 1]!, widest)) if (!roof(i) && !onBridge(t, cross, i)) worst = Math.min(worst, Math.abs(side) - (side > 0 ? t.wallR : t.wallL)[i]!); }
+    for (const b of p.buildings) { if (b.lift || b.style === BALL) continue; for (let k = 0; k < b.p.length; k += 2) for (const { i, side, wall } of near(b.p[k]!, b.p[k + 1]!, widest)) if (!roof(i) && !onBridge(t, cross, i)) worst = Math.min(worst, Math.abs(side) - wall); }
     expect(worst).toBeGreaterThan(-0.3);
   });
 });

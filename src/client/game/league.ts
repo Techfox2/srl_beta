@@ -18,7 +18,7 @@ const NUM = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight
 /** A number in words, as far as a season needs it. */
 export const words = (n: number): string => NUM[n] ?? String(n);
 /** What people call a circuit when they are in a hurry. */
-const brief = (id: string, stage: number): string => { const full = trackSpec(id).name, short = full.replace(/ (Superspeedway|Speedway|Oval|Bowl|Park|Ridge|Docks|Ring)$/, ""); /* Two of them in one season: then the whole name. */ return STAGES[stage]!.rounds.some((r) => r.track !== id && trackSpec(r.track).name === short) ? full : short; };
+const brief = (id: string, stage: number): string => { const full = trackSpec(id).name, short = full.replace(/ (Superspeedway|Speedway|Oval|Bowl|Park|Ridge|Docks|Ring|Basin)$/, ""); /* Two of them in one season: then the whole name. */ return STAGES[stage]!.rounds.some((r) => r.track !== id && trackSpec(r.track).name === short) ? full : short; };
 const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? "" : "s"}`;
 /** Where a place in the league leads. */
 const zone = (pos: number): "up" | "chance" | "stay" => (pos <= THROUGH ? "up" : pos <= CHANCE ? "chance" : "stay");

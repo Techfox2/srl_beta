@@ -111,17 +111,19 @@ Tilda and the Steward notice too. The Steward finds your father's way with route
 | 4 | SRL Formula, first ovals, then road courses | DRS on ovals, override on road courses |
 | 5 | SRL Volt | Surge: fetch more power from a lit zone off the line |
 | 6 | SRL Prototype | Hybrid: 440 horsepower more on the front wheels, as long as the battery lasts |
+| 7 | SRL Zenith. Nobody mentions it, see [The seventh series](#the-seventh-series) | Vortex: two fans suck the car onto the road |
 
 - 21 drivers in a league, eight leagues in a stage. A season is eight to ten nights, each on another circuit. About half of them are the league's own, the others are real ones that suit the car:
 
 | Series | Nights | Goes to |
 | --- | --- | --- |
 | Stock | 9 | Ovals and half ovals: Proving Oval, Dustvale, Daytona, Brinecliff, Concord, Speedway, Daytona with its infield, Larkmoor. One night on a road course, Fernhallow |
-| Cup | 8 | Short and busy circuits: Fernhallow, Spielberg, Port Vellamy, Zandvoort, Copperbeck, Imola, Halden, Nordlys |
-| GT | 9 | Fast road courses: Copperbeck, Monterey, Port Vellamy, Bathurst, Larkmoor, Francorchamps, Fernhallow, Halden, Nordlys |
+| Cup | 9 | Short and busy circuits: Fernhallow, Spielberg, Port Vellamy, Zandvoort, Copperbeck, Imola, Brands Hatch, Halden, Nordlys |
+| GT | 10 | Fast road courses: Copperbeck, Monterey, Port Vellamy, Bathurst, Larkmoor, Francorchamps, Fernhallow, Sebring, Halden, Nordlys |
 | Formula | 10 | Three ovals and half ovals: Larkmoor, Speedway, Loudon. The Grand Prix versions of Monza, Silverstone and Suzuka, the streets of Monaco and Singapore, then Fernhallow and Nordlys |
 | Volt | 9 | Mostly streets: Port Vellamy, Long Beach, Nuremberg, Halden, Baku, Monaco. For a change São Paulo, Fernhallow and Nordlys |
-| Prototype | 10 | The long versions: Francorchamps, Monza with its banking, Daytona, Bathurst, the whole Nordschleife. Between them Copperbeck, Larkmoor, Fernhallow, Halden and Nordlys |
+| Prototype | 10 | The long versions: Francorchamps, Monza with its banking, Daytona, Le Mans, the whole Nordschleife. Between them Copperbeck, Larkmoor, Fernhallow, Halden and Nordlys |
+| Zenith | 10 | Seven places that can't exist, and three in reality that look as if they couldn't: Jeddah, Las Vegas, Abu Dhabi |
 
 - Whoever was in the middle of a shorter season when the calendar grew keeps points and nights, and goes on with the new one.
 - The series share their circuits, but no two in a row see one in the same light: Fernhallow at dusk, at dawn, at noon, by night. Only at Halden it always rains, and at Nordlys it is always dark.
@@ -176,6 +178,40 @@ The last stage has to be the fastest thing the league owns, so its numbers are t
 
 **On the page that shows the next series** only what gets better is drawn as a bar, four things at the most. What gets worse is said in a sentence: the Volt is heavier than the Formula and slower over a lap, and nothing comes out of a corner like it.
 
+## The seventh series
+
+"Prototypes. This is the last stage. There isn't anything above it." Tilda says so, the league's own page says so, and both are wrong. Whoever comes through the Prototype season reads "Nobody left to beat", goes back to the room, and then the Steward says that it never said there were only six.
+
+- **Nobody is told.** The ladder ends at six, menus list six cars, no list of circuits has the new ones, and the letter S on the licence asks for six classes. All of that changes the moment somebody in the house has got there. Whoever had finished the game before there was a seventh series finds the light on in the old room.
+- **There is a word** that opens it early for quick races and lobbies: the name of the series, typed where track codes are typed. The Steward wants to know who told you.
+- The phone rings, and the ending comes, only after the seventh.
+
+**The car** has no example in reality and no rulebook. 1,555 hp from a turbine that drives all four wheels, 900 kg with the driver, 416 km/h, 1.4 seconds to 100. It should look like what a child draws when somebody says "fast", and still be a car with weight in it. The designs are the league's own:
+
+- **Dart:** a needle with a glass bubble, two fins and a nozzle as wide as the driver.
+- **Jaw:** a shark, with teeth, gills, pipes along the sides and an engine that didn't fit under anything.
+- **Ray:** flat as a fish, one line of light along the front edge, a sting with a lamp.
+
+You sit in the middle, under glass, with a yoke in your hands. One handle is labelled "Don't".
+
+**Vortex.** Two fans under the floor pull with 650 kilos, whatever the speed, for five seconds. Speed winds them up again. That turns the usual order round: the trick of every other series is for the straight, this one is for the corner.
+
+**The places.** Honest roads with long bends, steep banks and hills. No loops and no jumps. What is special is what they stand on:
+
+| Place | What it is |
+| --- | --- |
+| Cloudholm | Islands in the sky. The largest has the pits, bridges with cables join the others, and the streams run off the edge |
+| Cinder Rim | Round a crater, down to the lake of fire, over it and out again |
+| Glass Deep | From platform to platform in the sea, and twice down into a tube of glass among fish, coral and one whale |
+| Skyway Nine | A motorway above a city without a ground floor, in the rain. Once it goes through a house |
+| Frostspan | Over the cracks of a glacier and once through it, under northern lights |
+| Tranquil Basin | The Moon, with gardens under glass and the Earth over the hills |
+| Zenith Ring | A station above the Earth, with the steepest banks of all. The last night |
+
+Nobody wears a space suit, because all of it is a simulation. The Steward says it dreamed them and wasn't supposed to be able to.
+
+In the track builder these seven worlds can stand round any circuit, once somebody knows about them. Where there is less than two and a half metres between the road and the wall, the road becomes a bridge.
+
 ## Guest cars
 
 Some cars belong to no series. They stand at the end of the list where you set up a quick race, practice, split screen or a private lobby, and they are open to everybody from the first day. They don't count for anything: no league, no rank, no licence, no public queue. Everybody in the race drives the same one.
@@ -206,20 +242,21 @@ On a lap of twenty kilometres a corner is a dot, so the map does not show the la
 
 ## Three bodies for a car
 
-Stock, GT and Prototype each have three bodies on the same car:
+Stock, GT, Prototype and Zenith each have three bodies on the same car:
 
 - **Stock:** a coupe, a pickup whose bed has never carried anything, a fastback with hips.
 - **GT:** a long nose, a mid-engined one with glass over the engine, a square saloon with box arches.
 - **Prototype:** one with a fin, one with sharp wings and a line of light at the tail, one with a long tail that covers the rear wheels.
+- **Zenith:** Dart, Jaw and Ray, see [The seventh series](#the-seventh-series).
 
 They differ only to the eye. Weight, grip, air and the box that others hit are the same, so nobody has to choose the quick one. You pick under Your driver, Suit and car, or where you set up a race. Rivals have their own taste, and online everybody sees yours.
 
 ## The circuits
 
-Nine circuits belong to the league and exist only inside the simulation. The others are real ones, and the league goes to them as well: it has measured them down to the last crack, says Tilda.
+Nine circuits belong to the league and exist only inside the simulation, and seven more that nobody mentions. The other 43 are real ones, and the league goes to them as well: it has measured them down to the last crack, says Tilda.
 
-- **Race tracks:** Francorchamps, Monza, Suzuka, Silverstone, Zandvoort, São Paulo, Bathurst, Monterey, Spielberg, Imola and the whole Nordschleife.
-- **Streets:** Monaco, Macau, Baku, Singapore, Las Vegas, Long Beach, Nuremberg and Pau. The walls stand where they stand in reality, and so do the houses.
+- **Race tracks:** Francorchamps, Monza, Suzuka, Silverstone, Zandvoort, São Paulo, Bathurst, Monterey, Spielberg, Imola and the whole Nordschleife. Le Mans with all of its 13.6 kilometres, Nürburg, Hockenheim, Austin, Montréal, Melbourne, Mugello, Portimão, Brands Hatch, Kyalami, Sebring, Watkins Glen, Elkhart Lake, Braselton and Abu Dhabi.
+- **Streets:** Monaco, Macau, Baku, Singapore, Las Vegas, Long Beach, Nuremberg, Pau and Jeddah. The walls stand where they stand in reality, and so do the houses.
 - **Speedways:** the ovals at Daytona Beach and Speedway, and six that send you from the banking into the infield and back: Daytona Beach, Speedway, Concord, Klettwitz, Loudon and Monza as it was in 1955, with both loops.
 - They are named after the place, never after a company, an event or a sponsor. Roads, hills, houses, woods and water come from open maps; the advertising is invented.
 - Light and weather can be chosen for every circuit: dawn, day, dusk, night or rain. Only rain changes the grip.
@@ -229,10 +266,10 @@ Nine circuits belong to the league and exist only inside the simulation. The oth
 
 - **Hills are there to be felt.** A camera behind a car makes every slope look flat, so real circuits are drawn steeper than the map says, mostly by a third to a half, and more where the ground is nearly flat. At the bottom of the famous hill at Francorchamps you look at a wall of road, and over its crest you see only sky. Crests hide what comes after them. The league's five road and street circuits have real hills too, between 15 and 95 metres from bottom to top. Ovals stay flat. The chase camera sits lower, and looks up when the road does.
 - **Kerbs** lie on the inside of every corner, from before the apex until well after it, on the outside where it opens, and before it where cars swing out. In real places they have the colours and about the width they have there. Behind them comes a strip of painted or artificial ground, and at road courses of today a strip of tarmac before the grass begins. Turning in late costs you a rumble, not the race. As long as a part of the car is on the kerb, it is on the circuit.
-- **Run-off.** The well-known places have what they are known for: long stripes of paint beside the climb at Francorchamps, wide tarmac at Silverstone and Spielberg, stones at Suzuka and Zandvoort.
+- **Run-off.** Where nobody had photos to go by, the space behind a corner follows from the speed there. The well-known places have what they are known for: long stripes of paint beside the climb at Francorchamps, wide tarmac at Silverstone and Spielberg, stones at Suzuka and Zandvoort.
 - **Braking boards** stand on both sides before every corner that asks for the brakes: 200, 150, 100 and 50 metres to the point where the road begins to turn. Each distance has its own colour (white, yellow, orange, red) and one bar of light for every fifty metres still to go. In rain and at night the lights are turned up, so they can be read when nothing else can. In a street they hang on the barrier.
 
-What is not quite like the original: slopes, see above; the chicane on the front straight at Concord is missing because a pit lane needs the room, and the Nordschleife starts on its long straight. Where the survey shows bumps that no car could take at speed, the road is smoother than the map.
+What is not quite like the original: slopes, see above; Sebring is 150 metres short, because the map is; the start lines of Brands Hatch, Portimão and Sebring were moved along the lap or flattened, because a pit lane needs a straight and level piece; the chicane on the front straight at Concord is missing because a pit lane needs the room, and the Nordschleife starts on its long straight. Where the survey shows bumps that no car could take at speed, the road is smoother than the map.
 
 ## Turning professional
 
@@ -248,7 +285,7 @@ After the last race Ida Halden calls. From then on "Professional season" stands 
 
 A plastic card with your face on it, issued by the Steward. It is the one record of how you drive, and ranked is built on it. "Racing licence" stands on the first page of the menu.
 
-**Three tests for every class of car,** on circuits of the league. A pass is for anybody who drives with care, distinction is for the quick ones, and the marks stand on a line in front of you while you drive.
+**Three tests for every class of car,** on circuits of the league. (The seventh class has its three as well, but the card doesn't mention it before you know, and no letter needs it.) A pass is for anybody who drives with care, distinction is for the quick ones, and the marks stand on a line in front of you while you drive.
 
 | | What it asks | Pass, merit, distinction |
 | --- | --- | --- |
@@ -303,6 +340,7 @@ Almost every circuit has a pit lane beside the start line, with one box per driv
 - The crew changes four wheels and repairs what is broken. The more you bent, the longer you stand. A Volt also gets some charge.
 - "The car drives itself in the pit lane" in the driving help takes over from the entry to the box and back out. It is on for new drivers.
 - The crew waits as figures of light. When the car stops, they turn solid in your colours, the old wheels dissolve and new ones take shape. When it leaves, they are gone.
+- **Part by part.** Nothing is repaired by magic at the end. The old wheels go first. Then comes everything that is broken, one after the other: nose, front wing, each suspension, both sides, rear wing, tail. The old part turns to light and is gone, two of the crew walk over, the new one glides in and becomes solid, without the dents. The new wheels go on last, and you can read the compound on them. The bigger the damage to a part, the longer its turn, and what isn't broken isn't touched. The line above says what is in hand, with a notch in the bar for every part.
 - Rivals plan their own stops and come in early when their car is badly bent.
 
 ## On a phone

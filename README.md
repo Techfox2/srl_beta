@@ -2,7 +2,7 @@
 
 You are lying in bed, scrolling. An advert offers 21 seats in a simulation. You enter the draw, and you get in.
 
-SRL is a racing game with a story. You climb six series, from stock cars to prototypes, against drivers who get better as you do. The Steward runs the league. It sees everything you do on track, and it remembers.
+SRL is a racing game with a story. You climb the series, from stock cars to prototypes, against drivers who get better as you do. The Steward runs the league. It sees everything you do on track, and it remembers.
 
 It runs in the browser (Chrome, Edge, Firefox or Safari with WebGL 2). There is no install for players.
 
@@ -37,9 +37,10 @@ Then open http://localhost:8787. That one command builds the game and starts the
 - **The rig:** it comes in a box, you put it together by hand, and its helmet is the door into every race. Each series brings a new wheel, and parts for it can be bought with what you earn.
 - **A life around it:** a phone and a laptop that work, letters, a local paper, things for your room, chores while the race clock runs, a fair, a tennis ball, and a road that is on no map.
 - **After the ending:** professional seasons in real cars, with sponsors you choose, their names on the car and their wishes to meet.
-- **Six series, seven cars**, each with its own trick: slingshot, push, redline, DRS, override, surge, hybrid. The Volt and the Prototype drive with the figures of the fastest real cars of their kind.
+- **Six series, seven cars**, each with its own trick: slingshot, push, redline, DRS, override, surge, hybrid. The Volt and the Prototype drive with the figures of the fastest real cars of their kind. (If you want to know what comes after them, play, or read the design notes.)
 - **Guest cars** outside the classes, for quick races and lobbies among friends. The first one is a wide wedge from the eighties with twelve cylinders.
-- **36 circuits:** nine of the league's own, and 27 from the real world with their hills, houses and trees, all with crowds on the banks, marshals with flags, campsites and a sky with something in it: eleven race tracks, eight street circuits, two ovals and six speedways with a road course inside. Each one by day, at dusk, at night, at dawn or in the rain. Hills you can feel, kerbs in the colours of the place, and braking boards that light up when it rains. Plus the ones you build.
+- **52 circuits:** nine of the league's own, and 43 from the real world with their hills, houses and trees, all with crowds on the banks, marshals with flags, campsites and a sky with something in it: 26 race tracks from Le Mans to Kyalami, nine street circuits, two ovals and six speedways with a road course inside. Each one by day, at dusk, at night, at dawn or in the rain. Hills you can feel, kerbs in the colours of the place, and braking boards that light up when it rains. Plus the ones you build.
+- **Pit stops** in which every broken part is taken off and replaced in front of your eyes.
 - **Track builder** with hills, kerbs, banking, width, checks, test drives and share codes.
 - **The SRL racing licence:** three tests for every class of car, a letter that grows with clean races, and points for hitting people. A card with your face on it.
 - **Ranked** on the first page of the menu: six tiers per series, five placement races. The licence opens it, and its letter says how high you can go.
