@@ -23,7 +23,7 @@ import { coverAt, FLATS, HALL, HOTEL, lookOf, OFFICE, placeOf, STAND, type Build
 import { lean } from "../path.ts";
 import { paintedSky } from "./lean.ts";
 import { scatter } from "./spare.ts";
-import { grain, NOISE, std } from "./shade.ts";
+import { DULL, grain, NOISE, std } from "./shade.ts";
 import { PATCH, TILE_GLSL, TILES } from "./tiles.ts";
 import { buildStands, type Front } from "./stands.ts";
 import { buildTown } from "./town.ts";
@@ -259,6 +259,7 @@ float puddle=wet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=mi
         // The lamps in the surroundings are there for bodywork. In a puddle they would be white blobs that follow the camera.
         .replace("#include <lights_fragment_end>", `radiance/=1.+wet*3.*max(radiance.r,max(radiance.g,radiance.b));
 #include <lights_fragment_end>
+${spec.runoff === "tarmac" ? "" : DULL("(1.-isRoad)*(1.-max(isKerb,isRim))*step(vR.x,ed)")}
 ${lit("s", "d")}`)
         .replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
 if(uZones>.5&&uZones<1.5){ float z=0.; for(int i=0;i<3;i++){ vec2 q=uDrs[i]; if(q.x<0.) continue; float inn=q.x<q.y?step(q.x,s)*step(s,q.y):max(step(q.x,s),step(s,q.y)); z=max(z,inn); }

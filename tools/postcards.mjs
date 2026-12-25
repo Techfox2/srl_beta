@@ -13,7 +13,7 @@ const VIEW = {
   "proving-oval": [30, "38,1,1.7,17,1.6"], "dustvale-bowl": [62, "38,1,1.7,17,1.6"], "brinecliff-speedway": [150, "38,1,2.4,17,1.6"], "fernhallow-park": [34, "34,-1,1.5,15,1.2,3,0.1"], "larkmoor-superspeedway": [34, "42,1,2,17,1.6"],
   "port-vellamy": [70, "36,-1,1.8,17,1.5"], "copperbeck-ridge": [30, "28,1,0.7,20,2.2,3,0.14"], "halden-docks": [26, "36,1,1.7,17,1.5"], "nordlys-ring": [36, "28,1,0.7,20,2.2,3,0.14"],
   // The places of the last series are shown where one sees what is special about them.
-  "seven-isles": [3950, "38,1,3,40,5,3,0.12"], ljosfjord: [4560, "40,-1,3,44,9,3,0.2"], "nightfall-run": [4250, "42,-1,3,40,6,3,0.14"], "cinder-rim": [3560, "44,-1,4.5,40,1.5,3,0.12"], "glass-deep": [1560, "36,1,2.2,42,4,3,0.1"], "skyway-nine": [2080, "44,-1,2.6,38,6,3,0.12"], frostspan: [1830, "46,1,2.4,36,6,3,0.12"],
+  "seven-isles": [3935, "42,1,3,40,5,3,-0.02"], ljosfjord: [4560, "40,-1,3,44,9,3,0.2"], "nightfall-run": [4250, "42,-1,3,40,6,3,0.14"], "cinder-rim": [3560, "44,-1,4.5,40,1.5,3,0.12"], "glass-deep": [1560, "36,1,2.2,42,4,3,0.1"], "skyway-nine": [2080, "44,-1,2.6,38,6,3,0.12"], frostspan: [1830, "46,1,2.4,36,6,3,0.12"],
 };
 /** For the real circuits: from the side without the pits. */
 const { getTrack } = await import("../src/sim/catalog.ts"), usual = (id) => { const t = getTrack(id), away = t.pit?.side === 1 ? -1 : 1; return t.spec.kind === "oval" || t.bowl[18] ? [34, `40,${away},1.8,17,1.6`] : [36, `34,${away},1.6,16,1.3,3,0.1`]; };

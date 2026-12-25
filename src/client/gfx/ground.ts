@@ -6,7 +6,7 @@ import type { Mood } from "./env.ts";
 import { crossings, nearestTo, onBridge, type Crossing, type Nearest } from "./near.ts";
 import { built, coverAt, FIELD, GRASS, heightAt, PAVED, ROCK, SAND, TOWN, WATER, WOOD, type Grid, type Look, type Place } from "./real.ts";
 import { lean } from "../path.ts";
-import { Faces, grain, NOISE, std, type Stage } from "./shade.ts";
+import { DULL, Faces, grain, NOISE, type Stage, std } from "./shade.ts";
 import { PATCH, TILE_GLSL, TILES } from "./tiles.ts";
 import { farFog, LAND, landUniforms, madeLook, madeUp } from "./distance.ts";
 
@@ -95,6 +95,7 @@ function madeGround(setting: string, o: GroundOptions): THREE.Material {
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vF; varying vec3 vW; uniform vec3 uC1,uC2,uAcc,uAcc2; uniform float uTime,uEdge; uniform sampler2D uGrain;${lean ? " varying float vSlow;" : ""}\n${NOISE}\n${TILE_GLSL}\n${MEADOW}`)
       .replace("#include <color_fragment>", /* glsl */ `vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float n1=${lean ? "vSlow" : "fq(vW.xz*.02,0.)"}, n2=${lean ? "fb(vW.xz*.31)" : "fq(vW.xz*.31,finely(gX,gY)-1.7)"}; float far_=length(vViewPosition); vec4 pt=vec4(1.); if(far_<${FAR}) pt=near_(${lean ? "patchOf" : "patchTwice"}(${covers[0]},vW.xz,gX,gY,${covers[1].toFixed(2)}${lean ? "" : ",n2"}),far_,${FAR}); diffuseColor.rgb=mix(uC1,uC2,smoothstep(.3,.7,n1))*(.62+.62*n2)*pt.rgb*meadow(vW.xz,far_);
 float edgeN=vF+(n1-.5)*170.; float holo=smoothstep(uEdge,uEdge+130.,edgeN); diffuseColor.rgb*=1.-holo;`)
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${setting === "city" || setting === "void" ? "" : DULL("1.")}`)
       .replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
 ${lean ? "if(holo>0.)" : ""}{ vec2 q=vW.xz/26.; vec2 w=fwidth(q); vec2 l=smoothstep(w*1.6,w*.3,abs(fract(q-.5)-.5))*clamp(.35/ (w*8.),0.,1.); float ct=vW.y/5.; float cw=fwidth(ct); float cl=smoothstep(cw*1.6,cw*.3,abs(fract(ct-.5)-.5))*clamp(.4/(cw*6.),0.,1.);
   vec3 hc=mix(uAcc,uAcc2,fb(vW.xz*.004+uTime*.01)); float pulse=.6+.9*smoothstep(.96,1.,sin(length(vW.xz)*.012-uTime*.7)); float fade=smoothstep(uEdge+520.,uEdge+90.,vF);
@@ -122,7 +123,7 @@ diffuseColor.rgb=mix(soft_,hard_,cc.a);${"\n"}// Lanes for the marshals run behi
 float lane=smoothstep(2.7,1.9,abs(vF-7.5)); if(lane>0.) lane*=smoothstep(.44,.52,vn(vW.xz*.006)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.075,.08)*(.7+.6*g1),lane*.85*step(cc.a,.6)); diffuseColor.rgb*=1.-.35*uWet;`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.96,.82,cc.a)-uWet*.35*cc.a;")
       // The floodlights stand at the road. Further off there are only street lamps.
-      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directDiffuse*=mix(1.,.05+.95*exp(-max(0.,vF)/38.),uNight); if(uNight*cc.a>0.&&vF>8.){ vec2 q=vW.xz/27.+vn(vW.zx*.02)*1.4; float lamp=exp(-dot(fract(q)-.5,fract(q)-.5)*16.)*step(.35,h21(floor(q))); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.36)*lamp*cc.a*uNight*1.5*smoothstep(8.,40.,vF); }");
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${DULL("1.-cc.a")}\n` + "reflectedLight.directDiffuse*=mix(1.,.05+.95*exp(-max(0.,vF)/38.),uNight); if(uNight*cc.a>0.&&vF>8.){ vec2 q=vW.xz/27.+vn(vW.zx*.02)*1.4; float lamp=exp(-dot(fract(q)-.5,fract(q)-.5)*16.)*step(.35,h21(floor(q))); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.36)*lamp*cc.a*uNight*1.5*smoothstep(8.,40.,vF); }");
   };
   void rect; return m;
 }
@@ -144,7 +145,7 @@ float n1=fb(vW.xz*.0021), up=clamp((vW.y-uHigh.x)/uHigh.y,0.,1.), st=normalize(v
 float zone=smoothstep(1.02-uSprawl,1.25-uSprawl*.9,n1*1.15+(1.-up)*.25)*smoothstep(.6,.86,st); vec2 q=vW.xz/19., id=floor(q), w=fwidth(q); float fade=1.-smoothstep(.35,1.1,max(w.x,w.y)); float hs=h21(id), on=step(hs,.5)*step(max(abs(fract(q.x)-.5),abs(fract(q.y)-.5)),.36); vec3 hc=mix(uTown*.9,uRoof,step(.62,h21(id+9.))); c=mix(c,mix(mix(c,uTown*.62,.34),hc*(.6+.7*h21(id+4.)),on*fade),zone*.8);
 diffuseColor.rgb=c;`)
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ vec2 q2=vW.xz/31., i2=floor(q2); vec2 w2=fwidth(q2); float f2=1.-smoothstep(.5,1.6,max(w2.x,w2.y)); float s2=step(.6,h21(i2+3.))*smoothstep(.2,.05,length(fract(q2)-.5)); totalEmissiveRadiance+=mix(vec3(1.,.62,.3),vec3(.8,.9,1.),step(.8,h21(i2)))*zone*uNight*mix(.035,s2*.8,f2); }")
-      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directDiffuse*=1.-.93*uNight;"); farFog(s, o.mood);
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${DULL("1.")}\nreflectedLight.directDiffuse*=1.-.93*uNight;`); farFog(s, o.mood);
   };
   o.add(F.done(), m, false, false).frustumCulled = false;
 }

@@ -6,7 +6,7 @@ import { lean } from "../path.ts";
 import type { Mood } from "./env.ts";
 import type { Ground } from "./ground.ts";
 import { nearestTo } from "./near.ts";
-import { Faces, NOISE, std, type Stage } from "./shade.ts";
+import { DULL, Faces, NOISE, std, type Stage } from "./shade.ts";
 import { PATCH, TILE_GLSL, TILES } from "./tiles.ts";
 
 export interface Scape {
@@ -164,7 +164,7 @@ const photo = (name: string, size: number, near = lean ? 45 : 80): string => `ve
 /** The top of it: grass, black rock with fire in the cracks, deck plates, snow or dust. */
 function landMaterial(realm: Realm, S: Scape, level: number, o: TerrainOptions): THREE.Material {
   const m = std({ roughness: 0.95, envMapIntensity: realm === "glacier" ? 0.7 : 0.4 }, S.kind === "plate" && !lean);
-  /* Floodlights stand at the road, further off it is dark. */ const dim = "reflectedLight.directDiffuse*=mix(1.,.10+.90*exp(-max(0.,vF)/60.),uNight);";
+  /* Floodlights stand at the road, further off it is dark. */ const dim = `${S.trees ? DULL("1.") : ""} reflectedLight.directDiffuse*=mix(1.,.10+.90*exp(-max(0.,vF)/60.),uNight);`;
   if (realm === "islands") return dress(m, S, level, o, `${photo("uGrassT", PATCH.grass)} float n1=fb(vW.xz*.02), n2=fb(vW.xz*.31); vec3 c=mix(uC1,uC2,smoothstep(.3,.7,n1))*(.62+.62*n2)*pt.rgb; float cliff=smoothstep(.80,.62,N_.y+.12*(n2-.5))+smoothstep(3.2,.2,vE-n2*2.); c=mix(c,uRock*(.55+.7*n2)*(.8+.3*sin(vW.y*1.3+n1*8.)),clamp(cliff,0.,1.)); diffuseColor.rgb=c;`, "", dim);
   if (realm === "magma") return dress(m, S, level, o, `${photo("uStoneT", PATCH.stones)} float n1=fb(vW.xz*.018), n2=fb(vW.xz*.23), ash=smoothstep(.45,.7,n1)*smoothstep(.75,.95,N_.y); vec3 c=mix(mix(uC1,uC2,n2),vec3(.13,.12,.115),ash*.7)*(.7+.6*n2)*pt.rgb; diffuseColor.rgb=c;`,
     /* Cracks: thin where it is high, wide open at the lake. */ `{ float up=clamp((vW.y-uLevel)/46.,0.,1.); vec2 q=vW.xz*.052+vec2(vn(vW.zx*.13),vn(vW.xz*.13))*.8; float a=${lean ? "abs(fb(q)-.5)" : "min(abs(fb(q)-.5),abs(fb(q*2.7+5.)-.5)*1.7)"}, w=mix(.024,.005,up), fw=fwidth(q.x)+fwidth(q.y), cr=${lean ? "far_>420.?0.:" : ""}smoothstep(w+fw*.35,w*.2,a)*clamp(w/(fw*.6+w*.5),0.,1.)*smoothstep(.35,.62,fb(vW.xz*.006)+(1.-up)*.35); float beat=.75+.35*sin(uTime*.7+vW.x*.02+vW.z*.013); totalEmissiveRadiance+=mix(vec3(1.,.16,.02),vec3(1.,.55,.12),cr)*cr*beat*mix(5.,1.3,up)*smoothstep(1.5,7.,vF); totalEmissiveRadiance+=vec3(1.,.22,.04)*(exp(-max(0.,vW.y-uLevel)/9.)*.55+.035*exp(-max(0.,vW.y-uLevel)/60.)); }`, dim);
