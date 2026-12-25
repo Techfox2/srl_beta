@@ -33,7 +33,7 @@ export class Garage {
     // The wall behind the car: names.
     const [p, wt] = canvas(1536, 704); this.pen = p; this.wall = wt; plane(4.8, 2.2, new THREE.MeshStandardMaterial({ map: wt, roughness: 0.5, envMapIntensity: 0.4 }), -2.4, 1.74, B - 0.05, Math.PI); this.names([]);
     const room = new THREE.HemisphereLight(0xf4f6ff, 0x8a8580, 1.25), day = new THREE.DirectionalLight(0xe8f1ff, 1.1); day.position.set(-2, 3, -10); g.add(room, day);
-    const box = new THREE.Scene(), at = g.position.clone(); box.background = new THREE.Color(0x30333a); { const fl = new THREE.Mesh(keep(new THREE.PlaneGeometry(W * 2, B - F).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0x4a4c50 }))); fl.position.set(0, 0, (B + F) / 2); box.add(fl); } box.add(g); g.position.set(0, -0.9, 0); this.env = blurred(r3, box, 0.01, 0.05, 40); box.remove(g); g.position.copy(at);
+    const box = new THREE.Scene(), at = g.position.clone(); box.background = new THREE.Color(0x30333a); { const fl = new THREE.Mesh(keep(new THREE.PlaneGeometry(W * 2, B - F).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0x4a4c50 }))); fl.position.set(0, 0, (B + F) / 2); box.add(fl); } let home: THREE.Object3D | null = null; this.env = blurred(r3, () => { home = g.parent; at.copy(g.position); box.add(g); g.position.set(0, -0.9, 0); return box; }, 0.01, 0.05, 40, () => { box.remove(g); home?.add(g); g.position.copy(at); });
   }
   /** Writes the people who pay on the wall, the first one big. */
   names(list: string[]): void {

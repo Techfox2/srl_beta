@@ -5,6 +5,7 @@
  */
 import * as THREE from "three";
 import { lean } from "../path.ts";
+import { again } from "./photo.ts";
 
 const C = THREE.ShaderChunk as unknown as Record<string, string>;
 /** Swaps a passage and complains if it isn't there: after an update of three.js that would go unnoticed otherwise. */
@@ -164,10 +165,11 @@ function ask(r: THREE.WebGLRenderer, env: THREE.Texture): THREE.WebGLRenderTarge
   const old = r.getRenderTarget(); asking.m.uniforms.e!.value = env; r.setRenderTarget(asking.to); r.render(asking.scene, asking.cam); r.setRenderTarget(old); return asking.to;
 }
 const note = (env: THREE.Texture, px: Uint16Array): THREE.Vector3[] => { const f = THREE.DataUtils.fromHalfFloat, six = Array.from({ length: 6 }, (_, i) => new THREE.Vector3(f(px[i * 4]!), f(px[i * 4 + 1]!), f(px[i * 4 + 2]!)).multiplyScalar(Math.PI)); known.set(env, six); return six; };
+const NOTHING = Array.from({ length: 6 }, () => new THREE.Vector3());
 /** Looks at an environment from six sides and remembers what it saw. Reading back stops everything until the graphics chip has caught up, so whoever has the time asks `sense` first. */
-export function sixSides(r: THREE.WebGLRenderer, env: THREE.Texture): THREE.Vector3[] { const was = known.get(env); if (was) return was; const px = new Uint16Array(24); r.readRenderTargetPixels(ask(r, env), 0, 0, 6, 1, px); return note(env, px); }
+export function sixSides(r: THREE.WebGLRenderer, env: THREE.Texture): THREE.Vector3[] { const was = known.get(env); if (was) return was; /* Without a chip everything would look black, and stay so. */ if (r.getContext().isContextLost()) return NOTHING; const px = new Uint16Array(24); r.readRenderTargetPixels(ask(r, env), 0, 0, 6, 1, px); return note(env, px); }
 /** The same without stopping anything. */
-export async function sense(r: THREE.WebGLRenderer, env: THREE.Texture | null): Promise<void> { if (!lean || !env || known.has(env)) return; const px = new Uint16Array(24); await r.readRenderTargetPixelsAsync(ask(r, env), 0, 0, 6, 1, px); note(env, px); }
+export async function sense(r: THREE.WebGLRenderer, env: THREE.Texture | null): Promise<void> { if (!lean || !env || known.has(env)) return; const px = new Uint16Array(24); await r.readRenderTargetPixelsAsync(ask(r, env), 0, 0, 6, 1, px); if (!r.getContext().isContextLost()) note(env, px); }
 /** Sets the surroundings for the scene that is drawn next. */
 export function surround(r: THREE.WebGLRenderer, scene: THREE.Scene): void { const env = scene.environment, k = scene.environmentIntensity; if (!env) { for (const v of AMBIENT.value) v.set(0, 0, 0); return; } sixSides(r, env).forEach((v, i) => AMBIENT.value[i]!.copy(v).multiplyScalar(k)); }
 
@@ -175,7 +177,7 @@ export function surround(r: THREE.WebGLRenderer, scene: THREE.Scene): void { con
 /** Paints a sky onto six sides, once. Its clouds stand still then, which nobody sees from a car, and every dot of it costs one look instead of eighty rolls of the dice. */
 export function paintedSky(r: THREE.WebGLRenderer, sky: THREE.Material, dots = 640): { mesh: THREE.Mesh; dispose(): void } {
   const packed = r.extensions.has("EXT_color_buffer_float"), to = new THREE.WebGLCubeRenderTarget(dots, packed ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, internalFormat: "R11F_G11F_B10F" } : { type: THREE.HalfFloatType }), eye = new THREE.CubeCamera(0.5, 1000, to), s = new THREE.Scene(), ball = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 24), sky); ball.frustumCulled = false; s.add(ball);
-  const tone = r.toneMapping, old = r.getRenderTarget(); r.toneMapping = THREE.NoToneMapping; eye.update(r, s); r.toneMapping = tone; r.setRenderTarget(old); ball.geometry.dispose();
+  const paint = (): void => { const tone = r.toneMapping, old = r.getRenderTarget(); r.toneMapping = THREE.NoToneMapping; eye.update(r, s); r.toneMapping = tone; r.setRenderTarget(old); ball.geometry.dispose(); }; paint(); again(to, paint);
   const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: to.texture } }, vertexShader: "varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }", fragmentShader: "varying vec3 vD; uniform samplerCube t; void main(){ gl_FragColor=vec4(textureCube(t,vD).rgb,1.); }" });
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(100, 100, 100), m); return { mesh, dispose() { to.dispose(); m.dispose(); mesh.geometry.dispose(); } };
 }

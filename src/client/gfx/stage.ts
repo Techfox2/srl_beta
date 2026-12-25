@@ -4,15 +4,16 @@ import * as THREE from "three";
 import { lerp, smooth } from "../../sim/math.ts";
 import { engine } from "../engine.ts";
 import { clearOut, type V3 } from "./bits.ts";
+import { caught } from "./env.ts";
 
 export interface Shot { p: V3; l: V3; fov: number; /** So many metres have to fit across the picture at the point looked at, however narrow the screen is. */ wide?: number }
 const V = new THREE.Vector3(), RAY = new THREE.Raycaster();
 export abstract class Stage {
-  readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(40, 1, 0.02, 60); mouse = new THREE.Vector2(); protected t = 0; protected exposure = 1.6; protected sway = 1; private env: THREE.WebGLRenderTarget | null = null;
+  readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(40, 1, 0.02, 60); mouse = new THREE.Vector2(); protected t = 0; protected exposure = 1.6; protected sway = 1; private env: THREE.Texture | null = null;
   private a: Shot; private b: Shot; private k = 1; private dur = 1; private look = new THREE.Vector3();
   constructor(first: Shot) { this.a = this.b = first; this.look.set(...first.l); }
   /** Call it once everything stands: the light in the room is caught for reflections. */
-  protected ready(strength = 0.5): void { const pm = new THREE.PMREMGenerator(engine.renderer); this.env = pm.fromScene(this.scene, 0.02, 0.05, 30); pm.dispose(); this.scene.environment = this.env.texture; this.scene.environmentIntensity = strength; }
+  protected ready(strength = 0.5): void { this.env = this.scene.environment = caught(engine.renderer, this.scene, 30); this.scene.environmentIntensity = strength; }
   /** Moves the camera. */
   to(s: Shot, sec = 0.8): void { const c = this.cam.position; this.a = { p: [c.x, c.y, c.z], l: [this.look.x, this.look.y, this.look.z], fov: this.fov, wide: this.wide }; this.b = s; this.k = sec > 0 ? 0 : 1; this.dur = Math.max(0.01, sec); }
   private fov = 40; private wide = 0;

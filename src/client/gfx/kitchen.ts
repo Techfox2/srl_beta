@@ -2,6 +2,7 @@
 import { win } from "../device.ts";
 import * as THREE from "three";
 import { clearOut } from "./bits.ts";
+import { caught } from "./env.ts";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { clamp01, lerp, rng, smooth } from "../../sim/math.ts";
 import { engine } from "../engine.ts";
@@ -15,7 +16,7 @@ export class Kitchen {
   readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(40, 1, 0.02, 40); mouse = new THREE.Vector2();
   /** Set from outside: is it running, is the door open, what the display says, how hot the food is (0..1). */
   on = false; open = false; show = "0:00"; heat = 0;
-  private t = 0; private door: THREE.Group; private plate: THREE.Group; private lamp: THREE.PointLight; private spill: THREE.SpotLight; private wall: THREE.MeshStandardMaterial; private led: THREE.CanvasTexture; private ledC: HTMLCanvasElement; private ledS = ""; private steam: THREE.Points; private swing = 0; private env: THREE.WebGLRenderTarget; private bulb: THREE.MeshBasicMaterial; private near = 0; private beat = 0; private clockHand: THREE.Object3D[] = [];
+  private t = 0; private door: THREE.Group; private plate: THREE.Group; private lamp: THREE.PointLight; private spill: THREE.SpotLight; private wall: THREE.MeshStandardMaterial; private led: THREE.CanvasTexture; private ledC: HTMLCanvasElement; private ledS = ""; private steam: THREE.Points; private swing = 0; private env: THREE.Texture; private bulb: THREE.MeshBasicMaterial; private near = 0; private beat = 0; private clockHand: THREE.Object3D[] = [];
   constructor(meal: Meal) {
     const s = this.scene, r = rng(9); s.background = new THREE.Color(0x020306);
     const std = (color: THREE.ColorRepresentation, roughness = 0.8, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...o }), into = (g: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
@@ -68,7 +69,7 @@ export class Kitchen {
     // Moonlight, the strip under the door behind you.
     const moon = new THREE.DirectionalLight(0x8ea8ff, 0.75); moon.position.set(-3, 3.4, 1.2); moon.target.position.set(0.3, 0.8, -0.8); moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024); Object.assign(moon.shadow.camera, { left: -2.6, right: 2.6, top: 2.2, bottom: -2.2, near: 0.5, far: 9 }); moon.shadow.bias = -0.0008; s.add(moon, moon.target, new THREE.HemisphereLight(0x3d5490, 0x33231d, 0.95)); const hall = new THREE.PointLight(0xffa860, 0.5, 3.4, 1.8); hall.position.set(1.4, 0.3, 2.2); s.add(hall);
     bundle(s, new Set(), lean ? 0.14 : 0); bundle(M); bundle(this.plate); bundle(this.door); /* Without a shadow of its own the lamp would shine through the case. */ this.lamp.castShadow = !lean; if (lean) this.lamp.distance = 0.36;
-    this.paint(); const pm = new THREE.PMREMGenerator(engine.renderer); this.env = pm.fromScene(s, 0.02, 0.05, 20); pm.dispose(); s.environment = this.env.texture; s.environmentIntensity = 0.55; dull(s);
+    this.paint(); this.env = s.environment = caught(engine.renderer, s, 20); s.environmentIntensity = 0.55; dull(s);
   }
   private paint(): void { if (this.show === this.ledS) return; this.ledS = this.show; const x = this.ledC.getContext("2d")!; x.fillStyle = "#04100c"; x.fillRect(0, 0, 256, 96); x.fillStyle = "#7dffc0"; x.font = '700 70px "Martian Mono Variable", monospace'; x.textAlign = "center"; x.fillText(this.show, 128, 73); this.led.needsUpdate = true; }
   frame(dt: number): void {

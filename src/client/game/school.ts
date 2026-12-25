@@ -72,7 +72,7 @@ async function lessons(again: boolean): Promise<"done" | "skipped"> {
   });
   const s = session, me = s.me, q = engine.q, yard = new Yard(t, s.world.sun.position.clone().sub(s.world.sun.target.position), q.shadows > 0, engine.lod), course = new Course(t, q.shadows > 0), radio = new Radio(s); s.scene.add(yard.root, course.root); live = true; pupil = new Pupil(t, s.race.line); course.onHit = () => audio.tock();
   s.hold = true; me.hud.show(false); s.race.put(0, 2, 0, 0); me.rig.snap(); s.world.lights(-2); Object.assign(engine.post.state, { fade: 1, flash: 0, splash: 0 }); engine.frame = (dt) => s.frame(dt); s.slowmo = dev.speed; void clearLens(1.8);
-  const off = onNav((n) => { if (n === "menu" && mode.driving) pause(); }), hidden = () => { if (document.hidden) pause(); }, lost = onPadLost(() => pause()); document.addEventListener("visibilitychange", hidden);
+  const off = onNav((n) => { if (n === "menu" && mode.driving) pause(); }), seen = engine.away(() => pause()), lost = onPadLost(() => pause());
   function pause(): void {
     if (over || menu || !driving) return; s.paused = true; mode.driving = false; audio.muffle(true); audio.hush(); ffb.rest(); const back = (w: Way | null) => { menu?.close(); menu = null; s.tuned(false); s.paused = false; audio.muffle(false); if (w) { quit = w; wake(); } else mode.driving = true; };
     menu = layer("pause", el("h2", {}, "Paused"), el("p", { class: "dim" }, PLAN[pupil.lesson.id].title), el("nav", { class: "list" }, button("Drive on", () => back(null), { class: "item", first: true }), button("From the start of this lesson", () => { back(null); put(true); }, { class: "item" }), button("Skip this lesson", () => back("next"), { class: "item" }), button("Settings", () => void settings(), { class: "item" }), button("Leave the kart track", async () => { if (await confirm("Leave Birch Lane?", "Leave", "Stay", again ? "You can come back any time." : "The story goes on in your room. You find the kart track under Single player.")) back("leave"); }, { class: "item" })), seats(s)); menu.back = () => back(null);
@@ -112,7 +112,7 @@ async function lessons(again: boolean): Promise<"done" | "skipped"> {
       if (at >= LESSONS.length) break; put(true, true); let w: Way = "next"; for (;;) { const a = await card(at, again); if (a === "show") { w = await drive(true); if (w === "leave") break; put(true, true); continue; } w = a === "go" ? await drive(false) : a === "leave" ? "leave" : "next"; break; } if (w === "leave") return "skipped"; if (again) { const n = await pickLesson(); if (n === null) return "done"; at = n - 1; }
     }
     done = true; if (!again) await goodbye(); return "done";
-  } finally { over = true; void done; off(); lost(); document.removeEventListener("visibilitychange", hidden); mode.driving = false; audio.muffle(false); audio.hush(); const st = s.race.st[0]!; if (st.best < Infinity) save.stats.kart = save.stats.kart ? Math.min(save.stats.kart, st.best) : st.best; await tween(0.4, (k) => { engine.post.state.fade = k; }); engine.frame = null; yard.dispose(); course.dispose(); s.dispose(); }
+  } finally { over = true; void done; off(); lost(); seen(); mode.driving = false; audio.muffle(false); audio.hush(); const st = s.race.st[0]!; if (st.best < Infinity) save.stats.kart = save.stats.kart ? Math.min(save.stats.kart, st.best) : st.best; await tween(0.4, (k) => { engine.post.state.fade = k; }); engine.frame = null; yard.dispose(); course.dispose(); s.dispose(); }
 
   /** Helmets off. */
   async function goodbye(): Promise<void> {

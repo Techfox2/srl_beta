@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { LeanFilm } from "./gfx/film.ts";
 import { type Film, Post } from "./gfx/post.ts";
+import { repaint } from "./gfx/photo.ts";
 import { layers } from "./gfx/shade.ts";
 import { Swarm } from "./gfx/swarm.ts";
 import { pollMenus } from "./input.ts";
@@ -17,17 +18,21 @@ export const LEVELS = lean ? LEAN : FULL;
 const LEAST = lean ? 0.6 : 0.5;
 
 class Engine {
-  renderer!: THREE.WebGLRenderer; post!: Film; readonly eye = new THREE.Vector3(); q: Level = LEVELS.high; scale = 1; private adapt = 1; fps = 60; frame: ((dt: number, now: number) => void) | null = null; private last = 0; /** Told when the picture had to be made simpler for good. */ onStep: ((q: Quality) => void) | null = null; time = 0; readonly each = new Set<(dt: number) => void>();
+  renderer!: THREE.WebGLRenderer; post!: Film; readonly eye = new THREE.Vector3(); q: Level = LEVELS.high; scale = 1; private adapt = 1; fps = 60; frame: ((dt: number, now: number) => void) | null = null; private last = 0; /** Told when the picture had to be made simpler for good. */ onStep: ((q: Quality) => void) | null = null; /** Told when the graphics are gone and nobody brings them back. */ onDark: (() => void) | null = null; time = 0; readonly each = new Set<(dt: number) => void>();
   /** Something covers most of the picture: this many times fewer pictures will do. Whoever draws says so again with each picture. */ lazy = 1; /** The same, said once by something that lies on top, until it goes. */ veil = 1; private skipped = 0; private owed = 0; private beat = 0; private at0 = 0;
   /** Seconds from one refresh of the screen to the next, found out before there is anything to draw. */ private screen = 1 / 60; private idle: number[] = []; /** Half the pace, because the full one could not be held. */ private half = false;
   /** The particles between two places. */ readonly swarm = new Swarm();
   start(canvas: HTMLCanvasElement): void {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, powerPreference: "high-performance", antialias: false, alpha: false, stencil: false, depth: false })); /* Asking whether a shader is all right makes the page wait for the driver. That was found out before the game was built. */ r.debug.checkShaderErrors = !!import.meta.env?.DEV; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = true; layers(r);
+    /* A phone may take the graphics chip away while the game lies in the background. Three.js puts everything back that came from the page, the rest is painted again. */ canvas.addEventListener("webglcontextrestored", () => { repaint(); r.shadowMap.needsUpdate = true; });
+    canvas.addEventListener("webglcontextlost", () => { let n = 0; const id = setInterval(() => { const dark = r.getContext().isContextLost(); if (dark && !document.hidden) n++; if (dark && n < 6) return; clearInterval(id); if (dark) this.onDark?.(); }, 1000); });
     this.apply(); const loop = (now: number) => {
       requestAnimationFrame(loop); const raw = (now - this.at0) / 1000; this.at0 = now; if (!this.frame && raw > 0.002 && raw < 0.05 && this.idle.length < 40 && this.idle.push(raw) > 11) this.screen = [...this.idle].sort((a, b) => a - b)[this.idle.length >> 2]!; if (++this.beat % this.turns) return;
       const dt = Math.min(0.1, Math.max(0.0005, (now - this.last) / 1000)); this.last = now; this.time += dt; this.fps += (1 / dt - this.fps) * 0.05; this.tune(dt); pollMenus(now); for (const f of [...this.each]) f(dt); this.owed += dt; if (++this.skipped < Math.max(this.lazy, this.veil)) return; const all = Math.min(0.12, this.owed); this.skipped = this.owed = 0; this.lazy = 1; this.frame?.(all, now);
     }; requestAnimationFrame((t) => { this.last = this.at0 = t; requestAnimationFrame(loop); }); addEventListener("resize", () => this.resize());
   }
+  /** Calls `stop` whenever nobody can see the road: the page was put away, or the graphics are gone. Gives back what ends this. */
+  away(stop: () => void): () => void { const hidden = (): void => { if (document.hidden) stop(); }, c = this.renderer.domElement; document.addEventListener("visibilitychange", hidden); c.addEventListener("webglcontextlost", stop); return () => { document.removeEventListener("visibilitychange", hidden); c.removeEventListener("webglcontextlost", stop); }; }
   /** Every how many refreshes a phone draws. A screen that refreshes 120 times a second would have it draw twice as much for nothing but warmth. */
   private get turns(): number { return !lean ? 1 : Math.max(1, Math.round((save.settings.pace === "steady" || this.half ? 1 / 30 : 1 / 60) / this.screen - 0.17)); }
   /** For the scripts that play the game on a machine without a graphics chip: a part of the dots is enough there. */ dots = 1;

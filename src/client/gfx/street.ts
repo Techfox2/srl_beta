@@ -12,7 +12,7 @@ import { makeEnv, MOODS, skyMaterial, type Mood } from "./env.ts";
 import { streetLamp } from "./lamps.ts";
 import { sense, surround } from "./lean.ts";
 import { Mirror } from "./mirror.ts";
-import { breath, prepare, snap, tear } from "./photo.ts";
+import { again, breath, prepare, press, sheet, snap, tear } from "./photo.ts";
 import { loadPictures } from "./pictures.ts";
 import { PAL } from "./looks.ts";
 import { CAR_PAINT, Heap, propMaterial, shapes } from "./props.ts";
@@ -42,7 +42,7 @@ function shoot(r: THREE.WebGLRenderer, s: THREE.Scene, [x0, x1, y0, y1, px]: Fra
 let last: { key: string; o: Promise<Outside> } | null = null;
 /** `sign` is what the poster at the bus stop says: the number of somebody who races tonight, or nothing yet. */
 export async function outside(r: THREE.WebGLRenderer, hour: number, sign: number | null): Promise<Outside> {
-  const key = `${Math.round(hour * 1.5)} ${sign}`; if (last?.key === key) return last.o; const old = last?.o; last = { key, o: (async () => { await loadPictures(); if (old) { const o = await old; for (const t of [o.far, o.mid, o.near, o.car]) tear(t); } if (lean) layers(r); layOut(r); await breath(); return build(r, hour, sign); })() }; last.o.catch(() => { last = null; }); return last.o;
+  const key = `${Math.round(hour * 1.5)} ${sign}`; if (last?.key === key) return last.o; const old = last?.o; last = { key, o: (async () => { await loadPictures(); if (old) { const o = await old; for (const t of [o.far, o.mid, o.near, o.car]) tear(t); } if (lean) layers(r); layOut(r); await breath(); const o = await build(r, hour, sign); again(sheet(o.far), () => void build(r, hour, sign).then((n) => { for (const k of ["far", "mid", "near", "car"] as const) { if (last?.key === key) press(r, n[k], sheet(o[k])); tear(n[k]); } })); return o; })() }; last.o.catch(() => { last = null; }); return last.o;
 }
 async function build(r: THREE.WebGLRenderer, hour: number, number: number | null): Promise<Outside> {
   const { mood, day } = weather(hour), s = new THREE.Scene(), own: { dispose(): void }[] = [], keep = <T extends { dispose(): void }>(x: T): T => { own.push(x); return x; }, night = mood.lights, q = rng(77), uTime = { value: 3 }, look = { ...lookOf("pau"), walls: ["#c9b79a", "#a9b0ae", "#c78f6b", "#d8cfbd", "#8f9aa6", "#b9a58c"], roofs: ["#4a3a34", "#3a3e46", "#5f3a2e"], shutters: 0.35, glass: 0.55, neon: 0.3, pitched: 0 };

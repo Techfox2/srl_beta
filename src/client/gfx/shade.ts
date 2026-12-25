@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { clamp, mod, rng } from "../../sim/math.ts";
 import { lean } from "../path.ts";
 import { simple } from "./lean.ts";
+import { again } from "./photo.ts";
 
 /**
  * `vn` is soft noise, `fb` four layers of it. Both read a picture of chance instead of rolling dice for every dot: between two of its dots the graphics chip mixes for free, and a curve on the way there makes it soft.
@@ -29,7 +30,7 @@ export function layers(r: THREE.WebGLRenderer): void {
   if (CHANCE.uLayers.value) return; const to = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
   const m = new THREE.ShaderMaterial({ uniforms: { uNoise: chance().uNoise }, depthTest: false, toneMapped: false, vertexShader: "varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: `varying vec2 v; uniform highp sampler2D uNoise; float c(vec2 i,float k,float o){ return texelFetch(uNoise,ivec2(mod(mod(i,k)+o,256.)),0).r; }
     float w(float k,float o){ vec2 p=v*k,i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(c(i,k,o),c(i+vec2(1,0),k,o),f.x),mix(c(i+vec2(0,1),k,o),c(i+vec2(1,1),k,o),f.x),f.y); } void main(){ gl_FragColor=vec4(w(64.,0.)*.5+w(134.,7.)*.28+w(275.,3.)*.14+w(557.,11.)*.08,w(64.,101.)*.5+w(134.,57.)*.28+w(275.,33.)*.14+w(557.,61.)*.08,w(64.,171.),1.); }` });
-  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(), old = r.getRenderTarget(); q.frustumCulled = false; s.add(q); r.setRenderTarget(to); r.render(s, new THREE.Camera()); r.setRenderTarget(old); m.dispose(); q.geometry.dispose(); CHANCE.uLayers.value = to.texture;
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(); q.frustumCulled = false; s.add(q); const paint = (): void => { const old = r.getRenderTarget(); r.setRenderTarget(to); r.render(s, new THREE.Camera()); r.setRenderTarget(old); m.dispose(); q.geometry.dispose(); }; paint(); again(to, paint); CHANCE.uLayers.value = to.texture;
 }
 
 /** Asphalt grain: one tiling texture, R = tone, G = height. */

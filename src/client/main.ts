@@ -14,6 +14,7 @@ await Promise.all([document.fonts.load('italic 900 40px "Archivo Variable"'), do
 engine.start(document.getElementById("view") as HTMLCanvasElement);
 room.full = () => { room.full = () => undefined; void import("./ui/kit.ts").then((k) => k.toast("This browser has no room left for the game. What you do from now on is not kept. A few tracks less would help.", 9000)); };
 engine.onStep = (q) => void import("./ui/kit.ts").then((k) => k.toast(`Picture quality is now ${q}, to keep the frame rate.`, 4000));
+engine.onDark = () => void Promise.all([import("./ui/kit.ts"), import("./store.ts")]).then(([k, { persist }]) => { const l = k.layer("dialog lost", k.el("h2", {}, "The picture is gone"), k.el("p", { class: "dim" }, "This device has taken the graphics away from the game. Everything you have done is saved."), k.el("nav", { class: "row-nav" }, k.button("Load the game again", () => { persist(true); location.reload(); }, { class: "btn main", first: true }))); engine.renderer.domElement.addEventListener("webglcontextrestored", () => l.close(), { once: true }); });
 const q = new URLSearchParams(location.search), boot = document.getElementById("boot");
 if (import.meta.env.DEV && q.has("dots")) { engine.dots = Number(q.get("dots")); engine.resize(); }
 /** The three cars of the title come first, the others follow while you watch it. */

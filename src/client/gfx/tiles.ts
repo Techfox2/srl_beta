@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { rng } from "../../sim/math.ts";
 import { lean } from "../path.ts";
-import { snap, tear } from "./photo.ts";
+import { again, press, sheet, snap, tear } from "./photo.ts";
 
 export interface Tiles { grass: THREE.Texture; stones: THREE.Texture; tar: THREE.Texture }
 /** Metres that one photo covers. */
@@ -37,7 +37,10 @@ function stone(): THREE.BufferGeometry { const g = new THREE.IcosahedronGeometry
 
 /** Makes the photos. Call once, when there is a renderer. */
 export function layOut(r: THREE.WebGLRenderer): void {
-  if (made) return; const q = rng(31), size = lean ? 512 : 1024;
+  if (made) return; const m = (made = pictures(r)); again(sheet(m.tar), () => { const n = pictures(r); for (const k of ["grass", "stones", "tar"] as const) { press(r, n[k], sheet(m[k])); tear(n[k]); } });
+}
+function pictures(r: THREE.WebGLRenderer): Tiles {
+  const q = rng(31), size = lean ? 512 : 1024;
   // Grass: tufts that lean their own way, dry blades among the green ones, clover, and soil where it is thin.
   const blades: Thing[] = []; for (let i = 0; i < 2300; i++) { const x = q(), z = q(), way = q() * 6.28, dry = q() < 0.13 ? 1 : 0, long = 0.7 + q() * 0.6; for (let k = 0; k < 11; k++) { const a = q() * 6.28, d = 0.017 * Math.sqrt(q()); blades.push({ x: x + Math.cos(a) * d, y: 0, z: z + Math.sin(a) * d, s: 0.036 * long * (0.6 + q() * 0.6), turn: way + (q() - 0.5) * 2.6, tilt: 0.25 + q() * 0.7, tone: q(), kind: dry && q() < 0.7 ? 1 : 0 }); } }
   const grass = photo(r, size, blade(), blades, "float up=vU.y, side=abs(vU.x-.5)*2.; float l=(.16+.92*pow(h,.62))*(.72+.5*vB.z)*(.86+.2*side)*(.72+.4*max(0.,dot(n,normalize(vec3(.35,.8,-.45))))); c=vB.w>.5?vec3(.80,.70,.42)*l:mix(vec3(.38,.56,.30),vec3(.62,.74,.36),up*.7+vB.z*.3)*l;", "float a=n(v,14.), b=n(v,61.), e=n(v,190.); c=vec3(.20,.165,.12)*(.55+.5*a+.35*b)*(.7+.6*e); c=mix(c,vec3(.12,.17,.08),smoothstep(.35,.75,a)*.6);", 0.034);
@@ -45,7 +48,7 @@ export function layOut(r: THREE.WebGLRenderer): void {
   const stones = photo(r, size, stone(), heap, "float l=(.50+.62*max(0.,dot(n,normalize(vec3(.45,.75,-.4)))))*(.42+.72*pow(h,.5))*(.68+.55*vB.z); c=(vB.w<.12?vec3(.62,.44,.32):vB.w<.3?vec3(.36,.36,.38):vB.w<.38?vec3(.86,.84,.80):vec3(.60,.55,.47))*l;", "float a=n(v,40.), e=n(v,210.); c=vec3(.22,.19,.15)*(.6+.8*a)*(.7+.6*e);", 0.026);
   const grit: Thing[] = []; for (let i = 0; i < 9000; i++) { const s = 0.0024 + 0.0042 * q() ** 1.6; grit.push({ x: q(), y: -s * 0.35 + q() * s * 0.35, z: q(), s, turn: q() * 6.28, tilt: (q() - 0.5) * 0.8, tone: q(), kind: q() }); }
   const tar = photo(r, size, stone(), grit, "float l=(.62+.5*max(0.,dot(n,normalize(vec3(.4,.8,-.4)))))*(.55+.75*vB.z); c=(vB.w<.10?vec3(.78,.72,.64):vB.w<.2?vec3(.44,.50,.58):vec3(.55,.55,.56))*l;", "float a=n(v,24.), b=n(v,120.), e=n(v,240.); c=vec3(.30,.30,.315)*(.62+.42*a+.3*b)*(.62+.75*e); h=0.;", 0.0065);
-  made = { grass, stones, tar };
+  return { grass, stones, tar };
 }
 /** `patchOf` looks up a photo: one means "like the plain colour". The slopes of the place are handed in, because it is asked inside of branches, where the graphics chip loses count of them. */
 export const TILE_GLSL = /* glsl */ `uniform sampler2D uGrassT,uStoneT,uTarT;

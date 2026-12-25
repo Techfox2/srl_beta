@@ -1,6 +1,7 @@
 /** Reflections: small painted worlds turned into environment maps. What the bodywork mirrors is half of what makes it read as metal. */
 import * as THREE from "three";
 import type { TimeOfDay } from "../../sim/track.ts";
+import { again } from "./photo.ts";
 import { picture } from "./pictures.ts";
 
 export interface Mood {
@@ -66,10 +67,18 @@ export const skyMaterial = (m: Mood, forEnv = false): THREE.ShaderMaterial => ne
 export const HAZE = /* glsl */ `uniform vec3 uHH,uHG,uHK; uniform vec4 uHS;
 vec3 hazeAt(vec3 w){ vec3 d=normalize(w); float az=atan(d.x,-d.z), da=abs(mod(az-uHS.x+3.14159,6.28318)-3.14159), hl=dot(uHH,vec3(.3,.6,.1)), sd=max(dot(d,uHK),0.); vec3 c=mix(mix(uHH,hl*vec3(.86,.98,1.22),.62*step(uHS.z,.5)),uHH,exp(-da*da*.55)); return (c*.94+uHG*(exp(-da*da/(uHS.y*2.2))*.62+pow(sd,7.)*.12))*uHS.w; }`;
 export const hazeOf = (m: Mood): Record<string, THREE.IUniform> => ({ uHH: { value: new THREE.Color(m.horizon) }, uHG: { value: new THREE.Color(m.glow) }, uHK: { value: new THREE.Vector3(Math.sin(m.keyAz) * Math.cos(m.keyEl), Math.sin(m.keyEl), -Math.cos(m.keyAz) * Math.cos(m.keyEl)) }, uHS: { value: new THREE.Vector4(m.glowAt, m.glowSize, m.stars, liftOf(m)) } });
-/** The surroundings as reflections need them. The texture belongs to a render target with three dozen parts, and three.js only lets go of all that with the target itself. So the two go together. */
-export function blurred(r: THREE.WebGLRenderer, s: THREE.Scene, sigma: number, near: number, far: number): THREE.Texture { const gen = new THREE.PMREMGenerator(r), to = gen.fromScene(s, sigma, near, far); gen.dispose(); to.texture.addEventListener("dispose", () => to.dispose()); return to.texture; }
+/** The surroundings as reflections need them. The texture belongs to a render target with three dozen parts, and three.js only lets go of all that with the target itself. So the two go together. `set` puts up the scene, `after` clears it away. */
+export function blurred(r: THREE.WebGLRenderer, set: () => THREE.Scene, sigma: number, near: number, far: number, after: () => void = () => undefined): THREE.Texture {
+  const once = (): THREE.WebGLRenderTarget => { const gen = new THREE.PMREMGenerator(r), to = gen.fromScene(set(), sigma, near, far); gen.dispose(); after(); return to; }, to = once();
+  to.texture.addEventListener("dispose", () => to.dispose()); again(to, () => { const n = once(), gen = new THREE.PMREMGenerator(r); gen.fromCubemap(n.texture as THREE.CubeTexture, to as THREE.WebGLCubeRenderTarget); gen.dispose(); n.dispose(); }); return to.texture;
+}
+/** The light in a room where everything stands, caught for its own reflections. */
+export function caught(r: THREE.WebGLRenderer, s: THREE.Scene, far: number): THREE.Texture { let was: THREE.Texture | null = null; return blurred(r, () => { was = s.environment; s.environment = null; return s; }, 0.02, 0.05, far, () => { s.environment = was; }); }
 /** Paints the reflection world: sky, a dark ground, and rows of lamps for the clearcoat to catch. */
 export function makeEnv(renderer: THREE.WebGLRenderer, m: Mood, studio = false): THREE.Texture {
+  let s!: THREE.Scene; return blurred(renderer, () => (s = surroundings(m, studio)), 0.012, 0.1, 200, () => s.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }));
+}
+function surroundings(m: Mood, studio: boolean): THREE.Scene {
   const s = new THREE.Scene();
   if (!studio) {
     const sky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 24), skyMaterial(m, true)); s.add(sky);
@@ -89,5 +98,5 @@ export function makeEnv(renderer: THREE.WebGLRenderer, m: Mood, studio = false):
   }
   // The far barrier line keeps the lower half of the bodywork from going flat.
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 0.9, 40, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(m.horizon).multiplyScalar(0.4), side: THREE.BackSide })); wall.position.y = 0.1; if (!studio) s.add(wall);
-  const t = blurred(renderer, s, 0.012, 0.1, 200); s.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); return t;
+  return s;
 }
