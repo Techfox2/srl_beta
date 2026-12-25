@@ -49,7 +49,13 @@ def dart():
         if s > 0: pod = c.skin(duct)
     mouth = shape([(0.50, 0.195), (0.705, 0.195), (0.735, 0.35), (0.655, 0.495), (0.50, 0.505)], 0.045); c.cut(both(prism(mouth, -0.6, -0.10, "z", "black"))); c.pair(prism(mouth.buffer(0.006).difference(mouth.buffer(-0.010)), -0.428, -0.385, "z", "acc_b", 0.003)); [fan(c, s * 0.605, 0.350, -0.16, 0.125, 11, "titan", s) for s in (1, -1)]
     # A blade of a front wing: it carries the slim covers of the front wheels.
-    c.add(wing([(x, 0.150 + 0.045 * abs(x), -2.36 + 0.62 * abs(x) ** 1.35, 0.52 - 0.20 * abs(x), 0.06) for x in np.linspace(-1.0, 1.0, 15)], "carbon", 0.075, 0.05, 20), 1); c.pair(prism(shape([(-1.86, 0.10), (-1.24, 0.10), (-1.20, 0.24), (-1.60, 0.31), (-1.88, 0.23)], 0.03), 1.030, 1.044, "x", "acc_c", 0.003), 1)
+    c.add(wing([(x, 0.150 + 0.045 * abs(x), -2.36 + 0.62 * abs(x) ** 1.35, 0.52 - 0.20 * abs(x), 0.06) for x in np.linspace(-1.0, 1.0, 15)], "carbon", 0.075, 0.05, 20), 1)
+    # From the front the nose is a cross: two blades go up and forward, two hang down to the road.
+    for s in (1, -1):
+        c.add(wing([(s * x, 0.262 + 0.62 * (x - 0.05), -2.13 - 0.36 * (x - 0.05), 0.40 - 0.42 * (x - 0.05), 0.10) for x in np.linspace(0.05, 0.56, 7)], "acc_b", 0.055, 0.03, 18), 1)
+        c.add(wing([(s * x, 0.235 - 0.30 * (x - 0.05), -2.34 - 0.30 * (x - 0.05), 0.34 - 0.40 * (x - 0.05), 0.04) for x in np.linspace(0.05, 0.50, 7)], "acc_c", 0.060, 0.03, 18), 1)
+    c.recess(prism(sg.box(-1, -3, 1, -2.30), 0.0, 1.0, "y", "acc_c"), 0.003, "acc_c"); c.recess(both(prism(shape([(-2.02, 0.255), (-1.25, 0.330), (-0.50, 0.400), (0.55, 0.500), (0.98, 0.560), (0.98, 0.440), (0.10, 0.345), (-0.60, 0.270), (-1.60, 0.215)], 0.015), 0.10, 0.62, "x", "acc_b")), 0.004, "acc_b"); c.recess(prism(shape([(-0.045, -2.00), (0.045, -2.00), (0.13, -1.05), (-0.13, -1.05)], 0.01), 0.3, 1.0, "y", "acc_b"), 0.004, "acc_b")
+    c.pair(prism(shape([(-1.86, 0.10), (-1.24, 0.10), (-1.20, 0.24), (-1.60, 0.31), (-1.88, 0.23)], 0.03), 1.030, 1.044, "x", "acc_c", 0.003), 1)
     fz = [-2.22, -2.02, -1.80, -1.56, -1.32, -1.06]; r3 = lambda x, y: list(zip(fz, x, y)); spat = lambda d, m: [move(q, (0.86, 0, 0)) for q in [loft([r3([0] * 6, [0.40, 0.42, 0.46, 0.46, 0.42, 0.40]), r3([0.05, 0.125, 0.170, 0.172, 0.135, 0.05], [0.40, 0.42, 0.46, 0.46, 0.42, 0.40]), r3([0.045, 0.120, 0.165, 0.168, 0.130, 0.045], [0.43, 0.56, 0.68, 0.70, 0.61, 0.48]), r3([0] * 6, [0.44, 0.61, 0.735, 0.750, 0.655, 0.50])], [0.02, 0.06], (-2.22, -1.06), m, ends=(0.05, 0.05), step=0.03, inset=d)]][0]
     lid = spat(0, "paint") - lathe([(0.6, 0), (1.2, 0), (1.2, 0.372), (0.6, 0.372)], "well", 64, "x", (0, RF + 0.012, ZF)); c.pair(lid); c.pair(rbox((0.60, 0.500, -1.66), (0.34, 0.016, 0.16), 0.006, "carbon", (0, 0, 0.10))); c.pair(rbox((1.0, 0.300, -1.42), (0.016, 0.30, 0.10), 0.005, "carbon", (0.4, 0, 0)))
     for s in (1, -1): c.add(ball((s * 0.862, 0.495, -2.135), (0.066, 0.030, 0.050), "strip", 18)); c.add(tube([(s * 0.10, 0.262, -2.44), (s * 0.165, 0.335, -2.10), (s * 0.225, 0.430, -1.62)], 0.0055, "strip", 6))
@@ -86,6 +92,9 @@ def jaw():
     for i, x in enumerate(np.linspace(-0.555, 0.555, 17)):
         h = 0.058 + 0.016 * (i % 2); c.add((hull(0.004, "white") - hull(0.030, "white")) ^ prism(sg.Polygon([(x - 0.030, up(x) + 0.004), (x + 0.030, up(x) + 0.004), (x, up(x) - h)]), -2.8, -1.7, "z", "white"))
         if i % 16: x2 = x + 0.034; c.add((hull(0.006, "white") - hull(0.030, "white")) ^ prism(sg.Polygon([(x2 - 0.026, lo(x2) - 0.004), (x2 + 0.026, lo(x2) - 0.004), (x2, lo(x2) + h * 0.80)]), -2.8, -1.7, "z", "white"))
+    # Colour in blocks that follow the metal: a blade up the bonnet, dark in the middle, and everything below the belt in the third colour.
+    c.recess(prism(shape([(-0.10, -2.36), (0.10, -2.36), (0.34, -1.30), (0.46, -0.66), (0.24, -0.70), (0.0, -1.42), (-0.24, -0.70), (-0.46, -0.66), (-0.34, -1.30)], 0.02), 0.4, 1.2, "y", "acc_b"), 0.004, "acc_b"); c.recess(prism(shape([(-0.035, -2.05), (0.035, -2.05), (0.13, -1.40), (0.0, -1.62), (-0.13, -1.40)], 0.008), 0.4, 1.2, "y", "black"), 0.012, "black")
+    c.recess(both(prism(shape([(-1.22, 0.05), (1.02, 0.05), (1.02, 0.300), (0.45, 0.225), (-0.60, 0.225), (-1.22, 0.175)], 0.01), 0.5, 1.3, "x", "acc_c")), 0.004, "acc_c"); c.recess(both(prism(shape([(-0.50, 0.66), (0.46, 0.705), (1.02, 0.86), (1.10, 0.80), (0.60, 0.640), (-0.42, 0.600)], 0.012), 0.45, 1.3, "x", "acc_b")), 0.004, "acc_b")
     # Eyes: narrow, under an angry brow.
     for s in (1, -1):
         f = (lambda q: q) if s > 0 else flip; eye = shape([(0.44, 0.452), (0.70, 0.500), (0.80, 0.600), (0.68, 0.585), (0.46, 0.492)], 0.010); t = lambda q, m: f(prism(q, -2.8, -1.60, "z", m)); c.recess(t(eye, "gloss"), 0.070, "gloss"); c.add((hull(0.0003, "lens") - hull(0.0028, "drop")) ^ t(eye.buffer(-0.0015), "drop")); c.add((hull(0.012, "head") - hull(0.040, "head")) ^ t(shape([(0.50, 0.474), (0.70, 0.516), (0.74, 0.556), (0.52, 0.494)], 0.004), "head")); c.add((hull(-0.016, "paint") - hull(0.012, "paint")) ^ t(shape([(0.40, 0.490), (0.68, 0.592), (0.84, 0.640), (0.66, 0.614), (0.40, 0.515)], 0.006), "paint"))
@@ -139,6 +148,9 @@ def ray():
         c.add(wing([(s * x, 0.560 - 0.10 * abs(x - 0.6), 1.98 - 0.42 * max(0, x - 0.55), 0.20, 0.30) for x in np.linspace(0.36, 1.00, 7)], "acc_b", 0.08, 0.05, 16), 2)
         c.recess(prism(strip([(s * 0.30, -2.00), (s * 0.44, -1.25), (s * 0.42, 0.20), (s * 0.30, 1.90)], 0.010), 0.3, 1.0, "y", "gap"), 0.010, "gap")
         for k in range(5): c.recess(prism(sg.Point(s * (0.80 + 0.028 * k), 0.10 + 0.15 * k).buffer(0.034 - 0.003 * k, quad_segs=8), 0.2, 0.9, "y", "acc_c"), 0.004, "acc_c")
+    # The edges of the wings in one colour, the back in the other: that is how you tell rays apart.
+    for s in (1, -1): c.recess(prism(shape([(s * 0.80, -1.02), (s * 1.10, -1.10), (s * 1.10, 0.98), (s * 0.84, 0.92), (s * 0.74, 0.20), (s * 0.73, -0.40)], 0.03), 0.25, 1.0, "y", "acc_b"), 0.004, "acc_b")
+    c.recess(prism(shape([(-0.17, 0.95), (0.17, 0.95), (0.10, 2.30), (-0.10, 2.30)], 0.02), 0.3, 1.2, "y", "acc_b"), 0.004, "acc_b"); c.recess(prism(shape([(-0.16, -2.60), (0.16, -2.60), (0.30, -1.95), (0.16, -1.98), (0.0, -2.20), (-0.16, -1.98), (-0.30, -1.95)], 0.015), 0.2, 1.0, "y", "acc_c"), 0.004, "acc_c")
     # Spine, tail and a sting with a lamp at the end.
     c.add(prism(shape([(0.95, 0.80), (1.60, 0.73), (2.20, 0.58), (2.26, 0.68), (1.90, 0.90), (1.48, 0.97)], 0.03), -0.010, 0.010, "x", "acc_a", 0.006)); c.add(tube([(0, 0.52, 2.22), (0, 0.60, 2.46), (0, 0.78, 2.66), (0, 1.02, 2.78)], 0.022, "carbon", 12), 2); c.add(ball((0, 1.045, 2.787), (0.026, 0.050, 0.026), "tail", 18), 2)
     rear = shape([(-0.52, 0.440), (0.52, 0.440), (0.44, 0.500), (-0.44, 0.500)], 0.010); c.recess(prism(rear, 1.9, 2.8, "z", "black"), 0.05, "black"); c.add((hull(0.012, "tail") - hull(0.030, "tail")) ^ prism(strip([(-0.50, 0.468), (0.50, 0.468)], 0.018), 1.9, 2.8, "z", "tail"))
@@ -152,4 +164,4 @@ KIND = {"a": dart, "b": jaw, "c": ray}
 def build(style="a"): return KIND[style]()
 
 
-WHEELS = dict(f=dict(r=RF, w=0.32, rim=0.78, style="turbine", rimmat="rimlight", nutmat="nut", bandmat="red", dish=0.30), r=dict(r=RR, w=0.43, rim=0.74, style="turbine", rimmat="rimlight", nutmat="nut", bandmat="red", dish=0.55))
+WHEELS = dict(f=dict(r=RF, w=0.32, rim=0.78, style="blade6", rimmat="dark", spokemat="acc_b", lipmat="acc_b", nutmat="nut", bandmat="red", dish=0.30), r=dict(r=RR, w=0.43, rim=0.74, style="blade6", rimmat="dark", spokemat="acc_b", lipmat="acc_b", nutmat="nut", bandmat="red", dish=0.55))

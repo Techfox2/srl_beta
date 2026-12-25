@@ -16,7 +16,7 @@ Cars, race suits, helmets, the league's circuits, pit lanes, trees, tents and ev
 
 ## Real circuits and what stands around them
 
-`src/sim/real.data.ts` (centre lines, heights, banking) and `src/client/assets/places/` (ground, water, woods, houses) are worked out from the open data below by the scripts in `tools/places/`: corners smoothed, houses simplified, heights fitted to what a car can drive. Both are databases derived from OpenStreetMap and stay under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/): who passes them on, changed or not, does so under the same licence. That includes circuits made in the track builder from one of them. The rest of the game is not affected. None of the people and bodies named here, and no owner or operator of a circuit, has anything to do with this game.
+`src/sim/real.data.ts` (centre lines, heights, banking), `src/client/assets/scenery/horizon.webp` (mountains further away) and `src/client/assets/places/` (ground, water, woods, houses) are worked out from the open data below by the scripts in `tools/places/`: corners smoothed, houses simplified, heights fitted to what a car can drive. Both are databases derived from OpenStreetMap and stay under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/): who passes them on, changed or not, does so under the same licence. That includes circuits made in the track builder from one of them. The rest of the game is not affected. None of the people and bodies named here, and no owner or operator of a circuit, has anything to do with this game.
 
 | What | By | Source | Licence |
 | --- | --- | --- | --- |

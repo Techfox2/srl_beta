@@ -171,8 +171,8 @@ def rearwing(c, half, y, z, chord, ang, mounts, end, camber=0.07, t=0.1, mat="ca
         c.pair(prism(shape(poly, 0.012), x - 0.006, x + 0.006, "x", mat, 0.002), part)
 
 
-def wheel(r, w, rim=0.7, style="y10", rimmat="rim", nutmat="nut", bandmat=None, text=None, disc=True, tread=False, dish=0.3, cover=None):
-    """Wheel with its axle along x, outside at +x. Returns [(solid, group)], group 1 = spokes, 2 = blur disc shown at speed. tread: an all-weather tyre with grooves. cover: a coloured ring over the outer half of the spokes."""
+def wheel(r, w, rim=0.7, style="y10", rimmat="rim", nutmat="nut", bandmat=None, text=None, disc=True, tread=False, dish=0.3, cover=None, spokemat=None, lipmat=None):
+    """Wheel with its axle along x, outside at +x. Returns [(solid, group)], group 1 = spokes, 2 = blur disc shown at speed. tread: an all-weather tyre with grooves. cover: a coloured ring over the outer half of the spokes. spokemat, lipmat: spokes and the edge of the rim in another colour than the barrel."""
     rr, h, out = r * rim, w / 2, []
     # Tyre: flat tread, a round shoulder, a sidewall that bulges and tucks into the rim.
     side = [(0.80, 0.0), (0.93, 0.018), (0.985, 0.10), (1.0, 0.34), (0.995, 0.58), (0.95, 0.82), (0.86, 0.95), (0.80, 1.0)]
@@ -209,7 +209,8 @@ def wheel(r, w, rim=0.7, style="y10", rimmat="rim", nutmat="nut", bandmat=None, 
         W = np.interp(k, [0, 0.5, 1], wid); T_ = np.interp(k, [0, 1], th); V = (q[:, None] + side_[None, None] * (prof[None, :, :1] * W[:, None, None]) + axis[None, None] * (prof[None, :, 1:] * T_[:, None, None])).reshape(-1, 3); V = np.concatenate([V, q[:1], q[-1:]]); m = len(prof); ii = np.arange(n * m).reshape(n, m); F = []
         for j in range(m):
             z = (j + 1) % m; F += [np.stack([ii[:-1, j], ii[1:, j], ii[:-1, z]], 1), np.stack([ii[:-1, z], ii[1:, j], ii[1:, z]], 1), [[ii[0, z], n * m, ii[0, j]]], [[ii[-1, j], n * m + 1, ii[-1, z]]]]
-        return solid(V, np.zeros_like(V), np.concatenate(F), rimmat, False)
+        return solid(V, np.zeros_like(V), np.concatenate(F), spokemat or rimmat, False)
+    if lipmat: out.append((lathe([(h * 0.80, rr * 1.034), (h * 0.892, rr * 1.034), (h * 0.898, rr * 0.985), (h * 0.80, rr * 0.945), (h * 0.79, rr * 0.955), (h * 0.878, rr * 0.996)], lipmat, 72), 0))
     n = int("".join(ch for ch in style if ch.isdigit()) or 10); kind = "".join(ch for ch in style if ch.isalpha()); e = h * 0.80
     for i in range(n):
         a = i / n * TAU
@@ -217,6 +218,8 @@ def wheel(r, w, rim=0.7, style="y10", rimmat="rim", nutmat="nut", bandmat=None, 
             sp += [spoke([(hub * 0.8, face, 0), (rr * 0.5, face - h * dish * 0.6, 0), (rr * 0.7, face - h * dish * 0.3, s * rr * 0.035), (rr * 0.965, e, s * rr * 0.13)], (0.030, 0.021, 0.017), (0.034, 0.016), a) for s in (-1, 1)]
         elif kind == "t":  # pairs of thin blades
             sp += [spoke([(hub * 0.8, face, s * 0.012), (rr * 0.6, face - h * dish * 0.5, s * rr * 0.075), (rr * 0.965, e, s * rr * 0.11)], (0.022, 0.015, 0.015), (0.032, 0.016), a) for s in (-1, 1)]
+        elif kind == "blade":  # as few and as thick as on a toy, wider towards the rim
+            sp.append(spoke([(hub * 0.8, face, 0), (rr * 0.55, face - h * dish * 0.30, 0), (rr * 0.965, e + 0.004, 0)], (0.058, 0.066, 0.112), (0.056, 0.030), a))
         else:
             sp.append(spoke([(hub * 0.8, face, 0), (rr * 0.55, face - h * dish * 0.55, 0), (rr * 0.965, e, 0)], (0.042, 0.034, 0.046), (0.036, 0.018), a))
     s = union(*sp); out.append((s, 1))

@@ -188,9 +188,11 @@ The last stage has to be the fastest thing the league owns, so its numbers are t
 
 **The car** has no example in reality and no rulebook. 1,555 hp from a turbine that drives all four wheels, 900 kg with the driver, 416 km/h, 1.4 seconds to 100. It should look like what a child draws when somebody says "fast", and still be a car with weight in it. The designs are the league's own:
 
-- **Dart:** a needle with a glass bubble, two fins and a nozzle as wide as the driver.
+- **Dart:** a needle with a glass bubble, crossed blades at the nose, two fins and a nozzle as wide as the driver.
 - **Jaw:** a shark, with teeth, gills, pipes along the sides and an engine that didn't fit under anything.
 - **Ray:** flat as a fish, one line of light along the front edge, a sting with a lamp.
+
+The colours of a team lie in blocks along the lines of the metal, and the thick rims wear the second one. The computer drivers leave it at that; whoever wants a pattern over it can have one.
 
 You sit in the middle, under glass, with a yoke in your hands. One handle is labelled "Don't".
 
@@ -207,6 +209,8 @@ You sit in the middle, under glass, with a yoke in your hands. One handle is lab
 | Frostspan | Over the cracks of a glacier and once through it, under northern lights |
 | Tranquil Basin | The Moon, with gardens under glass and the Earth over the hills |
 | Zenith Ring | A station above the Earth, with the steepest banks of all. The last night |
+
+Each of them has something to look at from the grid, right where the start straight points: the largest island with its rivers, the volcano, a city under glass, a tower with two rings of light, the Earth with its cities, a wheel as large as a town.
 
 Nobody wears a space suit, because all of it is a simulation. The Steward says it dreamed them and wasn't supposed to be able to.
 

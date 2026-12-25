@@ -24,7 +24,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(3, 7, -3
 const fl = new THREE.Mesh(new THREE.CircleGeometry(14, 64), new THREE.MeshStandardMaterial({ color: 0x15161b, roughness: 0.42, metalness: 0.1 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; s.add(fl);
 const ids = (q.get("car") ?? "gt").split(","); await Promise.all([loadCars(ids), preloadDrivers()]);
 ids.forEach((id, i) => {
-  const look = aiLook(n("seed", 3) + i, n("num", 27)); if (q.get("pattern")) look.pattern = n("pattern", 1);
+  const look = aiLook(n("seed", 3) + i, n("num", 27)); if (q.get("pattern")) Object.assign(look, { pattern: n("pattern", 1), hired: false });
   if (q.get("ads")) look.ads = q.get("ads")!.split(",").map((m) => adCell(m)) as [number, number, number]; if (q.get("finish")) look.finish = n("finish", 0); if (q.get("plain")) Object.assign(look, { plain: true, helmet: "#f1efe9", helmet2: "#22252c", design: 0 }); if (q.get("a")) look.a = "#" + q.get("a"); if (q.get("b")) look.b = "#" + q.get("b"); if (q.get("c")) look.c = "#" + q.get("c");
   /* car=gt-b is the second body of the GT. */ const [base, letter = "a"] = id === "formula-oval" ? [id] : (id.split("-") as [string, string?]); look.body = "abc".indexOf(letter);
   const f = new Fleet(base!, [look]); s.add(f.root); const p = newPose(), S = f.shape.spec;

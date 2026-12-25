@@ -143,6 +143,15 @@ A circuit is a closed loop of nodes: position, height, banking, width. Everythin
   - `props.ts` holds the shapes. A shape is put together once from boxes, tubes and cloth, then stamped into one mesh for every 230 m square: a whole camp is one draw call.
 - `near.ts` finds the road next to any point of the land. `shade.ts` holds what all surfaces share: noise, the grain of tarmac, soft glows.
 
+**From the barrier to the horizon.** `ground.ts` has the land up to 620 m beyond a circuit, `country()` in it the coarse land up to 5 km, and `distance.ts` everything else up to 36 km:
+
+- Mountains in fourteen rings. Real places have their own: `tools/places/wide.py` reads the heights from the same terrain tiles and packs all of them into one small picture (`horizon.webp`, `horizon.data.ts`). The league's circuits get some that suit their setting (`NATURE`).
+- `LAND` colours fields, woods and rock. `wooded()` says where the woods are, once in the shader and once in TypeScript with the same dice (`vn` in `shade.ts`), so that the rows of trees stand on dark ground.
+- Rows of trees one behind the other, villages, pylons, towers on the horizon of a town, wind turbines, ships. Each kind is one mesh.
+- Everything out there fades into exactly the piece of sky behind it (`HAZE` in `env.ts`), not into one grey.
+
+**The sky.** `tools/sky/clouds.py` works out clouds as volumes, with light going through them, and keeps the result as three grey pictures in one: sunlight, light of the sky, and how much is hidden. There are three kinds (fair, low sun, grey), `skyMaterial` gives them the colours of the hour and turns them so that they are lit from where the sun is. The same clouds are in the reflections, above a dark treeline: that edge is what makes lacquer look like lacquer.
+
 **Places that can't exist** (`theme.realm`) are drawn as corners in `tools/realms.ts`: where, how tight, how high, how steep, and what the road after it runs on. `node tools/realms.ts write` checks them and writes `src/sim/realms.data.ts`. For the physics they are circuits like any other. A bridge is a stretch where the barrier stands right beside the road (`m` under 2.6 m), nothing else marks it. In `src/client/gfx/`:
 
 - `realm.ts` makes the land, in one of three ways: islands with a cut edge and an underside, built platforms with straight sides, or country that goes on to the horizon and falls away under the bridges. It answers the same questions as `ground.ts` (`land`, `taken`, `drawn`), so stands, crowds, camps and trees find their places by themselves. `SCAPES` has the measures and colours of each, `airOver()` its sky and light.

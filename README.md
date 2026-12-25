@@ -40,6 +40,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 - **Six series, seven cars**, each with its own trick: slingshot, push, redline, DRS, override, surge, hybrid. The Volt and the Prototype drive with the figures of the fastest real cars of their kind. (If you want to know what comes after them, play, or read the design notes.)
 - **Guest cars** outside the classes, for quick races and lobbies among friends. The first one is a wide wedge from the eighties with twelve cylinders.
 - **52 circuits:** nine of the league's own, and 43 from the real world with their hills, houses and trees, all with crowds on the banks, marshals with flags, campsites and a sky with something in it: 26 race tracks from Le Mans to Kyalami, nine street circuits, two ovals and six speedways with a road course inside. Each one by day, at dusk, at night, at dawn or in the rain. Hills you can feel, kerbs in the colours of the place, and braking boards that light up when it rains. Plus the ones you build.
+- **A horizon:** fields, woods, villages and real mountains up to 36 kilometres away, under clouds that were worked out as volumes.
 - **Pit stops** in which every broken part is taken off and replaced in front of your eyes.
 - **Track builder** with hills, kerbs, banking, width, checks, test drives and share codes.
 - **The SRL racing licence:** three tests for every class of car, a letter that grows with clean races, and points for hitting people. A card with your face on it.

@@ -41,6 +41,7 @@ export class Fleet {
 
   /** The model must be loaded first, see loadCar(). `lod` below 1 makes cars simpler sooner, for slower machines. */
   constructor(car: string, looks: Look[], shadows = true, lod = 1, /** Nobody in them. */ empty = false) {
+    /* These cars bring their own blocks of colour, and a pattern over them is one thing too many. Only people may do that. */ if (car === "zenith") looks = looks.map((l) => (l.hired ? { ...l, pattern: 0 } : l));
     const S = (this.shape = carModel(car)), n = looks.length; this.looks = looks; this.near = NEAR * lod; this.farther = FAR * lod;
     this.crush = new CrushTexture(Math.max(1, n)); this.disp = looks.map(() => new Float32Array(LN * 3));
     this.look0 = { shadows, lod, empty };

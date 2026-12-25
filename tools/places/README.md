@@ -21,6 +21,7 @@ Without changes you get the circuits that are in the repository, as long as the 
 | `game.ts` | Asks the game how fast its cars are at each point (the height fit needs it) and where road, barriers and garages are (scenery keeps clear of them). |
 | `overture.py` | Reads buildings, water, woods and fields around each circuit from the Overture map, a few map tiles at a time. |
 | `place.py` | Packs what can be seen from the road into one small file per place, and a picture to check it by into `out/place`. |
+| `wide.py` | Writes the mountains on the horizon of every place, 5 to 36 km away, into `src/client/assets/scenery/horizon.webp` and `src/client/gfx/horizon.data.ts`. Run it again after adding a circuit. |
 
 `cache/` and `out/` are not kept in git.
 
