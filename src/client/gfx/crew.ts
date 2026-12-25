@@ -70,5 +70,5 @@ export class Crews {
     for (const c of this.list) { const j = want.find((q) => q.car === c.car) ?? null; c.update(j, S, dt, time); }
     for (const j of want) if (!j.gone && !this.list.some((c) => c.car === j.car)) { const c = this.list.find((q) => q.car < 0); if (c) c.take(j); }
   }
-  dispose(): void { this.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && m !== tools) m.dispose(); }); }
+  dispose(): void { this.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && m !== tools) m.dispose(); (o as THREE.SkinnedMesh).skeleton?.dispose(); }); }
 }

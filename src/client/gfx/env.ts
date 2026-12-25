@@ -66,6 +66,8 @@ export const skyMaterial = (m: Mood, forEnv = false): THREE.ShaderMaterial => ne
 export const HAZE = /* glsl */ `uniform vec3 uHH,uHG,uHK; uniform vec4 uHS;
 vec3 hazeAt(vec3 w){ vec3 d=normalize(w); float az=atan(d.x,-d.z), da=abs(mod(az-uHS.x+3.14159,6.28318)-3.14159), hl=dot(uHH,vec3(.3,.6,.1)), sd=max(dot(d,uHK),0.); vec3 c=mix(mix(uHH,hl*vec3(.86,.98,1.22),.62*step(uHS.z,.5)),uHH,exp(-da*da*.55)); return (c*.94+uHG*(exp(-da*da/(uHS.y*2.2))*.62+pow(sd,7.)*.12))*uHS.w; }`;
 export const hazeOf = (m: Mood): Record<string, THREE.IUniform> => ({ uHH: { value: new THREE.Color(m.horizon) }, uHG: { value: new THREE.Color(m.glow) }, uHK: { value: new THREE.Vector3(Math.sin(m.keyAz) * Math.cos(m.keyEl), Math.sin(m.keyEl), -Math.cos(m.keyAz) * Math.cos(m.keyEl)) }, uHS: { value: new THREE.Vector4(m.glowAt, m.glowSize, m.stars, liftOf(m)) } });
+/** The surroundings as reflections need them. The texture belongs to a render target with three dozen parts, and three.js only lets go of all that with the target itself. So the two go together. */
+export function blurred(r: THREE.WebGLRenderer, s: THREE.Scene, sigma: number, near: number, far: number): THREE.Texture { const gen = new THREE.PMREMGenerator(r), to = gen.fromScene(s, sigma, near, far); gen.dispose(); to.texture.addEventListener("dispose", () => to.dispose()); return to.texture; }
 /** Paints the reflection world: sky, a dark ground, and rows of lamps for the clearcoat to catch. */
 export function makeEnv(renderer: THREE.WebGLRenderer, m: Mood, studio = false): THREE.Texture {
   const s = new THREE.Scene();
@@ -87,6 +89,5 @@ export function makeEnv(renderer: THREE.WebGLRenderer, m: Mood, studio = false):
   }
   // The far barrier line keeps the lower half of the bodywork from going flat.
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 0.9, 40, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(m.horizon).multiplyScalar(0.4), side: THREE.BackSide })); wall.position.y = 0.1; if (!studio) s.add(wall);
-  const gen = new THREE.PMREMGenerator(renderer), t = gen.fromScene(s, 0.012, 0.1, 200).texture; gen.dispose();
-  return t;
+  const t = blurred(renderer, s, 0.012, 0.1, 200); s.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } }); return t;
 }

@@ -1,0 +1,14 @@
+/** Does a race leave something behind on the graphics chip? Drives several in a row and counts the shapes and pictures that are still there after each. From the third on, the numbers have to stay the same.
+ * Usage: node tools/leaks.mjs [lean|full] [races]. URL as in play.mjs, but only a development server has the modules. */
+import { createRequire } from "node:module";
+const { chromium } = createRequire("/opt/")("playwright"), [, , gfx = "full", races = "5"] = process.argv, url = process.env.URL ?? "http://127.0.0.1:5173/";
+const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), p = await b.newPage({ viewport: { width: 480, height: 270 } }); p.on("pageerror", (e) => console.log("ERR", e.message.slice(0, 500)));
+await p.addInitScript(() => localStorage.setItem("srl.save", JSON.stringify({ settings: { quality: "medium", autoQuality: false } }))); await p.goto(`${url}?menu&gfx=${gfx}&dots=0.3`); await p.waitForSelector(".menu", { timeout: 60000 });
+const seen = []; for (let k = 0; k < +races; k++) {
+  const [track, car] = k % 2 ? ["monaco", "formula"] : ["fernhallow-park", "gt"]; seen.push(await p.evaluate(async ([track, car]) => {
+    const [{ openSession }, { getTrack }, { aiLook }, { loadBodies, loadCar }, { loadInside }, { loadPlace }, { preloadDrivers }, { engine }, { leaveRooms }] = await Promise.all(["client/session", "sim/catalog", "client/gfx/looks", "client/gfx/carfile", "client/gfx/inside", "client/gfx/real", "client/gfx/people", "client/engine", "client/game/app"].map((m) => import(`/src/${m}.ts`)));
+    const t = getTrack(track), entrants = Array.from({ length: 21 }, (_, i) => ({ id: `d${i}`, name: `Driver ${i}`, num: 10 + i, look: i, ...(i ? { ai: { skill: 0.5, nerve: 0.5, steady: 0.7 } } : {}) })), looks = entrants.map((_, i) => aiLook(i + 3, 10 + i)); await Promise.all([loadBodies(car, looks), loadInside(car), loadPlace(t.spec.id), preloadDrivers(), loadCar("safety")]); engine.frame = null; leaveRooms();
+    const s = await openSession({ track: t, cfg: { car, laps: 5, seed: 3, mode: "race", damage: 1, wet: false, rolling: false, steward: true, stops: 1, safety: true }, entrants, looks, players: [{ car: 0, device: "keys" }], arrive: 0 }); s.race.start(); for (let i = 0; i < 240 * 15; i++) s.tick(); for (const view of ["chase", "cockpit"]) { s.me.rig.mode = view; s.me.rig.snap(); s.frame(1 / 60); s.frame(1 / 60); } s.dispose(); await new Promise((r) => setTimeout(r, 300)); const m = engine.renderer.info; return { after: `${track}, ${car}`, shapes: m.memory.geometries, pictures: m.memory.textures, shaders: m.programs.length };
+  }, [track, car]));
+}
+console.table(seen); const [a, z] = [seen.at(-3) ?? seen[0], seen.at(-1)]; const bad = +races > 4 && (z.shapes > a.shapes || z.pictures > a.pictures); console.log(bad ? "Something stays behind." : "Nothing stays behind."); process.exitCode = bad ? 1 : 0; await b.close();

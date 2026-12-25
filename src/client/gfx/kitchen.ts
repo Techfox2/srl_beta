@@ -1,6 +1,7 @@
 /** The kitchen at night. One microwave, one plate, and a race that starts in two minutes. */
 import { win } from "../device.ts";
 import * as THREE from "three";
+import { clearOut } from "./bits.ts";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { clamp01, lerp, rng, smooth } from "../../sim/math.ts";
 import { engine } from "../engine.ts";
@@ -77,5 +78,5 @@ export class Kitchen {
     this.near += ((this.on || this.open ? 1 : 0) - this.near) * Math.min(1, dt * 0.55); const c = this.cam, asp = win.w / win.h, k = smooth(0, 1, this.near), breath = Math.sin(this.t * 1.5) * 0.004; c.aspect = asp; c.fov = lerp(48, 40, k) * (asp < 1 ? 1.45 : asp < 1.4 ? 1.15 : 1); c.position.set(lerp(0.34, 0.16, k), lerp(1.44, 1.3, k) + breath, lerp(0.95, 0.38, k)); V.set(lerp(0.1, 0.09, k) + this.mouse.x * 0.07, lerp(1.2, 1.09, k) - this.mouse.y * 0.05, -0.8); c.lookAt(V); c.updateProjectionMatrix(); c.updateMatrixWorld();
     { /* Shadows are painted anew while something moves. */ const S = engine.renderer.shadowMap; S.autoUpdate = false; if (this.on || Math.abs((this.open ? 1 : 0) - this.swing) > 0.002 || this.beat++ % 40 < 2) S.needsUpdate = true; } const p = engine.post.state; p.exposure = 1.75; p.speed = 0; engine.eye.copy(c.position); engine.post.size(win.w * engine.scale, win.h * engine.scale); engine.post.render(this.scene, c, this.t, dt);
   }
-  dispose(): void { engine.renderer.shadowMap.autoUpdate = true; this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) { (q as THREE.MeshStandardMaterial).map?.dispose(); q.dispose(); } } }); this.env.dispose(); }
+  dispose(): void { engine.renderer.shadowMap.autoUpdate = true; clearOut(this.scene); this.env.dispose(); }
 }

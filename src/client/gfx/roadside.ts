@@ -5,7 +5,7 @@ import { lerp, mod, rng, smooth } from "../../sim/math.ts";
 import { LAKE, PLACES } from "../../sim/road.ts";
 import { at, type Track } from "../../sim/track.ts";
 import { save } from "../store.ts";
-import { box, drawn, into, std, tube } from "./bits.ts";
+import { box, clearOut, drawn, into, std, tube } from "./bits.ts";
 import type { Mood } from "./env.ts";
 import type { Pose } from "./fleet.ts";
 import { waterMaterial } from "./ground.ts";
@@ -56,5 +56,5 @@ export class Roadside {
     // The moon goes along.
     const me = poses[0]; if (me) this.moon.position.copy(me.p).addScaledVector(this.way, 760);
   }
-  dispose(): void { this.root.traverse((o) => { const m = o as THREE.Mesh; if (!m.geometry) return; m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) { (q as THREE.MeshStandardMaterial).map?.dispose(); q.dispose(); } }); for (const q of this.beams) q.dispose(); }
+  dispose(): void { clearOut(this.root); for (const q of this.beams) q.dispose(); }
 }

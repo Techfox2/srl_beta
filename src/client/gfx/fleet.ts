@@ -24,7 +24,7 @@ export function poseFrom(v: Vehicle, o: Pose, dt: number): Pose {
   return o;
 }
 
-export interface Debris { mesh: THREE.Mesh; v: THREE.Vector3; w: THREE.Vector3; life: number; floor: number }
+export interface Debris { mesh: THREE.Mesh; v: THREE.Vector3; w: THREE.Vector3; life: number; floor: number; /** Its shape was made for it. */ own: boolean }
 export interface CarView { group: THREE.Group; body: THREE.LOD; /** How simple it is just now, and how far from the camera. */ at: number; far: number; U: CarUniforms; driver: Driver | null; hidden: boolean; /** Behind the camera, where only a mirror looks. */ back: boolean; lost: boolean[]; /** What throws a shadow, unless somebody sits inside. */ casts: THREE.Mesh[]; /** Paint and trim: only from the seat are they seen from behind too. */ skins: THREE.Material[]; /** The body it wears. The wheels are those of the class. */ shape: CarModel }
 
 const Mtx = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V1 = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
@@ -147,15 +147,17 @@ export class Fleet {
     if (slot < 10) { geo.computeBoundingBox(); const c = geo.boundingBox!.getCenter(new THREE.Vector3()); mesh.geometry = geo.clone().translate(-c.x, -c.y, -c.z); local.copy(c).y -= S.spec.cg; }
     mesh.position.copy(local).applyMatrix4(v.group.matrixWorld); mesh.quaternion.copy(v.group.quaternion); this.root.add(mesh);
     const r = Math.random;
-    this.debris.push({ mesh, v: vel.clone().multiplyScalar(0.8).add(new THREE.Vector3((r() - 0.5) * 5, 2 + r() * 4, (r() - 0.5) * 5)), w: new THREE.Vector3((r() - 0.5) * 12, (r() - 0.5) * 9, (r() - 0.5) * 12), life: 14, floor });
+    this.debris.push({ mesh, v: vel.clone().multiplyScalar(0.8).add(new THREE.Vector3((r() - 0.5) * 5, 2 + r() * 4, (r() - 0.5) * 5)), w: new THREE.Vector3((r() - 0.5) * 12, (r() - 0.5) * 9, (r() - 0.5) * 12), life: 14, floor, own: slot < 10 });
   }
-  dispose(): void { this.crush.tex.dispose(); this.flat?.dispose(); for (const w of this.wheels) for (const q of w) q.m.dispose(); this.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; m?.dispose?.(); }); }
+  /** A wing was cut out for this one piece. A wheel is the one that all others look like. */
+  private scrap(d: Debris): void { if (d.own) d.mesh.geometry.dispose(); (d.mesh.material as THREE.Material).dispose(); }
+  dispose(): void { for (const d of this.debris) this.scrap(d); this.crush.tex.dispose(); this.flat?.dispose(); for (const w of this.wheels) for (const q of w) { q.m.dispose(); /* The shape belongs to the model and is needed again. Only the lists of where each wheel is go. */ const g = q.m.geometry; g.setIndex(null); for (const k of Object.keys(g.attributes)) if (k !== "aInst" && k !== "aTint") g.deleteAttribute(k); g.dispose(); } this.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; m?.dispose?.(); /* the bones of a driver are a picture of their own */ (o as THREE.SkinnedMesh).skeleton?.dispose(); }); }
   stepDebris(dt: number): void {
     for (let i = this.debris.length - 1; i >= 0; i--) {
       const d = this.debris[i]!; d.life -= dt; d.v.y -= 9.8 * dt; d.mesh.position.addScaledVector(d.v, dt);
       const s = d.w.length(); if (s > 0.01) d.mesh.quaternion.premultiply(Q1.setFromAxisAngle(V1.copy(d.w).divideScalar(s), s * dt));
       if (d.mesh.position.y < d.floor + 0.12) { d.mesh.position.y = d.floor + 0.12; d.v.y = Math.abs(d.v.y) * 0.35; d.v.x *= 1 - 1.6 * dt; d.v.z *= 1 - 1.6 * dt; d.w.multiplyScalar(1 - 1.5 * dt); }
-      if (d.life <= 0) { this.root.remove(d.mesh); this.debris.splice(i, 1); }
+      if (d.life <= 0) { this.root.remove(d.mesh); this.scrap(d); this.debris.splice(i, 1); }
     }
   }
 }

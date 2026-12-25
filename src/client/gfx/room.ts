@@ -1,6 +1,7 @@
 /** Your bedroom. The only place in the game that is not a simulation, probably. Lit by the real time of day. */
 import { win } from "../device.ts";
 import * as THREE from "three";
+import { clearOut } from "./bits.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { clamp01, lerp, rng, smooth } from "../../sim/math.ts";
@@ -133,6 +134,6 @@ export class Room {
     const p = engine.post.state; p.exposure = lerp(1.9, 1.7, this.day); p.speed = 0; engine.eye.copy(c.position); engine.post.size(win.w * engine.scale, win.h * engine.scale); engine.post.render(this.scene, c, this.t, dt);
   }
   /** The street has been photographed. */ private seen = false; /** Who drives past: where, on which lane, whether at all. */ private by = new THREE.Vector3(); private wait = 6; private pace = 9; private beam = sweep(); /** Settles when there is something to see outside. */ ready: Promise<void> = Promise.resolve(); /** Pictures for which the shadows still have to be painted. */ stir = 3; private beat = 0; private gone = false; private from = 0; private to = 0; private get across(): number { return lerp(this.from, this.to, smooth(0, 1, this.k)); }
-  dispose(): void { this.gone = true; engine.renderer.shadowMap.autoUpdate = true; this.rig?.dispose(); this.helm.dispose(); for (const p of this.own.values()) p.root.userData.gone = true; for (const f of this.fleets) f.dispose(); this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) { (q as THREE.MeshStandardMaterial).map?.dispose(); q.dispose(); } } }); this.env.dispose(); }
+  dispose(): void { this.gone = true; engine.renderer.shadowMap.autoUpdate = true; this.rig?.dispose(); this.helm.dispose(); for (const p of this.own.values()) p.root.userData.gone = true; for (const f of this.fleets) f.dispose(); clearOut(this.scene); this.env.dispose(); }
 }
 const V = new THREE.Vector3(), SPL = [PAL.yellow, PAL.cyan, PAL.pink]; void clamp01;

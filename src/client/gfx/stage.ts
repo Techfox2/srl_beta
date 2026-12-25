@@ -3,7 +3,7 @@ import { win } from "../device.ts";
 import * as THREE from "three";
 import { lerp, smooth } from "../../sim/math.ts";
 import { engine } from "../engine.ts";
-import type { V3 } from "./bits.ts";
+import { clearOut, type V3 } from "./bits.ts";
 
 export interface Shot { p: V3; l: V3; fov: number; /** So many metres have to fit across the picture at the point looked at, however narrow the screen is. */ wide?: number }
 const V = new THREE.Vector3(), RAY = new THREE.Raycaster();
@@ -27,5 +27,5 @@ export abstract class Stage {
   hit(x: number, y: number, among: THREE.Object3D[]): THREE.Intersection | null { RAY.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), this.cam); return RAY.intersectObjects(among, true)[0] ?? null; }
   /** Moonlight through something with a frame, for sets that are indoors at night. */
   protected moon(from: V3, to: V3, strength: number, size = 2): void { const m = new THREE.DirectionalLight(0x8ea8ff, strength); m.position.set(...from); m.target.position.set(...to); m.castShadow = true; m.shadow.mapSize.set(1024, 1024); Object.assign(m.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 0.3, far: 12 }); m.shadow.bias = -0.0008; m.shadow.normalBias = 0.006; this.scene.add(m, m.target); }
-  dispose(): void { this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) { (q as THREE.MeshStandardMaterial)?.map?.dispose(); q?.dispose(); } } }); this.env?.dispose(); }
+  dispose(): void { clearOut(this.scene); this.env?.dispose(); }
 }

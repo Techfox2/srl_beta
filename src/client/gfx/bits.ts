@@ -12,3 +12,10 @@ export const tube = (p: V3[], r: number, n = 40, closed = false, round = 10): TH
 /** Sets a font as large as `size`, or as large as fits into `width`. Letters grow evenly with their size, so one look at them is enough. */
 export function fit(x: CanvasRenderingContext2D, text: string, font: (px: number) => string, size: number, width: number, least = 1): number { x.font = font(size); const w = x.measureText(text).width; if (w > width) { size = Math.max(least, Math.floor((size * width) / w)); x.font = font(size); } return size; }
 export function drawn(w: number, h: number, f: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture { const c = document.createElement("canvas"); c.width = w; c.height = h; f(c.getContext("2d")!); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+/** Everything in a room that nobody comes back to: shapes, materials with their pictures, and the shadow pictures of the lamps. */
+export function clearOut(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    if (o instanceof THREE.Light) { o.dispose(); return; } const m = o as THREE.Mesh; if (!m.geometry) return; m.geometry.dispose();
+    for (const q of Array.isArray(m.material) ? m.material : [m.material]) { const s = q as THREE.MeshStandardMaterial | undefined; s?.map?.dispose(); s?.bumpMap?.dispose(); s?.emissiveMap?.dispose(); s?.dispose(); }
+  });
+}

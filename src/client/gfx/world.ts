@@ -444,7 +444,7 @@ ${paint?.glow ?? ""}`);
       if (o.paint) { const c = 24; V.set(Math.round(V.x / c) * c, Math.round(V.y / 6) * 6, Math.round(V.z / c) * c); if (V.distanceToSquared(sun.target.position) > 1) { sun.target.position.copy(V); sun.position.copy(V).addScaledVector(dir, 210); o.paint.shadowMap.needsUpdate = true; } return; }
       V.x = Math.round(V.x / g) * g; V.z = Math.round(V.z / g) * g; sun.target.position.copy(V); sun.position.copy(V).addScaledVector(dir, 210); },
     lights(n) { park?.lights(n); lamps.forEach((m, i) => (n === -1 ? m.color.setRGB(0.2, 9, 0.8) : n > i ? m.color.setRGB(11, 0.25, 0.12) : m.color.setRGB(0.05, 0.01, 0.01))); },
-    dispose() { for (const x of own) x.dispose(); group.traverse((q) => { if (q instanceof THREE.InstancedMesh) q.dispose(); }); },
+    dispose() { sun.dispose(); for (const x of own) x.dispose(); group.traverse((q) => { if (q instanceof THREE.InstancedMesh) q.dispose(); }); },
   };
   return world;
 }
