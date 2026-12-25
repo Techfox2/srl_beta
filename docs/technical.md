@@ -143,13 +143,14 @@ A circuit is a closed loop of nodes: position, height, banking, width. Everythin
   - `props.ts` holds the shapes. A shape is put together once from boxes, tubes and cloth, then stamped into one mesh for every 230 m square: a whole camp is one draw call.
 - `near.ts` finds the road next to any point of the land. `shade.ts` holds what all surfaces share: noise, the grain of tarmac, soft glows.
 
-**Grass** (`gfx/turf.ts`). From the seat you look at grass from the side: a blade thirty metres away hides three metres of what is behind it. So close to the camera there are up to 440 narrow blades to the square metre, and with the distance they get fewer and wider in the same measure (`THIN`). Together with the barriers below that adds about 160,000 triangles to a picture on a phone at medium quality and 150,000 on a PC at high quality. Three things keep it from looking like hair on a carpet:
+**Grass** (`gfx/turf.ts`). From the seat you look at grass from the side: a blade thirty metres away hides three metres of what is behind it. So close to the camera there are up to 440 narrow blades to the square metre, and with the distance they get fewer and wider in the same measure (`THIN`). Together with the barriers below, a phone at medium quality draws 60,000 to 80,000 triangles more than without any grass, and a PC at high quality 170,000 fewer than with the sparse tufts there were before. Four things keep it from looking like hair on a carpet:
 
 - Blades and ground take their colour from one formula, `verge()`: mown lanes along the road, dust beside it, long dry grass at the foot of the barrier. The ground is darker where blades stand on it.
-- Every tile of five or six metres deals its clumps in order of how long they stay, so thinning out is only a smaller `instanceCount`, and each blade shrinks into the ground instead of vanishing.
+- The verge is cut into tiles of five or six metres, each side of the road on its own, because most of what grows right beside the camera is not in the picture. Every tile deals its clumps in order of how long they stay, so thinning out is only a smaller `instanceCount`, and each blade shrinks into the ground instead of vanishing.
 - Blades turn towards the camera, bend in the wind, light up against the sun and get the light of the lamps like the road.
+- Grown ground doesn't shine (`DULL` in `gfx/shade.ts`). A plain surface does when the light comes in flat, and that turned grass into sand every evening.
 
-**Barriers** (`gfx/barrier.ts`) are built in pieces of 240 m, inner face exactly where the physics has its wall: three corrugated rails on posts, concrete blocks of four metres that never stand quite in line, stacks of tyres where the map of run-offs says so, and boards as panels of their own in front. A phone gets profiles with fewer corners. `wall()` makes the pit wall out of the same blocks.
+**Barriers** (`gfx/barrier.ts`) are built in pieces of 240 m, inner face exactly where the physics has its wall: three corrugated rails on posts, concrete blocks of four metres that never stand quite in line, stacks of tyres where the map of run-offs says so, and boards as panels of their own in front. A phone gets profiles with fewer corners and no posts, and stains, rust and bolts are only worked out close to the camera. `wall()` makes the pit wall out of the same blocks.
 
 **From the barrier to the horizon.** `ground.ts` has the land up to 620 m beyond a circuit, `country()` in it the coarse land up to 5 km, and `distance.ts` everything else up to 36 km:
 

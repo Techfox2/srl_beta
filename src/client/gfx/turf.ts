@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { mod, rng } from "../../sim/math.ts";
 import { at, soilAt, type Track } from "../../sim/track.ts";
 import { lean } from "../path.ts";
-import { NOISE, std, type Stage } from "./shade.ts";
+import { DULL, NOISE, std, type Stage } from "./shade.ts";
 
 /**
  * The colour of a mown verge, `dry`: how much of the summer has got to it. `base`: the plain colour, `ed`: metres from the road, `room`: from the road to the barrier, `gn` and `big`: small and large differences, 0 to 1.
@@ -32,7 +32,7 @@ function clump(fine: boolean): { pos: number[]; way: number[]; idx: number[] } {
 export function buildTurf(t: Track, o: TurfOptions): Turf {
   /** Clumps to the square metre right in front of the camera. */ const dense = lean ? (o.detail < 0.4 ? 5 : o.detail < 0.55 ? 9 : o.detail < 0.8 ? 14 : 20) : o.detail < 0.5 ? 8 : o.detail < 0.8 ? 15 : o.detail < 1 ? 25 : 40, reach = lean ? (o.detail < 0.4 ? 26 : 38) : o.detail < 0.5 ? 34 : o.detail < 0.8 ? 48 : o.detail < 1 ? 66 : 84;
   const LONG = lean ? 6 : 5, n = Math.max(1, Math.floor(t.length / LONG)), len = t.length / n, span = Math.ceil(reach / LONG), wide = (lean ? 0.0060 : 0.0048) * Math.sqrt(25 / dense), stand = (d: number): number => 1 / (1 + (d / THIN) ** 2);
-  /** Tickets: the lower the number, the longer a clump stays when the grass thins out. They are dealt in order, so the first so many of a tile are the ones to draw. */ const DEAL = Math.ceil(dense * len * 2 * 13), MOST = DEAL + 64;
+  /** Tickets: the lower the number, the longer a clump stays when the grass thins out. They are dealt in order, so the first so many of a tile are the ones to draw. */ const DEAL = Math.ceil(dense * len * 13), MOST = DEAL + 32;
   const m = o.keep(std({ roughness: 0.95, envMapIntensity: 0.4 }, false));
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: o.uTime, uCol: { value: o.colour }, uReach: { value: reach }, uSunAt: { value: o.sun }, uLampCol: o.uLampCol });
@@ -45,34 +45,34 @@ vec2 at_=iA.xz; float gn_=textureLod(uLayers,at_*.00547,1.).r, big_=textureLod(u
 vT=tone_*mix(1.,mix(.40,1.42,v_),clamp(1.35-far_*.012,0.,1.))*(.80+.42*iB.y); float sd_=iS.x<0.?-1.:1.; vLamp=uLampCol*lamps(abs(iS.x)-1.,sd_*(iS.y+6.))*.9; vBack=1.6*v_*pow(max(0.,-dot(normalize(to_),uSunAt)),3.);`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vT,vLamp; varying float vBack;").replace("#include <color_fragment>", "diffuseColor.rgb=vT;")
       // With the sun behind them blades light up from inside.
-      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directDiffuse*=1.+vBack*vec3(1.1,1.15,.6); reflectedLight.directDiffuse+=diffuseColor.rgb*vLamp;");
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${DULL(".85")}\n` + "reflectedLight.directDiffuse*=1.+vBack*vec3(1.1,1.15,.6); reflectedLight.directDiffuse+=diffuseColor.rgb*vLamp;");
   };
-  interface Tile { k: number; used: number; mesh: THREE.Mesh; full: THREE.InstancedBufferGeometry; plain: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; c: THREE.InstancedBufferAttribute; share: Float32Array; count: number; x: number; z: number }
+  /** A piece of the verge on one side of the road, k counts both sides. Small pieces, because most of what is right beside the camera is not in the picture. */ interface Tile { k: number; used: number; mesh: THREE.Mesh; full: THREE.InstancedBufferGeometry; plain: THREE.InstancedBufferGeometry; a: THREE.InstancedBufferAttribute; b: THREE.InstancedBufferAttribute; c: THREE.InstancedBufferAttribute; share: Float32Array; count: number; x: number; z: number; /** Half its width, m. */ half: number }
   const pool: Tile[] = [], P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 }, kinds = [clump(true), clump(false)] as const; let clock = 0;
   const root = new THREE.Group(); o.put(root);
   const make = (): Tile => {
     const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4), b = new THREE.InstancedBufferAttribute(new Uint8Array(MOST * 4), 4, true), c = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3); for (const q of [a, b, c]) q.setUsage(THREE.DynamicDrawUsage);
     const [full, plain] = kinds.map((K) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(K.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(K.pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute("aB", new THREE.Float32BufferAttribute(K.way, 4)); g.setIndex(K.idx); g.setAttribute("iA", a); g.setAttribute("iB", b); g.setAttribute("iS", c); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); return o.keep(g); }) as [THREE.InstancedBufferGeometry, THREE.InstancedBufferGeometry];
-    const mesh = new THREE.Mesh(full, m); mesh.receiveShadow = true; root.add(mesh); return { k: -1, used: 0, mesh, full, plain, a, b, c, share: new Float32Array(MOST), count: 0, x: 0, z: 0 };
+    const mesh = new THREE.Mesh(full, m); mesh.receiveShadow = true; root.add(mesh); return { k: -1, used: 0, mesh, full, plain, a, b, c, share: new Float32Array(MOST), count: 0, x: 0, z: 0, half: 0 };
   };
   const sow = (T: Tile, k: number): void => {
-    const r = rng(k * 7919 + 17), A = T.a.array as Float32Array, B = T.b.array as Uint8Array, C = T.c.array as Float32Array, s0 = k * len; let c = 0, lo = Infinity, hi = -Infinity;
+    const r = rng(k * 7919 + 17), A = T.a.array as Float32Array, B = T.b.array as Uint8Array, C = T.c.array as Float32Array, s0 = (k >> 1) * len, side = k & 1 ? 1 : -1; let c = 0, lo = Infinity, hi = -Infinity, wide_ = 0;
     for (let q = 0; q < DEAL && c < MOST; q++) {
-      const u = (q + 0.5) / DEAL, side = r() < 0.5 ? -1 : 1, s = s0 + r() * len, i = Math.floor(mod(s, t.length) / t.ds) % t.n, right = side > 0, hw = t.hw[i]!, room = (right ? t.wallR : t.wallL)[i]! - hw, rim = (right ? t.wideR : t.wideL)[i]!, from = Math.max(rim > 0.15 ? rim * (1 + t.rim) + 0.02 : 0, (right ? t.runR : t.runL)[i]!), luck = r();
+      const u = (q + 0.5) / DEAL, s = s0 + r() * len, i = Math.floor(mod(s, t.length) / t.ds) % t.n, right = side > 0, hw = t.hw[i]!, room = (right ? t.wallR : t.wallL)[i]! - hw, rim = (right ? t.wideR : t.wideL)[i]!, from = Math.max(rim > 0.15 ? rim * (1 + t.rim) + 0.02 : 0, (right ? t.runR : t.runL)[i]!), luck = r();
       // Most of it anywhere, some along the edge of the road so that no edge is a line, some at the foot of the barrier where nobody mows.
       const foot = luck < 0.10, rim_ = !foot && luck < 0.17, f = r(), to = Math.min(room, WIDE), /* The far side of a wide verge is never close to the camera. */ out = foot ? room - 0.06 - f * f * 1.1 : rim_ ? from + f * 0.16 : from + (to - from) * f ** 1.35;
       if (out < from || out > room - 0.03 || (!foot && !rim_ && u > 1.25 * stand(out * 0.85)) || (out > 1.5 && !foot && soilAt(t, i, out, right) === 1) || o.bare(i, side, out)) continue;
       at(t, s, side * (hw + out), P); const long = room - out < 1.2 && room > 2.2; A[c * 4] = P.x; A[c * 4 + 1] = P.y; A[c * 4 + 2] = P.z; A[c * 4 + 3] = long ? 0.16 + r() * 0.26 : out < 0.6 ? 0.045 + r() * 0.055 : (0.075 + r() * 0.06) * (1 + 0.55 * Math.min(1, out / 7));
-      B[c * 4] = r() * 255; B[c * 4 + 1] = r() * 255; B[c * 4 + 2] = r() < (long ? 0.4 : 0.07) ? 110 + r() * 110 : r() * 26; B[c * 4 + 3] = Math.min(254, u * 255); C[c * 3] = side * (mod(s, t.length) + 1); C[c * 3 + 1] = out; C[c * 3 + 2] = room; T.share[c] = u; lo = Math.min(lo, P.y); hi = Math.max(hi, P.y); c++;
+      B[c * 4] = r() * 255; B[c * 4 + 1] = r() * 255; B[c * 4 + 2] = r() < (long ? 0.4 : 0.07) ? 110 + r() * 110 : r() * 26; B[c * 4 + 3] = Math.min(254, u * 255); C[c * 3] = side * (mod(s, t.length) + 1); C[c * 3 + 1] = out; C[c * 3 + 2] = room; T.share[c] = u; lo = Math.min(lo, P.y); hi = Math.max(hi, P.y); wide_ = Math.max(wide_, hw + out); c++;
     }
-    T.k = k; T.count = c; T.a.needsUpdate = T.b.needsUpdate = T.c.needsUpdate = true; at(t, s0 + len / 2, 0, P); T.x = P.x; T.z = P.z; for (const g of [T.full, T.plain]) { g.boundingSphere!.center.set(P.x, P.y, P.z); g.boundingSphere!.radius = 26 + len / 2 + (hi > lo ? hi - lo : 0); }
+    T.k = k; T.count = c; T.a.needsUpdate = T.b.needsUpdate = T.c.needsUpdate = true; const m0 = t.hw[Math.floor(mod(s0 + len / 2, t.length) / t.ds) % t.n]!; at(t, s0 + len / 2, (side * (m0 + wide_)) / 2, P); T.x = P.x; T.z = P.z; T.half = Math.max(0, wide_ - m0) / 2; for (const g of [T.full, T.plain]) { g.boundingSphere!.center.set(P.x, (lo + hi) / 2 || P.y, P.z); g.boundingSphere!.radius = Math.hypot(len / 2, T.half, hi > lo ? (hi - lo) / 2 : 0) + 0.6 + len * 0.15; }
   };
   return { root, reach, update(cam) {
     clock++; const [i, d] = o.near(cam.x, cam.z), c = Math.floor((i * t.ds * n) / t.length); for (const T of pool) if (T.used !== clock) T.mesh.visible = false; if (d > 60) return; let fresh = 0;
     // Nearest first, so that nobody sees bare ground in front of the car while the far end is being sown.
-    for (let j = 0; j <= span * 2; j++) {
-      const q = j % 2 ? (j + 1) / 2 : -j / 2, k = mod(c + q, n); let T = pool.find((x) => x.k === k); if (!T) { if (fresh > 2 && pool.length >= span * 2 + 1) continue; T = pool.length < span * 2 + 5 ? undefined : pool.reduce((a, b) => (b.used < a.used ? b : a)); if (!T) { T = make(); pool.push(T); } sow(T, k); fresh++; }
-      const gap = Math.max(0, Math.hypot(T.x - cam.x, T.z - cam.z) - len * 0.6); T.used = clock; const most = stand(gap); let a = 0, b = T.count; while (a < b) { const h = (a + b) >> 1; if (T.share[h]! < most) a = h + 1; else b = h; } const g = gap > (lean ? 4 : 9) ? T.plain : T.full; if (T.mesh.geometry !== g) T.mesh.geometry = g; g.instanceCount = a; T.mesh.visible = a > 0 && gap < reach;
+    for (let j = 0; j <= span * 4 + 1; j++) {
+      const e = j >> 1, q = e % 2 ? (e + 1) / 2 : -e / 2, k = mod(c + q, n) * 2 + (j & 1); let T = pool.find((x) => x.k === k); if (!T) { if (fresh > 3 && pool.length >= span * 4 + 2) continue; T = pool.length < span * 4 + 8 ? undefined : pool.reduce((a, b) => (b.used < a.used ? b : a)); if (!T) { T = make(); pool.push(T); } sow(T, k); fresh++; }
+      const gap = Math.max(0, Math.hypot(T.x - cam.x, T.z - cam.z) - Math.hypot(len * 0.55, T.half)); T.used = clock; const most = stand(gap); let a = 0, b = T.count; while (a < b) { const h = (a + b) >> 1; if (T.share[h]! < most) a = h + 1; else b = h; } const g = gap > (lean ? 4 : 9) ? T.plain : T.full; if (T.mesh.geometry !== g) T.mesh.geometry = g; g.instanceCount = a; T.mesh.visible = a > 0 && gap < reach;
     }
   } };
 }
