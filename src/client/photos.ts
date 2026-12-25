@@ -9,6 +9,8 @@ function write(): void { while (all) { try { localStorage.setItem(KEY, JSON.stri
 room.make = () => { if (!read().length) return false; all!.shift(); try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { return false; } return true; };
 /** The pictures of a career that is gone. */
 export function forget(seed: number): void { all = read().filter((p) => p.c !== seed); write(); }
+/** Keeps those of these careers and no others: the rest of the house has moved out. */
+export function only(seeds: number[]): void { all = read().filter((p) => seeds.includes(p.c)); if (all.length) write(); else try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } }
 export const photos = (): Photo[] => read().filter((p) => p.c === save.career.seed).reverse();
 export const photo = (id: string): Photo | undefined => read().find((p) => p.id === id);
 export function keep(list: { title: string; src: string }[], n: number): void { const c = save.career.seed; list.forEach((p, i) => read().push({ id: `${c}-${n}-${i}`, c, n, ...p })); const mine = read().filter((p) => p.c === c); /* The one in the frame stays. */ const framed = save.career.mem.find((x) => x.startsWith("frame:"))?.slice(6); for (const old of mine.filter((p) => p.id !== framed).slice(0, Math.max(0, mine.length - MOST))) all = read().filter((p) => p !== old); write(); }

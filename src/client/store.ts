@@ -100,12 +100,20 @@ export let awayFor = save.stats.lastSeen ? (Date.now() - save.stats.lastSeen) / 
 save.stats.sessions++; save.stats.lastSeen = Date.now();
 let timer = 0, over = false;
 /** Gives up something less important when the browser has no room left. False when there is nothing more to give. */
-export const room: { make: () => boolean } = { make: () => false };
+export const room: { make: () => boolean; /** Nothing can be kept any more, although it could before. */ full: () => void } = { make: () => false, full: () => undefined };
+/** Another window of this browser has written since this one did, so what is in here is older. */
+let theirs = false; export const elsewhere = (): boolean => theirs;
+/** Writes, and gives up photographs if there is no room. */
+function put(text: string): boolean { for (;;) { try { localStorage.setItem(KEY, text); theirs = false; return true; } catch { if (!room.make()) return false; } } }
 export function persist(now = false): void {
-  const go = () => { timer = 0; if (over) return; save.stats.lastSeen = Date.now(); const text = JSON.stringify(save); for (;;) { try { localStorage.setItem(KEY, text); return; } catch { /* In a private window the game still runs, it just forgets. */ if (!room.make()) return; } } };
+  const go = () => { timer = 0; if (over) return; save.stats.lastSeen = Date.now(); if (put(JSON.stringify(save))) return; /* In a private window the game still runs, it just forgets. */ try { if (localStorage.getItem(KEY)) room.full(); } catch { /* blocked */ } };
   if (now) go(); else if (!timer) timer = window.setTimeout(go, 400);
 }
 /** Both of these need the page to be loaded anew. Until then nothing is written, or the page would save the old state on its way out. */
 export function wipe(): void { over = true; try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } }
-export function replace(s: Partial<Save>): boolean { try { localStorage.setItem(KEY, JSON.stringify(s)); over = true; return true; } catch { return false; } }
-if (typeof window !== "undefined") window.addEventListener("pagehide", () => persist(true));
+export function replace(s: Partial<Save>): boolean { if (!put(JSON.stringify(s))) return false; over = true; return true; }
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === null) theirs = true; });
+  // A window that was only left open must not put its old state over what was played in another one.
+  window.addEventListener("pagehide", () => { if (!theirs || timer) persist(true); });
+}

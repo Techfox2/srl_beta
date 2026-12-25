@@ -2,6 +2,7 @@
 import { audio } from "../audio/audio.ts";
 import { touchy } from "../device.ts";
 import { pack, unpack, type Parcel } from "../pack.ts";
+import { only } from "../photos.ts";
 import { replace, save } from "../store.ts";
 import { el, text } from "../ui/dom.ts";
 import { ask, backButton, button, copy, download, layer, toast } from "../ui/kit.ts";
@@ -22,5 +23,5 @@ export async function bringBack(): Promise<void> {
     const l = layer("dialog", el("h2", {}, "Load a save"), msg, a, file, el("nav", { class: "row-nav" }, button("Load it", () => void read(a.value), { class: "btn main" }), button("Choose a file", () => file.click()), backButton(() => done(null)))); l.back = () => done(null); return l;
   });
   if (!p) return; const day = p.at ? `It is from ${new Date(p.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. ` : ""; if (!(await confirm(`Load the save of ${p.name}?`, "Load it", "Not now", `${day}It replaces every driver and career, the tracks and the settings you have here.`))) return;
-  if (replace(p.save)) location.reload(); else toast("This browser doesn't let the game keep anything.");
+  if (replace(p.save)) { only([p.save.career, ...(p.save.parked ?? []).map((q) => q.career)].flatMap((c) => c?.seed ?? [])); location.reload(); } else toast("This browser doesn't let the game keep anything.");
 }

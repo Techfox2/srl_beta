@@ -5,11 +5,13 @@ import "./ui/style.css";
 import "./ui/phone.css";
 import { engine } from "./engine.ts";
 import { keepCopies } from "./offline.ts";
+import { room } from "./store.ts";
 import { loadBodies, loadCar, loadCars } from "./gfx/carfile.ts";
 import { loadInside } from "./gfx/inside.ts";
 import { loadPlace } from "./gfx/real.ts";
 await Promise.all([document.fonts.load('italic 900 40px "Archivo Variable"'), document.fonts.load('700 40px "Archivo Variable"'), document.fonts.load('500 20px "Martian Mono Variable"')]).catch(() => undefined);
 engine.start(document.getElementById("view") as HTMLCanvasElement);
+room.full = () => { room.full = () => undefined; void import("./ui/kit.ts").then((k) => k.toast("This browser has no room left for the game. What you do from now on is not kept. A few tracks less would help.", 9000)); };
 engine.onStep = (q) => void import("./ui/kit.ts").then((k) => k.toast(`Picture quality is now ${q}, to keep the frame rate.`, 4000));
 const q = new URLSearchParams(location.search), boot = document.getElementById("boot");
 if (import.meta.env.DEV && q.has("dots")) { engine.dots = Number(q.get("dots")); engine.resize(); }
