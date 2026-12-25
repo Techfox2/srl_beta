@@ -1,4 +1,5 @@
 /** Every circuit in groups, for the menus: the league's own, race tracks, streets and speedways of the real world, and the player's. */
+import { initiated } from "../slots.ts";
 import { REAL_IDS } from "../../sim/real.data.ts";
 import type { TimeOfDay, TrackSpec } from "../../sim/track.ts";
 import { BUILT_IN } from "../../sim/tracks.data.ts";
@@ -7,6 +8,7 @@ import { clear, el } from "../ui/dom.ts";
 
 const WHERE: Record<string, string> = {
   francorchamps: "Belgium", monza: "Italy", suzuka: "Japan", silverstone: "England", zandvoort: "Netherlands", saopaulo: "Brazil", bathurst: "Australia", monterey: "California", spielberg: "Austria", imola: "Italy", nordschleife: "Germany",
+  lemans: "France", nurburg: "Germany", hockenheim: "Germany", austin: "Texas", montreal: "Canada", melbourne: "Australia", mugello: "Italy", portimao: "Portugal", brandshatch: "England", kyalami: "South Africa", sebring: "Florida", watkins: "New York", elkhart: "Wisconsin", braselton: "Georgia", jeddah: "Saudi Arabia", abudhabi: "United Arab Emirates",
   baku: "Azerbaijan", lasvegas: "Nevada", longbeach: "California", nuremberg: "Germany", pau: "France",
   daytonaoval: "Florida", speedwayoval: "Indiana", daytona: "Florida", speedway: "Indiana", concord: "North Carolina", klettwitz: "Germany", loudon: "New Hampshire", monza10: "Italy",
 };
@@ -16,9 +18,10 @@ export const whereOf = (id: string): string | undefined => WHERE[id];
 export const shortOf = (id: string): string => (id.startsWith("daytona") ? "Daytona" : id.startsWith("speedway") ? "Speedway" : specFor(id).name);
 /** Speedways with a road section inside. */
 const MIXED = new Set(["daytona", "speedway", "concord", "klettwitz", "loudon", "monza10"]);
-type Group = "league" | "road" | "street" | "speedway" | "mine";
+type Group = "league" | "beyond" | "road" | "street" | "speedway" | "mine";
 const GROUPS: readonly (readonly [Group, string, string])[] = [
   ["league", "League", "The league's own. They exist nowhere else."],
+  ["beyond", "Beyond", "Nobody could build these. Nobody did."],
   ["road", "Race tracks", "Real layouts and real hills, named after the place."],
   ["street", "Streets", "Real streets, with what stands beside them. The walls are close."],
   ["speedway", "Speedways", "Steep banks. Most of them send you through the infield in between."],
@@ -26,7 +29,7 @@ const GROUPS: readonly (readonly [Group, string, string])[] = [
 ];
 export const allTracks = (): TrackSpec[] => [...BUILT_IN, ...save.tracks];
 export const specFor = (id: string): TrackSpec => allTracks().find((t) => t.id === id) ?? BUILT_IN[0]!;
-const groupOf = (t: TrackSpec): Group => (save.tracks.some((x) => x.id === t.id) ? "mine" : !REAL_IDS.has(t.id) ? "league" : t.kind === "oval" || MIXED.has(t.id) ? "speedway" : t.kind === "street" ? "street" : "road");
+const groupOf = (t: TrackSpec): Group => (save.tracks.some((x) => x.id === t.id) ? "mine" : t.theme.realm ? "beyond" : !REAL_IDS.has(t.id) ? "league" : t.kind === "oval" || MIXED.has(t.id) ? "speedway" : t.kind === "street" ? "street" : "road");
 /** Once round, metres, straight from corner to corner: close enough for a label. */
 const around = (t: TrackSpec): number => t.nodes.reduce((s, n, i) => { const m = t.nodes[(i + 1) % t.nodes.length]!; return s + Math.hypot(m.x - n.x, m.z - n.z); }, 0);
 const KIND = { oval: "Oval", street: "Street", road: "Road", kart: "Kart" } as const;
@@ -44,11 +47,11 @@ export function mapSvg(t: TrackSpec): SVGSVGElement {
 
 /** The circuits as tabs of maps. `turn` goes to the next or the previous tab, for the shoulder buttons. */
 export function circuits(now: string | null, go: (t: TrackSpec) => void, skip: readonly Group[] = []): { root: HTMLElement; turn(by: number): void } {
-  const list = allTracks(), shown = GROUPS.filter(([g]) => !skip.includes(g) && list.some((t) => groupOf(t) === g)), tabs = el("div", { class: "tabs", role: "tablist" }), hint = el("p", { class: "dim" }), grid = el("div", { class: "tracks" }), map = el("small", { class: "dim" }, "Map data © OpenStreetMap contributors. More under Settings, Credits."); let at: Group = now ? groupOf(specFor(now)) : shown[0]![0], picked = now;
+  const list = allTracks(), shown = GROUPS.filter(([g]) => !skip.includes(g) && (g !== "beyond" || initiated()) && list.some((t) => groupOf(t) === g)), tabs = el("div", { class: "tabs", role: "tablist" }), hint = el("p", { class: "dim" }), grid = el("div", { class: "tracks" }), map = el("small", { class: "dim" }, "Map data © OpenStreetMap contributors. More under Settings, Credits."); let at: Group = now ? groupOf(specFor(now)) : shown[0]![0], picked = now;
   const paint = (g: Group): void => {
     at = g; for (const b of tabs.children) b.setAttribute("aria-selected", String((b as HTMLElement).dataset.v === g)); hint.textContent = GROUPS.find((x) => x[0] === g)![2]; clear(grid);
     for (const t of list) { if (groupOf(t) !== g) continue; const b = el("button", { type: "button", "aria-pressed": String(t.id === picked) }, mapSvg(t), el("b", {}, t.name), el("small", {}, where(t))); b.addEventListener("click", () => { if (now !== null) { picked = t.id; for (const x of grid.children) x.setAttribute("aria-pressed", String(x === b)); } go(t); }); grid.append(b); }
-    map.hidden = g === "league" || g === "mine";
+    map.hidden = g === "league" || g === "beyond" || g === "mine";
   };
   const root = el("div", { class: "circuits" }, tabs, hint, grid, map);
   /** Turns the page. On a small screen the maps lie below the edge, and whoever turns the page wants to see them. */

@@ -8,8 +8,9 @@ const USUAL: Record<TrackSpec["kind"], Kerbs> = { road: [1.9, 2.5, 0.8], street:
 /** The real ones, judged by photos of cars standing beside or running over them. */
 const REAL: Record<string, Kerbs> = {
   francorchamps: [1.8, 2.5, 0.5], monza: [2.1, 2.8, 0.9], suzuka: [1.5, 2, 1.1], silverstone: [2, 2.8, 1], zandvoort: [1.5, 1.9, 0.7], saopaulo: [1.8, 2.4, 0.9], bathurst: [1.2, 1.4, 0.2], monterey: [1.5, 2, 0.4], spielberg: [2, 2.7, 1], imola: [1.8, 2.4, 0.8],
+  lemans: [1.6, 2.1, 0.5], nurburg: [1.9, 2.6, 0.8], hockenheim: [1.9, 2.6, 0.9], austin: [2, 2.7, 1], montreal: [1.5, 1.9, 0.3], melbourne: [1.6, 2.1, 0.4], mugello: [1.9, 2.5, 0.7], portimao: [1.9, 2.6, 0.7], brandshatch: [1.4, 1.8, 0.4], kyalami: [1.8, 2.4, 0.7], sebring: [1.4, 1.8, 0.2], watkins: [1.6, 2, 0.4], elkhart: [1.5, 1.9, 0.4], braselton: [1.6, 2, 0.4], abudhabi: [1.8, 2.4, 1],
   nordschleife: [0.9, 1, 0.2], monza10: [1.2, 1.4, 0.3], daytona: [1.6, 2, 0.3], speedway: [1.8, 2.4, 0.5], concord: [1.8, 2.2, 0.4], klettwitz: [1.7, 2.2, 0.6], loudon: [1.4, 1.7, 0.2],
-  baku: [1.1, 1.3, 0], singapore: [1.1, 1.4, 0], lasvegas: [1.2, 1.6, 0], monaco: [0.8, 1, 0], macau: [0.8, 0.9, 0], longbeach: [0.9, 1.1, 0], nuremberg: [0.9, 1.1, 0], pau: [0.7, 0.8, 0],
+  jeddah: [1.4, 1.7, 0], baku: [1.1, 1.3, 0], singapore: [1.1, 1.4, 0], lasvegas: [1.2, 1.6, 0], monaco: [0.8, 1, 0], macau: [0.8, 0.9, 0], longbeach: [0.9, 1.1, 0], nuremberg: [0.9, 1.1, 0], pau: [0.7, 0.8, 0],
 };
 /** What a circuit asks for: its own measures, or what somebody set in the track builder. */
 export function measures(spec: TrackSpec): Kerbs { const [a, b, c] = REAL[spec.id] ?? USUAL[spec.kind]; if (spec.kerb === undefined) return [a, b, c]; const [u, e, r] = USUAL[spec.kind]; return u ? [spec.kerb, (spec.kerb * e) / u, r] : [0, 0, 0]; }

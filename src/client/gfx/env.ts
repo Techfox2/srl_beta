@@ -6,7 +6,7 @@ export interface Mood {
   zenith: string; horizon: string; glow: string; glowAt: number; glowSize: number; ground: string;
   /** Key light: colour, strength, elevation and azimuth. */ key: string; keyI: number; keyEl: number; keyAz: number;
   ambient: number; fog: string; fogD: number; stars: number; clouds: number; cloud: string; exposure: number;
-  /** Floodlight pools and lamps on? */ lights: number; wet: boolean;
+  /** Floodlight pools and lamps on? */ lights: number; wet: boolean; /** 1: no air at all, stars in every direction. */ space?: number;
 }
 export const MOODS: Record<TimeOfDay, Mood> = {
   night: { zenith: "#04060f", horizon: "#141c38", glow: "#6b3a78", glowAt: 0.6, glowSize: 0.35, ground: "#0a0b10", key: "#dfe8ff", keyI: 5.2, keyEl: 0.95, keyAz: 0.8, ambient: 0.9, fog: "#0c1124", fogD: 0.00125, stars: 1, clouds: 0.25, cloud: "#1a2038", exposure: 1.15, lights: 1, wet: false },
@@ -15,11 +15,24 @@ export const MOODS: Record<TimeOfDay, Mood> = {
   day: { zenith: "#2468b8", horizon: "#b4d6ec", glow: "#ffffff", glowAt: 0.4, glowSize: 0.3, ground: "#33363a", key: "#fff4e0", keyI: 7.0, keyEl: 0.85, keyAz: 0.4, ambient: 1.0, fog: "#b4cbdc", fogD: 0.0005, stars: 0, clouds: 0.55, cloud: "#ffffff", exposure: 1.12, lights: 0, wet: false },
   rain: { zenith: "#0c1118", horizon: "#2b3644", glow: "#5c7a8c", glowAt: 0.8, glowSize: 0.6, ground: "#0e1013", key: "#cfe0ee", keyI: 3.6, keyEl: 1.0, keyAz: 0.8, ambient: 1.1, fog: "#1f2833", fogD: 0.0026, stars: 0, clouds: 1, cloud: "#26303c", exposure: 1.2, lights: 1, wet: true },
 };
+/** Where there is no air: stars all round, the milky way, a hard sun. For reflections, light from what lies below. */
+const SPACE = /* glsl */ `varying vec3 vD; uniform vec3 uZ,uH,uG,uB,uC,uK,uF; uniform vec4 uS; uniform float uT,uHolo;
+  float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+  float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+  float fbm(vec2 p){ float a=.5,r=0.; for(int i=0;i<4;i++){ r+=a*n2(p); p=p*2.03+17.; a*=.5; } return r; }
+  float sky3(vec3 d){ vec3 w=pow(abs(d),vec3(4.)); w/=w.x+w.y+w.z; return fbm(d.yz*3.1)*w.x+fbm(d.zx*3.1+7.)*w.y+fbm(d.xy*3.1+3.)*w.z; }
+  void main(){ vec3 d=normalize(vD), k=vec3(sin(uK.y)*cos(uK.x),sin(uK.x),-cos(uK.y)*cos(uK.x)), a=abs(d), c=vec3(.0015,.0018,.003); float sd=max(dot(d,k),0.);
+    vec2 u; float f; if(a.x>a.y&&a.x>a.z){ u=d.yz/a.x; f=d.x>0.?1.:2.; } else if(a.y>a.z){ u=d.xz/a.y; f=d.y>0.?3.:4.; } else { u=d.xy/a.z; f=d.z>0.?5.:6.; }
+    if(uK.z<.5){ for(int i=0;i<2;i++){ vec2 g=u*(i==0?46.:104.)+f*19.7, id=floor(g); float s=h2(id); vec2 o=fract(g)-.5-(vec2(h2(id+7.),h2(id+13.))-.5)*.7; c+=mix(vec3(1.,.82,.66),vec3(.7,.84,1.),h2(id+5.))*step(.90,s)*smoothstep(i==0?.075:.12,0.,length(o))*(i==0?.35+3.2*pow(h2(id+3.),5.):.5); }
+      float b=dot(d,normalize(vec3(.42,.70,-.58))), band=exp(-b*b*11.), n=sky3(d*1.4), m=sky3(d*3.7+2.); c+=band*(mix(vec3(.07,.09,.17),vec3(.20,.18,.22),smoothstep(.35,.7,n))*smoothstep(.25,.75,n)*.22)*(1.-.85*smoothstep(.46,.60,m)*exp(-b*b*60.));
+      c+=uG*(smoothstep(.99976,.99988,sd)*60.+pow(sd,2600.)*6.+pow(sd,90.)*.12+pow(sd,14.)*.02); }
+    else { c+=uB*smoothstep(.25,-.7,d.y)*.55+uG*(pow(sd,350.)*26.+pow(sd,12.)*.12); }
+    gl_FragColor=vec4(c,1.); }`;
 export const skyMaterial = (m: Mood, forEnv = false): THREE.ShaderMaterial => new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: { uZ: { value: new THREE.Color(m.zenith) }, uH: { value: new THREE.Color(m.horizon) }, uG: { value: new THREE.Color(m.glow) }, uB: { value: new THREE.Color(m.ground) }, uC: { value: new THREE.Color(m.cloud) }, uS: { value: new THREE.Vector4(m.glowAt, m.glowSize, m.stars, m.clouds) }, uK: { value: new THREE.Vector3(m.keyEl, m.keyAz, forEnv ? 1 : 0) }, uT: { value: 0 }, uHolo: { value: forEnv ? 0 : 1 }, uF: { value: new THREE.Color(m.fog) } },
   vertexShader: "varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }",
-  fragmentShader: /* glsl */ `varying vec3 vD; uniform vec3 uZ,uH,uG,uB,uC,uK,uF; uniform vec4 uS; uniform float uT,uHolo;
+  fragmentShader: m.space ? SPACE : /* glsl */ `varying vec3 vD; uniform vec3 uZ,uH,uG,uB,uC,uK,uF; uniform vec4 uS; uniform float uT,uHolo;
   float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
   float fbm(vec2 p){ float a=.5,r=0.; for(int i=0;i<5;i++){ r+=a*n2(p); p=p*2.03+17.; a*=.5; } return r; }

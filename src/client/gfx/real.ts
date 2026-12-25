@@ -4,7 +4,9 @@
  */
 import { bytesOf } from "../bytes.ts";
 import { inflate } from "./carfile.ts";
+import type { Realm } from "../../sim/track.ts";
 import type { Mood } from "./env.ts";
+import { airOver } from "./realm.ts";
 import { loadPictures } from "./pictures.ts";
 
 /** What a patch of ground is. From WATER on, the number tells which body of water. */
@@ -55,6 +57,22 @@ const LOOKS: Record<string, Partial<Look>> = {
   concord: { kerb: ["#b8201c", "#ece8dd", "#1f479c", "#ece8dd"], accent: "#c4241c", accent2: "#1c4c9c", walls: ["#a56a50", "#d6d2c8"], field: "#7c6240", sand: "#a06a48", pines: 0.55, far: ["#34482a", "#2d4024"], sprawl: 0.2 },
   klettwitz: { kerb: RED, accent: "#1a7a44", accent2: "#e8b820", roofs: ["#8a4a34", "#4a4c52"], sand: "#a8946a", field: "#6d6a3c", pines: 0.85, far: ["#3c4c28", "#2c3e20"], sprawl: 0.06 },
   loudon: { kerb: RED, accent: "#1a7a44", accent2: "#c4241c", walls: ["#d8d4c8", "#a8a49a"], pines: 0.45, wood: "#1b2a14", far: ["#2c4022", "#26381e"], sprawl: 0.03 },
+  lemans: { kerb: ["#1f479c", "#ece8dd", "#c4241c", "#ece8dd"], accent: "#1f479c", accent2: "#c4241c", walls: ["#d8cfba", "#cbbd9e", "#e0d8c6", "#b9a888"], roofs: ["#3e4249", "#4a4f57", "#6a4436"], pitched: 0.95, shutters: 0.35, grass: "#46591f", wood: "#1c2c12", field: "#75703a", far: ["#4c5c2a", "#3a4c22"], pines: 0.4, sprawl: 0.35 },
+  nurburg: { kerb: RED, accent: "#c4241c", accent2: "#1c4c9c", walls: ["#d8d4c8", "#b9ad9c", "#e0dacb"], roofs: ["#33373d", "#3d4147"], pitched: 1, grass: "#3a5222", wood: "#17250f", far: ["#30441f", "#23351a"], pines: 0.55, sprawl: 0.05 },
+  hockenheim: { kerb: RED, accent: "#c4241c", accent2: "#e8b820", walls: ["#d9cfba", "#c9b99a", "#e2ddd2"], roofs: ["#8a4a34", "#75402f"], grass: "#44581f", wood: "#1a2a12", field: "#6d6a34", far: ["#46562a", "#36481f"], pines: 0.6, sprawl: 0.4 },
+  austin: { kerb: ["#b8201c", "#ece8dd", "#1f479c", "#ece8dd"], run: ["#b8201c", "#ece8dd", "#1f479c"], accent: "#c4241c", accent2: "#1f479c", walls: ["#cfc0a4", "#b98f6c", "#d9d2c2"], roofs: ["#7c7a74", "#6a5a4a"], grass: "#6a6a34", field: "#8a7a48", wood: "#37441f", town: "#5a554b", sand: "#a58a5c", far: ["#74703e", "#5a6030"], pines: 0.1, sprawl: 0.12 },
+  montreal: { kerb: RED, accent: "#c4241c", accent2: "#1f56a0", walls: ["#9a8f84", "#b4aca0", "#8a6a58", "#c4c0b8"], roofs: ["#4a4c52", "#5a5c60"], pitched: 0.1, glass: 0.5, grass: "#3c5820", wood: "#1c3012", far: ["#3a4a2c", "#334426"], pines: 0.2, boats: 24, sprawl: 0.8, water: "#12303c" },
+  melbourne: { kerb: ["#1f479c", "#ece8dd"], accent: "#1f479c", accent2: "#e8b820", walls: ["#c9b9a0", "#a56a50", "#d9d4c8", "#b8b4aa"], roofs: ["#7a4a3a", "#6a6d70"], pitched: 0.6, glass: 0.55, grass: "#4c6024", wood: "#26381a", field: "#6e6c38", far: ["#4e5a30", "#56603a"], pines: 0.05, palms: 0.2, boats: 60, sprawl: 0.9, water: "#143c48" },
+  mugello: { kerb: ["#c8241c", "#e8d020"], run: ["#c4241c", "#ece8dd", "#12803c"], accent: "#c4241c", accent2: "#12803c", walls: ["#d6bf94", "#c99a70", "#dccdb0"], roofs: ["#96583c", "#a0623f"], shutters: 0.5, grass: "#5a6a2a", wood: "#22341a", field: "#8a7f42", far: ["#5c6636", "#3c4e26"], pines: 0.25, sprawl: 0.08 },
+  portimao: { kerb: ["#c4241c", "#ece8dd"], run: ["#1f56a0", "#ece8dd", "#c4241c"], accent: "#1f6fb0", accent2: "#e8701a", walls: ["#ece6da", "#e0d6c2", "#d9c8a6"], roofs: ["#a5603c", "#b0663f"], grass: "#6c6630", wood: "#36441e", field: "#8f7e48", sand: "#a8764c", town: "#6a5c4a", far: ["#6c6838", "#58602f"], pines: 0.3, palms: 0.15, sprawl: 0.06 },
+  brandshatch: { kerb: RED, accent: "#c4241c", accent2: "#1f479c", walls: ["#a5694c", "#c7b08c", "#d9d3c6"], roofs: ["#5a463c", "#4a4c52"], grass: "#44591f", wood: "#1b2c11", field: "#6a6a34", far: ["#4c5c2a", "#3c4e22"], pines: 0.1, sprawl: 0.2 },
+  kyalami: { kerb: ["#1f479c", "#ece8dd"], run: ["#1f479c", "#ece8dd", "#1f479c"], accent: "#1f479c", accent2: "#c4241c", walls: ["#d9c7a4", "#c9a98a", "#e2d8c6"], roofs: ["#8a4a34", "#6a5a4a"], pitched: 0.7, grass: "#7a703a", wood: "#3a4a20", field: "#8f7d48", sand: "#a87850", town: "#6a5c4a", far: ["#7c7040", "#6a6638"], pines: 0.1, palms: 0.05, sprawl: 0.8 },
+  sebring: { kerb: ["#c4241c", "#ece8dd"], accent: "#1c4c9c", accent2: "#e8701a", walls: ["#d8d4c8", "#c7b89c", "#b4bcc0"], roofs: ["#7c7a74", "#8a6a54"], pitched: 0.4, grass: "#5a642a", field: "#7a7440", far: ["#4c5a2e", "#3c4e26"], palms: 0.6, pines: 0.3, sprawl: 0.08 },
+  watkins: { kerb: ["#1f56a0", "#e8c81c"], accent: "#1f56a0", accent2: "#e8c81c", walls: ["#d8d4c8", "#a56a50", "#b9b4a8"], pines: 0.25, wood: "#1c2c13", far: ["#34482a", "#2a3e20"], sprawl: 0.03 },
+  elkhart: { kerb: ["#c4241c", "#ece8dd"], accent: "#c4241c", accent2: "#e8b820", walls: ["#d8d4c8", "#a56a50", "#cfc4b0"], pines: 0.3, wood: "#1b2c12", grass: "#3f5a20", field: "#6e7034", far: ["#3f5226", "#2f4420"], sprawl: 0.04 },
+  braselton: { kerb: ["#c4241c", "#ece8dd"], accent: "#c4241c", accent2: "#1c4c9c", walls: ["#a56a50", "#d6d2c8", "#c7b89c"], pines: 0.6, wood: "#1f2f14", sand: "#a0603c", field: "#7c6a3c", town: "#6a4a38", far: ["#34482a", "#2d4024"], sprawl: 0.1 },
+  jeddah: { kerb: ["#12803c", "#ece8dd"], accent: "#12a05a", accent2: "#e8e4da", walls: ["#e2d8c4", "#d0c0a2", "#ece6da", "#b8c0c4"], roofs: ["#a89a80", "#8d8678"], pitched: 0, glass: 0.6, grass: "#4a5c2a", town: "#6a5f4e", sand: "#b09468", field: "#8c7a54", far: ["#94805a", "#7c6a4c"], palms: 0.85, pines: 0, boats: 60, neon: 0.6, sprawl: 0.6, water: "#0c3a48" },
+  abudhabi: { kerb: ["#1f6fb0", "#ece8dd"], run: ["#1c6fc0", "#e6e8ea", "#1ca0c8"], accent: "#1c86c8", accent2: "#e8e4da", walls: ["#e6e2d8", "#d2c8b4", "#c2ccd2", "#ece6da"], roofs: ["#a89a80", "#8d8678"], pitched: 0, glass: 0.7, grass: "#4c602a", town: "#6e6350", sand: "#b89c70", field: "#a08a60", far: ["#a48e64", "#94805a"], palms: 0.9, pines: 0, boats: 90, neon: 0.7, sprawl: 0.3, water: "#0c4450" },
   // The league's own towns: harbours with a lot of light in them.
   "port-vellamy": { walls: ["#b9b2a6", "#8f98a4", "#a88f86", "#c9c2b4", "#7d8694", "#9a8478"], roofs: ["#4a4c52", "#3c3f47"], pitched: 0, glass: 0.6, neon: 1, town: "#33353c" },
   "halden-docks": { walls: ["#8d9096", "#7a8088", "#a08a76", "#9a9ea4", "#6f757e", "#8a7468"], roofs: ["#4a4c52", "#3c3f47"], pitched: 0, glass: 0.45, neon: 0.7, town: "#33353c" },
@@ -103,7 +121,8 @@ export function built(p: Place): (x: number, z: number, room: number) => boolean
 }
 
 /** The air of a real place: clearer than in the simulation, and at night a town lights its own haze. */
-export function airOf(m: Mood, id: string): Mood {
+export function airOf(m: Mood, id: string, realm?: Realm): Mood {
+  if (realm) return airOver(m, realm);
   // The kart track lies in good weather, or at least in warmer light.
   if (id === "karting") return m.wet ? m : { ...m, exposure: m.exposure * (m.keyEl > 0.5 ? 1.08 : 1.05), key: "#ffecc8", horizon: m.keyEl > 0.5 ? "#c9dfe8" : m.horizon, clouds: m.clouds * 0.75, fogD: m.fogD * 1.3, lights: 0 };
   if (!placeOf(id)) return m; const k = lookOf(id).sprawl * m.lights, mix = (a: string, b: string, f: number): string => { const p = (s: string, i: number) => parseInt(s.slice(1 + i * 2, 3 + i * 2), 16); return `#${[0, 1, 2].map((i) => Math.round(p(a, i) + (p(b, i) - p(a, i)) * f).toString(16).padStart(2, "0")).join("")}`; };

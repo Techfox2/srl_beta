@@ -1,7 +1,7 @@
 /** The league as the player sees it: what it is, how the season stands, what a night has changed, and the way up. */
 import { win } from "../device.ts";
 import { CARS } from "../../sim/cars.ts";
-import { CHANCE, circuitOf, GRID, LEAGUES, RIVALS, STAGES, THROUGH, toGo, type Row } from "../../sim/career.ts";
+import { CHANCE, circuitOf, GRID, KNOWN, LEAGUES, RIVALS, STAGES, THROUGH, toGo, type Row } from "../../sim/career.ts";
 import { trackSpec } from "../../sim/catalog.ts";
 import { gains } from "../../sim/figures.ts";
 import type { Entrant } from "../../sim/race.ts";
@@ -45,7 +45,7 @@ const shape = (tag: string, at: Record<string, string | number>, ...kids: (SVGEl
 const STEPS: readonly (readonly [string, Line])[] = [["Your league", "w_l1"], ["The nights", "w_l2"], ["The best three", "w_l3"], ["The last chance", "w_l4"], ["Everybody else", "w_l5"]];
 /** Eight leagues of twenty-one lights, and the next series above them. Each step moves the lights the way the league moves its drivers. */
 export function howItWorks(stage: number, league: number): { root: HTMLElement; step(n: number): void; /** Goes through it with the Steward's voice. Ends early when `stop` is called. */ tell(): Promise<void>; stop(): void } {
-  const S = STAGES[stage]!, up = STAGES[stage + 1], nights = S.rounds.length, X = (l: number): number => 72 + l * 122, LOW = 268, HIGH = 26, at = (k: number): [number, number] => [(k % 3) * 17 - 17, Math.floor(k / 3) * 15];
+  const S = STAGES[stage]!, up = stage === KNOWN - 1 ? undefined : STAGES[stage + 1], nights = S.rounds.length, X = (l: number): number => 72 + l * 122, LOW = 268, HIGH = 26, at = (k: number): [number, number] => [(k % 3) * 17 - 17, Math.floor(k / 3) * 15];
   const g = shape("svg", { viewBox: "0 -20 1000 440", role: "img", "aria-label": "Eight leagues, and the next series above them" }), dots: SVGElement[][] = [], mine = league - 1; let timers: number[] = [], over = false, now = 0;
   for (let l = 0; l < LEAGUES; l++) for (const [y, cls] of [[LOW, l === mine ? "bd mine" : "bd"], [HIGH, "bd top"]] as const) g.append(shape("rect", { class: cls, x: X(l) - 32, y: y - 14, width: 64, height: 118 }));
   g.append(shape("text", { class: "nm", x: 40, y: LOW + 134 }, S.name), shape("text", { class: "nm top", x: 40, y: HIGH + 128 }, up ? up.name : "Nothing sits above this one"), shape("text", { class: "nm you", x: X(mine), y: LOW - 24, "text-anchor": "middle" }, "You"));
@@ -94,11 +94,11 @@ export function boardAfter(F: readonly Entrant[], before: readonly Row[], after:
 // --- The way up --------------------------------------------------------------------------------------
 const bar = (k: string, a: number, b: number, unit: string, most: number, dp = 0, low = false): HTMLElement => { const f = (v: number) => (low ? (0.94 * Math.min(a, b)) / v : v / most), i = el("i", { style: { "--a": f(a).toFixed(3), "--b": f(b).toFixed(3) } }); return el("div", { class: "rs" }, el("dt", {}, k), el("dd", {}, el("s", {}, a.toFixed(dp)), ` ${b.toFixed(dp)} ${unit}`), i); };
 /** Not everything gets better every time. */
-const BUT: Record<string, string> = { cup: "It has less power than the Stock car. You'll miss it for one straight.", volt: "Heavier than the Formula, and slower over a lap. Out of a corner nothing comes close." };
+const BUT: Record<string, string> = { cup: "It has less power than the Stock car. You'll miss it for one straight.", volt: "Heavier than the Formula, and slower over a lap. Out of a corner nothing comes close.", zenith: "Nobody has written a rulebook for it. That's your problem now." };
 /** Three names, the old car goes, the new one comes. `with2` are the others who made it. */
-export async function rise(from: number, with2: string[], head: string): Promise<void> {
+export async function rise(from: number, with2: string[], head: string, says: Line | null = "e_through"): Promise<void> {
   const A = STAGES[from]!, B = STAGES[from + 1]!, old = A.rounds.at(-1)!.car, car = B.rounds.at(-1)!.car, s = await cover("", () => { const q = showroom(); q.toMenu(); q.setCar(old); q.present(); return q; }); s.side = 1.3; s.zoom = 1.08; engine.post.state.fade = 1; audio.score("off"); void clearLens(1.6); let skip = false; const wait = (sec: number) => new Promise<void>((r) => { const t0 = performance.now(), look = () => (skip || performance.now() - t0 > (sec * 1000) / dev.speed ? r() : setTimeout(look, 40)); look(); });
-  const list = el("ol", { class: "ri-three" }), one = layer("rise", el("p", { class: "ri-where" }, `${A.name}, the last night`), el("h1", {}, head), list), jump = button("Skip", () => { skip = true; }, { class: "btn skip" }); one.back = () => { skip = true; }; one.root.append(jump); await wait(0.9); const three = [save.driver.name || "You", ...with2.slice(0, 2)]; three.forEach((n, i) => { list.append(el("li", { class: i ? "" : "me", style: { "--i": String(i) } }, n)); }); audio.three(0.2); void narrate("e_through"); await wait(5.2); audio.hush(); one.close(); for (const x of document.querySelectorAll("#ui > .sub")) x.remove();
+  const list = el("ol", { class: "ri-three" }), one = layer("rise", el("p", { class: "ri-where" }, `${A.name}, the last night`), el("h1", {}, head), list), jump = button("Skip", () => { skip = true; }, { class: "btn skip" }); one.back = () => { skip = true; }; one.root.append(jump); await wait(0.9); const three = [save.driver.name || "You", ...with2.slice(0, 2)]; three.forEach((n, i) => { list.append(el("li", { class: i ? "" : "me", style: { "--i": String(i) } }, n)); }); audio.three(0.2); if (says) void narrate(says); await wait(says ? 5.2 : 2.6); audio.hush(); one.close(); for (const x of document.querySelectorAll("#ui > .sub")) x.remove();
   // The old car goes back into the light it was made of.
   s.side = 0; s.zoom = 1; await seconds(skip ? 0.1 : 0.7); const st = engine.post.state, calm = save.settings.calm; audio.ui("beam"); s.swap(car); void (async () => { if (calm) return; await seconds(0.7); await tween(0.5, (k) => { st.flash = k * 0.5; st.glitch = k * 0.35; }); await tween(0.9, (k) => { st.flash = 0.5 * (1 - k); st.glitch = 0.35 * (1 - k); }); })(); await seconds(skip ? 0.6 : 1.7); audio.ignite(car); await seconds(skip ? 0.2 : 1.6); audio.score("podium"); s.side = 1.55; s.zoom = 1.18;
   const x = SPECIAL[CARS[car]!.special]!, tiles = el("ol", { class: "season" }, ...B.rounds.map((r) => { const t = trackSpec(r.track); return el("li", {}, mapSvg(t), el("b", {}, brief(r.track, from + 1)), el("small", {}, `${r.laps} laps${r.wet ? ", wet" : ""}`)); }));

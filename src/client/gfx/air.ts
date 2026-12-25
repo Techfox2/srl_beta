@@ -14,7 +14,7 @@ export interface Air {
   /** Words for the drones in the sky. */ write(text: string): void; /** How many rockets have gone off so far. */ readonly bangs: number;
 }
 
-export function buildAir(t: Track, o: Dressing & { real: boolean; night: number; wet: boolean; place: string; screen: THREE.Texture | null }): Air {
+export function buildAir(t: Track, o: Dressing & { real: boolean; night: number; wet: boolean; place: string; screen: THREE.Texture | null; /** How much higher the drones have to fly where there is a roof or water over the road. */ over: (x: number, z: number) => number }): Air {
   const B = t.bounds, cx = (B.minX + B.maxX) / 2, cz = (B.minZ + B.maxZ) / 2, size = Math.hypot(B.maxX - B.minX, B.maxZ - B.minZ) / 2, r = rng(Math.round(t.length) + 5), home = new THREE.Vector3(t.px[0]!, t.py[0]!, t.pz[0]!), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1), V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), rich = o.detail > 0.5;
   const steps: ((time: number, dt: number, cam: THREE.Vector3, target: THREE.Vector3) => void)[] = []; let heli: Air["heli"] = null, last = -1;
 
@@ -29,7 +29,7 @@ export function buildAir(t: Track, o: Dressing & { real: boolean; night: number;
   } else {
     // The league films with drones: they hang over whoever is near and move like fish.
     const q = new Shape().box(0.5, 0.16, 0.5, 0, 0, 0, "#17181d").box(0.2, 0.18, 0.2, 0, -0.16, -0.18, "#0c0d10"); for (const x of [-0.55, 0.55]) for (const z of [-0.55, 0.55]) q.bar([0, 0, 0], [x, 0.03, z], 0.035, "#2a2c33", 4).tube(0.32, 0.02, 1, x, 0.1, z, "#5a5f68", {}, 10).tube(0.34, 0.05, 1, x, 0.02, z, "#ffffff", { glow: 2.4 }, 10); const N = rich ? 5 : 3, im = o.move(q, N, Array.from({ length: N }, (_, i) => [SPLASH[i % 6]!])), D = Array.from({ length: N }, (_, i) => ({ p: home.clone().add(new THREE.Vector3(i * 3, 14, 0)), v: new THREE.Vector3(), k: r() * 9 })); im.frustumCulled = false;
-    steps.push((time, dt, _cam, target) => { D.forEach((d, i) => { const a = time * (0.22 + i * 0.05) + d.k, R = 13 + i * 4.5; V.set(target.x + Math.cos(a) * R, target.y + 7.5 + i * 2.2 + Math.sin(time * 0.9 + d.k) * 1.4, target.z + Math.sin(a) * R).sub(d.p); if (V.lengthSq() > 90000) { d.p.add(V); d.v.set(0, 0, 0); } V.multiplyScalar(2.1).clampLength(0, 95); d.v.lerp(V, 1 - Math.exp(-dt * 2.4)); d.p.addScaledVector(d.v, dt); const yaw = Math.atan2(-(target.x - d.p.x), -(target.z - d.p.z)); im.setMatrixAt(i, M.compose(d.p, Q.setFromEuler(E.set(clamp(-d.v.length() * 0.007, -0.6, 0), yaw, 0, "YXZ")), ONE)); }); im.instanceMatrix.needsUpdate = true; });
+    steps.push((time, dt, _cam, target) => { const up = o.over(target.x, target.z); D.forEach((d, i) => { const a = time * (0.22 + i * 0.05) + d.k, R = 13 + i * 4.5; V.set(target.x + Math.cos(a) * R, target.y + up + 7.5 + i * 2.2 + Math.sin(time * 0.9 + d.k) * 1.4, target.z + Math.sin(a) * R).sub(d.p); if (V.lengthSq() > 90000) { d.p.add(V); d.v.set(0, 0, 0); } V.multiplyScalar(2.1).clampLength(0, 95); d.v.lerp(V, 1 - Math.exp(-dt * 2.4)); d.p.addScaledVector(d.v, dt); const yaw = Math.atan2(-(target.x - d.p.x), -(target.z - d.p.z)); im.setMatrixAt(i, M.compose(d.p, Q.setFromEuler(E.set(clamp(-d.v.length() * 0.007, -0.6, 0), yaw, 0, "YXZ")), ONE)); }); im.instanceMatrix.needsUpdate = true; });
   }
 
   // Balloons, in all weathers but rain; at dusk their burners light them from inside.

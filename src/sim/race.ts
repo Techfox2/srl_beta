@@ -249,7 +249,7 @@ export class Race {
       if (a && !st.finished && !st.out) this.fail(i);
       if (st.pos === 1 && !st.finished && !st.out) st.led += DT;
       if (!st.finished && !st.out) stepSpecial(this.sp[i]!, c, this.zones, u.boost, st.pos > 1 ? this.gap(i, 1) : Infinity, crossed, !slow && (cfg.mode === "race" ? st.lap > 1 && !cfg.wet : true), this.raceEnergy, DT);
-      else { c.powerMul = 1; c.dragMul = 1; c.dfMul = 1; c.extraF = 0; }
+      else { c.powerMul = 1; c.dragMul = 1; c.dfMul = 1; c.extraF = 0; c.suck = 0; }
       if (cfg.steward && !a) this.watch(i);
       this.health(i);
     }

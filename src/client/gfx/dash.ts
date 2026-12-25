@@ -43,7 +43,7 @@ export class Dash {
   /** A dozen pictures a second: the lights for the revs run on their own, and nobody reads faster. */
   update(dt: number, R: Race, i: number): void {
     if (dt > 0) this.compare(R, i); if ((this.t += dt) < (/* a needle has to move, not jump */ this.spec.series === "shadow" ? 0.045 : 0.08)) return; const step = this.t; this.t = 0; const x = this.x, n = this.read(R, i), H = this.H; x.save(); x.beginPath(); x.rect(0, 0, 1024, H); x.clip(); x.fillStyle = BACK; x.fillRect(0, 0, 1024, H);
-    const id = this.spec.series; if (id === "stock") this.stock(n, H); else if (id === "cup") this.cup(n, H); else if (id === "gt") this.gt(n, H); else if (id === "formula") this.formula(n, H); else if (id === "volt") this.volt(n, H); else if (id === "kart") this.kart(n, H); else if (id === "shadow") this.round(n, H); else this.proto(n, H);
+    const id = this.spec.series; if (id === "stock") this.stock(n, H); else if (id === "cup") this.cup(n, H); else if (id === "gt") this.gt(n, H); else if (id === "formula") this.formula(n, H); else if (id === "volt") this.volt(n, H); else if (id === "zenith") this.zenith(n, H); else if (id === "kart") this.kart(n, H); else if (id === "shadow") this.round(n, H); else this.proto(n, H);
     if (n.limiter) { box(x, 212, H * 0.36, 600, H * 0.28, WARM, 20); write(x, "PIT LIMITER", 512, H * 0.5, 84, "#161004"); } else if (n.damage && Math.floor(R.time * 2) % 2) { box(x, 0, H - 58, 1024, 58, HOT, 0); write(x, "DAMAGE. CHECK THE CAR", 512, H - 27, 38, "#fff"); } x.restore(); if (this.gauges.length) this.dials(n, step); this.tex.needsUpdate = true;
   }
   /** Revs as a row of blocks that grow towards the limiter. */
@@ -89,6 +89,13 @@ export class Dash {
     write(x, n.lap > 0 ? time(n.lap, 1) : "0:00.0", 1000, y + 56, 92, WARM, "right", MONO, 600); write(x, diff(n.delta), 1000, y + 136, 66, n.delta === null ? DIM : n.delta < 0 ? GOOD : HOT, "right", MONO, 600); write(x, n.last ? time(n.last) : "", 1000, y + 200, 42, DIM, "right", MONO, 500);
     const z = y + h + 14, q = H - z - 14; box(x, 20, z, 632, q * 0.40, "#10151f"); write(x, "HYBRID", 36, z + q * 0.2, 30, DIM, "left"); const k = clamp01(n.share); x.fillStyle = "#1f2734"; x.fillRect(160, z + 13, 478, q * 0.40 - 26); x.fillStyle = n.active ? "#fff" : k < 0.15 ? HOT : COLD; x.fillRect(160, z + 13, 478 * k, q * 0.40 - 26);
     this.cell(20, z + q * 0.46, 310, q * 0.54, "AHEAD", gap(n.ahead), INK, q * 0.30); this.cell(342, z + q * 0.46, 310, q * 0.54, "BEHIND", gap(n.behind), INK, q * 0.30); this.tyres(666, z, 338, q, n);
+  }
+  /** As wide as the bubble: speed on one side, time on the other, and in the middle what the two fans have left. It shrinks towards the centre from both sides. */
+  private zenith(n: Now, H: number): void {
+    const x = this.x, A = "#3df0ff", k = clamp01(n.share), C = n.active ? "#ffffff" : k < 0.12 ? HOT : A, y = 62, h = H - y - 12; this.bars(16, 10, 992, 38, n.rev, 48, [[0.6, A], [0.9, "#ffffff"], [1.1, HOT]]);
+    write(x, String(n.v), 356, y + h * 0.36, h * 0.66, INK, "right", FONT, 880); write(x, n.unit, 20, y + h * 0.56, 30, DIM, "left"); write(x, n.race ? `P${n.pos}` : "–", 20, y + h * 0.86, h * 0.24, HOT, "left"); write(x, n.lapNo, 356, y + h * 0.86, h * 0.20, DIM, "right", MONO, 500);
+    box(x, 380, y, 264, h, n.active ? "#0b3a44" : "#0a1119", 20); write(x, n.gear, 512, y + h * 0.34, h * 0.60, INK, "center", FONT, 900); x.fillStyle = "#18222e"; x.fillRect(396, y + h * 0.70, 232, h * 0.20); x.fillStyle = C; x.fillRect(512 - 116 * k, y + h * 0.70, 232 * k, h * 0.20); write(x, "FANS", 512, y + h * 0.805, h * 0.13, n.active || k > 0.3 ? "#06121a" : DIM, "center", FONT, 800);
+    write(x, n.lap > 0 ? time(n.lap, 1) : "0:00.0", 1004, y + h * 0.20, h * 0.34, WARM, "right", MONO, 600); write(x, diff(n.delta), 1004, y + h * 0.54, h * 0.27, n.delta === null ? DIM : n.delta < 0 ? GOOD : HOT, "right", MONO, 600); this.tyres(664, y + h * 0.70, 150, h * 0.30, n, false); write(x, gap(n.ahead), 1004, y + h * 0.84, h * 0.20, INK, "right", MONO, 500);
   }
   /** A stopwatch with grey glass, the kind that gets lent out with the kart. */
   private kart(n: Now, H: number): void {

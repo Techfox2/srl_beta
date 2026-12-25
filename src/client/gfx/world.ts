@@ -10,7 +10,10 @@ import type { SpecialZones } from "../../sim/special.ts";
 import { boxOf, pitU } from "../../sim/pit.ts";
 import { brakingMarks } from "../../sim/brakes.ts";
 import { at, locate, newLoc, rollingStart, soilAt, type Track } from "../../sim/track.ts";
+import { buildBeyond, type Beyond } from "./beyond.ts";
 import { buildBridges, buildTunnels, LAMP, SLAB, under } from "./bridge.ts";
+import { buildRealm, SCAPES, type Terrain } from "./realm.ts";
+import { buildSpans } from "./spans.ts";
 import { boats } from "./boats.ts";
 import { buildGround } from "./ground.ts";
 import { onBridge } from "./near.ts";
@@ -46,6 +49,7 @@ export interface World {
   /** Moves the shadow box and sky with the camera. */ update(cam: THREE.Vector3, focus: THREE.Vector3, time: number): void;
   /** Start lights: 0-5 red, -1 green, -2 off. */ lights(n: number): void;
   /** How much of the daylight reaches the camera: less in a tunnel. */ day: number; /** How much darker a place gets when the sun is taken away from it, 0..1. */ dark: number;
+  /** The camera is under water: how much, and what that does to the view. */ deep: Beyond["deep"];
   zones(kind: string): void;
   /** Puts water on a stretch of a kart track, in metres round the lap. */ puddle(from: number, to: number): void;
   /** Null where there is no pit lane. */ pits: PitView | null; /** Light that passes overhead, null by day at a race track. */ lamps: Lamps | null; /** The people who watch, and how loud they are. */ crowd: Crowd; /** What a mirror can leave out without anybody missing it. */ small: THREE.Object3D[]; /** Where everything went. */ venue: Venue | null; /** Marshals and big screens; null at a kart track. */ side: Trackside | null; /** What flies over it. */ air: Air | null; /** Puts up a huge car made of light, out of these meshes; only in the league. */ statue(parts: readonly THREE.BufferGeometry[]): void; /** Its colours. */ tint(a: string, b: string): void;
@@ -121,12 +125,13 @@ function fenceTexture(): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 export function buildWorld(t: Track, o: WorldOptions): World {
-  const mood = o.mood ?? MOODS[t.spec.theme.time], group = new THREE.Group(), spec = t.spec, street = spec.kind === "street", kart = spec.kind === "kart", setting = spec.theme.setting;
-  /** Where it is in the world, or null for the circuits of the league. */ const spot = placeOf(spec.id), look = lookOf(spec.id), real = !!o.real || !!spot, bowl = t.bowl, rolling = rollingStart(t), mixed = bowl.some((b) => b !== 0), roofs = spot?.tunnels[spec.id] ?? [], covered = (i: number): boolean => roofs.some(([a, b]) => i * t.ds > a - 2 && i * t.ds < b + 2);
-  const rnd = rng(spec.nodes.length * 131 + Math.round(t.length)), accent = kart ? "#b8231a" : spot ? look.accent : SPLASH[Math.round(t.length) % 6]!, accent2 = spot ? look.accent2 : SPLASH[(Math.round(t.length) + 2) % 6]!, /* White beside a dark colour, nearly black beside a light one. */ bright = new THREE.Color(accent), kerbs = look.kerb ?? [accent, bright.r * 0.3 + bright.g * 0.6 + bright.b * 0.1 > 0.36 ? "#24262d" : "#ece8dd"];
+  const mood = o.mood ?? MOODS[t.spec.theme.time], group = new THREE.Group(), spec = t.spec, street = spec.kind === "street", kart = spec.kind === "kart", realm = spec.theme.realm ?? null, scape = realm ? SCAPES[realm] : null, setting = scape ? (scape.trees ?? "void") : spec.theme.setting;
+  /** Where it is in the world, or null for the circuits of the league. */ const spot = placeOf(spec.id), look = lookOf(spec.id), real = !!o.real || !!spot, bowl = t.bowl, rolling = rollingStart(t), mixed = bowl.some((b) => b !== 0);
+  const rnd = rng(spec.nodes.length * 131 + Math.round(t.length)), accent = kart ? "#b8231a" : scape ? scape.light : spot ? look.accent : SPLASH[Math.round(t.length) % 6]!, accent2 = scape ? scape.light2 : spot ? look.accent2 : SPLASH[(Math.round(t.length) + 2) % 6]!, /* White beside a dark colour, nearly black beside a light one. */ bright = new THREE.Color(accent), kerbs = look.kerb ?? [accent, bright.r * 0.3 + bright.g * 0.6 + bright.b * 0.1 > 0.36 ? "#24262d" : "#ece8dd"];
   const uTime = { value: 0 }, uLights = { value: mood.lights }, uZones = { value: 0 }, uPatch = { value: new THREE.Vector2(-99, -98) }, own: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(x: T): T => { own.push(x); return x; };
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast = false, recv = true): THREE.Mesh => { keep(g); keep(m); const q = new THREE.Mesh(g, m); q.castShadow = cast; q.receiveShadow = recv; group.add(q); return q; };
+  /** Land that exists nowhere is made first: it says where there are roofs. */ const terrain: Terrain | null = realm ? buildRealm(t, realm, { add, keep, uTime, put: (x) => void group.add(x), mood, detail: o.detail, rnd }) : null, roofs = terrain?.roofs ?? spot?.tunnels[spec.id] ?? [], covered = (i: number): boolean => roofs.some(([a, b]) => i * t.ds > a - 2 && i * t.ds < b + 2) || !!terrain?.tubes.some(([a, b]) => mod(i * t.ds - a + 6, t.length) < b - a + 12), bulb = realm === "glacier" ? "vec3(.42,.82,1.)" : realm === "heights" ? "vec3(1.,.62,.86)" : "vec3(1.,.8,.54)";
   /** Street lamps in a town, floodlight masts elsewhere, and by day only what stands in a street anyway. */
   const lampKind: LampKind = street || (!!spot && setting === "city") ? "street" : "mast", lone = o.lonely, lamped = !kart && !lone && (lampKind === "street" || mood.lights > (spot ? 0.3 : 0.05)), dark = lamped ? mood.lights : 0;
   const loc = newLoc(), P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
@@ -137,7 +142,7 @@ ${lampGLSL(t, lampKind)}
 float roofed(float s){ ${roofs.length ? `float k=0.; ${roofs.map(([a, b]) => `k=max(k,smoothstep(${(a - 3).toFixed(1)},${(a + 16).toFixed(1)},s)*smoothstep(${(b + 3).toFixed(1)},${(b - 16).toFixed(1)},s));`).join(" ")} return k;` : "return 0.;"} }
 float tubes(float s){ return ${roofs.length ? `exp(-pow(abs(fract((s-${roofs[0]![0].toFixed(2)})/${LAMP.toFixed(1)})-.5)*${LAMP.toFixed(1)}*.2,2.))` : "0."}; }`;
   /** For the end of the light sum of a surface at `s` metres round the lap, with its colour in `c`. */
-  const lit = (at0: string, d0: string, k = 1) => `reflectedLight.directDiffuse+=diffuseColor.rgb*uLampCol*(lamps(${at0},${d0})*${k.toFixed(2)});${roofs.length ? ` { float r_=roofed(${at0}); reflectedLight.directDiffuse*=1.-r_; reflectedLight.directSpecular*=1.-r_; reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,diffuseColor.rgb*vec3(1.,.8,.54)*(.22+.95*tubes(${at0})),r_); reflectedLight.indirectSpecular*=1.-.8*r_; }` : ""}`;
+  const lit = (at0: string, d0: string, k = 1) => `reflectedLight.directDiffuse+=diffuseColor.rgb*uLampCol*(lamps(${at0},${d0})*${k.toFixed(2)});${roofs.length ? ` { float r_=roofed(${at0}); reflectedLight.directDiffuse*=1.-r_; reflectedLight.directSpecular*=1.-r_; reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,diffuseColor.rgb*${bulb}*(.22+.95*tubes(${at0})),r_); reflectedLight.indirectSpecular*=1.-.8*r_; }` : ""}`;
 
   const boxes = byBox(o.teams), paint = pitPaint(t, boxes), pit = t.pit;
   /** Behind the row of garages or halls, where the plain barrier stops. */
@@ -202,7 +207,7 @@ if(isRoad<1.){ float ld=log2(dist+1.); vec2 gg=textureLod(uLayers,vW.xz*.00547,m
   { float isRun=vR.x>.05?aw(vR.x-ed,ew*1.5):0.; if(isRun>0.){ vec3 rt=vec3(.062,.063,.067)*(.8+.4*g2.r)*(.85+.3*big); if(vR.y>.4) rt=stripes(rt,(ed-vA.w)/max(1.,vB.w-hw-vA.w),.82+.18*g1.g); off=mix(off,rt,isRun); } } if(isRim>isKerb) off=mix(off,uRim*(.72+.45*g2.r),isRim); if(isKerb>0.){ vec3 kc=kerbAt(s)*(.72+.4*g2.r); off=mix(off,mix(kc,vec3(.03),.26*g1.b),isKerb); }
   c=mix(off,tar,isRoad); }
 // Paint.
-float wear=.78+.3*g1.g, line=aw(.075-abs(ed+.18),ew); ${paint ? `if(d*${pit!.side}.>0.&&vP.x>-2.&&vP.x<${(pit!.len + 2).toFixed(1)}&&vP.z<2.7) line*=step(.5,fract(s/2.4));` : ""} ${lone ? "line=max(line,aw(.055-ad,dw)*step(.5,fract(s/9.)));" : ""}
+float wear=.78+.3*g1.g, line=aw(.075-abs(ed+.18),ew); ${paint ? `if(d*${pit!.side}.>0.&&vP.x>-2.&&vP.x<${(pit!.len + 2).toFixed(1)}&&vP.z<2.7) line*=step(.5,fract(s/2.4));` : ""} ${lone ? "line=max(line,aw(.055-ad,dw)*step(.5,fract(s/9.)));" : ""}${realm === "heights" ? "line=max(line,aw(.07-abs(ad-hw*.34),dw)*step(.62,fract(s/12.)));" : ""}
 float gb=0., back=uLen-s; ${lone ? "" : `if(min(s,back)<${rolling ? "3." : "190."}){ float st=min(s,back); c=mix(c,mix(vec3(.02),vec3(.75,.74,.72),step(.5,abs(step(.5,fract(d))-step(.5,fract(s))))),aw(1.-st,sw)*isRoad);
   ${rolling ? "" : `float slotN=floor((back-4.)/8.2), sl=fract((back-4.)/8.2)*8.2, col=mod(slotN,2.)<.5?-1.:1., gx=min(hw*.45,3.2), inSlot=step(4.,back)*step(slotN,${kart ? "5.5" : "20.5"}); gb=inSlot*max(aw(.07-abs(sl-.8),sw)*aw(1.25-abs(d-col*gx),dw),aw(.07-abs(abs(d-col*gx)-1.25),dw)*step(.8,sl)*step(sl,3.));`} }`}
 c=mix(c,vec3(.70,.69,.66)*wear,max(line,gb)*isRoad);
@@ -229,7 +234,7 @@ c=mix(off,tar,isRoad); }
 if(vR.x>.05&&ed>-.1){ float isRun=aa(vR.x-ed)*(1.-isRoad); if(isRun>0.){ vec3 rt=vec3(.062,.063,.067)*(tt.a>0.?tt.rgb:vec3(1.))*(.8+.4*g2.r)*(.85+.3*big); if(vR.y>.4) rt=stripes(rt,(ed-vA.w)/max(1.,vB.w-hw-vA.w),.70+.30*vn(vW.xz*3.1)); c=mix(c,rt,isRun); hgt*=1.-isRun; } } if(isRim>isKerb){ c=mix(c,uRim*(.68+.5*g2.r)*(.86+.28*vn(vW.xz*31.)),isRim); hgt*=1.-isRim; } if(isKerb>0.){ vec3 kc=kerbAt(s)*(.72+.4*g2.r); kc=mix(kc,vec3(.03),.42*smoothstep(.40,.80,vn(vec2(d*6.,s*.23)))); c=mix(c,kc,isKerb); rough=mix(rough,.72,isKerb); /* ribs */ hgt=mix(hgt,.010*abs(sin(s*5.2)),isKerb); }
 // Paint.
 float wear=.7+.3*step(.28,vn(vW.xz*5.3)); float line=aa(.075-abs(ed+.18)); ${paint ? `if(d*${pit!.side}.>0.&&vP.x>-2.&&vP.x<${(pit!.len + 2).toFixed(1)}&&vP.z<2.7) line*=step(.5,fract(s/2.4));` : ""}
-float st=min(s,uLen-s); float chk=step(.5,fract(d/1.0))*step(.5,fract(s/1.0+.0))+step(fract(d/1.0),.5)*step(fract(s/1.0),.5); float inStart=aa(1.-abs(s-0.)*step(s,uLen*.5)-min(uLen-s,1e4)*step(uLen*.5,s))*isRoad;
+${realm === "heights" ? "line=max(line,aa(.07-abs(ad-hw*.34))*step(.62,fract(s/12.)));" : ""} float st=min(s,uLen-s); float chk=step(.5,fract(d/1.0))*step(.5,fract(s/1.0+.0))+step(fract(d/1.0),.5)*step(fract(s/1.0),.5); float inStart=aa(1.-abs(s-0.)*step(s,uLen*.5)-min(uLen-s,1e4)*step(uLen*.5,s))*isRoad;
 float back=uLen-s; float slotN=floor((back-4.)/8.2); float sl=fract((back-4.)/8.2)*8.2; float col=mod(slotN,2.)<.5?-1.:1.; float gx=min(hw*.45,3.2); float inSlot=step(4.,back)*step(slotN,${kart ? "5.5" : "20.5"})*step(0.,slotN);
 float gb=inSlot*max(aa(.07-abs(sl-.8))*aa(1.25-abs(d-col*gx)), aa(.07-abs(abs(d-col*gx)-1.25))*step(.8,sl)*step(sl,3.)); ${rolling ? "gb=0.;" : ""}${lone ? "gb=0.; inStart=0.; line=max(line,aa(.055-ad)*step(.5,fract(s/9.)));" : ""}
 c=mix(c,vec3(.70,.69,.66)*wear,max(line*isRoad,gb*isRoad)); c=mix(c,mix(vec3(.02),vec3(.75,.74,.72),step(.5,chk)),inStart);
@@ -256,7 +261,7 @@ ${paint?.glow ?? ""}`);
   }
 
   // --- Land, and what the map knows about it --------------------------------------------------------
-  const tools = { add, keep, uTime, put: (x: THREE.Object3D) => void group.add(x) }, B = t.bounds, ground = buildGround(t, spot, look, { ...tools, mood, detail: o.detail, real: real || !!lone, accent, accent2, rnd, shape: lone?.shape }), { land, nearest, taken } = ground, soil = (x: number, z: number): number => land(x, z).y;
+  const tools = { add, keep, uTime, put: (x: THREE.Object3D) => void group.add(x) }, B = t.bounds, ground = terrain ?? buildGround(t, spot, look, { ...tools, mood, detail: o.detail, real: real || !!lone, accent, accent2, rnd, shape: lone?.shape }), { land, nearest, taken } = ground, soil = (x: number, z: number): number => land(x, z).y;
   // People. Close by everybody is a person; the rows of the stands further off are a picture of the same people.
   const cloths = { cloth: real ? PLAIN_CLOTHES : [...PLAIN_CLOTHES, ...SPLASH], colours: real ? [accent, accent2, "#e7e3da"] : [accent, accent2, ...SPLASH.slice(0, 3)], loyal: spot?.buildings.length && spec.id === "zandvoort" ? 0.75 : real ? 0.3 : 0.42 }, crowd = new Crowd(cloths, o.detail, keep), rows = crowd.sheet ? rowsOfPeople(cloths) : null, drawn = rows ? new THREE.CanvasTexture(rows) : crowdTexture(real);
   if (rows) { drawn.wrapS = THREE.RepeatWrapping; drawn.colorSpace = THREE.SRGBColorSpace; drawn.anisotropy = 4; } const TALL = rows ? 1.95 : 1.25;
@@ -268,7 +273,7 @@ ${paint?.glow ?? ""}`);
 
   let fronts: Front[] = [];
   if (spot) { buildTown(spot, look, soil, (x, z) => nearest(x, z)[1], { circuit: !street, ...tools, mood, shadows: o.shadows > 0 && o.detail > 0.5 }); fronts = buildStands(t, spot, nearest, soil, cm, { ...tools, crowd, tall: TALL, accent, shadows: o.shadows > 0 && o.detail > 0.5, detail: o.detail }); boats(spot, look, ground, { ...tools, mood, detail: o.detail }); }
-  buildBridges(t, ground.crossings, tools); buildTunnels(t, roofs, tools, ground.built);
+  buildBridges(t, ground.crossings, tools); if (!terrain) buildTunnels(t, roofs, tools, ground.built);
 
   // --- Barriers and fences -------------------------------------------------------------------------
   /** One picture with all the names, for the barriers and for the hoardings behind them. */ let names: THREE.CanvasTexture | null = null; const signs = (): THREE.CanvasTexture => (names ??= keep(boardTexture(accent, real)));
@@ -285,7 +290,7 @@ ${paint?.glow ?? ""}`);
         const i = i0 % t.n, d = side * W[i]!; at(t, i * t.ds, d, P); const x = P.x, z = P.z, y = P.y; const ox = -P.tz * side * 0.35, oz = P.tx * side * 0.35;
         const u = i0 * t.ds;
         // inner foot, inner top, outer top, outer foot (deep, to meet the land)
-        pos.push(x, y - 0.3, z, x, y + wallH, z, x + ox, y + wallH, z + oz, x + ox * 1.4, y - (ground.crossings.length && onBridge(t, ground.crossings, i) ? SLAB : 6), z + oz * 1.4); uv.push(u, -0.3, u, wallH, u, wallH + 0.35, u, -6);
+        pos.push(x, y - 0.3, z, x, y + wallH, z, x + ox, y + wallH, z + oz, x + ox * 1.4, y - (terrain?.on[i] ? 0.55 : ground.crossings.length && onBridge(t, ground.crossings, i) ? SLAB : 6), z + oz * 1.4); uv.push(u, -0.3, u, wallH, u, wallH + 0.35, u, -6);
         // Boards where the cameras look; from 2 on it is concrete instead of steel rails.
         const near = Math.min(i0, t.n - i0) * t.ds < 420, b = lone ? 0 : (street || near || bowl[i] ? 1 : Math.abs(t.k[i]!) > 0.004 ? 0.5 : 0) + (street || bowl[i] ? 2 : 0) + /* a belt of tyres in the kerb's colours */ ((side > 0 ? t.soilR : t.soilL)[i] === 3 ? 8 : 0); cl.push(b, b, b, b);
         fp.push(x + ox * 0.6, y + wallH, z + oz * 0.6, x + ox * 0.6, y + wallH + 2.9, z + oz * 0.6, x + ox * 0.6 - ox * 2.4, y + wallH + 3.7, z + oz * 0.6 - oz * 2.4); fu.push(u / 1.6, 0, u / 1.6, 1.8, u / 1.6, 2.4);
@@ -324,7 +329,7 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
   const instanced = (g: THREE.BufferGeometry, m: THREE.Material, list: { x: number; y: number; z: number; r: number; s: [number, number, number]; c?: THREE.Color }[], cast = false): void => {
     if (!list.length) return; keep(g); keep(m); for (const im of scatter(g, m, list, (im, k, i) => { const p = list[i]!; im.setMatrixAt(k, M.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.r), S1.set(...p.s))); if (p.c) im.setColorAt(k, p.c); }, 320)) { im.castShadow = cast; im.receiveShadow = false; group.add(im); }
   };
-  const free = clearance(t);
+  const free = clearance(t); let beyond: Beyond | null = null; if (terrain) { beyond = buildBeyond(t, terrain, { ...tools, mood, detail: o.detail, rnd, free }); buildSpans(t, terrain, { ...tools, mood, detail: o.detail, rnd, shadows: o.shadows > 0 && o.detail > 0.5 }); }
 
   // Grandstands on the main straight and wherever the outside of a slow corner has room, unless the map knows where the real ones are.
   const stands = !kart && !lone && (spot?.buildings.filter((b) => b.style === STAND).length ?? 0) < 4 ? standSpots(t, free, (i, x, z) => covered(i) || taken(x, z, 9)) : [];
@@ -359,7 +364,7 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
     const D: Dressing = { ...tools, ground, crowd, shapes: shapes(), rnd, detail: o.detail, lights: mood.lights, shadows: cast, colours: cloths.colours, sheets, ads, heap(x, z) { const k = `${Math.floor(x / 230)},${Math.floor(z / 230)}`; return heaps.get(k) ?? heaps.set(k, new Heap()).get(k)!; },
       move(q, n, paint) { const im = new THREE.InstancedMesh(keep(new Heap().stamp(q, 0, 0, 0).done()), pm, n); if (paint) paint.forEach((c, i) => im.setColorAt(i, new THREE.Color(c[0]!))); im.castShadow = cast; group.add(im); return im; },
       solid(g, n) { const im = new THREE.InstancedMesh(keep(g), pm, n); group.add(im); return im; } };
-    buildBanks(t, venue, D); side = buildTrackside(t, venue, { ...D, accent }); air = buildAir(t, { ...D, real, night: mood.lights, wet: mood.wet, place: spec.name, screen: side.screen!.tex }); fields = buildFields(venue, { ...D, teams }); afar = buildAfar(t, { ...D, free, busy: (x, z, room) => busy(x, z, room) || off(x, z, room), setting, real, cover: spot ? (x, z) => coverAt(spot, x, z) : null, walls: look.walls, roofs: look.roofs }); if (spot && (street || setting === "city")) dressFronts(t, spot.buildings, D, nearest);
+    buildBanks(t, venue, D); side = buildTrackside(t, venue, { ...D, accent }); air = realm === "lunar" || realm === "orbit" ? null : buildAir(t, { ...D, real, night: mood.lights, wet: mood.wet, place: spec.name, screen: side.screen!.tex, over: (x, z) => { const [i] = nearest(x, z); return !covered(i) ? 0 : terrain?.tubes.length ? Math.max(12, terrain.level - t.py[i]! + 9) : realm === "heights" ? 74 : 20; } }); fields = buildFields(venue, { ...D, teams }); afar = buildAfar(t, { ...D, free, busy: (x, z, room) => busy(x, z, room) || off(x, z, room), setting, real, cover: spot ? (x, z) => coverAt(spot, x, z) : null, walls: look.walls, roofs: look.roofs }); if (spot && (street || setting === "city")) dressFronts(t, spot.buildings, D, nearest);
     if (setting === "city" && !spot) dressFronts(t, town(D), D, nearest); for (const h of heaps.values()) add(h.done(), pm, cast, true); const stage = { ...tools, lights: mood.lights };
     ads.build(signs(), stage, 0.55); sheets.build(keep(bedSheets(teams, Math.round(t.length), o.sheet)), stage);
   }
@@ -395,7 +400,7 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
   let grove: Grove | null = null;
   if (spot || setting === "forest" || setting === "plain" || setting === "coast") {
     type Item = { x: number; y: number; z: number; r: number; s: [number, number, number]; c: THREE.Color }; const list = new Map<string, Item[]>(), TILE = 420, /* A tree on a phone is a picture on two triangles, so there can be just as many. */ lush = lean ? Math.max(0.6, o.detail) : o.detail;
-    const all: Tree[] = spot ? realWoods(t, spot, look, rnd, lush, free, (x, z, r) => off(x, z, r + 2) || busy(x, z, r), nearest) : woods(t, setting, rnd, lush, stands, (x, z) => (setting !== "plain" || ground.noise(x / 60, z / 60) >= 0.55) && !busy(x, z, 2) && !lone?.bare(x, z));
+    const all: Tree[] = spot ? realWoods(t, spot, look, rnd, lush, free, (x, z, r) => off(x, z, r + 2) || busy(x, z, r), nearest) : woods(t, setting, rnd, lush, stands, (x, z) => (setting !== "plain" || ground.noise(x / 60, z / 60) >= 0.55) && !busy(x, z, 2) && !lone?.bare(x, z) && !terrain?.taken(x, z, 3));
     // Birch Lane has its name from somewhere.
     if (kart) { for (let i = 0; i < 74; i++) { const s = -70 + (i >> 1) * 7.5 + rnd() * 2, d = -(i & 1 ? 47 : 39) - rnd() * 2.5, x = t.px[0]! + t.tx[0]! * s - t.tz[0]! * d, z = t.pz[0]! + t.tz[0]! * s + t.tx[0]! * d, h = 10 + rnd() * 5; if (free(x, z, 4)) all.push({ x, z, w: h * 0.68, h, kind: 3, turn: rnd() * 3, tone: 0.8 + rnd() * 0.4 }); } }
     if (kart) for (const q of all) { if (inYard(t, q.x, q.z)) q.h = 0; if (q.kind === 0 && q.tone > 0.72) { q.kind = 3; q.h *= 1.25; q.w = q.h * 0.72; } }
@@ -424,23 +429,23 @@ diffuseColor.rgb=c;`).replace("#include <lights_fragment_end>", `#include <light
 
   let statue: ReturnType<typeof hologram> | null = null;
   // --- Sky and light -------------------------------------------------------------------------------
-  /** Light comes back from the fronts of a town. */ const fill = spot && setting === "city" ? 1.5 : 1, open_ = 1 - dark * (lampKind === "street" ? 0.42 : 0.15); const skyM = keep(skyMaterial(mood)); if (real) { skyM.uniforms.uHolo!.value = 0; skyM.uniforms.uF!.value = new THREE.Color(mood.fog); } const painted = o.paint ? keep(paintedSky(o.paint, skyM)) : null, sky = painted?.mesh ?? new THREE.Mesh(keep(new THREE.SphereGeometry(900, 48, 32)), skyM); sky.frustumCulled = false; /* Last of all solid things, so that nobody works out clouds behind a house. */ sky.renderOrder = 90; group.add(sky);
+  /** Light comes back from the fronts of a town. */ const fill = spot && setting === "city" ? 1.5 : 1, open_ = 1 - dark * (lampKind === "street" ? 0.42 : 0.15); const skyM = keep(skyMaterial(mood)); if (real || realm) { skyM.uniforms.uHolo!.value = 0; skyM.uniforms.uF!.value = new THREE.Color(mood.fog); } const painted = o.paint ? keep(paintedSky(o.paint, skyM)) : null, sky = painted?.mesh ?? new THREE.Mesh(keep(new THREE.SphereGeometry(900, 48, 32)), skyM); sky.frustumCulled = false; /* Last of all solid things, so that nobody works out clouds behind a house. */ sky.renderOrder = 90; group.add(sky);
   /** The lamps carry most of a night in a street; at a race track the masts only come on top. */ const sun = new THREE.DirectionalLight(mood.key, mood.keyI * (1 - dark * (lampKind === "street" ? 0.6 : 0.3))), dir = new THREE.Vector3(Math.sin(mood.keyAz) * Math.cos(mood.keyEl), Math.sin(mood.keyEl), -Math.cos(mood.keyAz) * Math.cos(mood.keyEl));
   if (o.shadows > 0) { sun.castShadow = true; sun.shadow.mapSize.set(o.shadows, o.shadows); const r = 56; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 420 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05; }
   sun.position.copy(dir).multiplyScalar(210); group.add(sun, sun.target); const hemi = new THREE.HemisphereLight(new THREE.Color(mood.horizon).lerp(new THREE.Color(mood.zenith), 0.62).multiplyScalar(1.15), new THREE.Color(mood.ground).lerp(new THREE.Color(look.town), spot ? 0.6 : 0), mood.ambient * 1.2 * fill * open_); group.add(hemi);
   const lum = (c: THREE.Color): number => 0.3 * c.r + 0.6 * c.g + 0.1 * c.b, direct = lum(sun.color) * sun.intensity * dir.y, deep = clamp((0.94 * direct) / (direct + hemi.intensity * lum(hemi.color) + 1.3 * lum(new THREE.Color(mood.horizon)) + 0.05), 0, 0.86);
   // Under a roof the lamps pass overhead.
-  const bulbs = roofs.length ? [0, 1].map(() => { const l = new THREE.PointLight(0xffcf94, 0, 26, 2); group.add(l); return l; }) : [];
+  const bulbs = roofs.length ? [0, 1].map(() => { const l = new THREE.PointLight(realm === "glacier" ? 0x9fe0ff : realm === "heights" ? 0xff9ad0 : 0xffcf94, 0, 26, 2); group.add(l); return l; }) : [];
   // Blades of grass, and things no bigger than a bush that stand about in small numbers. Full stands and tall trees stay.
   const small: THREE.Object3D[] = turf ? [turf.root] : []; group.traverse((o) => { const m = o as THREE.InstancedMesh; if (!m.isMesh || o.parent === turf?.root) return; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere!.radius < 2.4 && (!m.isInstancedMesh || m.count < 100)) small.push(o); });
   const world: World = {
-    group, mood, sun, day: 1, dark: deep, pits, lamps: lampRowOf, crowd, side, venue, air, small,
+    group, mood, sun, day: 1, dark: deep, deep: beyond?.deep ?? null, pits, lamps: lampRowOf, crowd, side, venue, air, small,
     statue(parts) { if (real || kart || !venue || o.detail < 0.5) return; const s = venue.fair ? venue.fair.s + 160 : t.length * 0.06; let best: THREE.Vector3 | null = null; for (let q = 0; q < 60 && !best; q++) { const j = Math.floor(mod(s + q * 45, t.length) / t.ds) % t.n, sd = q % 2 ? 1 : -1, d = (sd > 0 ? t.wallR : t.wallL)[j]! + 78, x = t.px[j]! - t.tz[j]! * sd * d, z = t.pz[j]! + t.tx[j]! * sd * d; if (free(x, z, 60)) best = new THREE.Vector3(x, soil(x, z) + 34, z); } if (!best) return; statue = hologram(parts, best, uTime, keep); group.add(statue.root); },
     tint(a, b) { statue?.colours(a, b); },
     puddle(a, b) { uPatch.value.set(a, b); },
     zones(kind) { uZones.value = kind === "drs" ? 1 : kind === "surge" ? 2 : 0; },
-    update(cam, focus, time) { uTime.value = time; crowd.update(cam); grove?.update(cam); turf?.update(cam); fields?.update(time, cam); afar?.update(time); if (statue) statue.root.rotation.y = time * 0.16; const N0 = crowd.near.value[0]!; V.copy(N0.w > 0 ? V.set(N0.x, N0.y, N0.z) : focus); side?.follow(V); air?.update(time, cam, focus); skyM.uniforms.uT!.value = time; sky.position.copy(cam);
-      if (roofs.length) { const [i, d] = nearest(cam.x, cam.z), [j] = nearest(focus.x, focus.z), k = d < 14 ? under(roofs, i * t.ds) : 0, c = under(roofs, j * t.ds), a = roofs[0]![0]; this.day = 1 - 0.82 * k; hemi.intensity = mood.ambient * 1.2 * fill * open_ * (1 - 0.75 * k); bulbs.forEach((l, q) => { const s = a + (Math.round((j * t.ds - a) / LAMP - 0.5) + 0.5 + (q ? Math.sign(mod((j * t.ds - a) / LAMP, 1) - 0.5) || 1 : 0)) * LAMP; at(t, s, 0, P); l.position.set(P.x, P.y + 5.2, P.z); l.intensity = 95 * c; }); }
+    update(cam, focus, time) { uTime.value = time; crowd.update(cam); grove?.update(cam); turf?.update(cam); fields?.update(time, cam); afar?.update(time); if (statue) statue.root.rotation.y = time * 0.16; const N0 = crowd.near.value[0]!; V.copy(N0.w > 0 ? V.set(N0.x, N0.y, N0.z) : focus); side?.follow(V); air?.update(time, cam, focus); skyM.uniforms.uT!.value = time; sky.position.copy(cam); beyond?.update(time, cam); if (beyond?.deep) { const k = beyond.deep.k; this.day = 1 - 0.5 * k; hemi.intensity = mood.ambient * 1.2 * fill * open_ * (1 - 0.35 * k); sun.intensity = mood.keyI * (1 - dark * 0.3) * (1 - 0.82 * k); }
+      if (roofs.length) { const [i, d] = nearest(cam.x, cam.z), [j] = nearest(focus.x, focus.z), k = d < 14 ? under(roofs, i * t.ds) : 0, c = under(roofs, j * t.ds), a = roofs[0]![0]; this.day = 1 - 0.82 * k; hemi.intensity = mood.ambient * 1.2 * fill * open_ * (1 - 0.75 * k); bulbs.forEach((l, q) => { const s = a + (Math.round((j * t.ds - a) / LAMP - 0.5) + 0.5 + (q ? Math.sign(mod((j * t.ds - a) / LAMP, 1) - 0.5) || 1 : 0)) * LAMP; at(t, s, 0, P); l.position.set(P.x, P.y + 5.2, P.z); l.intensity = (realm === "glacier" ? 34 : 95) * c; }); }
       // The shadows reach further ahead of the camera than behind it.
       const g = 112 / Math.max(1, o.shadows); V.set(focus.x - cam.x, 0, focus.z - cam.z); const l = V.length(); if (l > 0.5) V.multiplyScalar(Math.min(26, l * 6) / l); V.add(focus);
       // On a phone nothing that moves is in the shadow map. So it is only painted anew when the car has come a good way along.

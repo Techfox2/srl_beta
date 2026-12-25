@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { STAGES } from "../src/sim/career.ts";
+import { KNOWN, STAGES } from "../src/sim/career.ts";
 import { ATTIC, GIFTS, thing } from "../src/client/game/attic.ts";
 import { print } from "../src/client/game/paper.ts";
 import { testsFor } from "../src/sim/licence.ts";
@@ -30,7 +30,7 @@ describe("the paper", () => {
 });
 describe("Attic", () => {
   it("takes vouchers, once for each thing", () => { save.career.purse = 45; expect(buy("lava", 40)).toBe(true); expect(buy("lava", 40)).toBe(false); expect(buy("frame", 45)).toBe(false); expect(save.career.purse).toBe(5); gift("gerald"); gift("gerald"); expect(save.career.things).toEqual(["lava", "gerald"]); });
-  it("can be emptied within one career", () => { const nights = STAGES.reduce((s, x) => s + x.rounds.length, 0), all = ATTIC.reduce((s, x) => s + x.price, 0); expect(all).toBeLessThan(nights * wages(13, false) + 30); expect(all).toBeGreaterThan(nights * 12); });
+  it("can be emptied within one career", () => { const nights = STAGES.slice(0, KNOWN).reduce((s, x) => s + x.rounds.length, 0), all = ATTIC.reduce((s, x) => s + x.price, 0); expect(all).toBeLessThan(nights * wages(13, false) + 30); expect(all).toBeGreaterThan(nights * 12); });
   it("has a picture of every thing", () => { const pics = files("things"); for (const t of [...ATTIC, ...GIFTS]) { expect(pics).toContain(t.id); expect(thing(t.id)).toBe(t); } });
 });
 describe("Tonight", () => { it("has a picture of every circuit with every car that goes there", () => { const pics = files("circuits"); for (const r of STAGES.flatMap((s) => s.rounds)) expect(pics).toContain(`${r.track}-${r.car}`); }); });

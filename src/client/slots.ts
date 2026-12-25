@@ -1,5 +1,5 @@
 /** Several careers side by side. One is open, the others wait. No browser in here except the photographs. */
-import { STAGES } from "../sim/career.ts";
+import { KNOWN, type Stage, STAGES } from "../sim/career.ts";
 import { forget } from "./photos.ts";
 import { cameBack, type Career, type Driver, newCareer, newDriver, newStats, type Parked, persist, save, type Stats } from "./store.ts";
 
@@ -20,8 +20,18 @@ export function begin(same = false): boolean { const p = current(), keep = start
 export function wake(i: number): void { const next = save.parked[i]; if (!next) return; const p = current(); save.parked.splice(i, 1); if (started(p)) save.parked.unshift(p); put(next); next.stats.sessions++; cameBack(next.at ? (Date.now() - next.at) / 1000 : 0); persist(true); }
 /** Throws one away. -1 is the open one; the next in line takes its place. */
 export function remove(i: number): void { const seed = i < 0 ? save.career.seed : save.parked[i]?.career.seed; if (seed === undefined) return; if (i >= 0) save.parked.splice(i, 1); else { const next = save.parked.shift(); put(next ?? { driver: newDriver(), career: newCareer(), stats: newStats(), at: 0 }); } forget(seed); persist(true); }
-/** Whether anybody in the house has come far enough for a car. */
-export const reached = (car: string): boolean => { const i = STAGES.findIndex((s) => s.rounds.some((r) => r.car === car)); return [save.career, ...save.parked.map((p) => p.career)].some((c) => c.done || i <= (c.begun ? c.stage : 0)); };
+const house = (): Career[] => [save.career, ...save.parked.map((p) => p.career)], stageOf = (car: string): number => STAGES.findIndex((s) => s.rounds.some((r) => r.car === car));
+/** Somebody in the house knows about the seventh series: they stand in it, or they know the word. */
+export const initiated = (): boolean => house().some((c) => c.stage >= KNOWN || c.mem.includes("seven"));
+/** The word itself, typed where codes are typed. */
+export const WORD = "ZENITH";
+export function whisper(word: string): boolean { if (word.trim().toUpperCase() !== WORD || save.career.mem.includes("seven")) return false; save.career.mem.push("seven"); persist(true); return true; }
+/** The series this house has heard of. */
+export const series = (): readonly Stage[] => (initiated() ? STAGES : STAGES.slice(0, KNOWN));
+/** Whether anybody in the house has come far enough for a car. The end of a career opens all of them but the one nobody mentions. */
+export const reached = (car: string): boolean => { const i = stageOf(car); return house().some((c) => (i < KNOWN ? c.done : c.mem.includes("seven")) || i <= (c.begun ? c.stage : 0)); };
+/** How far this house has come, as the server wants to hear it for a car. */
+export const farFor = (car: string): number => Math.max(stageOf(car) < 0 || !reached(car) ? 0 : stageOf(car), save.career.begun ? save.career.stage : 0);
 /** Somebody else who has raced here, for those who notice such things. */
 export const other = (): Parked | undefined => save.parked.find((p) => p.career.begun && p.driver.name.trim() !== "");
 /** Where somebody stands, in one line. */

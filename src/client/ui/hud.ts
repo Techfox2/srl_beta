@@ -5,6 +5,7 @@ import { boxU, fixTime, LANE_IN, PIT_LIMIT, pitU, ROAD, SERVICE, tyreName } from
 import type { RaceEvent } from "../../sim/race.ts";
 import { CALLED, HOME, LEADING } from "../../sim/pace.ts";
 import { flow, VOLT } from "../../sim/special.ts";
+import { doing } from "../gfx/stop.ts";
 import { labelFor } from "../input.ts";
 import { follows } from "./ahead.ts";
 import { RoadMap } from "./map.ts";
@@ -17,6 +18,7 @@ export const SPECIAL: Record<string, { name: string; how: string }> = {
   none: { name: "", how: "" },
   slingshot: { name: "Slingshot", how: "Sit in the tow to charge it. Pull out, then release." }, push: { name: "Push", how: "Six shots of extra power per race. Eight seconds each." }, redline: { name: "Redline", how: "Hold for more boost. Heat builds. Past the line, the engine pays." },
   drs: { name: "DRS", how: "Within a second of the car ahead, on a marked straight, your flaps open." }, override: { name: "Override", how: "Cross the line within a second of the car ahead to earn extra power for the lap." }, surge: { name: "Surge", how: "In a race, drive over the lit zone off the racing line: 600 instead of 450 kilowatts for 24 seconds. Watch the battery. Braking fills it, lifting early saves it. In practice and qualifying you have the 600 all the time." }, hybrid: { name: "Hybrid", how: "440 horsepower on the front wheels, for twelve seconds. Braking fills the battery, and full throttle does a little. Hold to spend it, best out of a slow corner." },
+  vortex: { name: "Vortex", how: "Two fans under the floor suck the car onto the road for five seconds. Speed winds them up again. Hold it through a corner, let go on the straight." },
 };
 const FAULT: Record<string, string> = { contact: "causing a collision", limits: "track limits", "wrong-way": "driving against the race", ramming: "driving into another car on purpose", jump: "jumping the start", speeding: "speeding in the pit lane", "no-stop": "leaving out a pit stop" };
 const abbr = (n: string): string => { const w = n.trim().split(/\s+/); return (w.length > 1 ? w[w.length - 1]! : w[0] || "???").replace(/[^\p{L}\p{N}]/gu, "").slice(0, 3).toUpperCase(); };
@@ -29,7 +31,7 @@ export class Hud {
   private map: RoadMap; /** The map shows the road ahead, not the whole lap. */ private follow = false; private since = 1; private tyres: HTMLElement[] = []; private body: HTMLElement[] = [];
   private flash = el("div", { class: "h-flash" }); private steward = el("div", { class: "h-steward", role: "status" }); private radio = el("div", { class: "h-radio", role: "status" }); private lights = el("div", { class: "h-lights" }); private near = [el("div", { class: "h-near l" }), el("div", { class: "h-near r" })]; private lit = -1; private tq = 0; private sq = 0; private rq = 0;
   private bestTrace: Float32Array | null = null; private trace: Float32Array; private lapSeen = 0; private bestTime = Infinity; private wrong = el("div", { class: "h-wrong" }, "Wrong way");
-  private pit = el("div", { class: "h-pit" }); private pitH = el("b"); private pitS = el("span"); private pitB = el("i"); private owe = el("div", { class: "h-owe" }); private oweT = el("span"); private oweK = el("kbd"); private fixing = false;
+  private pit = el("div", { class: "h-pit" }); private pitH = el("b"); private pitS = el("span"); private pitB = el("i"); private owe = el("div", { class: "h-owe" }); private oweT = el("span"); private oweK = el("kbd"); private cuts = "";
   private rear = el("div", { class: "h-rear" }); private rearN = el("b"); private rearG = el("span");
   extra = el("div", { class: "h-extra" }); private br = el("div", { class: "h-br" }); /** The buttons for thumbs, while a touchscreen is steering. */ thumbs: Touch | null = null;
   /** On a phone you see the one ahead and the one behind. Everybody else, and the map, for a few seconds after a tap on your position. */ private duel = el("div", { class: "h-duel" }); private foes = [0, 1].map(() => { const n = el("b"), g = el("em"), p = el("p", { hidden: "" }, n, g); this.duel.append(p); return { p, n, g }; }); private open = 0; private odd = false; private ring = -1; private line = el("i");
@@ -75,7 +77,7 @@ export class Hud {
     if (e.type === "limits") this.watch(e.n ? `Track limits. ${e.n % 4 === 0 ? "That is four." : `${e.n % 4} of 4.`}` : "Lap deleted. Track limits.", true, 3);
     if (this.s.o.real) { const n = `Car ${this.s.race.entrants[this.car]!.num}`; if (e.type === "warning") this.watch(`${n}, warning for contact`, true); if (e.type === "penalty") this.watch(`${n}, ${e.sec} seconds for ${FAULT[e.why]}`, true, 6); }
     else { if (e.type === "warning") this.watch(`${nm}. I saw that. One more and it costs you.`, true); if (e.type === "penalty") this.watch(`${nm}. ${e.sec} seconds for ${FAULT[e.why]}.`, true, 6); if (e.type === "dq") this.watch(`${nm}. You are removed from this session for ${FAULT[e.why]}.`, true, 9); }
-    if (e.type === "finish") this.shout(`P${e.pos}`, e.pos <= 3 ? "best" : "", 4); if (e.type === "out") this.shout("Out", "bad", 4); if (e.type === "pit" && e.what === "box") this.fixing = fixTime(this.s.race.cars[this.car]!.dmg) > 0.3; if (e.type === "pit" && e.what === "go") this.shout("Go", "best", 0.8);
+    if (e.type === "finish") this.shout(`P${e.pos}`, e.pos <= 3 ? "best" : "", 4); if (e.type === "out") this.shout("Out", "bad", 4); if (e.type === "pit" && e.what === "go") this.shout("Go", "best", 0.8);
   }
   update(dt: number): void {
     const s = this.s, R = s.race, c = R.cars[this.car]!, st = R.st[this.car]!, S = save.settings, race = R.cfg.mode === "race", now = R.time, sp = R.sp[this.car]!;
@@ -108,7 +110,7 @@ export class Hud {
     this.owe.hidden = !R.stops || !!st.finished || st.out; text(this.oweT, due > 0 ? `${due === 1 ? "One stop" : `${due} stops`} to make` : "Stops done"); text(this.oweK, key); this.oweK.hidden = due <= 0 || q.want > 0 || q.at !== ROAD; cls(this.owe, `h-owe ${due > 0 && !q.want && st.lap >= R.cfg.laps - 1 ? "now" : due > 0 ? "" : "done"}`);
     if (P && !st.out && !st.finished && R.cfg.mode !== "quali") {
       const u = pitU(t, c.loc.s), side = P.side > 0 ? "right" : "left", rubber = q.want ? tyreName(R.cfg.car, q.want - 1) : "";
-      if (q.at === SERVICE) { kind = "work"; head = Math.max(0, q.t).toFixed(1); sub = [`${rubber} tyres`, this.fixing ? "repairs" : "", R.cfg.car === "volt" ? "charging" : ""].filter(Boolean).join(", "); bar = 1 - q.t / Math.max(0.1, q.total); }
+      if (q.at === SERVICE) { kind = "work"; head = Math.max(0, q.t).toFixed(1); const L = this.s.plans.get(this.car)?.steps ?? [], e = q.total - q.t; sub = `${doing(L, e, q.total, rubber)}${R.cfg.car === "volt" ? ", charging" : ""}`; bar = 1 - q.t / Math.max(0.1, q.total); /* The bar has a notch where one part ends and the next begins. */ const cuts = [0.78, ...L.map((x) => x.to)].filter((x) => x < q.total - 0.5).map((x) => `${((x / q.total) * 100).toFixed(1)}%`).join(","); if (cuts !== this.cuts) { this.cuts = cuts; this.pitB.parentElement!.style.setProperty("--cuts", cuts.split(",").map((x) => `linear-gradient(90deg, transparent calc(${x} - 1px), #0b0c12 calc(${x} - 1px), #0b0c12 calc(${x} + 1px), transparent calc(${x} + 1px))`).join(",")); } }
       else if (q.at === LANE_IN) { const d = boxU(P, this.car) - u; kind = "lane"; head = d < -4 ? "You passed your box" : d < 42 ? "Brake for your box" : "Pit limiter"; sub = d < -4 ? "Drive on and come round again" : `Your box in ${Math.max(0, Math.round(d))} m`; if (d >= -4) bar = clamp01(1 - d / 160); }
       else if (q.at !== ROAD) { kind = "lane"; head = u < P.c ? "Pit limiter" : "Rejoining"; sub = u < P.c ? `Free in ${m(P.c - u)}` : `Track on your ${side === "left" ? "right" : "left"}`; }
       else if (q.want && u > 0 && u < P.a) { kind = "lane"; head = `${Math.round(PIT_LIMIT * (save.settings.units === "mph" ? 2.23694 : 3.6))} at the line`; sub = `${m(P.a - u)} to go`; bar = clamp01(u / P.a); }

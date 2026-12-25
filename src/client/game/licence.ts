@@ -9,7 +9,7 @@ import { worn } from "../audio/said.ts";
 import { small } from "../device.ts";
 import { engine } from "../engine.ts";
 import { bestDevice } from "../input.ts";
-import { reached } from "../slots.ts";
+import { initiated, reached } from "../slots.ts";
 import { persist, save } from "../store.ts";
 import { clear, el, svg } from "../ui/dom.ts";
 import { ask, backButton, button, layer, type Layer } from "../ui/kit.ts";
@@ -19,11 +19,13 @@ import { portrait } from "./driver.ts";
 import { inUnits, scale, TASK } from "./exam.ts";
 import { run } from "./play.ts";
 
+/** The classes on the form. */
+const listed = (): readonly string[] => CLASSES.filter((c) => c !== "zenith" || initiated());
 const nameOfClass = (cls: string): string => STAGES[CLASSES.indexOf(cls)]!.short, plural = (n: number, a: string, b = `${a}s`): string => `${n === 1 ? "one" : n} ${n === 1 ? a : b}`;
 /** What is known about the licence without asking: the league's record if there is an account, or else this device's. */
 export const known = (): Licence => (save.account && save.card ? save.card : save.stats.licence);
 /** For the menu, in a few words. */
-export function licenceLine(): string { const l = known(), k = letterOf(l), n = CLASSES.filter((c) => covers(l, c)).length, t = Object.keys(l.tests).length; return l.held ? "Suspended. One test in traffic brings it back" : k ? `Class ${LETTERS[k]}, ${n} of ${CLASSES.length} cars` : t ? `${t} of 3 tests to your first one` : "Three tests for every car"; }
+export function licenceLine(): string { const l = known(), k = letterOf(l), n = CLASSES.filter((c) => covers(l, c)).length, t = Object.keys(l.tests).length; return l.held ? "Suspended. One test in traffic brings it back" : k ? `Class ${LETTERS[k]}, ${n} of ${Math.max(n, listed().length)} cars` : t ? `${t} of 3 tests to your first one` : "Three tests for every car"; }
 /** What the next letter wants. */
 function nextLine(l: Licence): string {
   if (l.held) return `${MOST} penalty points. Pass a test in traffic, in any car, and you get the licence back.`; const w = wanted(l); if (!w) return "The highest there is. The Steward knows you by name.";
@@ -54,7 +56,7 @@ export function cardOf(l: Licence, name: string, official: boolean): HTMLElement
     portrait(el("canvas", { width: 300, height: 300, class: "li-face", "aria-hidden": "true" })),
     el("div", { class: "li-who" }, el("b", {}, name), el("span", {}, `No. ${d.num}`), signature(name)),
     el("div", { class: "li-letter" }, el("b", {}, LETTERS[k] || "–"), el("small", {}, k ? `up to ${TIERS[topTier(k)]}` : "no class yet")),
-    el("ul", { class: "li-classes" }, ...CLASSES.map((c) => el("li", { class: covers(l, c) ? "on" : "" }, nameOfClass(c)))),
+    el("ul", { class: "li-classes" }, ...listed().map((c) => el("li", { class: covers(l, c) ? "on" : "" }, nameOfClass(c)))),
     el("div", { class: "li-pen" }, el("span", {}, ...Array.from({ length: MOST }, (_, i) => el("i", { class: i < l.pen ? "on" : "" }))), el("small", {}, l.pen ? `${l.pen} of ${MOST} penalty points` : "No penalty points"), el("small", {}, l.clean === 1 ? "1 clean race" : `${l.clean} clean races`)), l.held ? el("em", { class: "li-stamp" }, "Suspended") : null));
 }
 
@@ -62,11 +64,11 @@ export function cardOf(l: Licence, name: string, official: boolean): HTMLElement
 export interface Shelf { get: () => Licence; name: () => string; /** The server watches, and it counts for ranked. */ official: boolean; /** Under the card: what this licence is good for. */ note?: string; act?: HTMLElement | null; take: (T: Test) => void; out: () => void }
 const pips = (g: number): HTMLElement => el("span", { class: "li-pips", "aria-hidden": "true" }, ...[1, 2, 3].map((i) => el("i", { class: i <= g ? "on" : "" })));
 export function licencePage(o: Shelf): { layer: Layer; paint: () => void } {
-  const s = showroom(); s.toMenu(); s.side = 1.55; s.zoom = 1.22; const open = CLASSES.filter((c) => reached(c)); s.setCar(open.find((c) => !covers(o.get(), c)) ?? open.at(-1) ?? "stock"); const top = el("div", { class: "li-top" }), list = el("div", { class: "li-list" }); let was = "";
+  const s = showroom(); s.toMenu(); s.side = 1.55; s.zoom = 1.22; const open = listed().filter((c) => reached(c)); s.setCar(open.find((c) => !covers(o.get(), c)) ?? open.at(-1) ?? "stock"); const top = el("div", { class: "li-top" }), list = el("div", { class: "li-list" }); let was = "";
   const l = layer(`sheet left li-page${small() ? " whole" : ""}`, el("header", {}, el("h1", {}, "Racing licence"), el("div", { class: "row-nav" }, o.act ?? null, backButton(o.out))), el("div", { class: "scroll set-body li-body", tabindex: "-1" }, top, list)); l.back = o.out;
   const paint = (): void => {
     const L = o.get(), key = JSON.stringify([L, o.name()]); if (key === was) return; was = key; const at = (document.activeElement as HTMLElement | null)?.dataset.k; clear(top); clear(list); top.append(cardOf(L, o.name(), o.official), el("div", { class: "li-next" }, el("p", {}, nextLine(L)), o.note ? el("p", { class: "dim" }, o.note) : null)); let first = true;
-    for (const c of CLASSES) {
+    for (const c of listed()) {
       const ok = reached(c), mine = covers(L, c); list.append(el("div", { class: `li-row${ok ? "" : " locked"}${mine ? " mine" : ""}` }, el("b", {}, nameOfClass(c)), ...(ok ? testsFor(c).map((T) => { const g = L.tests[T.id] ?? 0, b = el("button", { type: "button", class: `li-test g${g}`, "data-k": T.id, "aria-label": `${nameOfClass(c)}, ${TASK[T.kind].name}: ${MARKS[g]}`, onclick: () => { s.setCar(T.car); void brief(T, g).then((go) => { if (go) o.take(T); }); } }, el("span", {}, TASK[T.kind].name), pips(g)); if (!g && first) { first = false; b.dataset.first = ""; } return b; }) : [el("span", { class: "li-lock" }, "Reach this series in the career first")])));
     }
     if (at) list.querySelector<HTMLElement>(`[data-k="${at}"]`)?.focus();

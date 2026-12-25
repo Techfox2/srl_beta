@@ -145,13 +145,15 @@ diffuseColor.rgb=c;`)
   o.add(F.done(), m, false, false).frustumCulled = false;
 }
 
-export function waterMaterial(colour: string, uTime: { value: number }, mood: Mood, hole?: THREE.Vector4): THREE.Material {
+/** `near` keeps the water out of a tube: a picture of the metres to its middle, where that picture lies, and how wide it is. */
+export interface Dry { tex: THREE.Texture; at: THREE.Vector4; r: number }
+export function waterMaterial(colour: string, uTime: { value: number }, mood: Mood, hole?: THREE.Vector4, dry?: Dry): THREE.Material {
   const m = std({ color: colour, roughness: 0.1, metalness: 0.1, envMapIntensity: 1 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime, uHole: { value: hole ?? new THREE.Vector4() }, uNight: { value: mood.lights } });
+    Object.assign(s.uniforms, { uTime, uHole: { value: hole ?? new THREE.Vector4() }, uNight: { value: mood.lights }, uDry: { value: dry?.tex ?? null }, uDryAt: { value: dry?.at ?? new THREE.Vector4() } });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=position;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vW; uniform float uTime,uNight; uniform vec4 uHole;\n${NOISE}\nfloat wv(vec2 q){ return fb(q*.11+uTime*vec2(.09,.05))+.5*fb(q*.37-uTime*vec2(.05,.13)); }`)
-      .replace("#include <color_fragment>", `${hole ? "if(vW.x>uHole.x&&vW.x<uHole.z&&vW.z>uHole.y&&vW.z<uHole.w) discard;\n" : ""}diffuseColor.rgb*=.8+.5*fb(vW.xz*.012+uTime*.01);`)
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vW; uniform float uTime,uNight; uniform vec4 uHole,uDryAt; uniform sampler2D uDry;\n${NOISE}\nfloat wv(vec2 q){ return fb(q*.11+uTime*vec2(.09,.05))+.5*fb(q*.37-uTime*vec2(.05,.13)); }`)
+      .replace("#include <color_fragment>", `${dry ? `if(texture2D(uDry,(vW.xz-uDryAt.xy)*uDryAt.zw).r*40.<${dry.r.toFixed(1)}) discard;\n` : ""}${hole ? "if(vW.x>uHole.x&&vW.x<uHole.z&&vW.z>uHole.y&&vW.z<uHole.w) discard;\n" : ""}diffuseColor.rgb*=.8+.5*fb(vW.xz*.012+uTime*.01);`)
       .replace("#include <normal_fragment_maps>", "{ float far_=smoothstep(900.,60.,length(vViewPosition)); vec2 q=vW.xz; float a=wv(q), b=wv(q+vec2(.6,0.)), c=wv(q+vec2(0.,.6)); normal=normalize(normal+(viewMatrix*vec4(a-b,0.,a-c,0.)).xyz*(.25+.75*far_)*1.15); }");
   };
   return m;

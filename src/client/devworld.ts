@@ -18,7 +18,7 @@ import { Post } from "./gfx/post.ts";
 import { buildWorld } from "./gfx/world.ts";
 const q = new URLSearchParams(location.search), n = (k: string, d: number) => Number(q.get(k) ?? d);
 const r = new THREE.WebGLRenderer(); r.setSize(innerWidth, innerHeight); document.body.append(r.domElement); r.shadowMap.enabled = true;
-const t = getTrack(q.get("track") === "karting" ? KART_TRACK : q.get("track")!), car = q.get("car") ?? "gt"; await loadPlace(t.spec.id); const mood = airOf(MOODS[(q.get("time") as TimeOfDay) ?? t.spec.theme.time], t.spec.id);
+const t = getTrack(q.get("track") === "karting" ? KART_TRACK : q.get("track")!), car = q.get("car") ?? "gt"; await loadPlace(t.spec.id); const mood = airOf(MOODS[(q.get("time") as TimeOfDay) ?? t.spec.theme.time], t.spec.id, t.spec.theme.realm);
 const s = new THREE.Scene(); s.environment = makeEnv(r, mood); s.fog = new THREE.FogExp2(new THREE.Color(mood.fog), mood.fogD);
 const t0 = performance.now(), field = leagueField(3, 0, 1, 0, { name: "Leo Brandt", num: 21 }, 1), P0 = q.get("pit") ? t.pit : null;
 const teams = field.map((e, i) => ({ look: aiLook(i + 3, e.num), name: e.name }));

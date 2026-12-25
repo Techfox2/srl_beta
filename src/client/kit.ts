@@ -34,7 +34,7 @@ export const shelf = (x: Extra, stage: number, kit: readonly string[], parcels: 
 /** The car of a series, and with it the wheel. */
 export const wheelOf = (stage: number): string => STAGES[Math.min(stage, STAGES.length - 1)]!.rounds.at(-1)!.car;
 /** Every series brings its own wheel. The first one lies in the big box. */
-export const wheelName: Record<string, string> = { stock: "The stock car wheel", cup: "The Cup wheel", gt: "The GT wheel", formula: "The formula wheel", volt: "The Volt wheel", proto: "The prototype wheel" };
-export const wheelSays: Record<string, string> = { cup: "Suede. It smells like a jacket somebody was proud of.", gt: "The top is missing. You check the box. It's meant to be missing.", formula: "It has its own screen, and more buttons than your first phone.", volt: "It hardly weighs anything. Most of it is an idea.", proto: "Small, square, serious. The last one." };
+export const wheelName: Record<string, string> = { stock: "The stock car wheel", cup: "The Cup wheel", gt: "The GT wheel", formula: "The formula wheel", volt: "The Volt wheel", proto: "The prototype wheel", zenith: "Something that isn't a wheel" };
+export const wheelSays: Record<string, string> = { cup: "Suede. It smells like a jacket somebody was proud of.", gt: "The top is missing. You check the box. It's meant to be missing.", formula: "It has its own screen, and more buttons than your first phone.", volt: "It hardly weighs anything. Most of it is an idea.", proto: "Small, square, serious. The last one.", zenith: "Two grips on a blade. There's no sender on the box. The box is warm." };
 /** What a parcel is called on its label. */
 export const label = (id: string): string => (id.startsWith("wheel:") ? (wheelName[id.slice(6)] ?? "A wheel") : (extra(id)?.name ?? id));

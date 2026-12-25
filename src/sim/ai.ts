@@ -5,7 +5,7 @@ import { boxU, LEAVING, pathO, PIT_LIMIT, pitO, pitU, ROAD, SERVICE, TYRES, type
 import { sample, type Track } from "./track.ts";
 import { noControls, type Controls, type Vehicle } from "./vehicle.ts";
 import type { Special, SpecialZones } from "./special.ts";
-import { inZone } from "./special.ts";
+import { inZone, VORTEX } from "./special.ts";
 
 export interface AiDriver {
   /** 0..1: pace. 1 laps on the limit of the speed profile. */ skill: number;
@@ -143,7 +143,8 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
   const pace = (paceOf(ai.skill) + ai.mood) * (ai.slip > 0 ? 1.05 : 1) * fit(c) * (1 - c.dirty * S.dirty * 0.25);
   // With a boost or a tow only the corners set the limit, not what the engine usually manages.
   const vs = sample(t, x.active || c.tow > 0.2 ? L.m : L.v, s + v * 0.1) * pace;
-  let target = Math.min(vs, cap);
+  // Fans that suck the car down are worth a little more speed in the bend.
+  let target = Math.min(x.kind === "vortex" && x.active && Math.abs(k0) > 0.002 ? vs * (1 + (0.05 * c.suck) / VORTEX.pull) : vs, cap);
   const offRoad = Math.abs(d) > hw + 0.5;
   if (offRoad) target = Math.min(target, 28);
   // Off the ideal line the corner is tighter.
@@ -174,6 +175,8 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
     case "override": u.boost = x.ready && straight && u.throttle > 0.9; break;
     // Out of the slow corners first: there it saves the most time. On a long straight only with a full battery, or to get past somebody.
     case "hybrid": u.boost = x.ready && Math.abs(k0) < 0.007 && u.throttle > 0.95 && x.charge > (chasing ? 0.05 : x.active ? (v < 78 ? 0.04 : 0.5) : v < 62 ? 0.12 : 0.8); break;
+    // In every corner that asks for more than the wings give, slow ones first, and to stop for one.
+    case "vortex": u.boost = x.ready && (Math.abs(c.ay) > 13 || (Math.abs(k0) > 0.006 && v < 62) || (u.brake > 0.5 && x.charge > 0.5)); break;
     case "surge": {
       u.boost = false;
       // Lift early when the battery is behind schedule: the more is missing, the sooner before the corner.

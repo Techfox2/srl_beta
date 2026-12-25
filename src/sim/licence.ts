@@ -39,6 +39,7 @@ const PLAN: Record<string, Plan> = {
   formula: { cones: ["nordlys-ring", undefined], gap: 28, secs: [35, 25, 19], pace: ["fernhallow-park", "night"], slack: [0.1, 0.06, 0.02], road: ["brinecliff-speedway", 7, "day"], car: "formula-oval" },
   volt: { cones: ["port-vellamy", "night"], gap: 26, secs: [34, 24, 18.5], pace: ["fernhallow-park", "dusk"], slack: [0.095, 0.055, 0.015], road: ["copperbeck-ridge", 2, "night"] },
   proto: { cones: ["fernhallow-park", "dawn"], gap: 28, secs: [35, 25, 19], pace: ["halden-docks", "wet"], slack: [0.095, 0.055, 0.015], road: ["fernhallow-park", 3, "night"] },
+  zenith: { cones: ["zenith-ring", undefined], gap: 30, secs: [36, 26, 20], pace: ["cloudholm", undefined], slack: [0.095, 0.055, 0.015], road: ["tranquil-basin", 2] },
 };
 /** The others in traffic: how quick the last and the first of them are, and the metres between them. Every one is a little quicker than the one behind, so there is always somebody to catch. */
 const SLOW = -1, QUICK = 0.2, APART = 38;
@@ -141,13 +142,13 @@ export const MOST = 12, BACK = 6;
 /** The licence covers a class once all three tests are passed. */
 export const covers = (l: Licence, car: string): boolean => testsFor(classOf(car)).every((t) => (l.tests[t.id] ?? 0) > 0);
 export const LETTERS = ["", "D", "C", "B", "A", "S"] as const;
-/** What each letter asks for. The last one also wants merit in every test. */
+/** What each letter asks for. The last one also wants merit in every test of so many classes: the seventh isn't on the form. */
 export const STEPS: readonly { classes: number; clean: number; merit: boolean }[] = [{ classes: 0, clean: 0, merit: false }, { classes: 1, clean: 0, merit: false }, { classes: 1, clean: 5, merit: false }, { classes: 2, clean: 12, merit: false }, { classes: 4, clean: 25, merit: false }, { classes: 6, clean: 40, merit: true }];
 const held = (l: Licence): number => CLASSES.filter((c) => covers(l, c)).length, merits = (l: Licence): number => ALL().filter((t) => (l.tests[t.id] ?? 0) > 1).length;
 /** 0 for none, 1 to 5 for D to S. */
-export function letterOf(l: Licence): number { let k = 0; while (k < 5) { const s = STEPS[k + 1]!; if (held(l) < s.classes || l.clean < s.clean || (s.merit && merits(l) < ALL().length)) break; k++; } return k; }
+export function letterOf(l: Licence): number { let k = 0; while (k < 5) { const s = STEPS[k + 1]!; if (held(l) < s.classes || l.clean < s.clean || (s.merit && merits(l) < s.classes * 3)) break; k++; } return k; }
 /** What the next letter still wants: classes, clean races, tests with merit. Null at the top. */
-export function wanted(l: Licence): { letter: number; classes: number; clean: number; merits: number } | null { const k = letterOf(l) + 1, s = STEPS[k]; return s ? { letter: k, classes: Math.max(0, s.classes - held(l)), clean: Math.max(0, s.clean - l.clean), merits: s.merit ? ALL().length - merits(l) : 0 } : null; }
+export function wanted(l: Licence): { letter: number; classes: number; clean: number; merits: number } | null { const k = letterOf(l) + 1, s = STEPS[k]; return s ? { letter: k, classes: Math.max(0, s.classes - held(l)), clean: Math.max(0, s.clean - l.clean), merits: s.merit ? Math.max(0, s.classes * 3 - merits(l)) : 0 } : null; }
 /** The highest rank a letter carries: Club with a D, one tier more with every letter. */
 export const topTier = (letter: number): number => clamp(letter, 0, 5);
 

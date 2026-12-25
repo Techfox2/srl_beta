@@ -7,6 +7,7 @@ import { bodyOf } from "../../sim/cars.ts";
 import { BOX, CrushTexture, glassMaterial, LN, LX, LY, LZ, paintMaterial, setLook, sharedUniforms, trimMaterial, type CarUniforms } from "./carmat.ts";
 import { makeDriver, poseOf, type Driver } from "./driver3d.ts";
 import type { Look } from "./looks.ts";
+import type { Step } from "./stop.ts";
 import { lean } from "../path.ts";
 import { dozes, drum, Flat } from "./spare.ts";
 
@@ -84,7 +85,7 @@ export class Fleet {
     if (v.driver) { v.driver.show(reveal > 1.6 && !(U.uSeat!.value as number)); v.driver.steer(-o.steer * 1.9); } const at = v.at < 0 ? v.body.getCurrentLevel() : v.at, unseen = v.back && !this.mirrors && v.far > (lean ? 3 : 25), kind = v.back ? (lean ? 2 : 1) : at === 0 ? 0 : at === 2 && (lean || v.far > this.farther * 1.7) && this.level < 0 ? 2 : 1; if (this.flat && reveal > 1.9 && v.far < 40) this.flat.put(v.group.matrixWorld, S.cg, S.cg);
     for (let w = 0; w < 4; w++) {
       const front = w < 2, side = w & 1 ? 1 : -1, r = front ? S.rf : S.rr, { m, at: a, tint } = this.wheels[front ? 0 : 1][kind], B = U.uB!.value as THREE.Color;
-      if (unseen || v.lost[w]! || (v.hidden && !S.openWheel && /* you look down on these from the seat */ (S.id !== "proto" || w > 1))) continue; const k = m.count++;
+      if (unseen || v.lost[w]! || (v.hidden && !S.openWheel && /* you look down on these from the seat */ ((S.id !== "proto" && S.id !== "zenith") || w > 1))) continue; const k = m.count++;
       const rest = (9.81 / (2 * Math.PI * (front ? S.freqF : S.freqR)) ** 2);
       V1.set(side * ((front ? S.tf : S.tr) + (1 - o.on) * 0.22), -S.cg + r + clamp((o.comp[w]! - rest) * 1, -0.09, 0.12), front ? -S.a : S.b);
       Q1.setFromAxisAngle(Y, (front ? -o.steer * S.steerMax : 0) + (side < 0 ? Math.PI : 0) + (o.susp[w]! > 0.15 ? side * o.susp[w]! * 0.22 : 0));
@@ -121,7 +122,18 @@ export class Fleet {
     for (let k = 0; k < LN; k++) { const o = (i * LN + k) * 4; T[o] = D[k * 3]!; T[o + 1] = D[k * 3 + 1]!; T[o + 2] = D[k * 3 + 2]!; any += Math.abs(D[k * 3]!) + Math.abs(D[k * 3 + 2]!); }
     this.crush.tex.needsUpdate = true; this.views[i]!.U.uCrushed!.value = any > 0.01 ? 1 : 0;
   }
-  repair(i: number): void { this.disp[i]!.fill(0); this.upload(i); const v = this.views[i]!; (v.U.uHide!.value as THREE.Vector4).set(0, 0, 0, 0); v.lost = [false, false, false, false]; v.U.uDirt!.value = 0.12; }
+  /** The crew has one place of the car in hand. Null when it is whole again. */
+  fixing(i: number, s: Step | null, there = 2, away = 0): void {
+    const U = this.views[i]!.U, F = U.uFix!.value as THREE.Vector4, R = U.uFixR!.value as THREE.Vector4, A = U.uFixAt!.value as THREE.Vector3; if (!s) { R.w = -1; F.w = 2; A.set(0, 0, 0); return; }
+    F.set(s.at[0], s.at[1], s.at[2], there); R.set(s.size[0], s.size[1], s.size[2], s.part); A.set(0, away * (s.part === 2 ? 0.35 : 0.02), away * (s.part === 1 ? -0.75 : 0.75));
+  }
+  /** The new part is there: its dents are gone, and what was torn off is back. */
+  renew(i: number, s: Step): void {
+    const v = this.views[i]!, H = v.U.uHide!.value as THREE.Vector4, D = this.disp[i]!; if (s.part === 1) H.x = 0; if (s.part === 2) H.y = 0; if (s.wheel >= 0) v.lost[s.wheel] = false; if (s.part) return;
+    for (let z = 0; z < LZ; z++) for (let y = 0; y < LY; y++) for (let x = 0; x < LX; x++) { const k = (x + LX * y + LX * LY * z) * 3, d = Math.hypot(((x / (LX - 1) - 0.5) * 2 * BOX.x - s.at[0]) / s.size[0], ((y / (LY - 1)) * BOX.y - s.at[1]) / (s.size[1] * 1.5), ((z / (LZ - 1) - 0.5) * 2 * BOX.z - s.at[2]) / s.size[2]), q = clamp01((d - 0.95) / 0.4); for (let e = 0; e < 3; e++) D[k + e]! *= q; }
+    this.upload(i);
+  }
+  repair(i: number): void { this.fixing(i, null); this.disp[i]!.fill(0); this.upload(i); const v = this.views[i]!; (v.U.uHide!.value as THREE.Vector4).set(0, 0, 0, 0); v.lost = [false, false, false, false]; v.U.uDirt!.value = 0.12; }
 
   /** Tears off a part that the sim says is gone. slot: 1 front wing, 2 rear wing, 3 mirrors, 10-13 a wheel. */
   shed(i: number, slot: number, vel: THREE.Vector3, floor: number): void {
@@ -130,7 +142,7 @@ export class Fleet {
     if (slot >= 10) { const w = slot - 10; if (v.lost[w]) return; v.lost[w] = true; geo = w < 2 ? S.wheelF[1]! : S.wheelR[1]!; local.set((w & 1 ? 1 : -1) * (w < 2 ? S.spec.tf : S.spec.tr), 0, w < 2 ? -S.spec.a : S.spec.b); }
     else { const key = slot === 1 ? "x" : slot === 2 ? "y" : "z"; if (H[key] > 0.5) return; H[key] = 1; geo = partGeometry(S.lods[1]!.trim, slot); }
     if (!geo) return;
-    const mesh = new THREE.Mesh(geo, trimMaterial({ ...v.U, uHide: { value: new THREE.Vector4(0, 0, 0, 0) }, ...(slot >= 10 ? { uCrushed: { value: 0 } } : {}) })); mesh.castShadow = true;
+    const mesh = new THREE.Mesh(geo, trimMaterial({ ...v.U, uHide: { value: new THREE.Vector4(0, 0, 0, 0) }, uFixR: { value: new THREE.Vector4(1, 1, 1, -1) }, uFixAt: { value: new THREE.Vector3() }, ...(slot >= 10 ? { uCrushed: { value: 0 } } : {}) })); mesh.castShadow = true;
     if (slot < 10) { geo.computeBoundingBox(); const c = geo.boundingBox!.getCenter(new THREE.Vector3()); mesh.geometry = geo.clone().translate(-c.x, -c.y, -c.z); local.copy(c).y -= S.spec.cg; }
     mesh.position.copy(local).applyMatrix4(v.group.matrixWorld); mesh.quaternion.copy(v.group.quaternion); this.root.add(mesh);
     const r = Math.random;

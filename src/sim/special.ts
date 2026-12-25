@@ -7,6 +7,7 @@
  *  override  (Formula, road)   within a second at the line, extra electric power for that lap
  *  surge     (Volt)    a race energy budget, and an off-line zone that arms a power surge. Outside a race: full power, no zone
  *  hybrid    (Prototype) braking fills the battery, the front motor empties it
+ *  vortex    (Zenith)    speed spins two fans up, and in a corner they suck the car onto the road
  */
 import type { CarSpec, SpecialKind } from "./cars.ts";
 import type { Line } from "./line.ts";
@@ -28,12 +29,14 @@ export const VOLT = { race: 450, surge: 600, back: 700, battery: 55 } as const;
 export const HYBRID = { motor: 324, turbine: 70, store: 4, from: 12 } as const;
 /** How hard that motor pulls at a speed, N at the tyres. */
 export const pull = (v: number): number => Math.min(6200, (HYBRID.motor * 930) / Math.max(20, v));
+/** The fans of the last series. N: how hard they pull the car down, whatever its speed. s: how long they last from full. m/s: the speed at which the wind spins them up fastest, and the seconds that takes. */
+export const VORTEX = { pull: 6400, last: 5, wind: 85, fill: 7 } as const;
 /** Share of the braking power that comes back into the battery. */
 const REGAIN = 0.62;
 /** What goes through the Volt's motors right now, kW: out to the wheels, or, below zero, back into the battery. */
 export const flow = (c: Vehicle): number => (c.brake > 0.04 && c.vx > 5 ? -Math.min(VOLT.back, (Math.max(0, -c.ax) * c.spec.mass * c.vx) / 1000) : c.power / 930);
 export const newSpecial = (kind: SpecialKind): Special => ({
-  kind, charge: kind === "hybrid" ? 0.7 : 0, ready: false, active: false, count: kind === "push" ? 6 : kind === "surge" ? 2 : 0, timer: 0, energy: 1, held: false,
+  kind, charge: kind === "hybrid" ? 0.7 : kind === "vortex" ? 1 : 0, ready: false, active: false, count: kind === "push" ? 6 : kind === "surge" ? 2 : 0, timer: 0, energy: 1, held: false,
 });
 
 export interface SpecialZones {
@@ -86,7 +89,7 @@ export const inZone = (s: number, a: number, b: number): boolean => (a <= b ? s 
 export function stepSpecial(x: Special, c: Vehicle, z: SpecialZones, button: boolean, gapAhead: number, crossedLine: boolean, open: boolean, raceEnergy: number, dt: number): void {
   const pressed = button && !x.held;
   x.held = button;
-  let power = 1, drag = 1, df = 1, extra = 0;
+  let power = 1, drag = 1, df = 1, extra = 0, suck = 0;
   const driving = c.throttle > 0.5 && c.vx > 8;
   switch (x.kind) {
     case "slingshot": {
@@ -152,7 +155,13 @@ export function stepSpecial(x: Special, c: Vehicle, z: SpecialZones, button: boo
       if (x.active) { extra = pull(c.vx); x.charge = Math.max(0, x.charge - ((extra * c.vx) / 930 / (HYBRID.store * 1000)) * dt); }
       break;
     }
+    case "vortex": {
+      if (!x.active) x.charge = clamp01(x.charge + (Math.min(1.2, (c.speed / VORTEX.wind) ** 2) / VORTEX.fill) * dt);
+      x.ready = x.charge > (x.active ? 0 : 0.1) && c.vx > 6; x.active = button && x.ready;
+      if (x.active) { suck = VORTEX.pull; drag = 1.05; x.charge = Math.max(0, x.charge - dt / VORTEX.last); }
+      break;
+    }
   }
   c.powerMul = approach(c.powerMul, power, dt * 3); c.dragMul = approach(c.dragMul, drag, dt * 2);
-  c.dfMul = approach(c.dfMul, df, dt * 4); c.extraF = extra;
+  c.dfMul = approach(c.dfMul, df, dt * 4); c.extraF = extra; c.suck = approach(c.suck, suck, dt * VORTEX.pull * 6);
 }

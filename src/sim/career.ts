@@ -1,5 +1,5 @@
 /**
- * The funnel: six series, eight leagues in each, twenty-one drivers per league. A season is eight to ten nights, on the league's own
+ * The funnel: six series that everybody knows of and one that nobody mentions, eight leagues in each, twenty-one drivers per league. A season is eight to ten nights, on the league's own
  * circuits and on real ones that suit the cars. The best three go
  * up; fourth to tenth meet once more for the last seats. Pure rules, no storage and no drawing. The player is always entrant 0.
  */
@@ -22,13 +22,13 @@ export const STAGES: Stage[] = [
   ] },
   { id: "cup", name: "SRL Cup", short: "Cup", line: "One make, one mistake at a time.", special: "push", skill: 0.24, rounds: [
     { track: "fernhallow-park", car: "cup", laps: 4 }, { track: "spielberg", car: "cup", laps: 4, time: "day" }, { track: "port-vellamy", car: "cup", laps: 4 },
-    { track: "zandvoort", car: "cup", laps: 3, time: "dusk" }, { track: "copperbeck-ridge", car: "cup", laps: 4 }, { track: "imola", car: "cup", laps: 3, time: "day" },
+    { track: "zandvoort", car: "cup", laps: 3, time: "dusk" }, { track: "copperbeck-ridge", car: "cup", laps: 4 }, { track: "imola", car: "cup", laps: 3, time: "day" }, { track: "brandshatch", car: "cup", laps: 4, time: "day" },
     { track: "halden-docks", car: "cup", laps: 4, wet: true }, { track: "nordlys-ring", car: "cup", laps: 3 },
   ] },
   { id: "gt", name: "SRL GT", short: "GT", line: "Downforce, boost, and nerves.", special: "redline", skill: 0.38, rounds: [
     { track: "copperbeck-ridge", car: "gt", laps: 5, stops: 1, time: "day" }, { track: "monterey", car: "gt", laps: 5, stops: 1, time: "day" }, { track: "port-vellamy", car: "gt", laps: 5, stops: 1, time: "dusk" },
     { track: "bathurst", car: "gt", laps: 3, time: "dawn" }, { track: "larkmoor-superspeedway", car: "gt", laps: 6, time: "dawn" }, { track: "francorchamps", car: "gt", laps: 3, time: "day" },
-    { track: "fernhallow-park", car: "gt", laps: 5, stops: 1, time: "day" }, { track: "halden-docks", car: "gt", laps: 5, wet: true, stops: 1 }, { track: "nordlys-ring", car: "gt", laps: 3 },
+    { track: "fernhallow-park", car: "gt", laps: 5, stops: 1, time: "day" }, { track: "sebring", car: "gt", laps: 4, stops: 1, time: "dusk" }, { track: "halden-docks", car: "gt", laps: 5, wet: true, stops: 1 }, { track: "nordlys-ring", car: "gt", laps: 3 },
   ] },
   { id: "formula", name: "SRL Formula", short: "Formula", line: "Three nights on ovals, two between walls, the rest wherever the road is widest.", special: "drs", skill: 0.52, rounds: [
     { track: "larkmoor-superspeedway", car: "formula-oval", laps: 9, stops: 1, time: "day" }, { track: "monza", car: "formula", laps: 5, stops: 1, time: "day" }, { track: "fernhallow-park", car: "formula", laps: 6, stops: 1, time: "night" },
@@ -44,12 +44,21 @@ export const STAGES: Stage[] = [
   { id: "proto", name: "SRL Prototype", short: "Prototype", line: "The last stage. Nothing sits above it, and no circuit is too long.", special: "hybrid", skill: 0.76, rounds: [
     { track: "copperbeck-ridge", car: "proto", laps: 7, stops: 1 }, { track: "francorchamps", car: "proto", laps: 4, stops: 1, time: "dusk" }, { track: "larkmoor-superspeedway", car: "proto", laps: 9, stops: 1 },
     { track: "monza10", car: "proto", laps: 3, time: "day" }, { track: "fernhallow-park", car: "proto", laps: 7, stops: 1 }, { track: "daytona", car: "proto", laps: 5, stops: 1, time: "night" },
-    { track: "halden-docks", car: "proto", laps: 6, wet: true, stops: 1 }, { track: "bathurst", car: "proto", laps: 4, stops: 1, time: "day" }, { track: "nordschleife", car: "proto", laps: 2, time: "dawn" },
+    { track: "halden-docks", car: "proto", laps: 6, wet: true, stops: 1 }, { track: "lemans", car: "proto", laps: 2, time: "dusk" }, { track: "nordschleife", car: "proto", laps: 2, time: "dawn" },
     { track: "nordlys-ring", car: "proto", laps: 5, stops: 1 },
   ] },
+  // Nobody has ever said that there were only six.
+  { id: "zenith", name: "SRL Zenith", short: "Zenith", line: "Roads that nobody could build, and a car that nobody should.", special: "vortex", skill: 0.77, rounds: [
+    { track: "cloudholm", car: "zenith", laps: 5, stops: 1 }, { track: "jeddah", car: "zenith", laps: 4, stops: 1, time: "night" }, { track: "cinder-rim", car: "zenith", laps: 5, stops: 1 },
+    { track: "glass-deep", car: "zenith", laps: 6, stops: 1 }, { track: "lasvegas", car: "zenith", laps: 4, stops: 1, time: "night" }, { track: "frostspan", car: "zenith", laps: 6, stops: 1 },
+    { track: "skyway-nine", car: "zenith", laps: 5, wet: true, stops: 1 }, { track: "abudhabi", car: "zenith", laps: 5, stops: 1, time: "dusk" }, { track: "tranquil-basin", car: "zenith", laps: 5, stops: 1 },
+    { track: "zenith-ring", car: "zenith", laps: 6, stops: 1 },
+  ] },
 ];
+/** So many series are on the posters. The last one is a door in a wall that looked like a wall. */
+export const KNOWN = 6;
 /** The circuits of the shorter seasons there used to be. Whoever was in the middle of one goes on with the new calendar, and the nights already driven stay what they were. */
-const FORMER = ["proving-oval dustvale-bowl brinecliff-speedway fernhallow-park larkmoor-superspeedway", "fernhallow-park port-vellamy copperbeck-ridge halden-docks nordlys-ring", "copperbeck-ridge port-vellamy larkmoor-superspeedway fernhallow-park halden-docks nordlys-ring", "larkmoor-superspeedway fernhallow-park brinecliff-speedway port-vellamy copperbeck-ridge nordlys-ring", "port-vellamy copperbeck-ridge fernhallow-park halden-docks nordlys-ring", "copperbeck-ridge port-vellamy larkmoor-superspeedway halden-docks fernhallow-park nordlys-ring"].map((x) => x.split(" "));
+const FORMER = ["proving-oval dustvale-bowl brinecliff-speedway fernhallow-park larkmoor-superspeedway", "fernhallow-park port-vellamy copperbeck-ridge halden-docks nordlys-ring", "copperbeck-ridge port-vellamy larkmoor-superspeedway fernhallow-park halden-docks nordlys-ring", "larkmoor-superspeedway fernhallow-park brinecliff-speedway port-vellamy copperbeck-ridge nordlys-ring", "port-vellamy copperbeck-ridge fernhallow-park halden-docks nordlys-ring", "copperbeck-ridge port-vellamy larkmoor-superspeedway halden-docks fernhallow-park nordlys-ring", ""].map((x) => x.split(" "));
 /** Where night i of a season was, or will be. */
 export const circuitOf = (stage: number, i: number, night?: { track?: string }): string => (night && (night.track ?? FORMER[stage]![i])) || STAGES[stage]!.rounds[i]!.track;
 export const POINTS = [25, 20, 17, 15, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];

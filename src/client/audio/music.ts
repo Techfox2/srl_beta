@@ -17,7 +17,7 @@ const SONGS: Record<Exclude<Scene, "off">, Song> = {
 /** What the merry-go-round plays, three beats to a bar; 99 is a breath. */
 const TURN = [[7, 12, 16, 14, 12, 11, 12, 9, 12, 7, 99, 7, 9, 14, 17, 16, 14, 12, 11, 14, 19, 12, 99, 99], [16, 19, 24, 23, 19, 14, 21, 17, 12, 16, 99, 12, 14, 17, 21, 19, 16, 12, 14, 11, 7, 12, 99, 99]] as const;
 /** Each series has its own key and pace. */
-const SERIES: Record<string, [number, number]> = { stock: [124, 40], cup: [132, 38], gt: [138, 41], "formula-oval": [146, 38], formula: [150, 38], volt: [128, 43], proto: [142, 36] };
+const SERIES: Record<string, [number, number]> = { stock: [124, 40], cup: [132, 38], gt: [138, 41], "formula-oval": [146, 38], formula: [150, 38], volt: [128, 43], proto: [142, 36], zenith: [152, 37] };
 const hz = (m: number): number => 440 * 2 ** ((m - 69) / 12);
 
 export class Music {

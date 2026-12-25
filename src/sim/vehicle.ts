@@ -45,7 +45,7 @@ export interface Vehicle {
   /** Wheel spin rad/s, spring compression m, lagged slip, tyre temperature °C, wear 0..1. Order FL FR RL RR. */
   om: number[]; comp: number[]; sa: number[]; temp: number[]; wear: number[];
   steer: number; gear: number; rpm: number; shift: number; throttle: number; brake: number;
-  /** Set by special.ts each tick. */ powerMul: number; dragMul: number; dfMul: number; extraF: number;
+  /** Set by special.ts each tick. */ powerMul: number; dragMul: number; dfMul: number; extraF: number; /** Fans under the floor, N. */ suck: number;
   /** Set by the race: wake of cars ahead. */ tow: number; dirty: number;
   /** 1 on dry road, lower in the wet. */ grip: number; /** It rains: then it matters where on the road the tyres are. */ rain: boolean;
   /** Index into TYRES, and how fast the league's rubber goes off tonight. */ tyre: number; wearMul: number;
@@ -60,7 +60,7 @@ export function createVehicle(spec: CarSpec): Vehicle {
   return {
     spec, p: v3(), v: v3(), w: v3(), q: { x: 0, y: 0, z: 0, w: 1 },
     om: [0, 0, 0, 0], comp: [0, 0, 0, 0], sa: [0, 0, 0, 0], temp: [82, 82, 82, 82], wear: [0, 0, 0, 0],
-    steer: 0, gear: 1, rpm: spec.idle, shift: 0, throttle: 0, brake: 0, powerMul: 1, dragMul: 1, dfMul: 1, extraF: 0, tow: 0, dirty: 0, grip: 1, rain: false, tyre: 0, wearMul: 1,
+    steer: 0, gear: 1, rpm: spec.idle, shift: 0, throttle: 0, brake: 0, powerMul: 1, dragMul: 1, dfMul: 1, extraF: 0, suck: 0, tow: 0, dirty: 0, grip: 1, rain: false, tyre: 0, wearMul: 1,
     dmg: noDamage(), damageScale: 1, tough: 1, spare: 1, loc: newLoc(),
     speed: 0, vx: 0, vy: 0, onGround: 0, load: [0, 0, 0, 0], slip: [0, 0, 0, 0], surf: [0, 0, 0, 0], spinK: [0, 0, 0, 0],
     ax: 0, ay: 0, ffb: 0, power: 0, impacts: [], wreck: false, roof: false,
@@ -166,7 +166,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   const upright = clamp01(U.x * c.loc.nx + U.y * c.loc.ny + U.z * c.loc.nz);
   const clF = S.clF * c.dfMul * (1 - c.dirty * S.dirty) * (1 - 0.35 * d.front) * (d.wingF ? 0.4 : 1) * yawLoss * upright;
   const clR = S.clR * c.dfMul * (1 - c.dirty * S.dirty * 0.45) * (1 - 0.3 * d.rear) * (d.wingR ? 0.4 : 1) * yawLoss * upright;
-  const dfF = q * clF, dfR = q * clR;
+  const sucks = c.onGround ? c.suck * upright : 0, dfF = q * clF + (sucks * S.b) / (S.a + S.b), dfR = q * clR + (sucks * S.a) / (S.a + S.b);
   const drag = RHO2 * S.cdA * c.dragMul * (1 - c.tow * S.tow) * (1 + 0.3 * (d.front + d.rear + d.left + d.right) * 0.5);
   let fx = -F.x * drag * v2 - R.x * 2.2 * RHO2 * vR * Math.abs(vR), fy = -F.y * drag * v2 - m * G - R.y * 2.2 * RHO2 * vR * Math.abs(vR), fz = -F.z * drag * v2 - R.z * 2.2 * RHO2 * vR * Math.abs(vR);
   fx -= U.x * (dfF + dfR); fy -= U.y * (dfF + dfR); fz -= U.z * (dfF + dfR);

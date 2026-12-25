@@ -15,17 +15,18 @@ const TABLE: Record<string, Figures> = {
   formula: { hp: 935, kg: 790, top: 346, to100: 2.5, to200: 4.8, stop: 65 },
   volt: { hp: 820, kg: 1036, top: 336, to100: 1.7, to200: 4.4, stop: 78 },
   proto: { hp: 1160, kg: 925, top: 368, to100: 1.9, to200: 3.7, stop: 56 },
+  zenith: { hp: 1555, kg: 900, top: 416, to100: 1.4, to200: 2.7, stop: 54 },
   shadow: { hp: 660, kg: 1160, top: 305, to100: 2.8, to200: 7.4, stop: 96 },
 };
 export const figures = (id: string): Figures => TABLE[id]!;
 /** One line of the page that shows the next series. `low`: less is better. `most`: a full bar. */
 export type Gain = [name: string, before: number, now: number, unit: string, most: number, dp: number, low: boolean];
 /** The circuit every series drives on: the fairest way to compare two cars. */
-const lapOf = (stage: number): number => referenceLap("fernhallow-park", STAGES[stage]!.rounds.find((r) => r.track === "fernhallow-park")!.car);
+const lapOf = (stage: number): number => referenceLap("fernhallow-park", STAGES[stage]!.rounds.at(-1)!.car);
 /** What the next car does better than the one before it, the things people ask about first in front, four at the most. What it does worse belongs in a sentence, not in a chart. */
 export function gains(from: number): Gain[] {
   const old = STAGES[from]!.rounds.at(-1)!.car, car = STAGES[from + 1]!.rounds.at(-1)!.car, a = figures(old), b = figures(car), wheels = (id: string): number => (CARS[id]!.driveF > 0 || CARS[id]!.special === "hybrid" ? 4 : 2);
-  const all: Gain[] = [["Lap of Fernhallow", lapOf(from), lapOf(from + 1), "s", 90, 1, true], ["Power", a.hp, b.hp, "hp", 1200, 0, false], ["Weight", a.kg, b.kg, "kg", 1600, 0, true], ["Top speed", a.top, b.top, "km/h", 400, 0, false], ["0 to 100 km/h", a.to100, b.to100, "s", 4, 1, true], ["0 to 200 km/h", a.to200, b.to200, "s", 11, 1, true], ["Driven wheels", wheels(old), wheels(car), "", 4, 0, false], ["From 200 to a stop", a.stop, b.stop, "m", 130, 0, true]];
+  const all: Gain[] = [["Lap of Fernhallow", lapOf(from), lapOf(from + 1), "s", 90, 1, true], ["Power", a.hp, b.hp, "hp", 1600, 0, false], ["Weight", a.kg, b.kg, "kg", 1600, 0, true], ["Top speed", a.top, b.top, "km/h", 430, 0, false], ["0 to 100 km/h", a.to100, b.to100, "s", 4, 1, true], ["0 to 200 km/h", a.to200, b.to200, "s", 11, 1, true], ["Driven wheels", wheels(old), wheels(car), "", 4, 0, false], ["From 200 to a stop", a.stop, b.stop, "m", 130, 0, true]];
   return all.filter(([, x, y, , , dp, low]) => (low ? y < x : y > x) && x.toFixed(dp) !== y.toFixed(dp)).slice(0, 4);
 }
 

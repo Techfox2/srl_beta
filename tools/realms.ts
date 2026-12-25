@@ -1,0 +1,69 @@
+/**
+ * The circuits of the last series, drawn as corners: where, how tight, how high, how steep, and what the road between them runs on.
+ * Writes src/sim/realms.data.ts. Usage: node tools/realms.ts [write]   without "write" it only checks and prints.
+ */
+import { writeFileSync } from "node:fs";
+import { getLine } from "../src/sim/catalog.ts";
+import { buildTrack, trackProblems, type TrackNode, type TrackSpec } from "../src/sim/track.ts";
+
+/** x, z: where the straights before and after the corner would meet. r: radius. y: height. b: banking in degrees, always into the corner. w: width of the road. */
+interface Bend { x: number; z: number; r: number; y: number; b?: number; w?: number; /** The road after this corner: a bridge with rails close by, or solid ground. */ after?: "bridge" | "land"; /** The corner itself is a bridge as well. */ over?: 1; }
+interface Plan { id: string; name: string; realm: string; time: TrackSpec["theme"]["time"]; width: number; /** Room beside the road on solid ground. */ room: number; /** Metres along the straight before the first corner where the line is. */ line: number; bends: Bend[] }
+const RAIL = 1.3;
+export const PLANS: Plan[] = [
+  // Six islands in the sky. The largest has the pits, two have the chicanes, bridges in between.
+  { id: "cloudholm", name: "Cloudholm", realm: "islands", time: "dawn", width: 15, room: 13, line: 760, bends: [
+    { x: 700, z: 520, r: 115, y: 0, b: 9, after: "land" }, { x: 920, z: 110, r: 150, y: 20, b: 12, after: "bridge" }, { x: 600, z: -70, r: 62, y: 34, b: 3, after: "bridge" }, { x: 780, z: -450, r: 130, y: 54, b: 11, after: "bridge" }, { x: 380, z: -700, r: 150, y: 62, b: 15, after: "bridge" },
+    { x: 70, z: -400, r: 58, y: 42, b: 0, after: "land" }, { x: -70, z: -520, r: 58, y: 38, b: 0, after: "bridge" }, { x: -470, z: -690, r: 160, y: 48, b: 14, after: "bridge" }, { x: -840, z: -370, r: 125, y: 30, b: 10, after: "bridge" }, { x: -500, z: -40, r: 52, y: 13, b: 2, after: "bridge" }, { x: -860, z: 190, r: 95, y: 3, b: 6, after: "land" }, { x: -800, z: 520, r: 120, y: 0, b: 9, after: "land" }] },
+  // Once round the crater, down to the lake of fire, over it, and out again.
+  { id: "cinder-rim", name: "Cinder Rim", realm: "magma", time: "dusk", width: 14.5, room: 11, line: 560, bends: [
+    { x: 520, z: 640, r: 140, y: 0, b: 10, after: "land" }, { x: 860, z: 260, r: 170, y: 26, b: 13, after: "land" }, { x: 900, z: -260, r: 190, y: 58, b: 15, after: "land" }, { x: 480, z: -640, r: 130, y: 78, b: 10, after: "land" }, { x: 160, z: -380, r: 60, y: 50, b: 2, after: "land" }, { x: 330, z: -80, r: 70, y: 16, b: 4, after: "bridge" },
+    { x: -190, z: 120, r: 65, y: -6, b: 3, after: "bridge" }, { x: -60, z: -420, r: 80, y: 24, b: 5, after: "land" }, { x: -480, z: -640, r: 150, y: 52, b: 12, after: "land" }, { x: -880, z: -240, r: 165, y: 40, b: 13, after: "land" }, { x: -620, z: 120, r: 48, y: 18, b: 0, after: "land" }, { x: -840, z: 420, r: 90, y: 8, b: 6, after: "land" }, { x: -640, z: 640, r: 95, y: 1, b: 6, after: "land" }] },
+  // From platform to platform, and twice down into a tube of glass.
+  { id: "glass-deep", name: "Glass Deep", realm: "abyss", time: "day", width: 15, room: 12, line: 700, bends: [
+    { x: 640, z: 430, r: 105, y: 4, b: 8, after: "land" }, { x: 760, z: 60, r: 130, y: 0, b: 9, after: "bridge" }, { x: 1180, z: -240, r: 165, y: -34, b: 13, after: "bridge", over: 1 }, { x: 760, z: -560, r: 60, y: 4, b: 2, after: "land" }, { x: 560, z: -430, r: 60, y: 6, b: 0, after: "land" }, { x: 260, z: -640, r: 140, y: 12, b: 12, after: "bridge" },
+    { x: -260, z: -520, r: 170, y: -30, b: 12, after: "bridge", over: 1 }, { x: -640, z: -700, r: 135, y: -14, b: 11, after: "bridge", over: 1 }, { x: -900, z: -300, r: 110, y: 8, b: 9, after: "land" }, { x: -560, z: -80, r: 50, y: 14, b: 0, after: "bridge" }, { x: -880, z: 190, r: 80, y: 7, b: 5, after: "land" }, { x: -780, z: 430, r: 105, y: 4, b: 7, after: "land" }] },
+  // A motorway that nobody finished: storeys above each other, through a house, round a ramp.
+  { id: "skyway-nine", name: "Skyway Nine", realm: "heights", time: "night", width: 16, room: 9, line: 840, bends: [
+    { x: 820, z: 560, r: 135, y: 0, b: 11, after: "bridge" }, { x: 1010, z: 40, r: 170, y: 26, b: 14, after: "bridge", over: 1 }, { x: 500, z: -160, r: 90, y: 38, b: 8, after: "bridge" }, { x: 760, z: -620, r: 125, y: 58, b: 12, after: "bridge" }, { x: 240, z: -760, r: 110, y: 66, b: 11, after: "bridge" }, { x: 80, z: -300, r: 55, y: 44, b: 0, after: "land" }, { x: -90, z: -390, r: 55, y: 42, b: 0, after: "bridge" },
+    { x: -480, z: -190, r: 105, y: 28, b: 10, after: "bridge" }, { x: -420, z: -760, r: 120, y: 14, b: 13, after: "bridge" }, { x: -980, z: -600, r: 150, y: 20, b: 14, after: "bridge", over: 1 }, { x: -900, z: 60, r: 95, y: 30, b: 8, after: "bridge" }, { x: -560, z: 220, r: 60, y: 18, b: 3, after: "bridge" }, { x: -880, z: 560, r: 120, y: 1, b: 9, after: "land" }] },
+  // Over the cracks of a glacier and once right through it.
+  { id: "frostspan", name: "Frostspan", realm: "glacier", time: "night", width: 14, room: 12, line: 620, bends: [
+    { x: 560, z: 470, r: 100, y: 0, b: 7, after: "land" }, { x: 880, z: 180, r: 140, y: 18, b: 10, after: "bridge" }, { x: 780, z: -340, r: 150, y: 46, b: 12, after: "bridge" }, { x: 300, z: -540, r: 75, y: 72, b: 4, after: "land" }, { x: 420, z: -150, r: 85, y: 52, b: 6, after: "land" }, { x: 40, z: -60, r: 50, y: 40, b: 0, after: "bridge" }, { x: -120, z: -520, r: 120, y: 60, b: 10, after: "land" },
+    { x: -620, z: -600, r: 130, y: 44, b: 11, after: "bridge" }, { x: -860, z: -180, r: 110, y: 22, b: 8, after: "land" }, { x: -470, z: 40, r: 58, y: 12, b: 2, after: "land" }, { x: -760, z: 300, r: 85, y: 4, b: 5, after: "land" }, { x: -700, z: 470, r: 80, y: 0, b: 5, after: "land" }] },
+  // Long bends in grey dust, faster than anywhere else.
+  { id: "tranquil-basin", name: "Tranquil Basin", realm: "lunar", time: "day", width: 16, room: 14, line: 760, bends: [
+    { x: 760, z: 600, r: 190, y: 0, b: 13, after: "land" }, { x: 1120, z: 120, r: 230, y: 14, b: 16, after: "land" }, { x: 900, z: -480, r: 200, y: 34, b: 15, after: "bridge" }, { x: 340, z: -640, r: 90, y: 40, b: 6, after: "land" }, { x: 420, z: -230, r: 100, y: 22, b: 7, after: "land" }, { x: -20, z: -100, r: 65, y: 10, b: 2, after: "bridge" }, { x: -160, z: -620, r: 170, y: 28, b: 13, after: "land" },
+    { x: -820, z: -720, r: 210, y: 44, b: 15, after: "land" }, { x: -1120, z: -160, r: 180, y: 26, b: 13, after: "bridge" }, { x: -640, z: 100, r: 60, y: 8, b: 2, after: "land" }, { x: -900, z: 600, r: 150, y: 0, b: 10, after: "land" }] },
+  // A ring above the weather. Two long arcs with the steepest banks of all, and the hub in the middle.
+  { id: "zenith-ring", name: "Zenith Ring", realm: "orbit", time: "night", width: 17, room: 10, line: 900, bends: [
+    { x: 900, z: 700, r: 260, y: 0, b: 17, after: "bridge" }, { x: 1300, z: 120, r: 300, y: 22, b: 20, after: "bridge", over: 1 }, { x: 1060, z: -560, r: 280, y: 40, b: 20, after: "bridge" }, { x: 420, z: -760, r: 95, y: 30, b: 8, after: "bridge" }, { x: 330, z: -190, r: 60, y: 12, b: 0, after: "land" }, { x: 110, z: -290, r: 60, y: 12, b: 0, after: "land" }, { x: -80, z: -110, r: 75, y: 14, b: 4, after: "bridge" },
+    { x: -380, z: -700, r: 130, y: 36, b: 12, after: "bridge" }, { x: -1060, z: -660, r: 280, y: 52, b: 20, after: "bridge" }, { x: -1300, z: 60, r: 290, y: 30, b: 20, after: "bridge", over: 1 }, { x: -940, z: 330, r: 110, y: 12, b: 9, after: "bridge" }, { x: -1020, z: 700, r: 150, y: 0, b: 12, after: "land" }] },
+];
+
+/** Straights and arcs, sampled so that the game's own curve through the points stays where it was drawn. */
+export function lay(P: Plan): TrackSpec {
+  const B = P.bends, n = B.length, unit = (a: Bend, b: Bend): [number, number, number] => { const x = b.x - a.x, z = b.z - a.z, l = Math.hypot(x, z); return [x / l, z / l, l]; };
+  // Each corner: where the arc begins and ends.
+  const arcs = B.map((c, i) => { const [ax, az] = unit(B[(i + n - 1) % n]!, c), [bx, bz] = unit(c, B[(i + 1) % n]!), th = Math.atan2(ax * bz - az * bx, ax * bx + az * bz), cut = c.r * Math.tan(Math.abs(th) / 2), side = Math.sign(th); return { th, cut, a: [c.x - ax * cut, c.z - az * cut] as const, b: [c.x + bx * cut, c.z + bz * cut] as const, dir: [ax, az] as const, m: [c.x - ax * cut - az * side * c.r, c.z - az * cut + ax * side * c.r] as const, side }; });
+  const pts: { x: number; z: number; s: number; corner: number; f: number; free: number }[] = []; let s = 0; const from = { x: 0, z: 0 };
+  { const last = arcs[n - 1]!, first = arcs[0]!, [ux, uz, l] = (() => { const x = first.a[0] - last.b[0], z = first.a[1] - last.b[1], L = Math.hypot(x, z); return [x / L, z / L, L] as const; })(), q = Math.min(l - 150, P.line - last.cut); from.x = last.b[0] + ux * q; from.z = last.b[1] + uz * q; }
+  const straight = (x0: number, z0: number, x1: number, z1: number, after: number, whole: boolean, o0 = false, o1 = false): void => { const L = Math.hypot(x1 - x0, z1 - z0), k = Math.max(1, Math.round(L / 42)); for (let i = 0; i < k; i++) { const f = i / k; pts.push({ x: x0 + (x1 - x0) * f, z: z0 + (z1 - z0) * f, s: s + L * f, corner: -1 - after, f, free: whole ? Math.min(o0 ? 1e4 : f * L, o1 ? 1e4 : (1 - f) * L) : 0 }); } s += L; };
+  straight(from.x, from.z, arcs[0]!.a[0], arcs[0]!.a[1], n - 1, false);
+  const mid: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const q = arcs[i]!, c = B[i]!, L = Math.abs(q.th) * c.r, k = Math.max(3, Math.round(L / Math.max(17, Math.min(34, c.r * 0.24)))); mid[i] = s + L / 2;
+    for (let j = 0; j < k; j++) { const f = j / k, a = q.th * f, x = q.a[0] - q.m[0], z = q.a[1] - q.m[1]; pts.push({ x: q.m[0] + x * Math.cos(a) - z * Math.sin(a), z: q.m[1] + x * Math.sin(a) + z * Math.cos(a), s: s + L * f, corner: i, f, free: 0 }); } s += L;
+    if (i < n - 1) straight(q.b[0], q.b[1], arcs[i + 1]!.a[0], arcs[i + 1]!.a[1], i, true, !!c.over, !!B[i + 1]!.over); else straight(q.b[0], q.b[1], from.x, from.z, i, false);
+  }
+  const len = s, ease = (f: number): number => f * f * f * (f * (f * 6 - 15) + 10), height = (at: number): number => { /* The line and the pits lie level. */ const K: [number, number][] = [[-(len - mid[n - 1]!) * 0.9, B[n - 1]!.y], [Math.min(250, mid[0]! * 0.5), B[0]!.y], ...mid.map((m, i): [number, number] => [m, B[i]!.y]), [len - (len - mid[n - 1]!) * 0.9, B[n - 1]!.y], [len + 250, B[0]!.y]]; let i = 0; while (i < K.length - 2 && at > K[i + 1]![0]) i++; const [a, y] = K[i]!, [b, z] = K[i + 1]!, f = Math.min(1, Math.max(0, (at - a) / (b - a))); return y + (z - y) * (f * 0.45 + ease(f) * 0.55); };
+  const nodes: TrackNode[] = pts.map((p) => {
+    const on = p.corner >= 0, c = on ? B[p.corner]! : null, hold = on ? Math.min(1, p.f * 3.2, (1 - p.f) * 3.2 + 0.25) : 0, bridge = on ? !!c!.over : p.free > 34 && B[-1 - p.corner]!.after === "bridge";
+    return { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10, y: Math.round(height(p.s) * 100) / 100, b: c ? Math.round(-arcs[p.corner]!.side * (c.b ?? 0) * hold * 10) / 10 : 0, w: c?.w ?? P.width, ...(bridge ? { m: RAIL } : {}) };
+  });
+  return { v: 1, id: P.id, name: P.name, author: "SRL", kind: "road", margin: P.room, runoff: "tarmac", theme: { time: P.time, setting: "void", realm: P.realm as NonNullable<TrackSpec["theme"]["realm"]> }, nodes };
+}
+
+const specs = PLANS.map(lay);
+for (const s of specs) { const t = buildTrack(s), bad = trackProblems(s), L = getLine(t, "proto"); let up = 0, dn = 0; for (const g of t.grade) { up = Math.max(up, g); dn = Math.min(dn, g); } console.log(s.id.padEnd(15), `${Math.round(t.length)} m, ${s.nodes.length} nodes, height ${(t.bounds.maxY - t.bounds.minY).toFixed(0)}, slope +${(up * 100).toFixed(0)}/${(dn * 100).toFixed(0)}%, pits ${t.pit ? t.pit.len.toFixed(0) : t.noPit}, proto ${L.time.toFixed(1)} s, slowest ${(Math.min(...L.v) * 3.6).toFixed(0)} fastest ${(Math.max(...L.v) * 3.6).toFixed(0)}`, bad.join(" | ")); }
+if (process.argv[2] === "write") writeFileSync(new URL("../src/sim/realms.data.ts", import.meta.url), `/** The circuits of the last series, written by tools/realms.ts. Don't edit by hand: change the plan there. */\nimport type { TrackSpec } from "./track.ts";\nexport const REALMS: TrackSpec[] = JSON.parse(\`[\n${specs.map((s) => JSON.stringify(s)).join(",\n")}\n]\`) as TrackSpec[];\n`);

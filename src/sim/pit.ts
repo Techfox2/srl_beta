@@ -109,7 +109,7 @@ export interface PitStatus {
 }
 export const newPit = (): PitStatus => ({ want: 0, at: ROAD, t: 0, total: 0, stops: 0, late: false });
 /** Four wheels, seconds. The Volt's stop also charges the battery. */
-const CREW: Record<string, number> = { stock: 5.5, cup: 4.5, gt: 4.5, "formula-oval": 3.4, formula: 2.8, volt: 5, proto: 4.8 };
+const CREW: Record<string, number> = { stock: 5.5, cup: 4.5, gt: 4.5, "formula-oval": 3.4, formula: 2.8, volt: 5, proto: 4.8, zenith: 3.4 };
 export const VOLT_CHARGE = 0.12;
 interface Hurt { front: number; rear: number; left: number; right: number; susp: readonly number[]; wingF: boolean; wingR: boolean }
 export const fixTime = (d: Hurt): number => Math.min(6, (d.front + d.rear + d.left + d.right) * 3) + (d.wingF ? 2 : 0) + (d.wingR ? 2 : 0) + d.susp.reduce((a, x) => a + (x > 0.08 ? 1 + 2 * x : 0), 0);

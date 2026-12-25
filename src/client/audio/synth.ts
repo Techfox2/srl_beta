@@ -11,6 +11,8 @@ export const ENGINES: Record<string, Voice> = {
   formula: { cyl: 6, uneven: 0.03, res: [[210, 9, 0.8], [460, 6, 1], [980, 3.4, 0.7], [2300, 1.5, 0.45]], crack: 0.5, hiss: 0.07, low: 3500, top: 12800, whine: 0.2, drive: 2 },
   proto: { cyl: 4, uneven: 0.26, res: [[128, 13, 0.9], [285, 8, 1], [640, 4.6, 0.65], [1550, 2, 0.4]], crack: 0.46, hiss: 0.12, low: 1600, top: 9200, whine: 0.34, drive: 2.3 },
   shadow: { cyl: 12, uneven: 0.02, res: [[165, 11, 0.85], [350, 7, 1], [790, 4, 0.75], [1950, 1.7, 0.5]], crack: 0.44, hiss: 0.05, low: 1100, top: 9500, whine: 0.03, drive: 2.1 },
+  // A turbine: no bangs to count any more, a howl with a storm behind it.
+  zenith: { cyl: 5, uneven: 0, res: [[340, 9, 0.5], [770, 6, 0.9], [1480, 3.6, 1], [2900, 1.8, 0.6]], crack: 0.12, hiss: 0.62, low: 2600, top: 15000, whine: 0.95, drive: 1.5 },
   kart: { cyl: 1, uneven: 0, res: [[92, 26, 1], [205, 13, 0.75], [470, 6, 0.45], [1250, 2.2, 0.3]], crack: 0.55, hiss: 0.05, low: 1700, top: 6300, whine: 0, drive: 2.4 },
 };
 ENGINES["formula-oval"] = ENGINES.formula!;

@@ -2,9 +2,9 @@
  * Car classes. One entry per SRL series; every car on a grid uses the same numbers, AI included.
  * Units: SI (kg, m, N, rad). Local axes: +x right, +y up, -z forward. z offsets are from the centre of mass.
  */
-export type SeriesId = "stock" | "cup" | "gt" | "formula" | "volt" | "proto" | "kart" | "safety" | "shadow";
+export type SeriesId = "stock" | "cup" | "gt" | "formula" | "volt" | "proto" | "zenith" | "kart" | "safety" | "shadow";
 /** The one trick each series is known for (see special.ts). */
-export type SpecialKind = "slingshot" | "push" | "redline" | "drs" | "override" | "surge" | "hybrid" | "none";
+export type SpecialKind = "slingshot" | "push" | "redline" | "drs" | "override" | "surge" | "hybrid" | "vortex" | "none";
 
 export interface CarSpec {
   id: string;
@@ -46,6 +46,8 @@ const V4T: [number, number][] = [[0, 0.36], [3000, 0.66], [4800, 0.94], [6200, 1
 const V6H: [number, number][] = [[0, 0.4], [4000, 0.7], [7000, 0.92], [10000, 1], [11500, 0.95], [12600, 0.86], [13200, 0.6]];
 /** Full pull first, then whatever the power leaves of it: nine tenths at 80 km/h, all of it from 170 up to the limiter. */
 const MOTOR: [number, number][] = [[0, 1], [5000, 1], [6000, 0.806], [7000, 0.698], [8300, 0.6], [10000, 0.522], [12200, 0.4365], [15000, 0.355], [18500, 0.2878], [23600, 0.2254]];
+/** A turbine that drives motors: all of it from standing still, and it only gives in near the top. */
+const TURBINE: [number, number][] = [[0, 1], [5000, 1], [9000, 0.96], [12500, 0.86], [14200, 0.76], [15200, 0.62]];
 
 export const CARS: Record<string, CarSpec> = {
   stock: {
@@ -114,6 +116,16 @@ export const CARS: Record<string, CarSpec> = {
     driveF: 0, lock: 220, brake: 13500, bias: 0.57, cdA: 1.14, clF: 3.54, clR: 4.58, tow: 0.27, dirty: 0.2,
     special: "hybrid", openWheel: false, aiGrip: 1,
   },
+  // What a child draws when somebody says "fast": a turbine, enormous wheels behind, and two fans that hold it down. No rulebook has ever met it.
+  zenith: {
+    id: "zenith", series: "zenith", mass: 900, gyr: [1.32, 1.38, 0.5], cg: 0.28, a: 1.68, b: 1.46, tf: 0.86, tr: 0.84,
+    rf: 0.345, rr: 0.405, wf: 0.32, wr: 0.43, hx: 1.06, hy: 0.5, hz: 2.5, boxY: 0.58, boxZ: 0.0,
+    freqF: 5.4, freqR: 5.1, zeta: 0.82, arbF: 112000, arbR: 60000, travel: 0.06,
+    muF: 1.86, muR: 1.98, peakA: 0.078, peakK: 0.105, slide: 0.85, steerMax: 0.38,
+    torque: TURBINE, peakTq: 1010, idle: 2600, redline: 15000, gears: [2.9, 2.12, 1.64, 1.32, 1.09, 0.9], final: 5.85, shiftTime: 0.02,
+    driveF: 0.42, lock: 220, active: true, brake: 15200, bias: 0.58, cdA: 1.1, clF: 3.3, clR: 4.35, tow: 0.3, dirty: 0.18,
+    special: "vortex", openWheel: false, aiGrip: 1,
+  },
 };
 
 /** What everybody starts in. Not a series: no league, no rank, and the server does not know it. Rear brake, one gear, no springs worth the name. */
@@ -147,6 +159,7 @@ export const SAFETY: CarSpec = { ...CARS.gt!, id: "safety", series: "safety", sp
 export const BODIES: Record<string, readonly (readonly [name: string, about: string])[]> = {
   stock: [["Coupe", "Two doors, slab sides, louvres on the bonnet."], ["Pickup", "The bed has never carried anything. The tailgate says so."], ["Fastback", "Four round lamps, a scoop, and hips."]],
   gt: [["Long nose", "The engine in front of you, the cabin set far back."], ["Mid-engine", "The engine behind you, and glass over it."], ["Saloon", "Square, with box arches. Somebody's uncle had one."]],
+  zenith: [["Dart", "A needle with a glass bubble, two tail fins and a turbine as wide as the driver."], ["Jaw", "Gills, a mouth with teeth, and an engine that didn't fit under the bonnet."], ["Ray", "Flat as a fish, wings from the front wheels to the back, and a tail."]],
   proto: [["Fin", "A fin down the back and a wing as wide as the car."], ["Blade", "No fin, sharp wings, one line of light at the tail."], ["Long tail", "Covered rear wheels, and a tail that takes its time."]],
 };
 /** The model for a body, by the number a driver has chosen. */

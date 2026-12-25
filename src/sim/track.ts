@@ -21,7 +21,11 @@ export type TimeOfDay = "night" | "dusk" | "dawn" | "day" | "rain";
 export interface TrackTheme {
   time: TimeOfDay;
   /** What stands around the circuit. */ setting: "forest" | "desert" | "coast" | "city" | "plain" | "void";
+  /** A place that exists nowhere: it brings its own ground, sky and light. */ realm?: Realm;
 }
+/** Islands in the sky, a volcano, the sea and what is under it, a city without a ground floor, a glacier, the moon, a ring above everything. */
+export const REALM = ["islands", "magma", "abyss", "heights", "glacier", "lunar", "orbit"] as const;
+export type Realm = (typeof REALM)[number];
 export interface TrackSpec {
   v: 1;
   id: string;

@@ -5,10 +5,11 @@ import type { CarSpec } from "../../sim/cars.ts";
 import type { Look } from "./looks.ts";
 import { type Body, dress, loadHelmet, lookUniforms, makeBody, wearHelmet } from "./people.ts";
 import { Kit } from "./pits.ts";
+import type { Step } from "./stop.ts";
 
 /** One car that is due, being worked on, or just sent off. */
-export interface Job { car: number; look: Look; /** Where the car stands or will stand: ground height, heading. */ p: THREE.Vector3; yaw: number; /** Seconds of work done and in all; done < 0 while the car is on its way. */ done: number; total: number; gone: boolean; mine: boolean }
-interface Hand { root: THREE.Group; tool: THREE.Object3D; body: Body | null; kind: "wheel" | "jack"; wheel: number; phase: number }
+export interface Job { car: number; look: Look; /** Where the car stands or will stand: ground height, heading. */ p: THREE.Vector3; yaw: number; /** Seconds of work done and in all; done < 0 while the car is on its way. */ done: number; total: number; gone: boolean; mine: boolean; /** The part they are changing just now, if it isn't the wheels. */ step: Step | null }
+interface Hand { root: THREE.Group; tool: THREE.Object3D; body: Body | null; kind: "wheel" | "jack"; wheel: number; phase: number; /** Where they are on the way to: across, along, which way they look. */ go: THREE.Vector3 }
 
 /** Work on the wheels: 1 on the car, 0 off. */
 export const wheelsOn = (done: number, total: number): number => (done < 0 || total <= 0 ? 1 : done < total - 1.3 ? 1 - smooth(0.42, 0.72, done) : smooth(total - 1.3, total - 0.95, done));
@@ -34,12 +35,12 @@ class Crew {
   constructor(level: number, real: boolean) {
     this.real = real; const G = gear(), H = loadHelmet(), all: Promise<void>[] = [];
     for (let i = 0; i < 5; i++) {
-      const kind = i < 4 ? "wheel" : "jack", root = new THREE.Group(), tool = new THREE.Mesh(kind === "wheel" ? G.gun : G.jack, G.mat), h: Hand = { root, tool, body: null, kind, wheel: i, phase: i * 1.7 }; if (kind === "wheel") { tool.position.set(0.008, 0.425, -0.54); tool.rotation.x = -0.17; } tool.castShadow = true; root.add(tool); this.root.add(root); this.hands.push(h);
+      const kind = i < 4 ? "wheel" : "jack", root = new THREE.Group(), tool = new THREE.Mesh(kind === "wheel" ? G.gun : G.jack, G.mat), h: Hand = { root, tool, body: null, kind, wheel: i, phase: i * 1.7, go: new THREE.Vector3(NaN, 0, 0) }; if (kind === "wheel") { tool.position.set(0.008, 0.425, -0.54); tool.rotation.x = -0.17; } tool.castShadow = true; root.add(tool); this.root.add(root); this.hands.push(h);
       all.push(Promise.all([makeBody(kind === "wheel" ? "crew-kneel" : "crew-brace", level, this.U), H]).then(([b, helmet]) => { h.body = b; b.mesh.frustumCulled = true; wearHelmet(b, helmet, this.U, level === 1 ? 1 : 2); root.add(b.group); }).catch((e) => { console.warn("Crew model", e); }));
     }
     this.ready = Promise.all(all); this.root.visible = false;
   }
-  take(j: Job): void { this.car = j.car; dress(this.U, j.look, ""); this.show = 0; }
+  take(j: Job): void { this.car = j.car; for (const h of this.hands) h.go.x = NaN; dress(this.U, j.look, ""); this.show = 0; }
   update(j: Job | null, S: CarSpec, dt: number, time: number): void {
     const want = !j || (j.gone && !this.real) ? 0 : j.done < 0 && !this.real ? 0.86 : 2; if (this.real && j) { this.show = 2; this.solid = true; } if (j && j.done >= 0 && !this.solid) { this.solid = true; this.show = Math.min(this.show, 0.9); } if (!j || j.done < 0) this.solid = false;
     this.show += Math.max(-dt * 5.5, Math.min(dt * (want > 1 ? 4.6 : 1.6), want - this.show)); this.U.uShow!.value = this.show; this.U.uClock!.value = time; this.root.visible = this.show > 0.02; if (!this.root.visible) { if (!j) this.car = -1; return; } if (!j) return;
@@ -48,7 +49,10 @@ class Crew {
       h.tool.visible = this.show > 1.35; const buzz = on ? Math.sin(time * 91 + h.phase) * 0.0035 : 0, sway = Math.sin(time * 1.9 + h.phase) * 0.006;
       if (h.kind === "jack") { const up = jackUp(j.done, j.total) / 0.085; h.root.position.set(0, 0, -(S.hz + 1.42)); h.root.rotation.set(0, Math.PI, 0); h.tool.rotation.x = -0.03 * up; h.root.position.y = -0.012 * up; continue; }
       const front = h.wheel < 2, side = h.wheel & 1 ? 1 : -1, face = (front ? S.tf : S.tr) + (front ? S.wf : S.wr) / 2; const back = off ? 0.2 : 0; h.root.userData.back = ((h.root.userData.back as number | undefined) ?? 0) + (back - ((h.root.userData.back as number | undefined) ?? 0)) * Math.min(1, dt * 9);
-      h.root.position.set(side * (face + 0.9 + (h.root.userData.back as number)), 0, front ? -S.a : S.b); h.root.rotation.set(buzz, (side * Math.PI) / 2 + sway + (off ? side * 0.05 : 0), buzz * 0.6);
+      // Two of them go where the part is. Whoever is closest takes the way.
+      let x = side * (face + 0.9 + (h.root.userData.back as number)), z = front ? -S.a : S.b, yaw = (side * Math.PI) / 2 + (off ? side * 0.05 : 0); const s = j.step; if (s && s.wheel < 0) { const [cx, , cz] = s.at, end = Math.abs(cz) > 0.8; if (end ? front === cz < 0 : side === Math.sign(cx)) { if (end) { x = side * Math.min(0.85, S.hx * 0.72); z = Math.sign(cz) * (S.hz + 0.92); yaw = cz < 0 ? Math.PI - side * 0.25 : side * 0.25; } else { x = side * (S.hx + 0.86); z = front ? -0.62 : 0.62; } } }
+      const g = h.go; if (Number.isNaN(g.x)) g.set(x, z, yaw); const k = Math.min(1, dt * 7), turn = Math.atan2(Math.sin(yaw - g.z), Math.cos(yaw - g.z)); g.x += (x - g.x) * k; g.y += (z - g.y) * k; g.z += turn * k; const walk = Math.min(1, Math.hypot(x - g.x, z - g.y) * 2), hum = s && !walk ? Math.sin(time * 83 + h.phase) * 0.003 : buzz;
+      h.root.position.set(g.x, Math.abs(Math.sin(time * 9 + h.phase)) * 0.05 * walk, g.y); h.root.rotation.set(hum, g.z + sway, hum * 0.6);
     }
   }
 }
