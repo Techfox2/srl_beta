@@ -2,7 +2,7 @@
 import { approach, clamp01 } from "../sim/math.ts";
 import { assistedRack, type Vehicle } from "../sim/vehicle.ts";
 
-export type Grip = "keys" | "stick" | "thumb";
+export type Grip = "keys" | "stick" | "thumb" | "tilt";
 export class Hands {
   steer = 0; thr = 0; brk = 0;
   /** `dir` -1..1 left to right, pedals 0..1, `help` the driver's setting, below 0 for none at all. Returns the rack position. */
@@ -13,9 +13,9 @@ export class Hands {
       const q = clamp01(v.speed / 75), kart = v.spec.id === "kart", bite = (1 - 0.62 * q) * (kart ? 0.42 : 1), on = Math.sign(dir) === Math.sign(this.steer) || this.steer === 0; this.steer = approach(this.steer, dir, dt * (dir === 0 ? 14 : !on ? 22 : Math.abs(this.steer) < bite ? 16 : (9 - 5.4 * q) * (kart ? 0.24 : 1)));
       this.thr = approach(this.thr, t, dt * (t > this.thr ? 7 : 14)); this.brk = approach(this.brk, b, dt * (b > this.brk ? 6 : 16)); return assistedRack(v, this.steer, help < 0 ? 0 : Math.max(0.6, help));
     }
-    if (kind === "thumb") {
-      // A thumb lands on the pedal all at once. The foot it stands for would take a moment.
-      this.steer += (dir - this.steer) * Math.min(1, dt * 18); this.thr = approach(this.thr, t, dt * (t > this.thr ? 8 : 14)); this.brk = approach(this.brk, b, dt * (b > this.brk ? 7 : 16)); return assistedRack(v, this.steer, help < 0 ? 0 : Math.max(0.4, help));
+    if (kind === "thumb" || kind === "tilt") {
+      // A thumb lands on the pedal all at once. The foot it stands for would take a moment. A turned phone is slow by itself, so nothing is added to it.
+      this.steer += (dir - this.steer) * Math.min(1, dt * (kind === "tilt" ? 32 : 18)); this.thr = approach(this.thr, t, dt * (t > this.thr ? 8 : 14)); this.brk = approach(this.brk, b, dt * (b > this.brk ? 7 : 16)); return assistedRack(v, this.steer, help < 0 ? 0 : Math.max(0.4, help));
     }
     this.steer += (dir - this.steer) * Math.min(1, dt * 24); this.thr = t; this.brk = b; return assistedRack(v, this.steer, help);
   }

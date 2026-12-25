@@ -10,7 +10,7 @@ import { at, sample, type TimeOfDay, type Track } from "../sim/track.ts";
 import { DT, place, type Impact, type Vehicle } from "../sim/vehicle.ts";
 import { engine } from "./engine.ts";
 import { lean } from "./path.ts";
-import { ahead, Rig, tall, Tv, type Ride } from "./gfx/camera.ts";
+import { ahead, behind, Rig, tall, Tv, type Ride } from "./gfx/camera.ts";
 import { makeEnv, MOODS, type Mood } from "./gfx/env.ts";
 import { Crews, jackUp, wheelsOn, type Job } from "./gfx/crew.ts";
 import { Inside, insideOf, loadInside } from "./gfx/inside.ts";
@@ -30,6 +30,7 @@ import { airOf, placeOf } from "./gfx/real.ts";
 import { buildWorld, type Lonely, type World } from "./gfx/world.ts";
 import { bestDevice, Slot, type Device } from "./input.ts";
 import { Recorder, type Clip } from "./replay.ts";
+import { tilt } from "./tilt.ts";
 import { save } from "./store.ts";
 import { Hud } from "./ui/hud.ts";
 import { waitForTurn } from "./ui/turn.ts";
@@ -252,7 +253,7 @@ export class Session {
       if (this.film) { this.film.update(dt); cam = this.film.cam; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); if (p) this.aboard(p, dt, false); V2.set(0, 0, 0); }
       else if (this.watching >= 0 || !p) { this.watchCut += dt; if (this.tv.update(this.poses[Math.max(0, target)]!.p, c.loc.s, asp, dt)) engine.post.cut(); cam = this.tv.cam; V2.set(0, 0, 0); }
       else {
-        const o = this.poses[p.car]!, B = this.fleet.views[p.car]!.shape, vel = V2.set(c.v.x, c.v.y, c.v.z), ride: Ride = { p: o.p, q: o.q, v: vel, ax: c.ax, ay: c.ay, speed: c.speed, rough: c.surf.some((x) => x === 1) ? 0.5 : c.surf.some((x) => x === 2 || x === 3) ? 1 : 0, ahead: ahead(this.race.track, c.loc.s, c.speed) }; cam = p.rig.cam; cam.aspect = asp; { const g = c.gear; if (g !== p.gear) { p.gear = g; p.rig.gear(); } } p.rig.update(ride, p.cockpit?.seen ?? B.eye, B.hood, S.spec, Math.max(1e-4, dt), r.sp[p.car]!.active ? 1 : 0); const there = this.stand(p, cam); if (!this.dark) this.aboard(p, dt, there && p.rig.mode === "cockpit" && !p.rig.back);
+        const o = this.poses[p.car]!, B = this.fleet.views[p.car]!.shape, vel = V2.set(c.v.x, c.v.y, c.v.z), ride: Ride = { p: o.p, q: o.q, v: vel, ax: c.ax, ay: c.ay, speed: c.speed, rough: c.surf.some((x) => x === 1) ? 0.5 : c.surf.some((x) => x === 2 || x === 3) ? 1 : 0, ahead: ahead(this.race.track, c.loc.s, c.speed), floor: behind(this.race.track, c.loc.s, c.loc.d) }; cam = p.rig.cam; cam.aspect = asp; { const g = c.gear; if (g !== p.gear) { p.gear = g; p.rig.gear(); } } p.rig.update(ride, p.cockpit?.seen ?? B.eye, B.hood, S.spec, Math.max(1e-4, dt), r.sp[p.car]!.active ? 1 : 0); const there = this.stand(p, cam); this.lean(p, cam, dt); if (!this.dark) this.aboard(p, dt, there && p.rig.mode === "cockpit" && !p.rig.back);
         if (!this.paused && !r.st[p.car]!.finished) { p.slot.feel(c, dt, p.hit); p.hit *= Math.exp(-dt * 9); }
       }
       if (i === 0) { this.seenBy = cam; engine.view(p && this.watching < 0 && !this.film && p.rig.mode === "cockpit" ? "seat" : "road"); engine.eye.copy(cam.position); if (!this.paused) this.wheels(sim); this.fx.step(sim, this.time, cam.position, V2, save.settings.calm ? 0.12 : 0.34 * this.world.mood.lights + 0.05); if (p) this.updateLine(p, dt); }
@@ -282,6 +283,13 @@ export class Session {
     // Up to where the light comes from, and down with it.
     V3.set(0, lerp(3.1, 0.35, smooth(0.05, FALL + 0.7, s)) - lerp(0, 0.15, smooth(1, 2.4, s)), lerp(-14, 0, smooth(-0.5, 0.5, s))).applyQuaternion(o.q).add(o.p); M.lookAt(V, V3, UP); Q.setFromRotationMatrix(M); if (s > FALL) { const j = Math.exp(-(s - FALL) * 5) * 0.012 * sway; Q.multiply(Q2.setFromEuler(E.set(Math.sin(t * 91) * j, Math.sin(t * 77) * j, 0))); }
     cam.position.lerpVectors(V, V3.copy(cam.position), k); cam.position.y += Math.sin(Math.PI * k) * (seat ? 0.9 : 0.12); cam.quaternion.slerpQuaternions(Q, Q2.copy(cam.quaternion), k); cam.fov = lerp(tall(56, cam.aspect), cam.fov, k); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); return k > 0.9;
+  }
+
+  private rested = 0; /** The car has driven off. From then on it may stand still, after a crash for example, with the phone turned any which way. */ private off = false;
+  /** Steering by turning the phone. As long as there is nothing to steer, however you hold it is straight ahead. And the picture leans against the phone like the view out of a window, so that the horizon stays where it is while you turn the wheel round it. */
+  private lean(p: LocalPlayer, cam: THREE.PerspectiveCamera, dt: number): void {
+    if (p.slot.device !== "touch" || save.settings.touch !== "tilt" || !tilt.live) return; const c = this.car(p.car); this.rested = this.paused ? this.rested + dt : 0; const waits = this.arrive < 1 || this.race.phase !== "run" || !!p.auto; if (!waits && c.speed > 3) this.off = true;
+    if (this.paused ? this.rested > 0.8 : waits || !this.off) tilt.learn(dt); const a = tilt.lean(dt); if (!save.settings.level) return; cam.rotateZ(-a); cam.updateMatrixWorld();
   }
 
   // --- Replays -------------------------------------------------------------------------------------

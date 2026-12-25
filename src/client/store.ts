@@ -26,13 +26,13 @@ export interface Settings {
   abs: number; tc: number; stability: number; auto: boolean; /** The car drives itself from the pit entry to the exit. */ pit: boolean;
   /** Controller buttons the driver has changed, in the standard order. */ pad: Partial<Record<Action, number[]>>; padStick: "left" | "right"; /** The set-up under `rig` is a controller with a stick, not a wheel. */ rigStick: boolean;
   /** Steering help for keys and pads, 0..1. */ help: number; deadzone: number; curve: number; rumble: number; ffb: number; wheelRange: number;
-  /** Fingers: a sliding thumb, turning the phone, or two arrows. */ touch: "slide" | "tilt" | "arrows"; /** How far to slide or turn for full lock, 1 is normal. */ reach: number; /** The car accelerates by itself. */ autoGas: boolean; /** Steering right, pedals left. */ lefty: boolean;
+  /** Fingers: a sliding thumb, turning the phone, or two arrows. */ touch: "slide" | "tilt" | "arrows"; /** How far to slide or turn for full lock, 1 is normal. */ reach: number; /** Turning the phone: the picture leans against it, so that the horizon stays level. */ level: boolean; /** The car accelerates by itself. */ autoGas: boolean; /** Steering right, pedals left. */ lefty: boolean;
   keys: Keys; rig: Rig; difficulty: number; /** Ask after a race that was too easy or too hard. */ askLevel: boolean; damage: number;
 }
 export const defaults = (): Settings => ({
   quality: phone && !apple && ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) < 8 ? "low" : touchy ? "medium" : "high", path: "auto", pace: "smooth", autoQuality: true, blur: touchy ? 0.3 : 0.6, shake: 0.7, fov: 66, bloom: 0.55, feel: true, calm: typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
   master: 0.85, music: 0.7, engine: 0.75, effects: 0.8, voice: 1, captions: true, chat: "some", units: "kmh", camera: "chase", line: "full", hud: "full", map: "auto", textSize: 1,
-  abs: 1, tc: 1, stability: 0.6, auto: true, pit: true, pad: {}, padStick: "left", rigStick: false, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, touch: "slide", reach: 1, autoGas: false, lefty: false, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, askLevel: true, damage: 1,
+  abs: 1, tc: 1, stability: 0.6, auto: true, pit: true, pad: {}, padStick: "left", rigStick: false, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, touch: "slide", reach: 1, level: true, autoGas: false, lefty: false, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, askLevel: true, damage: 1,
 });
 
 export interface Driver {

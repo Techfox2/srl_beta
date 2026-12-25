@@ -14,5 +14,5 @@ describe("the style sheet", () => {
   });
   it("closes every bracket", () => { for (const s of [css, phone]) { let d = 0; for (const c of s) { if (c === "{") d++; if (c === "}") d--; expect(d).toBeGreaterThanOrEqual(0); } expect(d).toBe(0); } });
   /* The layouts for phones are switched on by a class and not by the width of the window, so that nothing in there can change the page on a desk. */
-  it("keeps the phone's layouts on phones", () => { const mine = ["h-", "t-", "n-", "g-up", "ch-", "g-hero.n-", "view-row"], loose = rules(phone).map(([sel]) => sel).filter((sel) => !sel.split(/,(?![^(]*\))/).every((x) => /^\s*(\.(small|upright|thumbs|touch|hud\.thumbs|driving|pause|lefty|tilted|auto|arrows|known)\b)/.test(x) || mine.some((m) => x.trim().startsWith(`.${m}`)))); expect(loose).toEqual([]); expect(phone).not.toMatch(/@media/); });
+  it("keeps the phone's layouts on phones", () => { const mine = ["h-", "t-", "n-", "g-up", "ch-", "g-hero.n-", "view-row"], loose = rules(phone).map(([sel]) => sel).filter((sel) => !sel.split(/,(?![^(]*\))/).every((x) => /^\s*(\.(small|upright|thumbs|touch|hud\.thumbs|driving|pause|lefty|sliding|tilted|auto|arrows|known)\b)/.test(x) || mine.some((m) => x.trim().startsWith(`.${m}`)))); expect(loose).toEqual([]); expect(phone).not.toMatch(/@media/); });
 });

@@ -1,8 +1,12 @@
 /** Hills: the ones the circuits have, and the ones somebody makes in the track builder. */
 import { describe, expect, it } from "vitest";
-import { ahead } from "../src/client/gfx/camera.ts";
+import * as THREE from "three";
+import { DT } from "../src/sim/vehicle.ts";
+import { Race } from "../src/sim/race.ts";
+import { CARS } from "../src/sim/cars.ts";
+import { ahead, behind, Rig } from "../src/client/gfx/camera.ts";
 import { closer, places, raise, roll, steepest, stretch } from "../src/sim/hills.ts";
-import { getTrack } from "../src/sim/catalog.ts";
+import { getTrack, getLine } from "../src/sim/catalog.ts";
 import { buildTrack, LIMITS, trackProblems, type TrackNode, type TrackSpec } from "../src/sim/track.ts";
 import { BUILT_IN } from "../src/sim/tracks.data.ts";
 
@@ -32,3 +36,12 @@ describe("in the track builder", () => {
   it("a lap can be made higher and flatter", () => { const n = roll(course(), 4), top = (q: TrackNode[]) => Math.max(...q.map((x) => x.y)) - Math.min(...q.map((x) => x.y)), a = top(n); stretch(n, 1.5); expect(top(n)).toBeCloseTo(a * 1.5, 0); stretch(n, 0); expect(top(n)).toBe(0); });
 });
 it("the camera is told what rises ahead, and a level road tells it nothing", () => { const t = getTrack("francorchamps"); expect(ahead(t, 900, 60)).toBeGreaterThan(0.08); expect(ahead(t, 1260, 60)).toBeLessThan(0); expect(ahead(getTrack("proving-oval"), 300, 60)).toBeCloseTo(0, 6); });
+
+describe("the camera behind the car", () => {
+  it.each([["nightfall-run", "zenith"], ["francorchamps", "proto"], ["copperbeck-ridge", "gt"]])("%s: keeps its height over the road, up and down the steepest hills", (track, car) => {
+    const t = getTrack(track), r = new Race(t, { car, laps: 5, seed: 3, mode: "race", damage: 0, wet: false, rolling: true, steward: false }, [{ id: "a", name: "A", num: 1, look: 0, ai: { skill: 0.7, nerve: 0.5, steady: 0.8 } }], getLine(t, car)), c = r.cars[0]!, S = CARS[car]!, E = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Quaternion(), v = new THREE.Vector3(); r.start();
+    const rigs = (["chase", "close"] as const).map((mode) => { const g = new Rig(2); g.mode = mode; g.shake = 0; return g; }), low = [9, 9], high = [0, 0]; let steep = 0;
+    for (let i = 0; i < 200 / DT && r.st[0]!.prog < t.length; i++) { r.step(); if (i % 4) continue; p.set(c.p.x, c.p.y, c.p.z); q.set(c.q.x, c.q.y, c.q.z, c.q.w); v.set(c.v.x, c.v.y, c.v.z); const floor = behind(t, c.loc.s, c.loc.d); if (c.speed > 40) steep = Math.max(steep, t.grade[c.loc.i]!); rigs.forEach((g, k) => { g.update({ p, q, v, ax: c.ax, ay: c.ay, speed: c.speed, rough: 0, ahead: ahead(t, c.loc.s, c.speed), floor }, E, E, S, DT * 4); const h = g.cam.position.y - floor(Math.hypot(g.cam.position.x - p.x, g.cam.position.z - p.z)); if (i < 3 / DT) return; low[k] = Math.min(low[k]!, h); high[k] = Math.max(high[k]!, h); }); }
+    expect(steep).toBeGreaterThan(0.1); expect(low[0]).toBeGreaterThan(1.3); expect(low[1]).toBeGreaterThan(1.15); expect(high[0]).toBeLessThan(2.3); expect(high[1]).toBeLessThan(2.1);
+  });
+});

@@ -9,13 +9,16 @@ import type { Camera } from "../store.ts";
 const V = new THREE.Vector3(), W = new THREE.Vector3(), F = new THREE.Vector3(), U = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), TURN = new THREE.Euler(0, 0, 0, "YXZ");
 /** An upright phone sees little to the sides, so it gets a taller picture. */
 export const tall = (fov: number, aspect: number): number => { const k = Math.min(1.5, Math.max(1, 0.9 / aspect)); return k === 1 ? fov : (Math.atan(Math.tan((fov * Math.PI) / 360) * k) * 360) / Math.PI; };
-export interface Ride { p: THREE.Vector3; q: THREE.Quaternion; v: THREE.Vector3; ax: number; ay: number; speed: number; rough: number; /** How much steeper than under the car the road ahead is: above 0 it rises in front of you. */ ahead?: number }
+export interface Ride { p: THREE.Vector3; q: THREE.Quaternion; v: THREE.Vector3; ax: number; ay: number; speed: number; rough: number; /** How much steeper than under the car the road ahead is: above 0 it rises in front of you. */ ahead?: number; /** How high the road is that many metres behind the car. */ floor?: (back: number) => number }
 /** The slope of the next few seconds of road, less the slope the car stands on. */
 export function ahead(t: Track, s: number, v: number): number { const j = Math.floor((((s % t.length) + t.length) % t.length) / t.ds), a = Math.round(20 / t.ds), b = Math.round((80 + v * 1.7) / t.ds), i0 = (j + a) % t.n, i1 = (j + b) % t.n; return (t.py[i1]! - t.py[i0]!) / ((b - a) * t.ds) - t.grade[j % t.n]!; }
+const P = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
+/** The road behind a car at s, d. */
+export const behind = (t: Track, s: number, d: number) => (back: number): number => { at(t, (((s - back) % t.length) + t.length) % t.length, d, P); return P.y; };
 
 export class Rig {
   readonly cam: THREE.PerspectiveCamera; mode: Camera = "chase"; /** The driver looks back: what follows the car, and none of the car in the way. */ back = false; /** Films the car from ahead, for replays. */ front = false; /** A walk round the car while the crew works. side: 1 the garages are on the right. */ tour = { on: false, side: 1 }; private orbit = 0; private walked = 0; baseFov = 66; shake = 0.7; /** What the rig in your room adds to the views from inside, 0..1 each: it leans, the belts hold you, the seat shakes. */ readonly feel = { lean: 0, belts: 0, shaker: 0 }; private heave = 0; private tug = 0; private shift = 0;
-  private dir = new THREE.Vector3(0, 0, -1); private y = 0; private kick = 0; private g = new THREE.Vector2(); private fov = 66; private lean = 0; private fresh = true; private t = 0; private boost = 0; /** What rises ahead gets a longer lens: a wide one makes a molehill out of every mountain. */ private climb = 0;
+  private dir = new THREE.Vector3(0, 0, -1); private y = 0; private want = 0; private rise = 0; private kick = 0; private g = new THREE.Vector2(); private fov = 66; private lean = 0; private fresh = true; private t = 0; private boost = 0; /** What rises ahead gets a longer lens: a wide one makes a molehill out of every mountain. */ private climb = 0;
   constructor(aspect: number) { this.cam = new THREE.PerspectiveCamera(66, aspect, 0.08, 40000); }
   snap(): void { this.fresh = true; }
   /** The gearbox gives you a push in the back. */
@@ -38,9 +41,13 @@ export class Rig {
       W.copy(r.v); if (r.speed > 4) W.normalize().lerp(F, 0.45); else W.copy(F); if (this.front) W.negate(); W.y *= 0.8; W.normalize();
       if (this.fresh) this.dir.copy(W); else this.dir.lerp(W, 1 - Math.exp(-dt * (8 + sp * 7))).normalize();
       const pull = dist * (1 + clamp(this.g.y, -14, 14) * 0.0035 + sp * 0.05);
-      V.copy(r.p).addScaledVector(this.dir, -pull); /* a little late: over a crest the car drops away, in a dip it comes up at you */ const want = V.y + h; if (this.fresh) this.y = want; this.y += (want - this.y) * (1 - Math.exp(-dt * 12)); V.y = this.y;
+      V.copy(r.p).addScaledVector(this.dir, -pull); const want = V.y + h + Math.max(0, -this.dir.y) * 0.25 * pull; if (this.fresh) { this.y = this.want = want; this.rise = 0; }
+      // A little late: over a crest the car drops away, in a dip it comes up at you. But only while the slope changes. On a long climb it keeps up, or it would sink further towards the road the faster you go.
+      this.rise += ((want - this.want) / dt - this.rise) * (1 - Math.exp(-dt * 6)); this.want = want; this.y += this.rise * dt; this.y += (want - this.y) * (1 - Math.exp(-dt * 12)); const late = want - this.y, most = late > 0 ? 0.3 : 0.5; V.y = want - most * Math.tanh(late / most);
+      // In a hollow the road behind is higher than the car.
+      if (r.floor) V.y = Math.max(V.y, r.floor(Math.hypot(V.x - r.p.x, V.z - r.p.z)) + h * 0.92);
       V.x += n(41) * amp * 3; V.y += n(53) * amp * 3; c.position.copy(V); this.lean += (clamp(this.g.x * -0.0009, -0.018, 0.018) - this.lean) * Math.min(1, dt * 4);
-      W.copy(r.p).addScaledVector(this.dir, 7 + sp * 9); W.y += (close2 ? 0.75 : 0.85) + Math.max(0, this.climb) * (3 + sp * 5); this.orbit = clamp01(this.orbit + (this.tour.on ? dt / 0.8 : -dt / 0.5)); if (this.tour.on) this.walked += dt; else if (!this.orbit) this.walked = 0;
+      const far = 7 + sp * 9; W.copy(r.p).addScaledVector(this.dir, far); /* up the hill */ W.y += Math.max(0, this.dir.y) * (close2 ? 0.08 : 0.2) * far + (close2 ? 0.75 : 0.85) + Math.max(0, this.climb) * (3 + sp * 5); this.orbit = clamp01(this.orbit + (this.tour.on ? dt / 0.8 : -dt / 0.5)); if (this.tour.on) this.walked += dt; else if (!this.orbit) this.walked = 0;
       if (this.orbit > 0) { const k = this.orbit * this.orbit * (3 - 2 * this.orbit), a = Math.min(2.2, 0.55 + this.walked * 0.24), sa = -this.tour.side * Math.sin(a), ca = Math.cos(a), R = 4.7 + (S.hz - 2.3) * 0.8, fx = F.x, fz = F.z; V.set(r.p.x + (-fx * ca - fz * sa) * R, r.p.y + 1.15 - 0.1 * Math.min(3, this.walked), r.p.z + (-fz * ca + fx * sa) * R); c.position.lerp(V, k); V.copy(r.p); V.y += 0.05; W.lerp(V, k); }
       M.lookAt(c.position, W, UP); c.quaternion.setFromRotationMatrix(M).multiply(Q.setFromAxisAngle(V.set(0, 0, 1), this.lean + n(37) * amp));
     } else {

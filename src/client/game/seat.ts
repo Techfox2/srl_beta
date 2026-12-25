@@ -4,4 +4,4 @@ import type { Session } from "../session.ts";
 import { persist, save } from "../store.ts";
 import { pick } from "../ui/kit.ts";
 
-export const seats = (s: Session): HTMLElement => { const r = pick("View", save.settings.camera, [["chase", "Behind"], ["close", "Close"], ["hood", "Bonnet"], ["cockpit", "Seat"]] as const, (v) => { s.sit(v); persist(); }, touchy ? "While driving, tap the sky twice for the next one. Hold it to look back." : ""); r.classList.add("view-row"); return r; };
+export const seats = (s: Session): HTMLElement => { const r = pick("View", save.settings.camera, [["chase", "Behind"], ["close", "Close"], ["hood", "Bonnet"], ["cockpit", "Seat"]] as const, (v) => { s.sit(v); persist(); }, touchy ? "While driving, the button with the camera takes the next one." : ""); r.classList.add("view-row"); return r; };
