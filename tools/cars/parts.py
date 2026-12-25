@@ -52,7 +52,7 @@ class Car:
         t = prism(strip(line, w, close), a, b, axis, "gap"); self.recess(t, depth, "gap")
 
     def add(self, m, part=0):
-        """Trim. part: 1 front wing or splitter, 2 rear wing, 3 mirrors, 4 moving flap."""
+        """Trim. part: 1 front wing or splitter, 2 rear wing, 3 mirrors, 4 moving flap, 5 steering wheel, 6 cabin, 7 blades of a fan."""
         self.parts.append((m, part))
 
     def pair(self, m, part=0):

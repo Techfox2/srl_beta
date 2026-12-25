@@ -54,7 +54,7 @@ export class Fleet {
   /** One car: the body its driver has chosen, if that has arrived, and the driver in it. */
   private build(look: Look, U: CarUniforms, g: THREE.Group): Pick<CarView, "body" | "U" | "driver" | "casts" | "skins" | "shape"> {
     const { shadows, lod, empty } = this.look0, id = bodyOf(this.shape.spec.id, look.body), S = carLoaded(id) ? carModel(id) : this.shape, body = new THREE.LOD(), casts: THREE.Mesh[] = []; (U.uWheelAt!.value as THREE.Vector4).copy(S.steer);
-    const paint = paintMaterial(U, S.decals, look, S.spec.openWheel ? 0 : 0.55), trim = trimMaterial(U), glass = glassMaterial(U); let driver: Driver | null = null;
+    if (S.spec.id === "zenith") (U.uFan!.value as THREE.Vector3).set(Math.abs(S.exhaust[0]!.x), S.exhaust[0]!.y, 5); const paint = paintMaterial(U, S.decals, look, S.spec.openWheel ? 0 : 0.55), trim = trimMaterial(U), glass = glassMaterial(U); let driver: Driver | null = null;
     S.lods.forEach((L, k) => {
       const l = dozes(new THREE.Group()); for (const [geo, mat] of [[L.paint, paint], [L.trim, trim]] as const) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadows; if (shadows) casts.push(m); l.add(m); }
       if (L.glass) { const m = new THREE.Mesh(L.glass, glass); m.renderOrder = 3; l.add(m); }
