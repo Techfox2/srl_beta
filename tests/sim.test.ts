@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
 import { CARS } from "../src/sim/cars.ts";
 import { driveAi, newAi } from "../src/sim/ai.ts";
+import { len2, len3, len4, rng } from "../src/sim/math.ts";
 import { faultShare, Race, type Entrant } from "../src/sim/race.ts";
 import { rollingStart, trackProblems } from "../src/sim/track.ts";
 import { BUILT_IN } from "../src/sim/tracks.data.ts";
@@ -13,6 +14,7 @@ const run = (r: Race, sec: number) => { for (let i = 0; i < sec / DT; i++) r.ste
 
 describe("circuits", () => { it.each(BUILT_IN.map((t) => [t.id, t] as const))("%s is raceable", (_, t) => { expect(trackProblems(t)).toEqual([]); expect(getTrack(t).length).toBeGreaterThan(700); }); });
 describe("physics", () => {
+  it("measures lengths to the same bit as Math.hypot does here", () => { const g = rng(5), v = () => (g() - 0.5) * 10 ** (g() * 9 - 4); for (let i = 0; i < 20000; i++) { const a = v(), b = v(), c = i % 9 ? v() : 0, d = v(); if (len2(a, b) !== Math.hypot(a, b) || len3(a, b, c) !== Math.hypot(a, b, c) || len4(a, b, c, d) !== Math.hypot(a, b, c, d)) throw new Error(`${a} ${b} ${c} ${d}`); } expect([len2(0, 0), len3(0, 0, 0), len4(0, 0, 0, 0), len2(3, -4)]).toEqual([0, 0, 0, 5]); });
   it("is deterministic: the same race twice gives the same cars", () => { const a = race("fernhallow-park", "gt", grid(8)), b = race("fernhallow-park", "gt", grid(8)); a.start(); b.start(); run(a, 25); run(b, 25); expect(a.cars.map((c) => [c.p.x, c.p.z, c.v.x, c.dmg.front])).toEqual(b.cars.map((c) => [c.p.x, c.p.z, c.v.x, c.dmg.front])); });
   it.each(Object.keys(CARS))("%s sits still on its springs, then launches and stops like a car of its class", (car) => { const r = race("larkmoor-superspeedway", car, [{ id: "a", name: "A", num: 1, look: 0 }], { mode: "practice", damage: 0, steward: false }), c = r.cars[0]!; place(c, r.track, 60, 0, 0); run(r, 2); expect(Math.abs(c.v.y)).toBeLessThan(0.3); let t = 0; while (c.speed < 27.8 && t < 12) { r.ctl[0]!.throttle = 1; r.step(); t += DT; } expect(t).toBeGreaterThan(1.4); expect(t).toBeLessThan(6.5); r.ctl[0]!.throttle = 0; r.ctl[0]!.brake = 1; const s0 = r.st[0]!.prog; let b = 0; while (c.vx > 0.5 && b < 9) { r.step(); b += DT; } expect(r.st[0]!.prog - s0).toBeGreaterThan(12); expect(r.st[0]!.prog - s0).toBeLessThan(60); });
   it("a wall hurts: fast head-on impacts wreck, slow ones do not", () => { const hit = (v: number) => { const c = race("port-vellamy", "gt", [{ id: "a", name: "A", num: 1, look: 0 }], { mode: "practice", steward: false }); const q = c.cars[0]!; place(q, c.track, 100, 0, v); const a = 1.2, { x, z } = q.v; q.v.x = x * Math.cos(a) - z * Math.sin(a); q.v.z = x * Math.sin(a) + z * Math.cos(a); run(c, 1.5); return q.dmg.front + q.dmg.left + q.dmg.right + q.dmg.rear; }; expect(hit(55)).toBeGreaterThan(hit(12) + 0.2); });

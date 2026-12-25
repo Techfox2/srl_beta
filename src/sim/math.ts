@@ -50,8 +50,22 @@ export function curve(points: readonly (readonly [number, number])[], x: number)
   return points[points.length - 1]![1];
 }
 
+/**
+ * How long a vector is. These take the same steps as Math.hypot in Chrome and Node and end at the same bit, so nothing drives any differently.
+ * But they need no list for what they are given, which was the larger half of what a race left behind for the garbage collector, and they give the same answer in every browser.
+ */
+export const len2 = (x: number, y: number): number => { const a = Math.abs(x), b = Math.abs(y), m = a > b ? a : b; if (m === 0) return 0; const p = a / m, q = b / m; return Math.sqrt(p * p + q * q) * m; };
+export const len3 = (x: number, y: number, z: number): number => {
+  const a = Math.abs(x), b = Math.abs(y), c = Math.abs(z), n = a > b ? a : b, m = n > c ? n : c; if (m === 0) return 0;
+  const p = a / m, q = b / m, r = c / m, v = q * q, u = p * p, s = u + v; return Math.sqrt(s + (r * r - (s - u - v))) * m;
+};
+export const len4 = (x: number, y: number, z: number, w: number): number => {
+  const a = Math.abs(x), b = Math.abs(y), c = Math.abs(z), d = Math.abs(w), n = a > b ? a : b, o = n > c ? n : c, m = o > d ? o : d; if (m === 0) return 0;
+  const p = a / m, q = b / m, r = c / m, t = d / m, u = p * p, v = q * q, s = u + v, k = r * r - (s - u - v), e = s + k; return Math.sqrt(e + (t * t - (e - s - k))) * m;
+};
+
 export function qNormalize(q: Quat): void {
-  const l = 1 / Math.hypot(q.x, q.y, q.z, q.w);
+  const l = 1 / len4(q.x, q.y, q.z, q.w);
   q.x *= l; q.y *= l; q.z *= l; q.w *= l;
 }
 /** Rotates v by q into out. */
@@ -75,7 +89,7 @@ export function qUnrotate(q: Quat, x: number, y: number, z: number, out: Vec3): 
 export function qFromForwardUp(f: Vec3, u: Vec3, out: Quat): Quat {
   // right = f x u, back = -f, up = right x f
   let rx = f.y * u.z - f.z * u.y, ry = f.z * u.x - f.x * u.z, rz = f.x * u.y - f.y * u.x;
-  const l = 1 / Math.hypot(rx, ry, rz);
+  const l = 1 / len3(rx, ry, rz);
   rx *= l; ry *= l; rz *= l;
   const ux = ry * f.z - rz * f.y, uy = rz * f.x - rx * f.z, uz = rx * f.y - ry * f.x;
   const m00 = rx, m10 = ry, m20 = rz, m01 = ux, m11 = uy, m21 = uz, m02 = -f.x, m12 = -f.y, m22 = -f.z;

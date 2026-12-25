@@ -1,5 +1,5 @@
 /** Car against car: oriented boxes on the road plane, resolved with real impulses in 3D. */
-import { qRotate, v3, type Vec3 } from "./math.ts";
+import { len2, len3, qRotate, v3, type Vec3 } from "./math.ts";
 import { impulse, invMass, report, velAt, type Vehicle } from "./vehicle.ts";
 
 const fa = v3(), ra = v3(), fb = v3(), rb = v3(), pr = v3(), qr = v3(), va = v3(), vb = v3();
@@ -9,8 +9,8 @@ const A: Box = { x: 0, z: 0, fx: 0, fz: 0, rx: 0, rz: 0, hx: 0, hz: 0 }, B: Box 
 
 function box(c: Vehicle, o: Box, f: Vec3, r: Vec3): void {
   qRotate(c.q, 0, 0, -1, f); qRotate(c.q, 1, 0, 0, r);
-  let l = Math.hypot(f.x, f.z);
-  if (l < 0.2) { f.x = r.z; f.z = -r.x; l = Math.hypot(f.x, f.z) || 1; }
+  let l = len2(f.x, f.z);
+  if (l < 0.2) { f.x = r.z; f.z = -r.x; l = len2(f.x, f.z) || 1; }
   o.fx = f.x / l; o.fz = f.z / l; o.rx = -o.fz; o.rz = o.fx;
   o.x = c.p.x - o.fx * c.spec.boxZ; o.z = c.p.z - o.fz * c.spec.boxZ;
   o.hx = c.spec.hx; o.hz = c.spec.hz;
@@ -53,7 +53,7 @@ export function collide(a: Vehicle, b: Vehicle, ia: number, ib: number): number 
   impulse(a, pr.x, pr.y, pr.z, -nx * j, 0, -nz * j); impulse(b, qr.x, qr.y, qr.z, nx * j, 0, nz * j);
   // Scraping.
   let tx = rvx - nx * vn, ty = rvy, tz = rvz - nz * vn;
-  const vt = Math.hypot(tx, ty, tz);
+  const vt = len3(tx, ty, tz);
   if (vt > 0.05) {
     tx /= vt; ty /= vt; tz /= vt;
     const jt = Math.min(0.16 * j, vt / (invMass(a, pr.x, pr.y, pr.z, tx, ty, tz) + invMass(b, qr.x, qr.y, qr.z, tx, ty, tz)));

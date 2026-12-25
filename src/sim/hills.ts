@@ -1,10 +1,10 @@
 /** Hills for the track builder. Pure shapes: what a hand pulls up takes its surroundings along, and a whole lap can be given hills at once. */
-import { clamp, hashString, mod, rng, smooth } from "./math.ts";
+import { clamp, hashString, len2, mod, rng, smooth } from "./math.ts";
 import { buildTrack, LIMITS, type Track, type TrackNode, type TrackSpec } from "./track.ts";
 
 /** How many metres round the lap each node sits, in order. */
 export function places(t: Track, nodes: readonly TrackNode[]): number[] {
-  const out = [0]; for (let i = 1; i < nodes.length; i++) { const a = nodes[i - 1]!, b = nodes[i]!, from = Math.round(out[i - 1]! / t.ds), to = Math.min(t.n - 1, from + Math.ceil((Math.hypot(a.x - b.x, a.z - b.z) * 2.4) / t.ds) + 6); let best = from, bd = 1e9; for (let k = from; k <= to; k++) { const e = Math.hypot(t.px[k]! - b.x, t.pz[k]! - b.z); if (e < bd) { bd = e; best = k; } } out.push(best * t.ds); } return out;
+  const out = [0]; for (let i = 1; i < nodes.length; i++) { const a = nodes[i - 1]!, b = nodes[i]!, from = Math.round(out[i - 1]! / t.ds), to = Math.min(t.n - 1, from + Math.ceil((len2(a.x - b.x, a.z - b.z) * 2.4) / t.ds) + 6); let best = from, bd = 1e9; for (let k = from; k <= to; k++) { const e = len2(t.px[k]! - b.x, t.pz[k]! - b.z); if (e < bd) { bd = e; best = k; } } out.push(best * t.ds); } return out;
 }
 const away = (a: number, b: number, L: number): number => { const d = Math.abs(a - b) % L; return Math.min(d, L - d); };
 /** Lifts node i by dy. Everything within `reach` metres of road comes along, less and less with the distance. */

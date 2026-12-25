@@ -1,5 +1,5 @@
 /** AI drivers. They use the same car, the same tyres and the same controls as the player: no hidden grip. */
-import { clamp, clamp01, lerp, loopDiff, mod, qRotate, rng, smooth, v3 } from "./math.ts";
+import { clamp, clamp01, len2, lerp, loopDiff, mod, qRotate, rng, smooth, v3 } from "./math.ts";
 import type { Line } from "./line.ts";
 import { boxU, LEAVING, pathO, PIT_LIMIT, pitO, pitU, ROAD, SERVICE, TYRES, type PitLane, type PitStatus } from "./pit.ts";
 import { sample, type Track } from "./track.ts";
@@ -31,8 +31,8 @@ export interface AiView { track: Track; line: Line; cars: readonly Vehicle[]; sp
 let drift = 0;
 function aim(c: Vehicle, qx: number, qz: number, v: number): number {
   const S = c.spec; qRotate(c.q, 0, 0, -1, F); qRotate(c.q, 0, 1, 0, U);
-  const dx = qx - c.p.x, dz = qz - c.p.z, dist = Math.hypot(dx, dz) || 1;
-  const fl = Math.hypot(F.x, F.z) || 1;
+  const dx = qx - c.p.x, dz = qz - c.p.z, dist = len2(dx, dz) || 1;
+  const fl = len2(F.x, F.z) || 1;
   // Positive = target to the right.
   const sin = (F.x * dz - F.z * dx) / (dist * fl), cos = (F.x * dx + F.z * dz) / (dist * fl);
   const alpha = Math.atan2(sin, cos);

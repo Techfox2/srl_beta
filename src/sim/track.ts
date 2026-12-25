@@ -3,7 +3,7 @@
  * derived: a curvature-continuous centreline, banking, kerbs, run-off and barriers.
  * World axes: x east, y up, z south. "Lateral" d is metres to the RIGHT of the direction of travel.
  */
-import { clamp, lerp, loopDiff, mod, smooth } from "./math.ts";
+import { clamp, len2, len3, lerp, loopDiff, mod, smooth } from "./math.ts";
 import { layKerbs } from "./kerbs.ts";
 import { depths, layRunoff } from "./runoff.ts";
 import { buildPit, findPit, type PitLane } from "./pit.ts";
@@ -105,7 +105,7 @@ export function smoothLoop(a: Float64Array, passes: number, radius = 1): void {
 export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
   const N = spec.nodes, c = N.length;
   if (c < 4) throw new Error("A track needs at least 4 nodes");
-  const h = N.map((a, i) => { const b = N[(i + 1) % c]!; return Math.max(0.5, Math.hypot(b.x - a.x, b.z - a.z)); });
+  const h = N.map((a, i) => { const b = N[(i + 1) % c]!; return Math.max(0.5, len2(b.x - a.x, b.z - a.z)); });
   const xs = N.map((q) => q.x), zs = N.map((q) => q.z), ys = N.map((q) => q.y);
   const mx = periodicSpline(xs, h), mz = periodicSpline(zs, h), my = periodicSpline(ys, h);
   const bs = N.map((q) => q.b), ws = N.map((q) => q.w), rs = N.map((q) => q.m ?? spec.margin), mb = steady(bs, h), mw = steady(ws, h), mr = steady(rs, h);
@@ -118,12 +118,12 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
       const t = q / steps, a = N[i]!, b = N[j]!;
       const x = splineAt(xs[i]!, xs[j]!, mx[i]!, mx[j]!, h[i]!, t), z = splineAt(zs[i]!, zs[j]!, mz[i]!, mz[j]!, h[i]!, t);
       const last = dense[dense.length - 1];
-      if (last) len += Math.hypot(x - last[0]!, z - last[1]!);
+      if (last) len += len2(x - last[0]!, z - last[1]!);
       dense.push([x, z, splineAt(ys[i]!, ys[j]!, my[i]!, my[j]!, h[i]!, t), steadyAt(bs[i]!, bs[j]!, mb[i]!, mb[j]!, h[i]!, t), steadyAt(ws[i]!, ws[j]!, mw[i]!, mw[j]!, h[i]!, t), len, steadyAt(rs[i]!, rs[j]!, mr[i]!, mr[j]!, h[i]!, t), (t < 0.5 ? a.o : b.o) ?? 0]);
     }
   }
   const f0 = dense[0]!, l0 = dense[dense.length - 1]!;
-  len += Math.hypot(f0[0]! - l0[0]!, f0[1]! - l0[1]!);
+  len += len2(f0[0]! - l0[0]!, f0[1]! - l0[1]!);
   dense.push([...f0.slice(0, 5), len, ...f0.slice(6)]);
   const n = Math.max(32, Math.round(len / targetDs)), ds = len / n;
   const F = () => new Float64Array(n);
@@ -140,7 +140,7 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
   smoothLoop(py, 6); smoothLoop(bank, 8);
   for (let i = 0; i < n; i++) {
     const a = mod(i - 1, n), b = (i + 1) % n;
-    const dx = px[b]! - px[a]!, dz = pz[b]! - pz[a]!, l = Math.hypot(dx, dz) || 1;
+    const dx = px[b]! - px[a]!, dz = pz[b]! - pz[a]!, l = len2(dx, dz) || 1;
     tx[i] = dx / l; tz[i] = dz / l; grade[i] = (py[b]! - py[a]!) / l;
   }
   for (let i = 0; i < n; i++) {
@@ -250,7 +250,7 @@ export function locate(t: Track, x: number, z: number, loc: Loc): Loc {
   const f = a === b ? 0 : clamp(a / (a - b), 0, 1);
   // Interpolated frame, for a smooth ride over the samples.
   let tx = lerp(t.tx[i]!, t.tx[j]!, f), tz = lerp(t.tz[i]!, t.tz[j]!, f);
-  const l = 1 / Math.hypot(tx, tz); tx *= l; tz *= l;
+  const l = 1 / len2(tx, tz); tx *= l; tz *= l;
   const cx = lerp(px[i]!, px[j]!, f), cz = lerp(pz[i]!, pz[j]!, f);
   const d = (x - cx) * -tz + (z - cz) * tx;
   const hw = lerp(t.hw[i]!, t.hw[j]!, f), tanB = lerp(t.bank[i]!, t.bank[j]!, f), grade = lerp(t.grade[i]!, t.grade[j]!, f);
@@ -273,7 +273,7 @@ export function locate(t: Track, x: number, z: number, loc: Loc): Loc {
   }
   // Normal from the two slopes: along the tangent (grade) and across it (gd).
   let nx = -grade * tx + gd * tz, nz = -grade * tz - gd * tx;
-  const nl = 1 / Math.hypot(nx, 1, nz);
+  const nl = 1 / len3(nx, 1, nz);
   loc.h = h; loc.nx = nx * nl; loc.ny = nl; loc.nz = nz * nl;
   return loc;
 }
@@ -282,7 +282,7 @@ export function locate(t: Track, x: number, z: number, loc: Loc): Loc {
 export function at(t: Track, s: number, d: number, out: { x: number; y: number; z: number; tx: number; tz: number }): typeof out {
   const u = mod(s, t.length) / t.ds, i = Math.floor(u) % t.n, j = (i + 1) % t.n, f = u - Math.floor(u);
   let tx = lerp(t.tx[i]!, t.tx[j]!, f), tz = lerp(t.tz[i]!, t.tz[j]!, f);
-  const l = 1 / Math.hypot(tx, tz); tx *= l; tz *= l;
+  const l = 1 / len2(tx, tz); tx *= l; tz *= l;
   crossHeight(d, lerp(t.hw[i]!, t.hw[j]!, f), lerp(t.bank[i]!, t.bank[j]!, f), ch);
   out.x = lerp(t.px[i]!, t.px[j]!, f) - tz * d; out.z = lerp(t.pz[i]!, t.pz[j]!, f) + tx * d;
   out.y = lerp(t.py[i]!, t.py[j]!, f) + ch.h; out.tx = tx; out.tz = tz;
@@ -313,7 +313,7 @@ export function trackProblems(spec: TrackSpec): string[] {
   const step = Math.max(1, Math.round(8 / t.ds));
   for (let i = 0; i < t.n && !cross; i += step) for (let j = i + step; j < t.n; j += step) {
     if (Math.abs(loopDiff(i, j, t.n)) * t.ds < 60) continue;
-    const dist = Math.hypot(t.px[i]! - t.px[j]!, t.pz[i]! - t.pz[j]!);
+    const dist = len2(t.px[i]! - t.px[j]!, t.pz[i]! - t.pz[j]!);
     if (dist < t.hw[i]! + t.hw[j]! + 3 && Math.abs(t.py[i]! - t.py[j]!) < 6) { cross = true; break; }
   }
   if (cross) out.push("Two parts of the track touch. Move them apart, or lift one 6 m to make a bridge.");

@@ -3,7 +3,7 @@
  * the shape of a circuit, so every track with room beside its start line gets one, built-in or home-made.
  * Along the lane, u is metres since it leaves the road; across it, o is metres from the edge of the road.
  */
-import { clamp, loopDiff, mod, smooth } from "./math.ts";
+import { clamp, len2, loopDiff, mod, smooth } from "./math.ts";
 import type { Track } from "./track.ts";
 
 export interface PitLane {
@@ -68,7 +68,7 @@ function shape(t: Track, side: 1 | -1, start: number, line: number, oval: boolea
   const deep = front + GARAGE + 2, step = Math.max(1, Math.round(6 / ds));
   for (let u = 0; u < len; u += 8) {
     const i = I(start + u), boxes = u > a - 60 && u < c + 40;
-    for (const o of boxes ? [5, 14, deep] : [5, 9]) { const d = side * (hw[i]! + o), x = t.px[i]! - t.tz[i]! * d, z = t.pz[i]! + t.tx[i]! * d; for (let j = 0; j < n; j += step) if (Math.abs(loopDiff(i, j, n)) * ds > 150 && Math.abs(t.px[j]! - x) < 60 && Math.hypot(t.px[j]! - x, t.pz[j]! - z) < hw[j]! + 6) return "Another part of the track is too close to the start line."; }
+    for (const o of boxes ? [5, 14, deep] : [5, 9]) { const d = side * (hw[i]! + o), x = t.px[i]! - t.tz[i]! * d, z = t.pz[i]! + t.tx[i]! * d; for (let j = 0; j < n; j += step) if (Math.abs(loopDiff(i, j, n)) * ds > 150 && Math.abs(t.px[j]! - x) < 60 && len2(t.px[j]! - x, t.pz[j]! - z) < hw[j]! + 6) return "Another part of the track is too close to the start line."; }
   }
   return P;
 }

@@ -1,6 +1,6 @@
 /** What travels between client and server while cars are moving: inputs one way, the state of every car the other. */
 import type { Licence, Verdict } from "./licence.ts";
-import { clamp } from "./math.ts";
+import { clamp, len3 } from "./math.ts";
 import { rail } from "./pace.ts";
 import type { Race } from "./race.ts";
 import { locate, type TimeOfDay, type TrackSpec } from "./track.ts";
@@ -44,7 +44,7 @@ export function applySnapshot(r: Race, b: Uint8Array): boolean {
     const c = r.cars[i]!, s = r.st[i]!, q = r.sp[i]!, D = c.dmg; c.p.x = f(); c.p.y = f(); c.p.z = f(); c.v.x = f(); c.v.y = f(); c.v.z = f(); c.w.x = f(); c.w.y = f(); c.w.z = f(); c.q.x = f(); c.q.y = f(); c.q.z = f(); c.q.w = f(); for (const a of [c.om, c.comp, c.sa]) for (let k = 0; k < 4; k++) a[k] = f(); c.steer = f(); c.rpm = f(); c.shift = f(); c.throttle = f(); c.brake = f(); c.gear = u8() - 1; r.ctl[i] = getCtl(d, o); o += 5;
     for (let k = 0; k < 4; k++) c.temp[k] = u16() / 100; for (let k = 0; k < 4; k++) c.wear[k] = u16() / 65535; q.charge = f(); q.energy = f(); q.timer = f(); q.count = u8(); const qf = u8(); q.ready = !!(qf & 1); q.active = !!(qf & 2); q.held = !!(qf & 4);
     s.prog = f(); s.lapStart = f(); s.last = f(); const best = f(); s.best = best > 1e20 ? Infinity : best; s.finished = f(); s.ghostUntil = f(); s.penalty = f(); s.blame = f(); s.lap = u8(); s.pos = u8(); s.offs = u8(); const sf = u8(); s.out = !!(sf & 1); s.dq = !!(sf & 2); s.valid = !!(sf & 4); r.ghost[i] = !!(sf & 8); c.wreck = !!(sf & 16); s.touchedT = u16() / 20; D.front = u8() / 255; D.rear = u8() / 255; D.left = u8() / 255; D.right = u8() / 255; for (let k = 0; k < 4; k++) D.susp[k] = u8() / 255; D.engine = u8() / 255; const w = u8(); D.wingF = !!(w & 1); D.wingR = !!(w & 2); const P = s.pit, pf = u8(); P.want = pf & 3; P.at = (pf >> 2) & 3; c.tyre = Math.min(2, (pf >> 4) & 3); P.late = !!(pf & 64); P.stops = u8(); P.t = f(); P.total = u8() / 10;
-    locate(r.track, c.p.x, c.p.z, c.loc); s.lastS = c.loc.s; c.speed = Math.hypot(c.v.x, c.v.y, c.v.z); if (s.pos >= 1 && s.pos <= n) order[s.pos - 1] = i;
+    locate(r.track, c.p.x, c.p.z, c.loc); s.lastS = c.loc.s; c.speed = len3(c.v.x, c.v.y, c.v.z); if (s.pos >= 1 && s.pos <= n) order[s.pos - 1] = i;
   }
   const C = r.pace; C.phase = u8(); C.calls = u8(); C.s = f(); C.v = f(); C.t = f(); C.gate = f(); if (r.safety && C.phase) rail(r.safety, r.track, r.line, C);
   for (let i = 0; i < n; i++) if (order[i] === undefined) return true; r.order = order; return true;

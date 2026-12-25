@@ -4,7 +4,7 @@
  * Pure and deterministic: the client, the AI and the server all run this exact code.
  */
 import type { CarSpec } from "./cars.ts";
-import { approach, clamp, clamp01, curve, lerp, qFromForwardUp, qNormalize, qRotate, qUnrotate, smooth, v3, type Quat, type Vec3 } from "./math.ts";
+import { approach, clamp, clamp01, curve, len2, len3, lerp, qFromForwardUp, qNormalize, qRotate, type Quat, qUnrotate, smooth, v3, type Vec3 } from "./math.ts";
 import { pitO, pitU, TYRES, WALL_HALF } from "./pit.ts";
 import { at, damp, locate, nearestIndex, newLoc, SURFACE, type Loc, type Track } from "./track.ts";
 
@@ -75,7 +75,7 @@ export function place(c: Vehicle, t: Track, s: number, d: number, speed = 0): vo
   locate(t, tmpAt.x, tmpAt.z, c.loc);
   const { nx, ny, nz } = c.loc, n = v3(nx, ny, nz);
   const dot = tmpAt.tx * nx + tmpAt.tz * nz;
-  const f = v3(tmpAt.tx - nx * dot, -ny * dot, tmpAt.tz - nz * dot), l = 1 / Math.hypot(f.x, f.y, f.z);
+  const f = v3(tmpAt.tx - nx * dot, -ny * dot, tmpAt.tz - nz * dot), l = 1 / len3(f.x, f.y, f.z);
   f.x *= l; f.y *= l; f.z *= l;
   qFromForwardUp(f, n, c.q);
   c.p.x = tmpAt.x + nx * c.spec.cg; c.p.y = tmpAt.y + ny * c.spec.cg; c.p.z = tmpAt.z + nz * c.spec.cg;
@@ -109,15 +109,30 @@ const SETTLE = 20;
 /** Grip against combined slip (1 = peak): rises, peaks, then falls to a plateau so slides can be caught. */
 const tyre = (s: number, slide: number): number => (s < 1 ? s * (1.5 - 0.5 * s * s) : slide + ((1 - slide) * 2 * s) / (1 + s * s));
 
-const R = v3(), U = v3(), F = v3(), P = v3(), H = v3(), wl = newLoc();
+const R = v3(), U = v3(), F = v3(), P = v3();
+/** Where each wheel is, seen from the centre of mass, and the road under it. Worked out once a step, and used twice. */
+const hub = [v3(), v3(), v3(), v3()] as const, under = [newLoc(), newLoc(), newLoc(), newLoc()] as const;
 const comp = [0, 0, 0, 0];
+/** Springs and dampers of a car. They only depend on what it is, and a whole race drives the same one. */
+const rig = { of: null as CarSpec | null, kF: 0, kR: 0, cF: 0, cR: 0, restF: 0, restR: 0 };
+function rigFor(S: CarSpec): typeof rig {
+  const m = S.mass, fzNom = (m * G) / 4, kF = m * (S.b / (S.a + S.b)) * 0.5 * (2 * Math.PI * S.freqF) ** 2, kR = m * (S.a / (S.a + S.b)) * 0.5 * (2 * Math.PI * S.freqR) ** 2;
+  rig.of = S; rig.kF = kF; rig.kR = kR; rig.cF = 2 * S.zeta * Math.sqrt(kF * m * (S.b / (S.a + S.b)) * 0.5); rig.cR = 2 * S.zeta * Math.sqrt(kR * m * (S.a / (S.a + S.b)) * 0.5);
+  rig.restF = kF > 0 ? (fzNom * ((2 * S.b) / (S.a + S.b))) / kF : 0; rig.restR = kR > 0 ? (fzNom * ((2 * S.a) / (S.a + S.b))) / kR : 0; return rig;
+}
+/** An anti-roll bar moves load across an axle. */
+function rollBar(c: Vehicle, l: 0 | 2, r: 1 | 3, bar: number): void {
+  if (c.load[l]! <= 0 && c.load[r]! <= 0) return;
+  const f = clamp((comp[l]! - comp[r]!) * bar, -c.load[r]! - 9000, 9000 + c.load[l]!);
+  c.load[l] = Math.max(0, c.load[l]! + f); c.load[r] = Math.max(0, c.load[r]! - f);
+}
 
 export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt = DT): void {
   const S = c.spec, m = S.mass, d = c.dmg;
   qRotate(c.q, 1, 0, 0, R); qRotate(c.q, 0, 1, 0, U); qRotate(c.q, 0, 0, -1, F);
   const vF = c.v.x * F.x + c.v.y * F.y + c.v.z * F.z, vR = c.v.x * R.x + c.v.y * R.y + c.v.z * R.z;
   const yaw = c.w.x * U.x + c.w.y * U.y + c.w.z * U.z;
-  c.vx = vF; c.vy = vR; c.speed = Math.hypot(c.v.x, c.v.y, c.v.z);
+  c.vx = vF; c.vy = vR; c.speed = len3(c.v.x, c.v.y, c.v.z);
   locate(t, c.p.x, c.p.z, c.loc);
 
   // --- Controls. The rack and pedals move at human speed. ---
@@ -175,8 +190,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   Tq.x = R.x * pitchM; Tq.y = R.y * pitchM; Tq.z = R.z * pitchM;
 
   // --- Wheels. ---
-  const kF = m * (S.b / (S.a + S.b)) * 0.5 * (2 * Math.PI * S.freqF) ** 2, kR = m * (S.a / (S.a + S.b)) * 0.5 * (2 * Math.PI * S.freqR) ** 2;
-  const cF = 2 * S.zeta * Math.sqrt(kF * m * (S.b / (S.a + S.b)) * 0.5), cR = 2 * S.zeta * Math.sqrt(kR * m * (S.a / (S.a + S.b)) * 0.5);
+  const { kF, kR, cF, cR, restF, restR } = rig.of === S ? rig : rigFor(S);
   const fzNom = (m * G) / 4, rubber = TYRES[c.tyre]!, wearing = 2.4e-8 * rubber.wear * c.wearMul;
   let ground = 0;
   const steerA = c.steer * S.steerMax;
@@ -185,20 +199,20 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   let tcMul = 1;
   if (as.tc > 0 && pedal > 0) {
     // Grip goes to the side first and to the drive second: the engine gets what cornering leaves over.
-    let s = 0; for (let i = S.driveF > 0 ? 0 : 2; i < 4; i++) if (c.spinK[i]! > 0) s = Math.max(s, Math.hypot(c.spinK[i]! / S.peakK, c.sa[i]! / S.peakA));
+    let s = 0; for (let i = S.driveF > 0 ? 0 : 2; i < 4; i++) if (c.spinK[i]! > 0) s = Math.max(s, len2(c.spinK[i]! / S.peakK, c.sa[i]! / S.peakA));
     tcMul = 1 - 0.94 * clamp01((s - lerp(1.8, 0.94, as.tc)) * 2.2) * as.tc;
   }
   // An active split looks at the weight each axle carried a moment ago. extraF is the prototype's front hybrid motor (a force at the tyres).
   const onF = c.load[0]! + c.load[1]!, onAll = onF + c.load[2]! + c.load[3]!, split = S.active && drive > 0 && onAll > 1000 ? clamp(onF / onAll, 0.2, 0.55) : S.driveF;
   // That motor feels for the grip of its own two wheels, whatever the driver has switched off.
-  const own = c.extraF > 0 ? 1 - 0.94 * clamp01((Math.max(Math.hypot(c.spinK[0]! / S.peakK, c.sa[0]! / S.peakA), Math.hypot(c.spinK[1]! / S.peakK, c.sa[1]! / S.peakA)) - 0.92) * 2.2) : 1;
+  const own = c.extraF > 0 ? 1 - 0.94 * clamp01((Math.max(len2(c.spinK[0]! / S.peakK, c.sa[0]! / S.peakA), len2(c.spinK[1]! / S.peakK, c.sa[1]! / S.peakA)) - 0.92) * 2.2) : 1;
   const frontT = axle * split * tcMul + c.extraF * own * S.rf, rearT = axle * (1 - split) * tcMul; c.power = Math.max(0, axle * tcMul * wr);
   let align = 0;
   for (let i = 0; i < 4; i++) {
-    const front = i < 2, side = i & 1 ? 1 : -1, rad0 = front ? S.rf : S.rr;
+    const front = i < 2, side = i & 1 ? 1 : -1, rad0 = front ? S.rf : S.rr, H = hub[i]!, wl = under[i]!;
     const lost = d.susp[i]! >= 1, rad = lost ? rad0 * 0.62 : rad0;
     const k = front ? kF : kR, cd = front ? cF : cR;
-    const rest = (k > 0 ? (fzNom * (front ? (2 * S.b) / (S.a + S.b) : (2 * S.a) / (S.a + S.b))) / k : 0);
+    const rest = front ? restF : restR;
     // Hardpoint sits so that the car rests with its centre of mass at S.cg.
     qRotate(c.q, side * (front ? S.tf : S.tr), 0, front ? -S.a : S.b, H);
     const hx = c.p.x + H.x, hy = c.p.y + H.y, hz = c.p.z + H.z;
@@ -220,12 +234,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     c.comp[i] = comp[i]!;
     c.load[i] = Fz;
   }
-  // Anti-roll bars move load across each axle.
-  for (const [l, r, bar] of [[0, 1, S.arbF], [2, 3, S.arbR]] as const) {
-    if (c.load[l]! <= 0 && c.load[r]! <= 0) continue;
-    const f = clamp((comp[l]! - comp[r]!) * bar, -c.load[r]! - 9000, 9000 + c.load[l]!);
-    c.load[l] = Math.max(0, c.load[l]! + f); c.load[r] = Math.max(0, c.load[r]! - f);
-  }
+  rollBar(c, 0, 1, S.arbF); rollBar(c, 2, 3, S.arbR);
   for (let i = 0; i < 4; i++) {
     const front = i < 2, side = i & 1 ? 1 : -1, rad = front ? S.rf : S.rr, lost = d.susp[i]! >= 1;
     const Fz = c.load[i]!;
@@ -239,8 +248,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
       c.slip[i] = 0; c.spinK[i] = 0; c.sa[i] = 0;
       continue;
     }
-    qRotate(c.q, side * (front ? S.tf : S.tr), 0, front ? -S.a : S.b, H);
-    wl.i = c.loc.i; locate(t, c.p.x + H.x, c.p.z + H.z, wl);
+    const H = hub[i]!, wl = under[i]!;
     // Contact patch relative to the centre of mass.
     const rx = H.x, ry = wl.h - c.p.y, rz = H.z;
     P.x = c.v.x + c.w.y * rz - c.w.z * ry; P.y = c.v.y + c.w.z * rx - c.w.x * rz; P.z = c.v.z + c.w.x * ry - c.w.y * rx;
@@ -250,7 +258,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     let wx = F.x * cs + R.x * sn, wy = F.y * cs + R.y * sn, wz = F.z * cs + R.z * sn;
     const wn = wx * wl.nx + wy * wl.ny + wz * wl.nz;
     wx -= wl.nx * wn; wy -= wl.ny * wn; wz -= wl.nz * wn;
-    const l = 1 / Math.hypot(wx, wy, wz); wx *= l; wy *= l; wz *= l;
+    const l = 1 / len3(wx, wy, wz); wx *= l; wy *= l; wz *= l;
     // Right of the wheel on the ground plane: f x n.
     const sx = wy * wl.nz - wz * wl.ny, sy = wz * wl.nx - wx * wl.nz, sz = wx * wl.ny - wy * wl.nx;
     const vl = P.x * wx + P.y * wy + P.z * wz, vs = P.x * sx + P.y * sy + P.z * sz;
@@ -267,7 +275,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     // ABS keeps the wheel just short of locking.
     if (as.abs > 0 && brakeT > 0 && c.spinK[i]! < -S.peakK * lerp(1.7, 0.95, as.abs) && Math.abs(vl) > 4) brakeT *= lerp(1, 0.25, as.abs);
     const kap0 = (om * rad - vl) / ref;
-    const s0 = Math.hypot(kap0 / S.peakK, sa);
+    const s0 = len2(kap0 / S.peakK, sa);
     const f0 = (tyre(s0, S.slide) * mu * Fz) / Math.max(s0, 1e-4);
     // Semi-implicit wheel spin: stable at any speed.
     const dF = (f0 * rad) / (S.peakK * ref);
@@ -280,7 +288,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     if (lost) om = 0;
     c.om[i] = om;
     const kap = (om * rad - vl) / ref;
-    const sk = kap / S.peakK, s = Math.hypot(sk, sa);
+    const sk = kap / S.peakK, s = len2(sk, sa);
     const f = (tyre(s, S.slide) * mu * Fz) / Math.max(s, 1e-4);
     let Fx = f * sk - roll / rad, Fy = -f * sa;
     // Digging sideways through gravel slows the car.
@@ -334,7 +342,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   qNormalize(Q);
 
   bodyContacts(c, t, ground);
-  c.wreck = d.engine >= 1 || d.susp.filter((x) => x >= 1).length > c.spare; c.roof = U.y < 0.1 && c.speed < 2;
+  let off = 0; for (let i = 0; i < 4; i++) if (d.susp[i]! >= 1) off++; c.wreck = d.engine >= 1 || off > c.spare; c.roof = U.y < 0.1 && c.speed < 2;
 }
 
 const cl = newLoc(), cr = v3(), cv = v3();
@@ -402,8 +410,8 @@ function pitWall(c: Vehicle, t: Track): void {
   // The ends: a post against the side of the box.
   for (const end of [P.w0, P.w1]) {
     if (Math.abs(u - end) > S.hz + 1.5) continue; at(t, P.s0 + end, P.side * (t.hw[c.loc.i]! + P.wall), tmpAt); qUnrotate(c.q, tmpAt.x - c.p.x, 0, tmpAt.z - c.p.z, L);
-    const px = L.x, pz = L.z, qx = clamp(px, -S.hx, S.hx), qz = clamp(pz, S.boxZ - S.hz, S.boxZ + S.hz), dx = px - qx, dz = pz - qz, dist = Math.hypot(dx, dz), r = 0.5; if (dist >= r || dist < 1e-6) continue;
-    qRotate(c.q, qx, S.boxY - S.cg, qz, cr); qRotate(c.q, -dx / dist, 0, -dz / dist, W); const l = Math.hypot(W.x, W.z) || 1; push(W.x / l, W.z / l, r - dist, qx, S.boxY - S.cg, qz, 0);
+    const px = L.x, pz = L.z, qx = clamp(px, -S.hx, S.hx), qz = clamp(pz, S.boxZ - S.hz, S.boxZ + S.hz), dx = px - qx, dz = pz - qz, dist = len2(dx, dz), r = 0.5; if (dist >= r || dist < 1e-6) continue;
+    qRotate(c.q, qx, S.boxY - S.cg, qz, cr); qRotate(c.q, -dx / dist, 0, -dz / dist, W); const l = len2(W.x, W.z) || 1; push(W.x / l, W.z / l, r - dist, qx, S.boxY - S.cg, qz, 0);
   }
   if (hit && best > 0.25) report(c, -1, hx, hy, hz, hnx, 0, hnz, best, slide);
 }
@@ -412,7 +420,7 @@ export function velAt(c: Vehicle, r: Vec3, out: Vec3): void {
 }
 function frictionImpulse(c: Vehicle, r: Vec3, nx: number, ny: number, nz: number, vn: number, j: number, mu: number): void {
   let tx = cv.x - nx * vn, ty = cv.y - ny * vn, tz = cv.z - nz * vn;
-  const vt = Math.hypot(tx, ty, tz);
+  const vt = len3(tx, ty, tz);
   impulse(c, r.x, r.y, r.z, nx * j, ny * j, nz * j);
   if (vt < 1e-3) return;
   tx /= vt; ty /= vt; tz /= vt;

@@ -1,7 +1,7 @@
 /** The racing line and the speed each point of it can carry, per track and car. */
 import { G } from "./vehicle.ts";
 import type { CarSpec } from "./cars.ts";
-import { clamp, curve, mod } from "./math.ts";
+import { clamp, curve, len2, mod } from "./math.ts";
 import { damp, SURFACE, type Track } from "./track.ts";
 
 export interface Line {
@@ -32,7 +32,7 @@ export function racingLine(t: Track, halfCar: number, shy: ((i: number) => numbe
     lo[i] = -(t.hw[j]! - m); hi[i] = t.hw[j]! - m;
   }
   if (dry) for (let i = 0; i < n; i++) {
-    const j = i * step, off = away[i]!, w = 4, a = mod(i - w, n), b = (i + w) % n, x = (q: number) => X[q]! + NX[q]! * dry[q * step]!, z = (q: number) => Z[q]! + NZ[q]! * dry[q * step]!, x1 = x(i) - x(a), z1 = z(i) - z(a), x2 = x(b) - x(i), z2 = z(b) - z(i), k = (-2 * (x1 * z2 - z1 * x2)) / (Math.hypot(x1, z1) * Math.hypot(x2, z2) * Math.hypot(x(b) - x(a), z(b) - z(a)) || 1);
+    const j = i * step, off = away[i]!, w = 4, a = mod(i - w, n), b = (i + w) % n, x = (q: number) => X[q]! + NX[q]! * dry[q * step]!, z = (q: number) => Z[q]! + NZ[q]! * dry[q * step]!, x1 = x(i) - x(a), z1 = z(i) - z(a), x2 = x(b) - x(i), z2 = z(b) - z(i), k = (-2 * (x1 * z2 - z1 * x2)) / (len2(x1, z1) * len2(x2, z2) * len2(x(b) - x(a), z(b) - z(a)) || 1);
     d[i] = clamp(dry[j]!, lo[i]!, hi[i]!); to[i] = clamp(dry[j]! + Math.sign(k) * off, lo[i]!, hi[i]!); pull[i] = 0.6 + (0.3 * clamp((Math.abs(k) - 0.0015) / 0.008, 0, 1) - 0.6) * Math.min(1, off);
   }
   // Coarse to fine: long wavelengths first, or the line never finds the wide arcs.
@@ -78,9 +78,9 @@ export function speedProfile(t: Track, S: CarSpec, d: Float64Array, use: number,
   for (let i = 0; i < n; i++) {
     const a = mod(i - w, n), b = (i + w) % n;
     const x1 = x(i) - x(a), z1 = z(i) - z(a), x2 = x(b) - x(i), z2 = z(b) - z(i);
-    const l1 = Math.hypot(x1, z1), l2 = Math.hypot(x2, z2);
-    k[i] = (-2 * (x1 * z2 - z1 * x2)) / (l1 * l2 * Math.hypot(x(b) - x(a), z(b) - z(a)) || 1);
-    const j = (i + 1) % n; seg[i] = Math.hypot(x(j) - x(i), z(j) - z(i));
+    const l1 = len2(x1, z1), l2 = len2(x2, z2);
+    k[i] = (-2 * (x1 * z2 - z1 * x2)) / (l1 * l2 * len2(x(b) - x(a), z(b) - z(a)) || 1);
+    const j = (i + 1) % n; seg[i] = len2(x(j) - x(i), z(j) - z(i));
   }
   for (let p = 0; p < 3; p++) { const c = k.slice(); for (let i = 0; i < n; i++) k[i] = (c[mod(i - 1, n)]! + 2 * c[i]! + c[(i + 1) % n]!) / 4; }
   const base = Math.min(S.muF, S.muR) * use * wet, mu = (i: number): number => (at ? base * at[i]! : base), df = (0.6 * (S.clF + S.clR)) / S.mass, dr = (0.6 * S.cdA) / S.mass;

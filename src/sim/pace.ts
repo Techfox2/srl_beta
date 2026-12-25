@@ -4,7 +4,7 @@
  * It runs on rails along the racing line, so nothing can happen to it, and it is the same on both ends of a wire.
  */
 import type { Line } from "./line.ts";
-import { clamp, lerp, loopDiff, mod, qFromForwardUp, smooth, v3 } from "./math.ts";
+import { clamp, len3, lerp, loopDiff, mod, qFromForwardUp, smooth, v3 } from "./math.ts";
 import type { PitStatus } from "./pit.ts";
 import { at, locate, sample, type Track } from "./track.ts";
 import type { Vehicle } from "./vehicle.ts";
@@ -52,6 +52,6 @@ const A = { x: 0, y: 0, z: 0, tx: 0, tz: 0 }, N = v3(), F = v3();
 /** Puts the car on its rail: place, heading and speed, all from how far it has come. */
 export function rail(c: Vehicle, t: Track, L: Line, p: Pace): void {
   const s = p.s, slope = (sample(t, L.d, s + 5) - sample(t, L.d, s - 5)) / 10, S = c.spec; at(t, s, sample(t, L.d, s), A); c.loc.i = Math.floor(mod(s, t.length) / t.ds) % t.n; locate(t, A.x, A.z, c.loc); N.x = c.loc.nx; N.y = c.loc.ny; N.z = c.loc.nz;
-  const fx = A.tx - A.tz * slope, fz = A.tz + A.tx * slope, dot = fx * N.x + fz * N.z; F.x = fx - N.x * dot; F.y = -N.y * dot; F.z = fz - N.z * dot; const l = 1 / Math.hypot(F.x, F.y, F.z); F.x *= l; F.y *= l; F.z *= l; qFromForwardUp(F, N, c.q);
+  const fx = A.tx - A.tz * slope, fz = A.tz + A.tx * slope, dot = fx * N.x + fz * N.z; F.x = fx - N.x * dot; F.y = -N.y * dot; F.z = fz - N.z * dot; const l = 1 / len3(F.x, F.y, F.z); F.x *= l; F.y *= l; F.z *= l; qFromForwardUp(F, N, c.q);
   c.p.x = A.x + N.x * S.cg; c.p.y = A.y + N.y * S.cg; c.p.z = A.z + N.z * S.cg; c.v.x = F.x * p.v; c.v.y = F.y * p.v; c.v.z = F.z * p.v; c.w.x = c.w.y = c.w.z = 0; c.speed = c.vx = p.v; c.vy = 0; c.steer = clamp((-Math.atan((S.a + S.b) * sample(t, L.k, s)) * 1.25) / S.steerMax, -1, 1); c.wreck = c.roof = false;
 }

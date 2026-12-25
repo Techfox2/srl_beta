@@ -3,6 +3,7 @@
  * server, sends its inputs, and whenever the true state arrives, rewinds to it and drives forward again
  * with the inputs it remembers. Being wrong shows up only as a small, smoothed correction.
  */
+import { len2 } from "./math.ts";
 import { applySnapshot, encodeInputs, GROUP, groupOf, quantize, readMargin, snapshotTick } from "./net.ts";
 import type { Race } from "./race.ts";
 import type { Controls, Vehicle } from "./vehicle.ts";
@@ -23,7 +24,7 @@ export class Predictor {
   frame(now: number, dt: number, input: Controls, h: Hooks = {}): Uint8Array<ArrayBuffer> | null {
     const r = this.race; if (!this.snap && !this.started) return null; const want = now * RATE + this.offset + this.lead; if (!this.started) { this.started = true; applySnapshot(r, this.snap!); this.snap = null; this.cur = Math.max(r.tick, want); this.sent = groupOf(r.tick) - 1; }
     this.lost += dt; if (this.lost > 1.2) return null; const err = want - this.cur; this.cur += dt * RATE; if (Math.abs(err) > 72) this.cur = want; else this.cur += Math.max(-0.12, Math.min(0.12, err * 0.02)) * dt * RATE;
-    const goal = Math.floor(this.cur); if (this.snap) { const c: Vehicle | undefined = r.cars[Math.max(0, this.me)], x = c?.p.x ?? 0, z = c?.p.z ?? 0, was = r.tick; h.before?.(); const t = snapshotTick(this.snap); applySnapshot(r, this.snap); this.snap = null; for (const g of this.hist.keys()) if (g < groupOf(t) - 1) this.hist.delete(g); while (r.tick < was) this.step(); if (c) this.slip = r.tick === was ? Math.hypot(c.p.x - x, c.p.z - z) : 0; this.corrections++; h.after?.(); }
+    const goal = Math.floor(this.cur); if (this.snap) { const c: Vehicle | undefined = r.cars[Math.max(0, this.me)], x = c?.p.x ?? 0, z = c?.p.z ?? 0, was = r.tick; h.before?.(); const t = snapshotTick(this.snap); applySnapshot(r, this.snap); this.snap = null; for (const g of this.hist.keys()) if (g < groupOf(t) - 1) this.hist.delete(g); while (r.tick < was) this.step(); if (c) this.slip = r.tick === was ? len2(c.p.x - x, c.p.z - z) : 0; this.corrections++; h.after?.(); }
     if (goal - r.tick > 96) { this.jump(goal - 96); } while (r.tick < goal) { const g = groupOf(r.tick); if (!this.hist.has(g)) this.hist.set(g, quantize(input)); this.step(); h.tick?.(); }
     // Send groups the server cannot have yet.
     const last = groupOf(r.tick - 1), out: Controls[] = [], first = Math.max(this.sent + 1, last - 60); if (last - this.sent < this.pace) return null; for (let g = first; g <= last; g++) out.push(this.hist.get(g) ?? quantize(input)); if (!out.length || this.me < 0) return null; this.sent = last; return encodeInputs(first, out);

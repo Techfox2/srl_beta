@@ -6,7 +6,7 @@ import { SAFETY, trimFor, type CarSpec } from "./cars.ts";
 import { collide, wakes } from "./collide.ts";
 import { driveAi, drivePit, newAi, pitting, type AiDriver, type AiView } from "./ai.ts";
 import { makeLine, type Line } from "./line.ts";
-import { clamp, hashString, loopDiff, mod, rng } from "./math.ts";
+import { clamp, hashString, len2, loopDiff, mod, rng } from "./math.ts";
 import { boxU, inLane, LANE_IN, LEAVING, newPit, orders, pathO, PIT_LIMIT, pitO, pitU, ROAD, SERVICE, stopTime, VOLT_CHARGE, wearFor, WET, type PitStatus } from "./pit.ts";
 import { CALLED, capFor, drivePace, findGate, GREEN, HOME, inFile, LEADING, newPace, ownSpeed, rail, type Pace } from "./pace.ts";
 import { findZones, lapEnergy, newSpecial, stepSpecial, type Special, type SpecialZones } from "./special.ts";
@@ -360,7 +360,7 @@ export class Race {
   private pitGhost(i: number): boolean { const t = this.track, P = t.pit, c = this.cars[i]!; if (!P) return false; if (inLane(t, c.loc.s, c.loc.i, c.loc.d)) return true; if (this.st[i]!.pit.at === ROAD) return false; const u = pitU(t, c.loc.s); return u > P.a - 30 && u < P.c + 60 && pitO(t, c.loc.i, c.loc.d) > 0; }
   private overlapping(i: number): boolean {
     const a = this.cars[i]!.p;
-    return this.cars.some((o, j) => j !== i && !this.st[j]!.out && Math.hypot(o.p.x - a.x, o.p.z - a.z) < 6);
+    return this.cars.some((o, j) => j !== i && !this.st[j]!.out && len2(o.p.x - a.x, o.p.z - a.z) < 6);
   }
 
   /** Rules that watch people, not the AI: track limits, wrong way, repeated contact. */
