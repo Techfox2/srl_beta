@@ -20,7 +20,7 @@ export const SPECIAL: Record<string, { name: string; how: string }> = {
   drs: { name: "DRS", how: "Within a second of the car ahead, on a marked straight, your flaps open." }, override: { name: "Override", how: "Cross the line within a second of the car ahead to earn extra power for the lap." }, surge: { name: "Surge", how: "In a race, drive over the lit zone off the racing line: 600 instead of 450 kilowatts for 24 seconds. Watch the battery. Braking fills it, lifting early saves it. In practice and qualifying you have the 600 all the time." }, hybrid: { name: "Hybrid", how: "440 horsepower on the front wheels, for twelve seconds. Braking fills the battery, and full throttle does a little. Hold to spend it, best out of a slow corner." },
   vortex: { name: "Vortex", how: "Two fans under the floor suck the car onto the road for five seconds. Speed winds them up again. Hold it through a corner, let go on the straight." },
 };
-const FAULT: Record<string, string> = { contact: "causing a collision", limits: "track limits", "wrong-way": "driving against the race", ramming: "driving into another car on purpose", jump: "jumping the start", speeding: "speeding in the pit lane", "no-stop": "leaving out a pit stop" };
+const FAULT: Record<string, string> = { contact: "causing a collision", limits: "gaining time off the road", "wrong-way": "driving against the race", ramming: "driving into another car on purpose", jump: "jumping the start", speeding: "speeding in the pit lane", "no-stop": "leaving out a pit stop" };
 const abbr = (n: string): string => { const w = n.trim().split(/\s+/); return (w.length > 1 ? w[w.length - 1]! : w[0] || "???").replace(/[^\p{L}\p{N}]/gu, "").slice(0, 3).toUpperCase(); };
 
 export class Hud {
@@ -67,6 +67,8 @@ export class Hud {
   shout(s: string, cls = "", sec = 1.6): void { this.flash.className = `h-flash on ${cls}`; text(this.flash, s); this.flash.style.animation = "none"; void this.flash.offsetWidth; this.flash.style.animation = ""; this.tq = sec; }
   /** The Steward speaks. */
   watch(s: string, bad = false, sec = 5): void { const real = this.s.o.real; clear(this.steward); this.steward.append(real ? el("b", {}, "Race control") : el("i", { class: "eye" }), el("span", {}, s)); this.steward.className = `h-steward on${bad ? " bad" : ""}${real ? " real" : ""}`; this.sq = sec; this.root.classList.add("stern"); }
+  /** Asked to be put back without a reason. */
+  driveOn(): void { this.watch("Only cars that are stuck, off the road, facing the wrong way or wrecked are put back.", false, 4); }
   say(who: string, s: string, sec: number): void { if (!save.settings.captions) return; clear(this.radio); this.radio.append(el("b", {}, who), el("span", {}, s)); this.radio.className = "h-radio on"; this.rq = sec; }
 
   event(e: RaceEvent): void {
@@ -76,7 +78,7 @@ export class Hud {
     if (!("car" in e) || e.car !== this.car) return; const nm = save.driver.name || "Driver";
     if (e.type === "lap") { if (e.valid && e.time < this.bestTime) { this.bestTime = e.time; this.bestTrace = this.trace.slice(); } if (this.s.race.cfg.mode === "race" && e.lap === this.s.race.cfg.laps - 1) this.shout("Final lap", "yellow"); else if (e.best) this.shout(time(e.time), "best"); }
     if (e.type === "pass" && e.pos <= 3) this.shout(`P${e.pos}`, "best", 1.2);
-    if (e.type === "limits") this.watch(e.n ? `Track limits. ${e.n % 4 === 0 ? "That is four." : `${e.n % 4} of 4.`}` : "Lap deleted. Track limits.", true, 3);
+    if (e.type === "limits") { const s = `${Math.max(0.1, e.sec).toFixed(1)} s`; if (e.what === "even") this.watch("Given back. No penalty.", false, 3); else this.watch(e.what === "gain" ? `You gained ${s} off the road. Give it back, or it costs you more.` : e.what === "small" ? `Track limits. That was worth ${s}. It adds up.` : "Lap deleted. Track limits.", true, e.what === "gain" ? 5 : 3); }
     if (this.s.o.real) { const n = `Car ${this.s.race.entrants[this.car]!.num}`; if (e.type === "warning") this.watch(`${n}, warning for contact`, true); if (e.type === "penalty") this.watch(`${n}, ${e.sec} seconds for ${FAULT[e.why]}`, true, 6); }
     else { if (e.type === "warning") this.watch(`${nm}. I saw that. One more and it costs you.`, true); if (e.type === "penalty") this.watch(`${nm}. ${e.sec} seconds for ${FAULT[e.why]}.`, true, 6); if (e.type === "dq") this.watch(`${nm}. You are removed from this session for ${FAULT[e.why]}.`, true, 9); }
     if (e.type === "finish") this.shout(`P${e.pos}`, e.pos <= 3 ? "best" : "", 4); if (e.type === "out") this.shout("Out", "bad", 4); if (e.type === "pit" && e.what === "go") this.shout("Go", "best", 0.8);
@@ -91,7 +93,7 @@ export class Hud {
       if (T) { move(this.line, `scaleX(${(1 - rf).toFixed(2)})`); const k = Math.round(charge * 72) / 72; if (k !== this.ring) { this.ring = k; this.sp.style.setProperty("--k", k.toFixed(3)); } }
       else { const lit = Math.round(rf * 15); if (lit !== this.lit) { this.lit = lit; this.revs.forEach((r, i) => r.classList.toggle("on", i < lit)); } move(this.pedT, `scaleY(${c.throttle.toFixed(2)})`); move(this.pedB, `scaleY(${c.brake.toFixed(2)})`); move(this.spBar, `scaleX(${charge.toFixed(3)})`); }
     }
-    if (T) { const o = s.players.find((p) => p.car === this.car)!, due = R.stops > st.pit.stops && st.lap > 1; T.update(dt, c, { running: R.phase === "run" && !o.auto && !st.finished && !st.out, wrong: st.wrongT > 1.6, order: o.slot.order, pit: st.pit, need: due || o.slot.order > 0 || st.pit.at !== ROAD || Math.max(c.wear[0]!, c.wear[1]!, c.wear[2]!, c.wear[3]!) > 0.55 || fixTime(c.dmg) > 2 }); }
+    if (T) { const o = s.players.find((p) => p.car === this.car)!, due = R.stops > st.pit.stops && st.lap > 1; T.update(dt, c, { running: R.phase === "run" && !o.auto && !st.finished && !st.out, lost: R.stranded(this.car), order: o.slot.order, pit: st.pit, need: due || o.slot.order > 0 || st.pit.at !== ROAD || Math.max(c.wear[0]!, c.wear[1]!, c.wear[2]!, c.wear[3]!) > 0.55 || fixTime(c.dmg) > 2 }); }
     // Delta to the best lap, sampled every 10 m.
     const lapT = st.lap > 0 && R.phase !== "grid" ? now - st.lapStart : 0; if (st.lap !== this.lapSeen) { this.lapSeen = st.lap; this.trace = new Float32Array(this.trace.length).fill(-1); } const b = Math.floor(c.loc.s / 10); if (st.lap > 0) this.trace[b] = lapT;
     // The road ahead turns with the car, so it is drawn more often than anything else up here.
@@ -118,11 +120,13 @@ export class Hud {
       else if (q.want && u > 0 && u < P.a) { kind = "lane"; head = `${Math.round(PIT_LIMIT * (save.settings.units === "mph" ? 2.23694 : 3.6))} at the line`; sub = `${m(P.a - u)} to go`; bar = clamp01(u / P.a); }
       else if (q.want) { const d = u < 0 ? -u : t.length - u; kind = d < 420 ? "near" : "call"; head = d < 420 ? `Pit entry ${side}` : c.loc.s > P.s0 ? "Box next lap" : "Box this lap"; sub = d < 420 ? m(d) : `${rubber} tyres, about ${Math.round(R.pitLoss + fixTime(c.dmg))} s${this.thumbs ? "" : `. ${R.cfg.wet ? `${key} cancels` : `${key} changes it`}`}`; if (d < 420) bar = 1 - d / 420; }
     }
+    // Put back on the road: when the car may drive again.
+    const wait = R.held(this.car); if (wait > 0 && !st.out && !st.finished) { if (wait > this.stood) this.stood = wait; kind = "lane"; head = "Back on track"; sub = `Drive in ${Math.ceil(wait)}`; bar = 1 - wait / this.stood; } else this.stood = 0;
     // The safety car talks in the same place, unless the pits have something to say.
     const C = R.pace, slow = C.phase >= CALLED && !kind && !st.out && !st.finished; if (slow) { kind = "safety"; if (C.phase === HOME) { const i = R.order.find((q2) => !R.st[q2]!.out && R.st[q2]!.pit.at === ROAD) ?? this.car, d = mod(C.gate - R.cars[i]!.loc.s, t.length); head = "Safety car in"; sub = d > t.length * 0.9 ? "Now" : `Green in ${m(d)}`; bar = 1 - d / 900; } else { head = "Safety car"; sub = C.phase === LEADING ? "Stay in line. The car keeps its distance" : "Slow down. Nobody overtakes"; } }
     cls(this.pit, `h-pit ${kind ? "on" : ""} ${kind}`); this.root.classList.toggle("pitting", !!kind && !slow); if (!kind) return; text(this.pitH, head); text(this.pitS, sub); this.pitB.parentElement!.style.visibility = bar < 0 ? "hidden" : ""; move(this.pitB, `scaleX(${clamp01(bar).toFixed(3)})`);
   }
-  private fits = 0; private fitAt = 0;
+  private stood = 0; private fits = 0; private fitAt = 0;
   /** How many rows of the board there is room for, down to the map. Under thumbs it lies over the picture, with everybody on it. */
   private fit(n: number): number {
     if (this.thumbs) return n; if (this.fits && this.s.time < this.fitAt) return this.fits; this.fitAt = this.s.time + 1.5; const row = this.rows.find((r) => !r.li.hidden)?.li.getBoundingClientRect(), top = this.tower.getBoundingClientRect().top; if (!row?.height) return n;

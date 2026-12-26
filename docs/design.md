@@ -276,7 +276,7 @@ Nine circuits belong to the league and exist only inside the simulation, and sev
 ### Hills, kerbs and boards
 
 - **Hills are there to be felt.** A camera behind a car makes every slope look flat, so real circuits are drawn steeper than the map says, mostly by a third to a half, and more where the ground is nearly flat. At the bottom of the famous hill at Francorchamps you look at a wall of road, and over its crest you see only sky. Crests hide what comes after them. The league's five road and street circuits have real hills too, between 15 and 95 metres from bottom to top. Ovals stay flat. The chase camera sits lower, and looks up when the road does.
-- **Kerbs** lie on the inside of every corner, from before the apex until well after it, on the outside where it opens, and before it where cars swing out. In real places they have the colours and about the width they have there. Behind them comes a strip of painted or artificial ground, and at road courses of today a strip of tarmac before the grass begins. Turning in late costs you a rumble, not the race. As long as a part of the car is on the kerb, it is on the circuit.
+- **Kerbs** lie on the inside of every corner, from before the apex until well after it, on the outside where it opens, and before it where cars swing out. In real places they have the colours and about the width they have there. Behind them comes a strip of painted or artificial ground, and at road courses of today a strip of tarmac before the grass begins. Turning in late costs you a rumble, not the race. As long as a part of the car is on the kerb, it is on the circuit. What it costs to leave it stands under [Corner cuts](#corner-cuts-and-back-on-track).
 - **Run-off.** Where nobody had photos to go by, the space behind a corner follows from the speed there. The well-known places have what they are known for: long stripes of paint beside the climb at Francorchamps, wide tarmac at Silverstone and Spielberg, stones at Suzuka and Zandvoort.
 - **Braking boards** stand on both sides before every corner that asks for the brakes: 200, 150, 100 and 50 metres to the point where the road begins to turn. Each distance has its own colour (white, yellow, orange, red) and one bar of light for every fifty metres still to go. In rain and at night the lights are turned up, so they can be read when nothing else can. In a street they hang on the barrier.
 
@@ -316,7 +316,7 @@ Merit and distinction also want every cone standing and nobody touched. The cloc
 | A | 4 | 25 | World |
 | S, the super licence | all 6, merit in every test | 40 | Apex |
 
-**Points** are for hitting people: one for a contact that earns a warning, three for one that costs seconds, six for being thrown out or for ramming, two for leaving a ranked race. Six is the most one race can cost. A clean race takes one away. At twelve the licence is suspended, and only a test in traffic brings it back, with six points still on it. Crossing the white line or speeding in the pits is paid for in seconds and never written on the card.
+**Points** are for hitting people: one for a contact that earns a warning, three for one that costs seconds, six for being thrown out or for ramming, two for leaving a ranked race. Six is the most one race can cost. A clean race takes one away. At twelve the licence is suspended, and only a test in traffic brings it back, with six points still on it. Cutting a corner or speeding in the pits is paid for in seconds and never written on the card.
 
 **Two copies.** With an account the league keeps the licence: its server drives along in every test, and only public and ranked races count for it. Without one, the licence stays on the device and counts your races against the league as well. The second kind looks the same and opens nothing online.
 
@@ -339,6 +339,28 @@ One crash is an accident. The body folds first, wheels and engine come after it.
 | Contact you caused | warning, seconds, disqualification | warning and seconds, never thrown out |
 
 What Tilda says about the car comes from what is really broken. If she says it's fine, it is.
+
+## Corner cuts and "Back on track"
+
+Neither of them may ever be the quicker way.
+
+**Corner cuts** are judged by the time they gain, against the quickest way round on the road.
+
+- Running wide and losing time costs nothing more, however often it happens.
+- Whoever gains time hears so back on the road and has five seconds to give it back by driving slower than usual. Then there is no penalty.
+- Otherwise it costs what was gained, rounded up, and a second on top. 0.8 seconds gained cost two, 1.2 cost three. Gains under three tenths are added up until they are worth a penalty.
+- Overtaking out there counts too: the gap to the car that was passed is time gained.
+- Whoever was pushed off by somebody else pays nothing. Driving into another car and sliding off is not being pushed.
+- With the whole car on the kerb, nobody asks unless it gains three tenths or more in one go.
+- In practice and qualifying there are no seconds. The lap is deleted, and the next one as well if the last corner was cut.
+
+**"Back on track"** is for a car that is stuck (two seconds without moving), off the road, facing the wrong way or wrecked. Otherwise the button does nothing and says why.
+
+- The car goes back to where it left the road, never further on.
+- In a race it stands there for four seconds, and longer if it was still moving fast. That is about as long as it takes to turn round by hand.
+- For three more seconds others can drive through it from behind. It can't drive through anybody in front of it.
+- Outside a race it waits for a second and a half.
+- Rivals who get stuck are put back by the same rule.
 
 ## Pit stops
 

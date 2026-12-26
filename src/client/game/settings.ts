@@ -7,7 +7,7 @@ import { engine } from "../engine.ts";
 import { lean, wanted } from "../path.ts";
 import { only } from "../photos.ts";
 import { captureKey, devices, ffb, isWheel, keyName, moved, pads, readSource, rigReady, snapshot, type Snapshot } from "../input.ts";
-import { defaults, KEYS1, noRig, persist, save, wipe, type Action, type Rig, type Settings } from "../store.ts";
+import { defaults, KEYS1, noRig, persist, save, SIM, wipe, type Action, type Rig, type Settings } from "../store.ts";
 import { clear, el, text } from "../ui/dom.ts";
 import { levelRow } from "./level.ts";
 import { skipToPro } from "./skip.ts";
@@ -18,7 +18,7 @@ import { ask, backButton, button, layer, pick, slider, toast, toggle } from "../
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
 const NAMES: Record<Action, string> = { throttle: "Accelerate", brake: "Brake", steerL: "Steer left", steerR: "Steer right", boost: "Special power", hand: "Handbrake", up: "Gear up", down: "Gear down", look: "Look back", camera: "Change camera", rescue: "Back on track", pause: "Pause", pit: "Call a pit stop" };
 const TABS = ["Driving", "Controls", "Picture", "Sound", "Comfort", "Data", "Credits"] as const;
-export const PRESETS = { first: { abs: 1, tc: 1, stability: 0.8, auto: true, pit: true, help: 1, line: "full", difficulty: 0.08 }, some: { abs: 1, tc: 0.7, stability: 0.4, auto: true, pit: true, help: 0.9, line: "brake", difficulty: 0.5 }, sim: { abs: 0.5, tc: 0.4, stability: 0.2, auto: false, pit: false, help: 0.7, line: "off", difficulty: 0.72 } } as const;
+export const PRESETS = { first: { abs: 1, tc: 1, stability: 0.8, auto: true, pit: true, help: 1, line: "full", difficulty: 0.08 }, some: { abs: 1, tc: 0.7, stability: 0.4, auto: true, pit: true, help: 0.9, line: "brake", difficulty: 0.5 }, sim: { ...SIM, auto: false, pit: false, help: 0.7, line: "off", difficulty: 0.72 } } as const;
 export const usePreset = (k: keyof typeof PRESETS): void => { Object.assign(save.settings, PRESETS[k]); persist(); };
 
 export function settings(first: (typeof TABS)[number] = "Driving"): Promise<void> {

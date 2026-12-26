@@ -11,10 +11,10 @@ import type { Entrant } from "../../sim/race.ts";
 import { audio } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
 import { devices, pads, isWheel, type Device } from "../input.ts";
-import { awayFor, elsewhere, persist, save } from "../store.ts";
+import { awayFor, elsewhere, persist, save, tellAids } from "../store.ts";
 import { clear, el, time } from "../ui/dom.ts";
 import { SPECIAL } from "../ui/hud.ts";
-import { ask, backButton, button, layer, pick, slider } from "../ui/kit.ts";
+import { ask, backButton, button, layer, pick, slider, toast } from "../ui/kit.ts";
 import { accountBox, anyPress, pressStart } from "../ui/title.ts";
 import { clearLens, nameOf, showroom } from "./app.ts";
 import { bodyRow } from "./bodies.ts";
@@ -58,7 +58,8 @@ export async function mainMenu(): Promise<void> {
     const go = await ask<Go>((done) => {
       const list = el("nav", { class: "list big" }), head = el("h1", { class: "crumb" }), c = save.career, st = STAGES[c.stage]!; const item = (n: string, f: () => void, note = "", first = false) => list.append(button(n, f, { class: "item", note, first }));
       const paint = (m: string) => { sub = m; clear(list); head.textContent = m === "single" ? "Single player" : m === "multi" ? "Multiplayer" : ""; if (m === "single") { if (c.ended) item("Professional season", () => done("pro"), proLine(), true); item(c.ended ? "Your old room" : c.begun ? "Continue career" : "Start career", () => done("career"), c.ended ? (c.stage < 6 ? "Something in there is lit" : "The league still runs at night") : c.begun ? `${st.name}, league ${c.league}, night ${c.round + 1}` : "One night, one advert, one seat", !c.ended); if (started(save) || save.parked.length) item("Careers", () => done("careers"), house()); item("Quick race", () => done("quick"), "Any circuit, any car"); item("Practice", () => done("practice"), "Empty track, no clock"); if (c.begun || c.seen.includes("school")) item("Karting", () => done("kart"), save.stats.kart ? `Lessons, and your best lap of ${time(save.stats.kart, 1)}` : "Lessons for every part of driving"); if (c.begun) item("Replay the first night", () => done("story")); item("Back", () => paint("")); } else if (m === "multi") { item("Online", () => done("online"), "Private lobbies, public races, events", true); if (!phone || pads().length > 1) item("Split screen", () => done("split"), "Two drivers, one sofa"); item("Back", () => paint("")); } else { item("Single player", () => paint("single"), c.ended ? proLine() : c.begun ? `${st.name}, night ${c.round + 1}` : "", true); item("Racing licence", () => done("licence"), licenceLine()); item("Ranked", () => done("ranked"), rankLine()); item("Multiplayer", () => paint("multi"), "Private lobbies, public races, split screen"); item("Track builder", () => done("builder")); item("Settings", () => done("settings")); } list.style.setProperty("--n", String(list.children.length)); l.back = m ? () => paint("") : null; requestAnimationFrame(() => (list.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true })); };
-      const l = layer("menu", el("div", { class: "menu-left" }, el("div", { class: "mini-logo" }, "SRL"), head, list), accountBox(() => done("driver"))); paint(sub); return l;
+      const l = layer("menu", el("div", { class: "menu-left" }, el("div", { class: "mini-logo" }, "SRL"), head, list), accountBox(() => done("driver"))); paint(sub);
+      /* Once the menu can be seen, however long that took. */ requestAnimationFrame(() => requestAnimationFrame(() => { if (tellAids()) toast("Your Sim driver aids have new values. With the old ones the car would now spin. See Settings, Driving.", 9000); })); return l;
     });
     /* Somebody has played on in another window. From here it would be the old state that goes on. */ if (elsewhere()) { location.reload(); return; }
     if (go === "career") { if (save.career.ended) save.career.done = true; await career(); } if (go === "pro") await pro(); if (go === "kart") await school(true); if (go === "quick") await quick("race"); if (go === "practice") await quick("practice"); if (go === "split") await split(); if (go === "settings") await settings(); if (go === "driver") await driver(); if (go === "story") await firstNight(true, true); if (go === "careers" && (await careers()) === "go") { if (save.career.ended) await pro(); else await career(); /* Somebody new who never sat down leaves no trace. */ if (!started(save) && save.parked.length) wake(0); }

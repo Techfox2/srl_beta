@@ -25,7 +25,7 @@ export const paceOf = (skill: number): number => 0.85 + 0.15 * skill;
 
 const F = v3(), U = v3();
 
-export interface AiView { track: Track; line: Line; cars: readonly Vehicle[]; sp: readonly Special[]; zones: SpecialZones; ghost: readonly boolean[]; pit: readonly PitStatus[]; time: number; lapsLeft: number; racing: boolean; /** Laps in the race, the lap each car is on, and rain: for the surge. */ laps?: number; lap?: number[]; wet?: boolean; /** Share of the race each car still has ahead of it, where there is a battery to plan. */ left?: number[]; /** While the safety car is out: the most each car may drive. Nobody overtakes then. */ hold?: readonly number[] | undefined }
+export interface AiView { track: Track; line: Line; cars: readonly Vehicle[]; sp: readonly Special[]; zones: SpecialZones; ghost: readonly boolean[]; pit: readonly PitStatus[]; time: number; lapsLeft: number; racing: boolean; /** Was put back a moment ago: a ghost for those behind, but not for the cars in front. */ back?: (i: number) => boolean; /** Laps in the race, the lap each car is on, and rain: for the surge. */ laps?: number; lap?: number[]; wet?: boolean; /** Share of the race each car still has ahead of it, where there is a battery to plan. */ left?: number[]; /** While the safety car is out: the most each car may drive. Nobody overtakes then. */ hold?: readonly number[] | undefined }
 
 /** Rack position that takes the car through a point ahead, leaning on the tyres no further than their peak. Leaves the slide angle in `drift`. */
 let drift = 0;
@@ -70,7 +70,7 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
   let cap = Infinity, block = -1, blockGap = Infinity;
   const k0 = sample(t, L.k, s + v * 0.5), corner = Math.abs(k0) * v * v > 9;
   for (let j = 0; j < w.cars.length; j++) {
-    if (j === me || w.ghost[j] || w.ghost[me]) continue;
+    if (j === me || w.ghost[j] || (w.ghost[me] && !w.back?.(me))) continue;
     const o = w.cars[j]!, gap = loopDiff(o.loc.s, s, t.length);
     if (gap < -9 || gap > 90 || Math.abs(o.p.y - c.p.y) > 3) continue;
     const len = S.hz + o.spec.hz, od = o.loc.d, need = half + o.spec.hx + 0.35;

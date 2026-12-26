@@ -2,6 +2,7 @@
 import { win } from "../device.ts";
 import { clamp } from "../../sim/math.ts";
 import { ROAD, tyreName, type PitStatus } from "../../sim/pit.ts";
+import type { Stranded } from "../../sim/race.ts";
 import type { Special } from "../../sim/special.ts";
 import type { Vehicle } from "../../sim/vehicle.ts";
 import { finger } from "../input.ts";
@@ -54,11 +55,11 @@ export class Touch {
     if (S.touch === "arrows") this.arrows.forEach((a, i) => a.classList.toggle("on", steer === (i ? 1 : -1)));
     else { this.pad.classList.toggle("on", !!hold); if (hold) { this.pad.style.left = `${hold.x0}px`; this.pad.style.top = `${hold.y0}px`; this.dot.style.transform = `translateX(${clamp(hold.x - hold.x0, -reach, reach)}px)`; this.pad.style.setProperty("--reach", `${reach}px`); } else { this.pad.style.left = this.pad.style.top = ""; /* under a turned phone the dot moves by itself */ if (!this.root.classList.contains("tilted")) this.dot.style.transform = ""; } }
   }
-  update(dt: number, v: Vehicle, on: { running: boolean; wrong: boolean; order: number; pit: PitStatus; /** There is a reason to think about the pits. */ need: boolean }): void {
+  update(dt: number, v: Vehicle, on: { running: boolean; lost: Stranded | null; order: number; pit: PitStatus; /** There is a reason to think about the pits. */ need: boolean }): void {
     this.layout(); this.latch.step(this.power, v.brake); this.hold(); move(this.gasF, `scaleY(${v.throttle.toFixed(2)})`); move(this.brakeF, `scaleY(${v.brake.toFixed(2)})`); /* After a few corners nobody needs to read which pedal is which. */ if (this.used < 9 && v.speed > 8 && (this.used += dt) >= 9) this.root.classList.add("known");
     if (this.root.classList.contains("tilted")) { const x = tilt.steer(save.settings.reach); move(this.dot, `translateX(${(x * 46).toFixed(1)}px)`); /* Turning it further does nothing more. */ this.pad.classList.toggle("full", Math.abs(x) > 0.985); if (Math.abs(x) > 0.5) this.hint.classList.add("gone"); }
-    // Stuck, facing the wrong way, or on the roof: then the way out is one tap, in the middle of the screen.
-    const lost = on.running && on.pit.at === ROAD && (v.speed < 2 || on.wrong || v.onGround === 0); this.stuck = lost ? this.stuck + dt : v.speed > 9 || !on.running || on.pit.at !== ROAD ? 0 : this.stuck; const out = this.stuck < 2.2, box = !this.pits || !on.need; if (this.rescue.hidden !== out) this.rescue.hidden = out; if (this.pit.hidden !== box) this.pit.hidden = box;
+    // Stuck, off the road for a while, facing the wrong way, or wrecked: then the way out is one tap, in the middle of the screen.
+    this.stuck = on.running && on.lost ? this.stuck + dt : 0; const out = this.stuck < (on.lost === "stuck" ? 0.01 : 1.6), box = !this.pits || !on.need; if (this.rescue.hidden !== out) this.rescue.hidden = out; if (this.pit.hidden !== box) this.pit.hidden = box;
     if (!box) { text(this.pit, on.order ? tyreName(v.spec.id, on.order - 1) : on.pit.at === ROAD ? "Pit stop" : "In the pits"); this.pit.classList.toggle("set", on.order > 0); }
   }
 }

@@ -23,16 +23,20 @@ export interface Settings {
   /** Softens beams, flashes and glitches. */ calm: boolean; /** What the rig does to you in the views from inside, once it can. */ feel: boolean;
   master: number; music: number; engine: number; effects: number; voice: number; captions: boolean; /** How much Tilda talks when nothing is wrong. */ chat: "lots" | "some" | "little";
   units: "kmh" | "mph"; camera: Camera; /** The line on the road: not at all, only where to brake, or all the way round. */ line: "off" | "brake" | "full"; hud: "full" | "race" | "none"; /** The map: the road ahead where the lap is long, always the road ahead, always the lap, or none. */ map: "auto" | "ahead" | "whole" | "off"; textSize: number;
-  abs: number; tc: number; stability: number; auto: boolean; /** The car drives itself from the pit entry to the exit. */ pit: boolean;
+  abs: number; tc: number; stability: number; /** Which driving aids the three numbers were chosen for, see `aidsFrom`. */ aids: number; auto: boolean; /** The car drives itself from the pit entry to the exit. */ pit: boolean;
   /** Controller buttons the driver has changed, in the standard order. */ pad: Partial<Record<Action, number[]>>; padStick: "left" | "right"; /** The set-up under `rig` is a controller with a stick, not a wheel. */ rigStick: boolean;
   /** Steering help for keys and pads, 0..1. */ help: number; deadzone: number; curve: number; rumble: number; ffb: number; wheelRange: number;
   /** Fingers: a sliding thumb, turning the phone, or two arrows. */ touch: "slide" | "tilt" | "arrows"; /** How far to slide or turn for full lock, 1 is normal. */ reach: number; /** Turning the phone: the picture leans against it, so that the horizon stays level. */ level: boolean; /** The car accelerates by itself. */ autoGas: boolean; /** Steering right, pedals left. */ lefty: boolean;
   keys: Keys; rig: Rig; difficulty: number; /** Ask after a race that was too easy or too hard. */ askLevel: boolean; damage: number;
 }
+/** What "Sim driver" sets, now and before the driving aids were built anew. With the old numbers the car now spins without warning. */
+export const SIM = { abs: 0.5, tc: 0.4, stability: 0.2 } as const, SIM_OLD = { abs: 0.4, tc: 0.2, stability: 0 } as const, AIDS = 2;
+/** Whoever still has exactly the old numbers gets the new ones, once. What somebody chose for themselves stays, and so does everything chosen since. `aids` is 0 until the driver has been told. */
+export function aidsFrom(old: Partial<Settings> = {}): Partial<Settings> { const v = old.aids ?? 1; return v === 1 && old.abs === SIM_OLD.abs && old.tc === SIM_OLD.tc && old.stability === SIM_OLD.stability ? { ...SIM, aids: 0 } : { aids: v === 0 ? 0 : AIDS }; }
 export const defaults = (): Settings => ({
   quality: phone && !apple && ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) < 8 ? "low" : touchy ? "medium" : "high", path: "auto", pace: "smooth", autoQuality: true, blur: touchy ? 0.3 : 0.6, shake: 0.7, fov: 66, bloom: 0.55, feel: true, calm: typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
   master: 0.85, music: 0.7, engine: 0.75, effects: 0.8, voice: 1, captions: true, chat: "some", units: "kmh", camera: "chase", line: "full", hud: "full", map: "auto", textSize: 1,
-  abs: 1, tc: 1, stability: 0.6, auto: true, pit: true, pad: {}, padStick: "left", rigStick: false, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, touch: "slide", reach: 1, level: true, autoGas: false, lefty: false, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, askLevel: true, damage: 1,
+  abs: 1, tc: 1, stability: 0.6, aids: AIDS, auto: true, pit: true, pad: {}, padStick: "left", rigStick: false, help: 1, deadzone: 0.08, curve: 1.5, rumble: 0.8, ffb: 0.7, wheelRange: 540, touch: "slide", reach: 1, level: true, autoGas: false, lefty: false, keys: structuredClone(KEYS1), rig: noRig(), difficulty: 0.5, askLevel: true, damage: 1,
 });
 
 export interface Driver {
@@ -91,10 +95,12 @@ function read(): Save {
   const fresh: Save = { v: 1, ranks: {}, card: null, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), parked: [], tracks: [], heard: [], token: "", account: "", server: "" };
   try {
     const raw = localStorage.getItem(KEY); if (!raw) return fresh; const s = JSON.parse(raw) as Partial<Save>;
-    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, line: lineFrom(s.settings?.line) ?? fresh.settings.line, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, ...(({ driver, career, stats }) => ({ driver, career, stats }))(mend(s)), parked: (Array.isArray(s.parked) ? s.parked : []).map(mend), heard: (Array.isArray(s.heard) ? s.heard : []).filter((x) => typeof x === "string") };
+    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, ...aidsFrom(s.settings), line: lineFrom(s.settings?.line) ?? fresh.settings.line, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, ...(({ driver, career, stats }) => ({ driver, career, stats }))(mend(s)), parked: (Array.isArray(s.parked) ? s.parked : []).map(mend), heard: (Array.isArray(s.heard) ? s.heard : []).filter((x) => typeof x === "string") };
   } catch { return fresh; }
 }
 export const save = read();
+/** Has `aidsFrom` changed something the driver doesn't know about yet? Says so once. */
+export const tellAids = (): boolean => { if (save.settings.aids !== 0) return false; save.settings.aids = AIDS; persist(); return true; };
 /** Seconds since the last visit, measured before this one is noted. */
 export let awayFor = save.stats.lastSeen ? (Date.now() - save.stats.lastSeen) / 1000 : 0; export const cameBack = (sec: number): void => { awayFor = sec; };
 save.stats.sessions++; save.stats.lastSeen = Date.now();

@@ -243,6 +243,12 @@ A line without a recording shows its caption for as long as it would take to say
 
 Every touch between cars gets a share of blame from positions and speeds. Blame adds up and fades with clean distance: warning, 5 seconds, 10 seconds, disqualification. Repeated deliberate hits go straight there.
 
+**Corner cuts.** `Status.cut` is open from the moment the whole car is over the white line until five seconds after it is back (`CUT`). `gained()` compares the time with `ideal()`, what the racing line needs for the same metres. Time won by not braking on the way in, and with the speed afterwards, counts up to as much again. Slower driving afterwards is taken off, measured against how fast this driver usually is (`form`). Cars passed out there count with their gap, if they were driving normally. `settle()` turns the result into a penalty (`cutCost`), always more than the gain. `contact()` notes who was pushed, when and to which side; two seconds later it no longer excuses anybody. The AI is not watched. `limits` events tell the player: `gain`, `even`, `small`, and `lap` outside a race.
+
+**Back on track.** `stranded()` is the one place that says whether a car may be put back and why. The key, the button on a phone and the server all ask it. `callRescue()` is the request of a player, `rescue()` the act itself, which AI cars and a car on its roof use too. `ghostUntil` holds the whole story: `held()` keeps the car on its brakes until `BACK.air` seconds before it, and it travels in every snapshot, so a client needs nothing else. `meets()` keeps such a car solid for whatever is slower in front of it. Online the client only sends "rescue"; the server decides. A client is always a little ahead of the server, so `Room` keeps the wish for 0.6 seconds, or a press at the very moment of leaving the road would be lost.
+
+`tests/rules.test.ts` cuts the second chicane at Monza at many speeds and angles, with four cars, and fails if one of them pays.
+
 ## Pit lane (`src/sim/pit.ts`)
 
 The lane is worked out from the shape of a circuit, so home-made tracks get one too. `findPit` looks for a straight at the start line with room beside it and otherwise says why there is none. A track can ask for a side, or for no pits (`TrackSpec.pit`).
@@ -296,7 +302,7 @@ Rules that keep both healthy:
 
 ## What is kept where
 
-- **In the browser** (`src/client/store.ts`): settings, driver, career, own tracks and the sign-in, as one JSON text in the browser's storage. The storage belongs to the web address, so a new address starts empty.
+- **In the browser** (`src/client/store.ts`): settings, driver, career, own tracks and the sign-in, as one JSON text in the browser's storage. The storage belongs to the web address, so a new address starts empty. `Settings.aids` says which driving aids the numbers were chosen for: `aidsFrom()` moves the exact numbers of the old "Sim driver" to the new ones, once.
 - **Photographs** (`src/client/photos.ts`): up to twelve small pictures for each career, beside the save under a key of their own. `Session.photograph()` takes them after a race from the replay data: a long lens at the fence, three frames for the blur. They are not part of a packed save, and a post whose picture is gone shows its words.
 - **Several careers** (`src/client/slots.ts`): the open one is `save.driver`, `save.career` and `save.stats`, as everywhere in the code. The others wait in `save.parked` and change places with it. Only the main menu does that, so nothing in the game has to know. Settings, tracks, the sign-in and online ranks belong to the browser and not to a career.
 - **When the browser has no room left**, the oldest photographs go first (`room.make`), then the save is written.
