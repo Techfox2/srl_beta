@@ -51,11 +51,15 @@ function pictures(r: THREE.WebGLRenderer): Tiles {
   return { grass, stones, tar };
 }
 /** `patchOf` looks up a photo: one means "like the plain colour". The slopes of the place are handed in, because it is asked inside of branches, where the graphics chip loses count of them. */
-export const TILE_GLSL = /* glsl */ `uniform sampler2D uGrassT,uStoneT,uTarT;
+export const TILE_GLSL = /* glsl */ `uniform sampler2D uGrassT,uStoneT,uTarT; uniform float uRush;
 ${lean ? "// Phones have little to spare for slanted looks: one size of the photo, halfway between what the near and the far side of a dot would need.\nvec4 patchOf(sampler2D t, vec2 p, vec2 gx, vec2 gy, float size){ vec4 c=textureLod(t,p/size,.25*log2(dot(gx,gx)*dot(gy,gy)+1e-18)+log2(512./size)); c.rgb*=2.5; return c; }" : "vec4 patchOf(sampler2D t, vec2 p, vec2 gx, vec2 gy, float size){ vec4 c=textureGrad(t,p/size,gx/size,gy/size); c.rgb*=2.5; return c; }"}
 // The same photo at two angles, here one and there the other, by the lie of the land: then nobody sees that it repeats. Only where they meet does it take two looks.
 vec4 patchTwice(sampler2D t, vec2 p, vec2 gx, vec2 gy, float size, float k){ mat2 m=mat2(.8,.6,-.6,.8)*.77; k=(k-.5)*3.5+.5; if(k<.15) return patchOf(t,p,gx,gy,size); if(k>.85) return patchOf(t,m*p+3.7,m*gx,m*gy,size); vec4 a=patchOf(t,p,gx,gy,size), b=patchOf(t,m*p+3.7,m*gx,m*gy,size); return mix(a,b,smoothstep(.40,.60,k+(a.a-b.a)*.25)); }
+// At speed the stones of the road run into streaks along it. Averaging over a metre would take a hundred looks, so the photo is drawn out along the road instead: s along it, d across. Without that it only flickers, because every picture shows other stones.
+vec4 drawnOut(vec4 c, sampler2D t, float s, float d, float size){ float k=smoothstep(.12,.62,uRush); if(k<=0.) return c; vec2 p=vec2(d,s*.045); return mix(c,mix(vec4(1.,1.,1.,c.a),patchOf(t,p,dFdx(p),dFdy(p),size),.62),k); }
 // From some distance on nobody can tell a photo from its plain colour, so it isn't looked at any more.
 vec4 near_(vec4 c, float dist, float end){ return mix(c,vec4(1.,1.,1.,.35),smoothstep(end*.6,end,dist)); }`;
 /** For the uniforms of a shader that looks at the ground. */
-export const TILES = { uGrassT: { get value() { return tiles().grass; } }, uStoneT: { get value() { return tiles().stones; } }, uTarT: { get value() { return tiles().tar; } } };
+/** Metres that the ground moves while the picture is taken. A camera is open for about a ninetieth of a second, and so long is what the eye expects to see run into one. */
+export const rush = { value: 0 };
+export const TILES = { uRush: rush, uGrassT: { get value() { return tiles().grass; } }, uStoneT: { get value() { return tiles().stones; } }, uTarT: { get value() { return tiles().tar; } } };

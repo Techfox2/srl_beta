@@ -29,8 +29,8 @@ void main(){
 ${tricks ? `  if(g>.001){ float row=floor(uv.y*70.); float tt=floor(uTime*18.); float tear=step(1.-g*.5,h(vec2(row,tt)))*(h(vec2(row,tt+3.))-.5); uv.x+=tear*.16*g; uv.y+=(h(vec2(tt,9.))-.5)*.012*g; }` : ""}
   vec4 src=texture2D(t,uv); vec3 col=src.rgb; ${blur ? "float mask=src.a;" : ""}
 ${blur ? `  vec2 vel=vec2(0.);
-  if(uA.x>.001){ float z=texture2D(tD,uv).r; vec4 w=uInv*vec4(uv*2.-1.,z*2.-1.,1.); w/=w.w; vec4 p=uPrev*w; vel=(uv-(p.xy/p.w*.5+.5))*uA.x; float l=length(vel); vel*=min(1.,.045/max(l,1e-5)); vel*=mask; }
-  if(dot(vel,vel)>1e-7){ float j=h(gl_FragCoord.xy+fract(uTime)*61.); vec3 a=vec3(0.); float ws=0.; for(int i=0;i<9;i++){ float k=(float(i)+j)/9.-.5; vec4 q=texture2D(t,uv+vel*k); float wt=mix(.08,1.,q.a); a+=min(q.rgb,vec3(24.))*wt; ws+=wt; } col=a/ws; }` : ""}
+  if(uA.x>.001){ float z=texture2D(tD,uv).r; vec4 w=uInv*vec4(uv*2.-1.,z*2.-1.,1.); w/=w.w; vec4 p=uPrev*w; vel=(uv-(p.xy/p.w*.5+.5))*uA.x; float l=length(vel); vel*=min(1.,.06/max(l,1e-5)); vel*=mask; }
+  if(dot(vel,vel)>1e-7){ float j=h(gl_FragCoord.xy+fract(uTime)*61.); vec3 a=vec3(0.); float ws=0.; for(int i=0;i<11;i++){ float k=(float(i)+j)/11.-.5; vec4 q=texture2D(t,uv+vel*k); float wt=mix(.08,1.,q.a); a+=min(q.rgb,vec3(24.))*wt; ws+=wt; } col=a/ws; }` : ""}
 ${tricks ? `  float ab=uB.y+g*.012+uB.z*.006; if(ab>1e-4){ vec2 o=c0*ab*dot(c0,c0)*4.; col.r=mix(col.r,texture2D(t,uv+o).r,.9); col.b=mix(col.b,texture2D(t,uv-o).b,.9); }` : ""}
   vec3 bl=texture2D(tB,uv).rgb; col+=bl*uA.y;
   float r2=dot(c0*vec2(1.,.9),c0*vec2(1.,.9)); col*=1.-uA.w*smoothstep(.10,.62,r2*1.6);
@@ -90,7 +90,7 @@ export class Post implements Film {
     for (let i = this.mips.length - 1; i > 0; i--) { const m = this.mips[i]!; this.up.uniforms.t!.value = m.texture; (this.up.uniforms.px!.value as THREE.Vector2).set(1 / m.width, 1 / m.height); this.up.uniforms.k!.value = 0.86; this.blit(this.up, this.mips[i - 1]!); }
     u.t!.value = this.rt.texture; u.tD!.value = this.rt.depthTexture; u.tB!.value = this.mips[0]!.texture; u.uTime!.value = time % 600; u.uAsp!.value = this.w / this.h; u.uSat!.value = s.saturation; u.uWarm!.value = s.warmth;
     // Shutter: half a 60 Hz frame whatever the real frame rate is.
-    (u.uA!.value as THREE.Vector4).set(s.blur * Math.min(1.5, (1 / 60) / Math.max(dt, 1 / 240)), s.bloom * 0.22, s.exposure, s.vignette + s.speed * 0.25); (u.uB!.value as THREE.Vector4).set(s.grain, s.aberration + s.speed * 0.0012, s.splash, s.flash); (u.uC!.value as THREE.Vector4).set(s.fade, s.glitch, s.speed, 0);
+    (u.uA!.value as THREE.Vector4).set(s.blur * Math.min(1.5, (1 / 60) / Math.max(dt, 1 / 240)), s.bloom * 0.22, s.exposure, s.vignette + s.speed * 0.1); (u.uB!.value as THREE.Vector4).set(s.grain, s.aberration, s.splash, s.flash); (u.uC!.value as THREE.Vector4).set(s.fade, s.glitch, s.speed, 0);
     if (view) { r.setRenderTarget(null); r.setViewport(view.x, view.y, view.w, view.h); r.setScissor(view.x, view.y, view.w, view.h); r.setScissorTest(true); this.quad.material = this.out; r.render(this.scene, this.cam); r.setScissorTest(false); const z = r.getSize(new THREE.Vector2()); r.setViewport(0, 0, z.x, z.y); }
     else this.blit(this.out, null);
     this.prevVP.copy(this.vp); r.autoClear = ac;

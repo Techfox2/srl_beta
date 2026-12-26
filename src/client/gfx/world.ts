@@ -183,17 +183,18 @@ float tubes(float s){ return ${roofs.length ? `exp(-pow(abs(fract((s-${roofs[0]!
       Object.assign(s.uniforms, TILES, { uGrain: { value: grain() }, uTime, uLights, uLampCol: lampCol, uZones, uPatch, uAcc: { value: new THREE.Color(accent) }, uAcc2: { value: new THREE.Color(accent2) }, uKc: { value: Array.from({ length: 4 }, (_, i) => new THREE.Color(kerbs[i % kerbs.length]!)) }, uKb: { value: new THREE.Vector4(kerbs.length, look.block ?? 1.6, t.rim, look.uneven ?? 0) }, uRim: { value: new THREE.Color(look.rim ?? "#2c6a35") }, uRun: { value: (look.run ?? [accent, "#ece8dd", accent2]).map((c) => new THREE.Color(c)) }, uGrass: { value: grassy }, uLen: { value: t.length }, uWet: { value: mood.wet ? 1 : 0 }, uDrs: { value: Array.from({ length: 3 }, (_, i) => new THREE.Vector2(...(drs[i] ?? [-1, -1]))) }, uSurge: { value: new THREE.Vector4(z?.surge.s0 ?? -1, z?.surge.s1 ?? -1, z?.surge.d0 ?? 0, z?.surge.d1 ?? 0) }, ...paint?.uniforms });
       s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 aA,aB; attribute vec2 aR; varying vec2 vR; varying vec4 vA,vB; varying vec3 vW;${paint ? " attribute vec3 aP; varying vec3 vP;" : ""}${lean ? " varying float vBig; uniform highp sampler2D uLayers;" : ""}`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvA=aA; vB=aB; vR=aR; vW=position;${paint ? " vP=aP;" : ""}${lean ? " vBig=textureLod(uLayers,vW.xz*.000703,0.).r;" : ""}`);
       s.fragmentShader = s.fragmentShader.replace("#include <common>", /* glsl */ `#include <common>
-varying vec4 vA,vB; varying vec2 vR; varying vec3 vW;${lean ? " varying float vBig;" : ""} uniform sampler2D uGrain; uniform float uTime,uLights,uLen,uWet,uZones; uniform vec3 uAcc,uAcc2,uGrass; uniform vec2 uDrs[3],uPatch; uniform vec4 uSurge; uniform vec3 uKc[4],uRim,uRun[3]; uniform vec4 uKb;
+varying vec4 vA,vB; varying vec2 vR; varying vec3 vW;${lean ? " varying float vBig;" : ""} uniform sampler2D uGrain; uniform float uTime,uLights,uLen,uWet,uZones; uniform vec3 uAcc,uAcc2,uGrass; uniform vec2 uDrs[3],uPatch; uniform vec4 uSurge; uniform vec3 uKc[4],uRim,uRun[3]; uniform vec4 uKb; uniform float uRush;
 // Kerbs in the circuit's own colours: two of them, or three, in blocks. Far away they run into one before they can flicker.
 vec3 kerbOf(float q){ q=mod(q,uKb.x); return q<.5?uKc[0]:q<1.5?uKc[1]:q<2.5?uKc[2]:uKc[3]; }
-vec3 kerbAt(float s){ float u=s/uKb.y; u+=uKb.w*sin(u*1.9); float w=min(1.,fwidth(u)*1.2+1e-3), q=floor(u), f=u-q; return mix(kerbOf(q-1.+uKb.x),kerbOf(q),clamp(f/w,0.,1.)); }
+vec3 kerbAt(float s){ float u=s/uKb.y; u+=uKb.w*sin(u*1.9); float w=min(1.,fwidth(u)*1.2+1e-3+uRush*${lean ? ".9" : ".4"}/uKb.y), q=floor(u), f=u-q; return mix(kerbOf(q-1.+uKb.x),kerbOf(q),clamp(f/w,0.,1.)); }
 /* Long stripes on the tarmac beside the road. They fan out with it, from the kerb to the barrier. */
 vec3 stripes(vec3 c,float u,float wear){ float w=fwidth(u)*.8+1e-4;
 #define BAND(A,B,C,K) c=mix(c,C,smoothstep(-w,w,u-(A))*smoothstep(-w,w,(B)-u)*(K)*wear)
 BAND(.05,.09,uRun[0],.9); BAND(.13,.27,uRun[0],1.); BAND(.27,.31,mix(uRun[0],uRun[1],.6),.9); BAND(.35,.42,uRun[0],.95); BAND(.42,.45,uRun[1],.95); BAND(.50,.54,uRun[1],.9); BAND(.54,.70,uRun[2],1.); BAND(.73,.75,uRun[2],.9);
 return c; }
 ${NOISE}
-${TILE_GLSL}
+${TILE_GLSL.replace(" uniform float uRush;", "")}
+vec3 grained(float s, float d){ vec3 c=texture2D(uGrain,vW.xz*.42).rgb; float k=smoothstep(.12,.62,uRush); return k<=0.?c:mix(c,texture2D(uGrain,vec2(d*.42,s*.02)).rgb,k); }
 ${poolGLSL}
 float aa(float d){ float w=fwidth(d)*.75+1e-5; return smoothstep(-w,w,d); }
 ${verge(spot ? 0.2 : 0.42)}
@@ -202,14 +203,14 @@ vec3 lawn(float ed,float room,float gn,float gd,float big,float dist,vec3 photo,
 vec3 lawn(float ed,float room,float gn,float gd,float big,float dist,vec3 photo,float flat_,float bald){ float stand=bald*1./(1.+dist*dist/${(THIN * THIN).toFixed(1)}); return verge(uGrass,ed,room,gn,big)*mix(photo,vec3(1.),${lean ? ".10" : ".45"})*(.82+.32*gd)*mix(1.,${lean ? ".72" : ".58"},stand)*(1.+.30*pow(1.-flat_,6.)); }`}
 ${paint?.head ?? ""}`)
         .replace("#include <color_fragment>", lean ? /* glsl */ `
-float s=vA.x, d=vA.y, hw=vA.z, ad=abs(d), ed=ad-hw, dist=length(vViewPosition), big=vBig, rough=.86, hgt=0., ew=fwidth(ed)*.75+1e-5, dw=fwidth(d)*.75+1e-5, sw=fwidth(s)*.75+1e-5; vec3 g1=texture2D(uGrain,vW.xz*.42).rgb, g2=g1.brg, c; vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float dl=d-vB.x, isRoad=1.-smoothstep(-ew,ew,ed);
+float s=vA.x, d=vA.y, hw=vA.z, ad=abs(d), ed=ad-hw, dist=length(vViewPosition), big=vBig, rough=.86, hgt=0., ew=fwidth(ed)*.75+1e-5, dw=fwidth(d)*.75+1e-5, sw=fwidth(s)*.75+1e-5+uRush*.5; vec3 g1=grained(s,d), g2=g1.brg, c; vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float dl=d-vB.x, isRoad=1.-smoothstep(-ew,ew,ed);
 #define aw(D,W) smoothstep(-(W),W,D)
 float isKerb=step(.22,vA.w)*(1.-isRoad)*aw(vA.w-ed,ew), isRim=step(.22,vA.w)*(1.-isRoad)*aw(vA.w*(1.+uKb.z)-ed,ew);
 // Tarmac: aggregate, laid strips, repairs, rubber.
-/* Wet tarmac keeps its grain in the light, so the height is needed further down. */ vec4 tt=vec4(1.); if(isRoad>0.&&dist<26.) tt=near_(patchOf(uTarT,vW.xz,gX,gY,${PATCH.tar.toFixed(2)}),dist,26.); vec3 tar=vec3(.074,.074,.077)*mix(vec3(1.),tt.rgb,.62)*(.90+.20*g2.r)*(.74+.55*big); float lay_=fract(d/7.3+.25); tar*=.95+.1*step(.5,lay_)-.33*exp(-pow((lay_-.5)*7.3,2.)*900.); tar*=1.-.22*step(.86,h21(vec2(floor(s/23.),floor(d/3.6))));
+/* Wet tarmac keeps its grain in the light, so the height is needed further down. */ vec4 tt=vec4(1.); if(isRoad>0.&&dist<26.) tt=near_(drawnOut(patchOf(uTarT,vW.xz,gX,gY,${PATCH.tar.toFixed(2)}),uTarT,s,d,${PATCH.tar.toFixed(2)}),dist,26.); vec3 tar=vec3(.074,.074,.077)*mix(vec3(1.),tt.rgb,.62)*(.90+.20*g2.r)*(.74+.55*big); float lay_=fract(d/7.3+.25); tar*=.95+.1*step(.5,lay_)-.33*exp(-pow((lay_-.5)*7.3,2.)*900.); tar*=1.-.22*step(.86,h21(vec2(floor(s/23.),floor(d/3.6))));
 float q_=abs(dl)-.82, groove=exp(-dl*dl*.32)*(.55+.45*vB.y)+exp(-q_*q_*9.)*.5*vB.y; ${lone ? "groove*=.2;" : ""} tar=mix(tar,vec3(.017,.017,.019),clamp(groove*.62*(.72+.55*g1.b),0.,.82)); c=tar;
 // Beyond the road. Only here is anything worked out for grass and stones.
-if(isRoad<1.){ float ld=log2(dist+1.); vec2 gg=textureLod(uLayers,vW.xz*.00547,max(0.,ld-5.)).rg; float gn=gg.r, gd=gg.g; vec4 gt=vec4(1.); if(dist<48.) gt=near_(patchOf(uGrassT,vW.xz,gX,gY,${PATCH.grass.toFixed(2)}),dist,48.);
+if(isRoad<1.){ float ld=log2(dist+1.); vec2 gg=textureLod(uLayers,vW.xz*.00547,max(0.,ld-5.)).rg; if(uRush>.12) gg=mix(gg,textureLod(uLayers,vec2(d,s*.05)*.00547,max(0.,ld-5.)).rg,smoothstep(.12,.62,uRush)); float gn=gg.r, gd=gg.g; vec4 gt=vec4(1.); if(dist<48.) gt=near_(drawnOut(patchOf(uGrassT,vW.xz,gX,gY,${PATCH.grass.toFixed(2)}),uGrassT,s,d,${PATCH.grass.toFixed(2)}),dist,48.);
   vec3 grass=lawn(ed,vB.w-hw,gn,gd,big,dist,gt.rgb,abs(dot(normalize(vNormal),vViewPosition))/dist,${bald}), off;
   ${spec.runoff === "tarmac" ? `off=tar*1.5+vec3(.012); { float st=aw(.38-abs(fract((s+ad)/7.)-.5)*2.,(sw+dw)*.28); off=mix(off,uAcc*.32,st*step(1.8,ed)*step(ed,4.6)*step(.45,vB.z)); }` : spec.runoff === "gravel" ? `float gv=smoothstep(.36,.44,vB.z+.06*(gn-.5))*smoothstep(1.4,2.4,ed+gd*.8); if(gv>0.) off=mix(grass,vec3(.225,.195,.150)*patchOf(uStoneT,vW.xz,gX,gY,${PATCH.stones.toFixed(2)}).rgb*(.75+.4*gn),gv); else off=grass;` : "off=grass;"}
   { float isRun=vR.x>.05?aw(vR.x-ed,ew*1.5):0.; if(isRun>0.){ vec3 rt=vec3(.062,.063,.067)*(.8+.4*g2.r)*(.85+.3*big); if(vR.y>.4) rt=stripes(rt,(ed-vA.w)/max(1.,vB.w-hw-vA.w),.82+.18*g1.g); off=mix(off,rt,isRun); } } if(isRim>isKerb) off=mix(off,uRim*(.72+.45*g2.r),isRim); if(isKerb>0.){ vec3 kc=kerbAt(s)*(.72+.4*g2.r); off=mix(off,mix(kc,vec3(.03),.26*g1.b),isKerb); }
@@ -223,8 +224,8 @@ ${paint?.body ?? ""}
 float wet=${kart ? "max(uWet,smoothstep(.42,.56,min(min(s-uPatch.x,uPatch.y-s)*.22,.75)+.55*(fb(vW.xz*.55)-.5))*isRoad)" : "uWet"}, puddle=0.; if(wet>0.){ puddle=wet*smoothstep(.42,.62,fb(vW.xz*.11)+.12*(1.-abs(dl)*.1)); rough=mix(rough,mix(.42,.06,puddle),wet*max(isRoad,isKerb)); /* Water on rubber shines, and that is where it is slippery. */ rough=mix(rough,.13,wet*isRoad*min(1.,groove*1.1)*.75); }
 diffuseColor.rgb=c*mix(1.,.55,wet*isRoad);` : /* glsl */ `
 float s=vA.x, d=vA.y, hw=vA.z, ad=abs(d), ed=ad-hw; float dist=length(vViewPosition);
-vec3 g1=texture2D(uGrain,vW.xz*.42).rgb, g2=texture2D(uGrain,vW.zx*.071).rgb; vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float far_=finely(gX,gY), big=fq(vW.xz*.045,far_-4.5), gn=fq(vW.xz*.35,far_-1.5), gd=fq(vW.xz*3.7,far_+1.9);
-float rough=.86, hgt=0.; vec3 c; vec4 tt=vec4(1.), gt=vec4(1.); /* The photos are looked at only where something of them shows. */ if(dist<34.${spec.runoff === "tarmac" ? "" : "&&ed<.6"}) tt=near_(patchTwice(uTarT,vW.xz,gX,gY,${PATCH.tar.toFixed(2)},vn(vW.xz*.7)),dist,34.); if(ed>-.4&&dist<70.) gt=near_(patchTwice(uGrassT,vW.xz,gX,gY,${PATCH.grass.toFixed(2)},gn),dist,70.);
+vec3 g1=grained(s,d), g2=texture2D(uGrain,vW.zx*.071).rgb; vec2 gX=dFdx(vW.xz), gY=dFdy(vW.xz); float far_=finely(gX,gY), big=fq(vW.xz*.045,far_-4.5), gn=fq(vW.xz*.35,far_-1.5), gd=fq(vW.xz*3.7,far_+1.9);
+float rough=.86, hgt=0.; vec3 c; vec4 tt=vec4(1.), gt=vec4(1.); /* The photos are looked at only where something of them shows. */ if(dist<34.${spec.runoff === "tarmac" ? "" : "&&ed<.6"}) tt=near_(drawnOut(patchTwice(uTarT,vW.xz,gX,gY,${PATCH.tar.toFixed(2)},vn(vW.xz*.7)),uTarT,s,d,${PATCH.tar.toFixed(2)}),dist,34.); if(ed>-.4&&dist<70.) gt=near_(drawnOut(patchTwice(uGrassT,vW.xz,gX,gY,${PATCH.grass.toFixed(2)},gn),uGrassT,s,d,${PATCH.grass.toFixed(2)}),dist,70.);
 // Tarmac: aggregate, laid strips, repairs, rubber.
 vec3 tar=vec3(.074,.074,.077)*mix(vec3(1.),tt.rgb,.62)*(.90+.20*g2.r)*(.74+.55*big);
 float strip=step(.5,fract(d/7.3+.25)); tar*=.95+.1*strip; tar*=1.-.35*exp(-pow(abs(fract(d/7.3+.25)-.5)*7.3-.0,2.)*900.);

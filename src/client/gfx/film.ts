@@ -29,7 +29,7 @@ export class LeanFilm implements Film {
     const ac = r.autoClear; r.setRenderTarget(this.rt); r.autoClear = true; r.render(scene, cam); r.autoClear = false; if (this.over?.due) { this.over.set(time, this.w, this.h); r.render(this.over.scene, this.over.cam); }
     if (glow) { let from = this.rt; for (const [i, m] of this.mips.entries()) { this.blit(i ? this.down : this.first, from, m); from = m; } for (let i = this.mips.length - 1; i > 0; i--) { this.up.uniforms.k!.value = 0.9; this.blit(this.up, this.mips[i]!, this.mips[i - 1]!); } }
     u.t!.value = this.rt.texture; u.tB!.value = this.mips[0]!.texture; u.uTime!.value = time % 600; u.uAsp!.value = this.w / this.h; u.uSat!.value = s.saturation; u.uWarm!.value = s.warmth;
-    (u.uA!.value as THREE.Vector4).set(0, glow ? s.bloom * 0.34 : 0, s.exposure, s.vignette + s.speed * 0.25); (u.uB!.value as THREE.Vector4).set(s.grain, s.aberration, s.splash, s.flash); (u.uC!.value as THREE.Vector4).set(s.fade, s.glitch, 0, 0);
+    (u.uA!.value as THREE.Vector4).set(0, glow ? s.bloom * 0.34 : 0, s.exposure, s.vignette + s.speed * 0.1); (u.uB!.value as THREE.Vector4).set(s.grain, s.aberration, s.splash, s.flash); (u.uC!.value as THREE.Vector4).set(s.fade, s.glitch, 0, 0);
     this.quad.material = s.splash > 0.001 || s.glitch > 0.001 || s.aberration > 1e-4 ? this.tricks : this.plain; r.setRenderTarget(null);
     if (view) { r.setViewport(view.x, view.y, view.w, view.h); r.setScissor(view.x, view.y, view.w, view.h); r.setScissorTest(true); r.render(this.scene, this.cam); r.setScissorTest(false); const z = r.getSize(new THREE.Vector2()); r.setViewport(0, 0, z.x, z.y); } else r.render(this.scene, this.cam);
     r.autoClear = ac;

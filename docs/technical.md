@@ -329,6 +329,15 @@ A few things only show above 400 km/h, where a car moves 1.9 metres from one pic
 - The air presses a car up to twelve centimetres into its springs. Shadows and tyres have to follow the road (`floorUnder` in `gfx/fleet.ts`) and not the height a car stands at. Recordings don't know the springs, so `Session.stands` asks the road.
 - A pattern that repeats every few metres seems to run backwards. The arrows of the line flow together from 200 km/h on.
 
+### What speed looks and sounds like
+
+- **The ground runs into streaks.** `rush` in `gfx/tiles.ts` is how many metres the ground moves while the picture is taken, a ninetieth of a second. Tarmac, grass, kerbs, rails and boards read it. Averaging over a metre would take a hundred looks at a photo, so the photo is drawn out along the road instead (`drawnOut`). This is what phones have in place of the streaks that `post.ts` makes on a PC. It is nought for cameras that stand still.
+- **The road is not flat for the camera.** `tarmac(s)` in `gfx/camera.ts` depends on the place and not on the time, so bumps come faster the faster you go. The physics doesn't know about it. "Camera shake" in the settings turns it down.
+- **Wind** grows without an end, a wall close by throws it back, chopped up by its posts, and passing cars push a gust at you.
+- No coloured edges and hardly a darker rim: those belong to the simulation, not to speed.
+
+**Smoke** comes from heat (`client/rubber.ts`). Sliding warms the skin of a tyre, and only above a threshold it smokes. A clean start and braking with ABS never do. `tests/rubber.test.ts` holds that.
+
 ## Two ways to draw
 
 The game has two graphics paths and one set of places, cars and people. `src/client/path.ts` decides once, while the page opens: the full path for PCs and laptops, the lean one for phones, tablets and PCs that run on "Low". Settings, Picture can force either, `?gfx=lean` and `?gfx=full` do it for one visit.

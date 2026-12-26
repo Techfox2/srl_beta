@@ -8,6 +8,7 @@ import { mod, rng } from "../../sim/math.ts";
 import { at, soilAt, type Track } from "../../sim/track.ts";
 import { lean } from "../path.ts";
 import { DULL, NOISE, std, type Stage } from "./shade.ts";
+import { rush } from "./tiles.ts";
 
 /**
  * The colour of a mown verge, `dry`: how much of the summer has got to it. `base`: the plain colour, `ed`: metres from the road, `room`: from the road to the barrier, `gn` and `big`: small and large differences, 0 to 1.
@@ -35,14 +36,14 @@ export function buildTurf(t: Track, o: TurfOptions): Turf {
   /** Tickets: the lower the number, the longer a clump stays when the grass thins out. They are dealt in order, so the first so many of a tile are the ones to draw. */ const DEAL = Math.ceil(dense * len * 13), MOST = DEAL + 32;
   const m = o.keep(std({ roughness: 0.95, envMapIntensity: 0.4 }, false));
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: o.uTime, uCol: { value: o.colour }, uReach: { value: reach }, uSunAt: { value: o.sun }, uLampCol: o.uLampCol });
-    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 iA,iB,aB; attribute vec3 iS; uniform float uTime,uReach; uniform vec3 uCol,uSunAt; varying vec3 vT,vLamp; varying float vBack;\n${NOISE}\n${verge(o.dry)}\n${o.pools}`)
+    Object.assign(s.uniforms, { uTime: o.uTime, uCol: { value: o.colour }, uReach: { value: reach }, uSunAt: { value: o.sun }, uLampCol: o.uLampCol, uRush: rush });
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 iA,iB,aB; attribute vec3 iS; uniform float uTime,uReach,uRush; uniform vec3 uCol,uSunAt; varying vec3 vT,vLamp; varying float vBack;\n${NOISE}\n${verge(o.dry)}\n${o.pools}`)
       .replace("#include <beginnormal_vertex>", "float yaw_=aB.z+iB.x*6.2832; vec2 lean_=vec2(cos(yaw_),sin(yaw_)); vec3 objectNormal=normalize(vec3(lean_.x*.32,1.,lean_.y*.32));")
       .replace("#include <begin_vertex>", /* glsl */ `vec3 to_=cameraPosition-iA.xyz; float far_=length(to_), thin_=1.+far_*far_/${(THIN * THIN).toFixed(1)}, grow_=clamp((1./thin_-iB.w)*thin_*4.,0.,1.)*(1.-smoothstep(uReach*.72,uReach,far_)), h_=iA.w*position.z*grow_, v_=position.y;
 vec2 gust_=vec2(sin(uTime*1.6+iA.x*.31+iA.z*.2),cos(uTime*1.3+iA.z*.33))*.16+vec2(sin(uTime*5.1+iA.x*2.),0.)*.06, c_=normalize(to_.xz+1e-4), r_=normalize(vec2(c_.y,-c_.x)+c_*(fract(aB.z*7.3+iB.x*5.)-.5)*1.1);
 vec2 q_=aB.xy*(.11+.10*iB.y)*(1.+far_*.07)+lean_*(aB.w*h_*v_*v_)+r_*(position.x*${wide.toFixed(5)}*sqrt(thin_)*(.75+.5*iB.y))+gust_*h_*v_*v_; vec3 transformed=iA.xyz+vec3(q_.x,h_*v_*(1.-.28*aB.w*v_)-.012,q_.y); if(grow_<=0.) transformed=iA.xyz;
 vec2 at_=iA.xz; float gn_=textureLod(uLayers,at_*.00547,1.).r, big_=textureLod(uLayers,at_*.000703,0.).r; vec3 tone_=verge(uCol,iS.y,iS.z,gn_,big_); tone_=mix(tone_,vec3(1.30,1.06,.52)*dot(tone_,vec3(.45,.75,.2)),iB.z);
-vT=tone_*mix(1.,mix(.40,1.42,v_),clamp(1.35-far_*.012,0.,1.))*(.80+.42*iB.y); float sd_=iS.x<0.?-1.:1.; vLamp=uLampCol*lamps(abs(iS.x)-1.,sd_*(iS.y+6.))*.9; vBack=1.6*v_*pow(max(0.,-dot(normalize(to_),uSunAt)),3.);`);
+${lean ? "/* At speed nobody sees single blades, only their colour. */ float run_=smoothstep(.12,.62,uRush)*.85;" : "const float run_=0.;"} vT=tone_*mix(mix(1.,mix(.40,1.42,v_),clamp(1.35-far_*.012,0.,1.))*(.80+.42*iB.y),.93,run_); float sd_=iS.x<0.?-1.:1.; vLamp=uLampCol*lamps(abs(iS.x)-1.,sd_*(iS.y+6.))*.9; vBack=1.6*v_*pow(max(0.,-dot(normalize(to_),uSunAt)),3.);`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vT,vLamp; varying float vBack;").replace("#include <color_fragment>", "diffuseColor.rgb=vT;")
       // With the sun behind them blades light up from inside.
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${DULL(".85")}\n` + "reflectedLight.directDiffuse*=1.+vBack*vec3(1.1,1.15,.6); reflectedLight.directDiffuse+=diffuseColor.rgb*vLamp;");
