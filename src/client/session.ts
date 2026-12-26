@@ -350,4 +350,4 @@ const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Eul
 const SPARE = { steer: 0, throttle: 0, brake: 0, hand: 0, boost: false, up: false, down: false, pit: 0 };
 const structuredCloneCar = (c: Vehicle): Vehicle => ({ ...structuredClone({ ...c, spec: null }), spec: c.spec }) as unknown as Vehicle;
 /** Builds a session and gets everything ready for it. The curtain can open when this is done. */
-export async function openSession(o: SessionOptions): Promise<Session> { const s = new Session(o); await s.prime(); return s; }
+export async function openSession(o: SessionOptions, /** Puts out whatever else will stand on the road, so that it is made ready with the rest. */ furnish?: (s: Session) => void): Promise<Session> { const s = new Session(o); furnish?.(s); await s.prime(); return s; }

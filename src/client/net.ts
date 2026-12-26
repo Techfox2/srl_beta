@@ -21,7 +21,9 @@ export class Net {
     });
   }
   /** The line dropped: the server holds the seat, so try to get it back. */
-  private async redial(): Promise<void> { for (let i = 0; i < 8 && !/somewhere else|out of date/.test(this.why); i++) { await new Promise((r) => setTimeout(r, 400 + i * 500)); if (this.closed) return; try { await this.dial(true); return; } catch { /* once more */ } } if (!this.closed) this.end(); }
+  private async redial(): Promise<void> { /* A licence test keeps the place for half a minute. */ for (let i = 0, t = performance.now(); (i < 8 || performance.now() - t < 32000) && !/somewhere else|out of date/.test(this.why); i++) { await new Promise((r) => setTimeout(r, Math.min(3000, 400 + i * 500))); if (this.closed) return; try { await this.dial(true); return; } catch { /* once more */ } } if (!this.closed) this.end(); }
+  /** The line looks open, but nothing comes. A phone that goes from one network to the next doesn't always notice. So hang up and dial again. */
+  again(): void { const ws = this.ws; if (this.closed || ws.readyState !== WebSocket.OPEN) return; ws.onclose = ws.onmessage = null; clearInterval(this.timer); this.why = ""; ws.close(); void this.redial(); }
   private end(): void { this.closed = true; this.lobby = null; for (const f of [...this.subs]) f({ type: "error", text: this.reason }); }
   get reason(): string { return this.why || "The connection to the server is gone."; }
   private keep(token?: string): void { if (token) save.token = token; save.account = this.you.guest ? "" : this.you.name; if (!this.you.guest) save.card = this.you.licence; if (!this.you.guest) save.ranks = Object.fromEntries(Object.entries(this.you.ratings).map(([c, r]) => [c, { tier: r.tier, rating: r.rating, races: r.races, placed: r.placed }])); persist(); }
