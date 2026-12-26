@@ -8,16 +8,16 @@ concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   simulator:
-    runs-on: macos-26
+    # Capacitor 9 wants Xcode 27.
+    runs-on: xcode-27
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with: { node-version: 24, cache: npm, cache-dependency-path: "package-lock.json\napp/package-lock.json" }
-      - name: Newest Xcode
+      - name: Newest finished Xcode
         run: |
-          ls -d /Applications/Xcode*.app
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          for x in $(ls -d /Applications/Xcode_*.app | sort -Vr); do case "$(readlink -f "$x")" in *Candidate*|*[Bb]eta*) ;; *) sudo xcode-select -s "$x"; break;; esac; done
           xcodebuild -version
       - run: npm ci
       - run: npm ci
