@@ -31,4 +31,4 @@ rm -rf "$(xcrun simctl get_app_container "$UDID" $ID data)/Library/WebKit"
 go second
 grep -q 'DONE played' "$OUT/first.log" && grep -q 'DONE again' "$OUT/second.log" && grep -q 'the save came back' "$OUT/second.log" && ! grep -q 'SRL|ERROR' "$OUT"/*.log
 # An empty screen is a small file: nothing in it but one colour.
-for f in "$OUT"/first-race1.png "$OUT"/first-wide.png "$OUT"/second-race2.png; do size=$(stat -f %z "$f"); echo "$(basename "$f") $size bytes"; [ "$size" -gt 600000 ] || { echo "error: $(basename "$f") looks empty"; exit 1; }; done
+for f in "$OUT"/first-race1.png "$OUT"/first-end.png "$OUT"/second-race2.png; do size=$(stat -f %z "$f"); echo "$(basename "$f") $size bytes"; [ "$size" -gt 600000 ] || { echo "error: $(basename "$f") looks empty"; exit 1; }; done
