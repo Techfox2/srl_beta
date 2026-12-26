@@ -1,6 +1,6 @@
 # The game as an app
 
-Two questions, answered on 24 December 2026: how the game could become an iPhone app, and how it could become a Windows program. Nothing of this has been built yet. The short version:
+Two questions, answered on 24 December 2026: how the game could become an iPhone app, and how it could become a Windows program. The iPhone app exists as a project since 26 December, see [The app project](#the-app-project). Windows has not been started. The short version:
 
 | | First | Then | Only if it has to be |
 | --- | --- | --- | --- |
@@ -36,13 +36,41 @@ The lean graphics path is what makes B sensible: it was built for exactly this w
 - **Money and machines.** The [developer account costs 99 dollars a year](https://developer.apple.com/programs/). Building needs Xcode, so a Mac or a rented one in the cloud. [Uploads have to be made with Xcode 26 or newer](https://capawesome.io/blog/xcode-26-requirement-for-capacitor-apps/). Capacitor 9.2 runs on iOS 16 and up, it says so in its own package.
 - **Testers first.** TestFlight takes [up to 10,000 people from outside](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers), and usually only the first build of a version is looked at closely.
 
+### The app project
+
+Everything is in `app/`. The game is not written a second time: `npm run build:app` builds the same files as for the web into `dist-app`, and they are copied into the app. After that nothing is loaded from anywhere. Without a line everything works but online play.
+
+| File in `app/ios/App/App/` | What it does |
+| --- | --- |
+| `GameViewController.swift` | The web view with the game. Puts the save back before the game starts if the web view has lost it, and starts again if iOS has ended the page to save memory |
+| `Keeper.swift` | The save as a file of its own, which is also part of the phone's backup |
+| `Feel.swift` | Trembling: deep off the road, fine on kerbs and sliding tyres, a knock for hits |
+| `Shell.swift` | What the game may ask for. Its other end is `src/client/shell.ts`, which does nothing in a browser |
+| `App.swift`, `AppDelegate.swift` | No status bar, no swiping out of a race by accident, sideways while racing |
+
+**Building it** takes a Mac with the newest Xcode and Node 24:
+
+```
+npm ci && cd app && npm ci
+SRL_SERVER=<address of your game server> npm run sync
+npm run open
+```
+
+Then choose your iPhone at the top of Xcode and press Run. Without `SRL_SERVER` the app has no server for online play.
+
+**Without a Mac,** `.github/workflows/ios.yml` does it on one of GitHub's. It builds the app, plays a race on a simulated iPhone, deletes everything the web view has stored and checks that the save comes back. The pictures are attached to the run. The address of the server comes from the repository variable `SRL_SERVER` (Settings, Secrets and variables, Actions, Variables).
+
+**Two things are for good once the app is in the store:** the bundle id `app.srl.league` and the name. Until then both can change, in `app/capacitor.config.json` and the project's settings.
+
+**What a simulator can't say:** how fast and how warm a real phone runs, how the trembling feels, and how steering by turning the phone works in the app.
+
 ### What comes first, in this order
 
 1. **An evening on real iPhones with the web version.** One older, one new. Frame rate, heat after twenty minutes, sound, steering. Everything after this depends on the answer, and it costs nothing. Settings, Picture has the two switches for it: the graphics path, and 60 or 30 pictures a second.
-2. **The app project with all files inside.** Starting without a net, saves written to a file and copied to iCloud, sideways while racing, no swipe out of the race by accident.
-3. **What only an app can do.** Vibration for kerbs, gravel, gear changes and hits. Pausing when somebody calls, and the engine coming back afterwards.
+2. **The app project with all files inside.** Built, see above. Copying saves to iCloud is not needed any more: with a racing licence they are online.
+3. **What only an app can do.** Built: vibration for kerbs, gravel, gear changes and hits. To try on a real phone: pausing when somebody calls, and the engine coming back afterwards.
 4. **TestFlight** with ten people you know. Then a hundred you don't.
-5. **The store page:** pictures, age rating, a privacy page. The game stores nothing about anybody unless they play online, which makes that part short.
+5. **The store page:** pictures, age rating, a privacy page. Without an account nothing leaves the phone. With one, an e-mail address, a name and the careers are on the server. `PrivacyInfo.xcprivacy` says so to Apple, and the store page has to say the same.
 6. **Later:** ranked results in Game Center, signing in with Apple for accounts, an iPad layout.
 
 **When D would be right:** if a recent iPhone can't hold 60 on the lean path, and the measurement says that the time goes into the web view and not into the picture itself. Until then every hour is better spent on the lean path, because it helps Android, tablets and old laptops as well.

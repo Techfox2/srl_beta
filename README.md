@@ -24,6 +24,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 | `npm run build:single` | The whole game in one HTML file, `dist-single/index.html`, without online play |
 | `npm run build:page` | The same with voices and models in files beside it, `dist-page/`: opens sooner, and fits where a file may not be larger than 32 MB |
 | `npm run deploy -- user@server` | Puts the game on your own Linux server over SSH, or updates it there |
+| `npm run build:app` | The files for the iPhone app, see [docs/apps.md](docs/apps.md) |
 | `npm run hostcheck -- <address>` | Tries a running server from outside: page, files, accounts, one race |
 | `npm run reflaps` | Measures the reference laps again. Needed after any change to physics, cars or built-in circuits. |
 | `npm run figures` | Measures power, acceleration, top speed and braking of every car again, for the data sheet in the game. Needed after any change to physics or cars. |
