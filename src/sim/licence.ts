@@ -74,7 +74,7 @@ const past = (s: number, len: number): number => (s > len / 2 ? s - len : s);
 export function raceOf(T: Test, me: { id: string; name: string; num: number }, hold = 0): { cfg: RaceConfig; entrants: Entrant[] } {
   const alone = T.kind !== "traffic", stage = CLASSES.indexOf(T.cls), n = T.others, F = leagueField(hashString(T.id), stage, 1, 1, me, 0.5);
   const them = F.slice(3, 3 + n).map((e, i): Entrant => ({ ...e, id: `x${i}`, ai: { skill: lerp(QUICK, SLOW, i / Math.max(1, n - 1)), nerve: 0.15, steady: 1 } }));
-  return { entrants: [{ ...me, look: 0 }, ...them], cfg: { car: T.car, laps: T.laps, seed: hashString(T.id), mode: alone ? "practice" : "race", damage: alone ? 0 : 0.4, wet: T.wet, rolling: !alone && rollingStart(getTrack(T.track)), steward: true, gentle: true, ...(alone ? { hold } : { gap: APART, grid: [...them.map((_, i) => i + 1), 0] }) } };
+  return { entrants: [{ ...me, look: 0 }, ...them], cfg: { car: T.car, laps: T.laps, seed: hashString(T.id), mode: alone ? "practice" : "race", damage: alone ? 0 : 0.4, wet: T.wet, rolling: !alone && rollingStart(getTrack(T.track)), steward: true, gentle: true, ...(T.kind === "control" ? { lapless: true } : {}), ...(alone ? { hold } : { gap: APART, grid: [...them.map((_, i) => i + 1), 0] }) } };
 }
 
 // --- The examiner -------------------------------------------------------------------------------------

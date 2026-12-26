@@ -33,7 +33,7 @@ export interface RaceConfig {
   /** Pit stops every driver has to make. */ stops?: number;
   /** A safety car stands by. */ safety?: boolean;
   /** Who stands where on the grid, from the front, if not in the order of the list. */ grid?: readonly number[]; /** Metres from one place on it to the next, if not the usual ones. */ gap?: number;
-  /** Practice only: until this second all cars stay on their brakes. */ hold?: number;
+  /** Practice only: until this second all cars stay on their brakes. */ hold?: number; /** Nobody counts laps here, so there is nothing to say about one that doesn't count. */ lapless?: boolean;
 }
 /** What a missing stop costs, s. More than any stop takes. */
 export const NO_STOP = 40;
@@ -425,13 +425,13 @@ export class Race {
     if (over && (!st.cut || st.cut.on)) this.leave(i); else if (!over && st.cut && !st.cut.on) this.rejoin(i);
     if (over && this.outside(i)) {
       st.offT += DT; if (st.cut) st.cut.wide = true;
-      if (st.offT > 0.18 && st.offT - DT <= 0.18 && !st.cut?.free && c.speed > (this.spec.id === "kart" ? 7 : 18)) { st.valid = false; st.offs++; if (!race) this.events.push({ t: this.time, type: "limits", car: i, what: "lap", sec: 0 }); }
+      if (st.offT > 0.18 && st.offT - DT <= 0.18 && !st.cut?.free && c.speed > (this.spec.id === "kart" ? 7 : 18)) { st.valid = false; st.offs++; if (!race && !this.cfg.lapless) this.events.push({ t: this.time, type: "limits", car: i, what: "lap", sec: 0 }); }
     } else st.offT = 0;
     if (!st.cut && !slow && this.time - st.touchedT > 3 && this.elapsed > 15 && !this.held(i)) st.form += (clamp(along / Math.max(3, sample(t, this.line.v, c.loc.s)), 0.6, 1) - st.form) * (DT / 25);
     const cut = st.cut;
     if (cut?.on) {
       const past = this.time - cut.backT;
-      if (!cut.told && past > 0.25) { const g = this.gained(i); if (g + (cut.wide ? st.owed : 0) >= CUT.pay) { cut.told = true; if (race) this.events.push({ t: this.time, type: "limits", car: i, what: "gain", sec: g }); else if (st.valid) { st.valid = false; this.events.push({ t: this.time, type: "limits", car: i, what: "lap", sec: 0 }); } } }
+      if (!cut.told && past > 0.25) { const g = this.gained(i); if (g + (cut.wide ? st.owed : 0) >= CUT.pay) { cut.told = true; if (race) this.events.push({ t: this.time, type: "limits", car: i, what: "gain", sec: g }); else if (st.valid) { st.valid = false; if (!this.cfg.lapless) this.events.push({ t: this.time, type: "limits", car: i, what: "lap", sec: 0 }); } } }
       if (past > CUT.time || slow) this.settle(i);
     }
     st.wrongT = along < -6 ? st.wrongT + DT : Math.max(0, st.wrongT - DT * 2);
