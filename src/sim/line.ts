@@ -98,8 +98,8 @@ export function speedProfile(t: Track, S: CarSpec, d: Float64Array, use: number,
     const kk = Math.abs(k[i]!);
     const th = Math.atan(t.bank[i]! * Math.sign(k[i]! || 1));
     // Highest speed whose cornering demand the tyres can meet (bisection: grip itself depends on speed).
-    let a = 3, b = 112;
-    if (kk * Math.cos(th) * b * b <= latMax(i, b * b)) a = b;
+    let a = 3, b = 112; const holds = (q: number): boolean => kk * Math.cos(th) * q * q <= latMax(i, q * q);
+    /* Only the fastest cars get there. Whoever stops at 112 tells them to brake on a straight. */ if (holds(b)) { a = b; b = TOP; if (holds(b)) a = b; else for (let it = 0; it < 14; it++) { const q = (a + b) / 2; if (holds(q)) a = q; else b = q; } }
     else for (let it = 0; it < 18; it++) { const q = (a + b) / 2; if (kk * Math.cos(th) * q * q <= latMax(i, q * q)) a = q; else b = q; }
     v[i] = a;
   }
@@ -124,6 +124,8 @@ export function speedProfile(t: Track, S: CarSpec, d: Float64Array, use: number,
   for (let i = 0; i < n; i++) time += seg[i]! / Math.max(3, (v[i]! + v[(i + 1) % n]!) / 2);
   return { n, ds: t.ds, d, k, v, m, time };
 }
+/** Nothing here gets faster than this, m/s. */
+const TOP = 150;
 /** How far off the rubber a bend may be driven, m. Nought is the dry line. */
 const SHY = [0, 2, 3, 4.2];
 /** In the rain several ways round are tried, from the dry line to far outside. Every bend, from the fastest point before it to the fastest after it, takes the one that suits it best. When it hardly matters it stays off the rubber: the car is calmer there. */

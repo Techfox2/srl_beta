@@ -17,6 +17,8 @@ export default defineConfig({
       CARS: bindings.text("63"),
       /** Other pages that may connect, separated by commas. */
       ORIGINS: bindings.text(""),
+      /** Letters for lost passwords. They need a domain of yours in this account, set up under Email Sending, and the Workers Paid plan. See docs/hosting.md. */
+      // MAIL: bindings.sendEmail(), MAIL_FROM: bindings.text("steward@example.org"),
     },
     exports: { Game: exports.durableObject({ storage: "sqlite" }) },
     /** Errors are kept, single visits are not: such a record holds the address, the town and the browser of a player. To watch visits while they happen: `npx cf observability tail`. */

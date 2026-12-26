@@ -22,7 +22,7 @@ These parts were built without the hardware to check them.
 
 - Landmarks beside the real circuits that aren't houses, such as the big wheels in Singapore and Las Vegas
 - Clubs and seasons for ranked play, built on the existing rating
-- A way back into an account whose password is lost
+- Codes for lost passwords by e-mail: built, but it needs a domain of our own to send from
 - A browser for tracks other players share
 - German texts and voices
 

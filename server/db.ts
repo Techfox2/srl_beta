@@ -1,4 +1,4 @@
-/** Accounts, ratings, conduct and results in SQLite. No e-mail, no personal data beyond a name you choose. */
+/** Accounts, ratings, conduct and results in SQLite. The only personal data is an e-mail address, and it is there for one thing: getting back into an account. */
 import { Buffer } from "node:buffer";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { letterOf, topTier, type Licence } from "../src/sim/licence.ts";
@@ -19,20 +19,38 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS reports(race TEXT NOT NULL, by TEXT NOT NULL, against TEXT NOT NULL, at INTEGER NOT NULL, upheld INTEGER NOT NULL, PRIMARY KEY(race, by, against))",
   "CREATE TABLE IF NOT EXISTS licences(user INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, clean INTEGER NOT NULL, pen INTEGER NOT NULL, held INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS exams(user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, test TEXT NOT NULL, grade INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(user, test))",
+  "CREATE TABLE IF NOT EXISTS contacts(user INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, mail TEXT NOT NULL, rescue TEXT NOT NULL, code TEXT NOT NULL, until INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS saves(user INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, rev INTEGER NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS ratings_car ON ratings(car)", "CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user)",
 ];
-const DAY = 864e5;
+const DAY = 864e5, /** Nothing in here can be mistaken for something else. */ LETTERS32 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** r****@example.org */
+const veiled = (m: string): string => m.replace(/^(.)[^@]*/, "$1****");
 export class Store {
   private readonly sql: Sql;
   constructor(sql: Sql) { this.sql = sql; for (const q of TABLES) sql.run(q); this.tidy(); }
   async register(name: string, pass: string): Promise<User> { if (this.sql.get("SELECT 1 FROM users WHERE name=?", name)) throw new Error("That name is taken."); const salt = randomBytes(16).toString("hex"), key = (await derive(pass, salt)).toString("hex"); try { this.sql.run("INSERT INTO users(name,salt,pass,created) VALUES(?,?,?,?)", name, salt, key, Date.now()); } catch { throw new Error("That name is taken."); } return this.byName(name)!; }
   async login(name: string, pass: string): Promise<User> { const r = this.sql.get<{ salt: string; pass: string }>("SELECT salt,pass FROM users WHERE name=?", name); const key = await derive(pass, r?.salt ?? "nobody"); if (!r || !timingSafeEqual(key, Buffer.from(r.pass, "hex"))) throw new Error("Name and password don't match."); return this.byName(name)!; }
+  /** Is this the password of the account? */
+  async checks(id: number, pass: string): Promise<boolean> { const r = this.sql.get<{ salt: string; pass: string }>("SELECT salt,pass FROM users WHERE id=?", id), key = await derive(pass, r?.salt ?? "nobody"); return !!r && timingSafeEqual(key, Buffer.from(r.pass, "hex")); }
+  private contact(user: number): { mail: string; rescue: string; code: string; until: number } { return this.sql.get("SELECT mail,rescue,code,until FROM contacts WHERE user=?", user) ?? { mail: "", rescue: "", code: "", until: 0 }; }
+  private reach(user: number, o: Partial<{ mail: string; rescue: string; code: string; until: number }>): void { const c = { ...this.contact(user), ...o }; this.sql.run("INSERT INTO contacts VALUES(?,?,?,?,?) ON CONFLICT(user) DO UPDATE SET mail=excluded.mail, rescue=excluded.rescue, code=excluded.code, until=excluded.until", user, c.mail, c.rescue, c.code, c.until); }
+  mail(user: number): string { return this.contact(user).mail; }
+  setMail(user: number, mail: string): void { this.reach(user, { mail, code: "", until: 0 }); }
+  /** A new recovery code. Only its fingerprint stays here, so it can be shown exactly once. The one before is worth nothing any more. */
+  rescue(user: number): string { const c = [...randomBytes(16)].map((b) => LETTERS32[b % 32]).join(""); this.reach(user, { rescue: sha(c) }); return c.replace(/(.{4})(?=.)/g, "$1-"); }
+  /** A short code to be sent, good for half an hour. */
+  oneTime(user: number): string { const c = [...randomBytes(8)].map((b) => LETTERS32[b % 32]).join(""); this.reach(user, { code: sha(c), until: Date.now() + 18e5 }); return c.replace(/(.{4})(?=.)/g, "$1-"); }
+  /** A new password for whoever has one of the two codes. Both are used up, and every device has to sign in again. */
+  async renew(name: string, code: string, pass: string): Promise<User> {
+    const u = this.byName(name), c = u ? this.contact(u.id) : null, h = sha(code.toUpperCase().replace(/[^A-Z0-9]/g, "")); if (!u || !c || !((c.rescue && c.rescue === h) || (c.code && c.code === h && c.until > Date.now()))) throw new Error("Name and code don't match."); this.reach(u.id, { rescue: "", code: "", until: 0 });
+    const salt = randomBytes(16).toString("hex"), key = (await derive(pass, salt)).toString("hex"); this.sql.run("UPDATE users SET salt=?, pass=? WHERE id=?", salt, key, u.id); this.sql.run("DELETE FROM tokens WHERE user=?", u.id); return u;
+  }
   /** Deletes an account for good. Results stay for the others who were in the race, without the name. */
   async forget(id: number, pass: string): Promise<void> {
-    const r = this.sql.get<{ salt: string; pass: string }>("SELECT salt,pass FROM users WHERE id=?", id); if (!r || !timingSafeEqual(await derive(pass, r.salt), Buffer.from(r.pass, "hex"))) throw new Error("That is not the password of this account."); const me = `u${id}`;
+    if (!(await this.checks(id, pass))) throw new Error("That is not the password of this account."); const me = `u${id}`;
     for (const q of this.sql.all<{ id: string; result: string }>("SELECT id,result FROM races WHERE result LIKE ?", `%"id":"${me}"%`)) this.sql.run("UPDATE races SET result=? WHERE id=?", JSON.stringify((JSON.parse(q.result) as ResultRow[]).map((x) => (x.id === me ? { ...x, id: "gone", name: "Former driver" } : x))), q.id);
-    this.sql.run("DELETE FROM reports WHERE by=? OR against=?", me, me); this.sql.run("DELETE FROM tokens WHERE user=?", id); for (const t of ["ratings", "licences", "exams", "saves"]) this.sql.run(`DELETE FROM ${t} WHERE user=?`, id); this.sql.run("DELETE FROM users WHERE id=?", id);
+    this.sql.run("DELETE FROM reports WHERE by=? OR against=?", me, me); this.sql.run("DELETE FROM tokens WHERE user=?", id); for (const t of ["ratings", "licences", "exams", "saves", "contacts"]) this.sql.run(`DELETE FROM ${t} WHERE user=?`, id); this.sql.run("DELETE FROM users WHERE id=?", id);
   }
   /** Sign-ins nobody used for half a year, and results and reports older than a year. */
   tidy(now = Date.now()): void { this.sql.run("DELETE FROM tokens WHERE seen<?", now - 180 * DAY); this.sql.run("DELETE FROM races WHERE at<?", now - 365 * DAY); this.sql.run("DELETE FROM reports WHERE at<?", now - 365 * DAY); }
@@ -57,6 +75,6 @@ export class Store {
   report(race: string, by: string, against: string, upheld: boolean): boolean { try { this.sql.run("INSERT INTO reports VALUES(?,?,?,?,?)", race, by, against, Date.now(), upheld ? 1 : 0); return true; } catch { return false; } }
   /** The rank somebody may carry: what the rating says, but never more than the licence allows. */ tier(user: number, rating: number): number { return Math.min(tierOf(rating), topTier(letterOf(this.licence(user)))); }
   board(car: string): { name: string; rating: number; tier: number; races: number; wins: number }[] { return this.sql.all<{ id: number; name: string; mu: number; sigma: number; races: number; wins: number }>("SELECT u.id,u.name,r.mu,r.sigma,r.races,r.wins FROM ratings r JOIN users u ON u.id=r.user WHERE r.car=? AND r.races>=? ORDER BY r.mu*42 - r.sigma*16 DESC LIMIT 50", car, PLACEMENTS).map((x) => ({ name: x.name, rating: shown(x), tier: this.tier(x.id, shown(x)), races: x.races, wins: x.wins })); }
-  profile(u: User): Profile { const rows = this.sql.all<{ car: string; mu: number; sigma: number; races: number; wins: number }>("SELECT car,mu,sigma,races,wins FROM ratings WHERE user=?", u.id), licence = this.licence(u.id), top = topTier(letterOf(licence)); return { id: `u${u.id}`, name: u.name, guest: false, level: levelOf(u.xp), xp: Math.round(u.xp), licence, banned: u.ban_until, strikes: u.strikes, ratings: Object.fromEntries(rows.map((r) => [r.car, { rating: shown(r), tier: Math.min(top, tierOf(shown(r))), races: r.races, wins: r.wins, placed: r.races >= PLACEMENTS }])) }; }
+  profile(u: User): Profile { const rows = this.sql.all<{ car: string; mu: number; sigma: number; races: number; wins: number }>("SELECT car,mu,sigma,races,wins FROM ratings WHERE user=?", u.id), licence = this.licence(u.id), top = topTier(letterOf(licence)); return { id: `u${u.id}`, name: u.name, guest: false, level: levelOf(u.xp), xp: Math.round(u.xp), licence, mail: veiled(this.mail(u.id)), banned: u.ban_until, strikes: u.strikes, ratings: Object.fromEntries(rows.map((r) => [r.car, { rating: shown(r), tier: Math.min(top, tierOf(shown(r))), races: r.races, wins: r.wins, placed: r.races >= PLACEMENTS }])) }; }
   close(): void { this.sql.close(); }
 }

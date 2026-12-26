@@ -11,7 +11,7 @@ const inside = (sql: SqlStorage): Sql => ({ run: (q, ...v) => { sql.exec(q, ...v
 /** The game server. It is awake while somebody is connected. Accounts and results stay in its own database. */
 export class Game extends DurableObject<Env> {
   private readonly hub: Hub; private beat: ReturnType<typeof setInterval> | null = null;
-  constructor(ctx: DurableObjectState, env: Env) { super(ctx, env); this.hub = new Hub(new Store(inside(ctx.storage.sql))); this.hub.cars = Number(env.CARS) || 63; this.hub.people = 200; this.hub.pace = 2; }
+  constructor(ctx: DurableObjectState, env: Env) { super(ctx, env); this.hub = new Hub(new Store(inside(ctx.storage.sql))); this.hub.cars = Number(env.CARS) || 63; this.hub.people = 200; this.hub.pace = 2; const { MAIL, MAIL_FROM } = env as { MAIL?: SendEmail; MAIL_FROM?: string }; if (MAIL && MAIL_FROM) this.hub.post = (to, subject, text) => MAIL.send({ to, from: { email: MAIL_FROM, name: "SRL" }, subject, text }); }
   /** Ticks only while there is something to do, so that the object can fall asleep and stops counting towards the bill. */
   private run(): void { this.beat ??= setInterval(() => { this.hub.tick(performance.now()); if (this.beat && !this.hub.clients.size && !this.hub.rooms.size) { clearInterval(this.beat); this.beat = null; } }, 1000 / 90); }
   /** The packed save of an account. */

@@ -319,6 +319,16 @@ Creating a racing licence creates an account, and from then on driver, careers a
 - **Signing out** sends the last version first. Only when that worked do the careers leave the device. If the sign-in has run out, they stay.
 - The corner of the menu always says how it stands.
 
+**Getting back in** (`Store.renew`): a new account asks for an e-mail address and gets a recovery code of sixteen letters. The code is shown once, only its fingerprint is stored, and it works once. With it, or with a code sent by e-mail that is good for half an hour, somebody sets a new password. All devices have to sign in again then, and a new recovery code is handed out. Letters go out only on a server that can send them (`Hub.post`). `lost` always gets the same answer, so that nobody learns who has an account. The profile holds the address with most of it hidden, and only your own.
+
+## Fast cars
+
+A few things only show above 400 km/h, where a car moves 1.9 metres from one picture to the next. `tests/fast.test.ts` holds them.
+
+- `Line.v` is how fast a car usually is, `Line.m` what bends and brakes allow. Whatever asks "is this too fast?" has to use `m`, because a tow or a trick beats `v` on a straight. The driving line does.
+- The air presses a car up to twelve centimetres into its springs. Shadows and tyres have to follow the road (`floorUnder` in `gfx/fleet.ts`) and not the height a car stands at. Recordings don't know the springs, so `Session.stands` asks the road.
+- A pattern that repeats every few metres seems to run backwards. The arrows of the line flow together from 200 km/h on.
+
 ## Two ways to draw
 
 The game has two graphics paths and one set of places, cars and people. `src/client/path.ts` decides once, while the page opens: the full path for PCs and laptops, the lean one for phones, tablets and PCs that run on "Low". Settings, Picture can force either, `?gfx=lean` and `?gfx=full` do it for one visit.

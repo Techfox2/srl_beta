@@ -101,7 +101,7 @@ export async function openLicence(): Promise<void> {
 function form(): Promise<"new" | "in" | null> {
   const s = showroom(); s.toMenu(); s.side = 1.55; s.zoom = 1.22; const alone = import.meta.env.MODE === "single";
   return ask<"new" | "in" | null>((done) => {
-    const l = layer(`sheet left li-page${small() ? " whole" : ""}`, el("header", {}, el("h1", {}, "Racing licence"), backButton(() => done(null))), el("div", { class: "scroll set-body li-body li-form", tabindex: "-1" }, el("div", { class: "li-top" }, cardOf(null, "")), el("div", { class: "li-next" }, el("p", {}, alone ? "Licences are issued by the league's server, and this version of the game has none." : "Create it with a name and a password. No e-mail."),
+    const l = layer(`sheet left li-page${small() ? " whole" : ""}`, el("header", {}, el("h1", {}, "Racing licence"), backButton(() => done(null))), el("div", { class: "scroll set-body li-body li-form", tabindex: "-1" }, el("div", { class: "li-top" }, cardOf(null, "")), el("div", { class: "li-next" }, el("p", {}, alone ? "Licences are issued by the league's server, and this version of the game has none." : "Create it with a name, your e-mail and a password."),
       ...(alone ? ["The full version of the game has one. There a licence also keeps your careers online."] : ["Your driver, careers and tracks are saved online with it, and you find them again on any device.", "Then three tests in one car make it valid, and ranked is open to you."]).map((t) => el("p", { class: "dim" }, t))), alone ? null : el("nav", { class: "row-nav" }, button("Create my licence", () => done("new"), { class: "btn main", first: true }), button("I have one already", () => done("in"))))); l.back = () => done(null); return l;
   });
 }

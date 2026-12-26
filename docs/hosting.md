@@ -134,9 +134,16 @@ For your own server. On Cloudflare, `CARS`, `REGION` and `ORIGINS` are in `cloud
 
 When all cars are taken, new races wait and the players are told why. They get in as soon as a race ends.
 
+## Letters for lost passwords
+
+The recovery code works on every server. Sending codes by e-mail works on Cloudflare only, and it needs two things: a domain of yours in the same account, set up under Email Sending, and the [Workers Paid plan](https://developers.cloudflare.com/email-service/platform/pricing/), because the free one only writes to addresses you have confirmed yourself. Then take the line with `MAIL` and `MAIL_FROM` in `cloudflare/cloudflare.config.ts` into use, put your address in, and deploy. The game shows "Send me a code" by itself.
+
+Anybody who runs the game for others should say on a page of their own what is stored and why. An e-mail address is personal data.
+
 ## What is stored
 
-- An account is a name and a password, kept as a salted scrypt hash. No e-mail is asked for, so a lost password can't be reset.
+- An account is a name, an e-mail address and a password, kept as a salted scrypt hash. The address is there for lost passwords and nothing else, and no other player ever gets to see it. Accounts from before 26 December 2026 may have none.
+- A recovery code, as a fingerprint. The code itself is shown to the player once.
 - With it: level, licence, rank per car, races, and reports against other drivers.
 - The player's own save: driver, careers and tracks, packed, at most 900 kilobytes. The server keeps the last version and never looks inside. It is there for as long as the account.
 - Results and reports are deleted after a year, sign-ins that nobody used after half a year.

@@ -1,8 +1,10 @@
 /** What the cars leave in the air and on the road: smoke, dust, spray, sparks, rubber, shards. */
 import * as THREE from "three";
+import type { Floor } from "./spare.ts";
 import { clamp01 } from "../../sim/math.ts";
 import type { Mood } from "./env.ts";
 import { SPLASH } from "./looks.ts";
+import { lean } from "../path.ts";
 
 const QUAD = new THREE.PlaneGeometry(1, 1);
 /** A ring of camera-facing sprites, moved on the CPU, drawn in one call. */
@@ -63,7 +65,7 @@ export class Fx {
     this.skidGeo.setAttribute("position", new THREE.BufferAttribute(this.skidPos, 3).setUsage(THREE.DynamicDrawUsage)); this.skidGeo.setAttribute("aA", new THREE.BufferAttribute(this.skidA, 1).setUsage(THREE.DynamicDrawUsage)); this.skidGeo.setIndex(new THREE.BufferAttribute(idx, 1));
     const sk = new THREE.Mesh(this.skidGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: "attribute float aA; varying float vA; void main(){ vA=aA; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: "varying float vA; void main(){ gl_FragColor=vec4(vec3(.008),vA); }" })); sk.frustumCulled = false; sk.renderOrder = 1; this.group.add(sk);
     // Soft contact shadow: sits the car on the road whatever the light does.
-    const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, vertexShader: "varying vec2 vU; void main(){ vU=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }", fragmentShader: "varying vec2 vU; void main(){ /* The sides of the car are at .74 and .80: it has to be dark up to there, or it floats. */ vec2 q=abs(vU); float d=length(max(q-vec2(.62,.735),0.)*vec2(2.63,4.6)); d=1.-min(1.,d); gl_FragColor=vec4(vec3(0.),.93*d*d*(3.-2.*d)); }" });
+    /* It rides along with the car, so where it lies the streaks of the road are left out, like on the car itself. */ const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, ...(lean ? {} : { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }), polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, vertexShader: "varying vec2 vU; void main(){ vU=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }", fragmentShader: "varying vec2 vU; void main(){ /* The sides of the car are at .74 and .80: it has to be dark up to there, or it floats. */ vec2 q=abs(vU); float d=length(max(q-vec2(.62,.735),0.)*vec2(2.63,4.6)); d=1.-min(1.,d); gl_FragColor=vec4(vec3(0.),.93*d*d*(3.-2.*d)); }" });
     this.blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bm, Math.max(1, cars)); this.blob.frustumCulled = false; this.blob.renderOrder = 2; this.group.add(this.blob);
     const box = 26, N = this.wet ? 5200 : 0;
     if (N) {
@@ -76,7 +78,7 @@ export class Fx {
     const mg = new THREE.BufferGeometry(); mg.setAttribute("position", new THREE.BufferAttribute(mp, 3)); mg.setAttribute("aC", new THREE.BufferAttribute(mc, 3));
     this.motes = new THREE.Points(mg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: this.moteU, vertexShader: "attribute vec3 aC; uniform vec3 uC; varying vec3 vC; void main(){ vec3 p=position; p.xz=mod(p.xz-uC.xz,60.)-30.+uC.xz; p.y+=uC.y-2.; float d=length(p-uC); vC=aC*smoothstep(30.,12.,d)*smoothstep(1.,4.,d); vec4 q=viewMatrix*vec4(p,1.); gl_PointSize=clamp(26./-q.z,1.,5.); gl_Position=projectionMatrix*q; }", fragmentShader: "varying vec3 vC; uniform float uA; void main(){ float r=length(gl_PointCoord*2.-1.); gl_FragColor=vec4(vC*uA*smoothstep(1.,.2,r),0.); }" })); this.motes.frustumCulled = false; this.motes.renderOrder = 7; this.group.add(this.motes);
   }
-  shadow(i: number, m: THREE.Matrix4, hx: number, hz: number, h: number, show: boolean, z = 0): void { M4.makeScale(show ? hx * 2.7 : 0, 1, hz * 2.5).setPosition(0, h, z).premultiply(m); this.blob.setMatrixAt(i, M4); this.blob.instanceMatrix.needsUpdate = true; }
+  /** The soft one, on the road under a car. `f` is that road, `z` the middle of the car. */ shadow(i: number, m: THREE.Matrix4, hx: number, hz: number, f: Floor, show: boolean, z = 0): void { const w = show ? hx * 2.7 : 0, l = hz * 2.5; M4.set(w, 0, 0, 0, f.x * w, 1, f.z * l, f.h + 0.03 + f.z * z, 0, 0, l, z, 0, 0, 0, 1).premultiply(m); this.blob.setMatrixAt(i, M4); this.blob.instanceMatrix.needsUpdate = true; }
   /** Lays rubber under a tyre. key identifies the wheel; strength 0 lifts it. */
   skid(key: number, x: number, y: number, z: number, rx: number, ry: number, rz: number, half: number, a: number): void {
     if (a < 0.03) { this.last.delete(key); return; }

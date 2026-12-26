@@ -34,9 +34,9 @@ export class PaceCar {
     const p = r.pace, f = this.fleet, c = r.safety; this.gate.update(p.phase === HOME ? p.gate : -1, dt, time); if (!f || !c) return;
     // Light needs a moment to draw it. On its way home it goes as it came, or simply out of sight.
     if (p.phase === GREEN) this.reveal = this.real ? 0 : Math.max(0, this.reveal - dt * 1.1); else if (p.phase === HOME && p.t > (this.real ? 17 : 3)) this.reveal = Math.max(0, this.reveal - dt * (this.real ? 9 : 0.95)); else if (p.phase !== HOME || this.reveal > 0) this.reveal = Math.min(2, this.real ? 2 : this.reveal + dt * 0.85);
-    const v = f.views[0]!; v.U.uReveal!.value = this.reveal; f.root.visible = this.shown; if (!this.shown) { fx.shadow(this.slot, M, 0.1, 0.1, -99, false); return; } const S = f.shape.spec, o = this.pose, k = p.phase === GREEN ? 0 : 1;
+    const v = f.views[0]!; v.U.uReveal!.value = this.reveal; f.root.visible = this.shown; if (!this.shown) { fx.shadow(this.slot, M, 0.1, 0.1, this.pose.floor, false); return; } const S = f.shape.spec, o = this.pose, k = p.phase === GREEN ? 0 : 1;
     o.p.set(c.p.x + c.v.x * lead * k, c.p.y + c.v.y * lead * k, c.p.z + c.v.z * lead * k); o.q.set(c.q.x, c.q.y, c.q.z, c.q.w); o.steer += (c.steer - o.steer) * Math.min(1, dt * 6); o.brake = this.slowing(p.v, dt); for (let w = 0; w < 4; w++) { o.om[w] = p.v / (w < 2 ? S.rf : S.rr); o.spin[w] = (o.spin[w]! + o.om[w]! * dt) % 6.28318; o.comp[w] = 9.81 / (2 * Math.PI * (w < 2 ? S.freqF : S.freqR)) ** 2; }
-    v.U.uBeacon!.value = p.phase === HOME ? 0 : 1; if (lamps) f.lamps(0, (a, b) => lamps.near(p.s, a, b), lamps.colour, false); f.update(0, o, time); f.flush(); fx.shadow(this.slot, M.compose(o.p, o.q, ONE), S.hx, S.hz, -S.cg + 0.03, this.reveal > 1.4, S.boxZ);
+    v.U.uBeacon!.value = p.phase === HOME ? 0 : 1; if (lamps) f.lamps(0, (a, b) => lamps.near(p.s, a, b), lamps.colour, false); f.update(0, o, time); f.flush(); fx.shadow(this.slot, M.compose(o.p, o.q, ONE), S.hx, S.hz, o.floor, this.reveal > 1.4, S.boxZ);
     this.beams.forEach((s, i) => { const u = (time * 1.3 + (i ? 0 : 0.5)) % 1, on = u < 0.48 && (u * 4.1) % 1 > 0.24 && p.phase !== HOME && this.reveal > 1.3; (s.material as THREE.SpriteMaterial).opacity = on ? 0.35 + 0.65 * dark : 0; });
   }
   private last = 0; private br = 0;

@@ -6,7 +6,7 @@ import { driveAi, newAi, type AiDriver } from "../sim/ai.ts";
 import { clamp, clamp01, lerp, mod, smooth } from "../sim/math.ts";
 import { boxU, LANE_IN, LEAVING, orders, pitU, ROAD, SERVICE } from "../sim/pit.ts";
 import { Race, type Entrant, type RaceConfig, type RaceEvent } from "../sim/race.ts";
-import { at, sample, type TimeOfDay, type Track } from "../sim/track.ts";
+import { at, type Loc, locate, nearestIndex, newLoc, sample, type TimeOfDay, type Track } from "../sim/track.ts";
 import { DT, place, type Impact, type Vehicle } from "../sim/vehicle.ts";
 import { engine } from "./engine.ts";
 import { lean } from "./path.ts";
@@ -19,7 +19,7 @@ import { loadCar } from "./gfx/carfile.ts";
 import { Rear } from "./gfx/rear.ts";
 import { sense } from "./gfx/lean.ts";
 import { layOut } from "./gfx/tiles.ts";
-import { Fleet, newPose, poseFrom, type Pose } from "./gfx/fleet.ts";
+import { atRest, Fleet, newPose, poseFrom, type Pose } from "./gfx/fleet.ts";
 import { look, planStop, type Step } from "./gfx/stop.ts";
 import { Fx } from "./gfx/fx.ts";
 import { Arrival, besideAt, CLOSING, DONE, FALL, reveal } from "./gfx/arrival.ts";
@@ -248,7 +248,7 @@ export class Session {
       if (this.arrive < 1 && !this.o.real) this.fleet.views[i]!.U.uReveal!.value = this.human.has(i) ? reveal(this.came - CALL) : /* The others are already there, or nearly. */ clamp((this.came + 1.2 - (i % 7) * 0.2) / 1.15, 0, 2); else if ((this.fleet.views[i]!.U.uReveal!.value as number) < 2 && !r.st[i]!.out) this.fleet.views[i]!.U.uReveal!.value = Math.min(2, (this.fleet.views[i]!.U.uReveal!.value as number) + dt * 0.7);
       // Out of the race: the simulation lets the wreck go.
       if (r.st[i]!.out && r.time - r.st[i]!.touchedT > (this.o.real ? 20 : 1.2)) this.fleet.views[i]!.U.uReveal!.value = Math.max(0, (this.fleet.views[i]!.U.uReveal!.value as number) - dt * 0.9);
-      const hx = this.fleet.views[i]!.U.uReveal!.value as number, Lp = this.world.lamps; if (Lp) this.fleet.lamps(i, (a, b) => Lp.near(c.loc.s, a, b), Lp.colour, i === (this.me?.car ?? 0)); this.fleet.update(i, o, this.time); this.fx.shadow(i, M.compose(o.p, o.q, ONE), S.spec.hx, S.spec.hz, -S.spec.cg + 0.03, hx > 1.4 && c.onGround > 2, S.spec.boxZ);
+      const hx = this.fleet.views[i]!.U.uReveal!.value as number, Lp = this.world.lamps; if (Lp) this.fleet.lamps(i, (a, b) => Lp.near(c.loc.s, a, b), Lp.colour, i === (this.me?.car ?? 0)); this.fleet.update(i, o, this.time); this.fx.shadow(i, M.compose(o.p, o.q, ONE), S.spec.hx, S.spec.hz, o.floor, hx > 1.4 && c.onGround > 2, S.spec.boxZ);
     });
     if (this.ghostT) this.fleet.update(n, this.poses[n]!, this.time); this.fleet.flush(); this.fleet.stepDebris(sim); this.pitLane(sim); this.pacecar?.update(r, lead, sim, this.time, this.world.mood.lights, this.fx, this.world.lamps);
     const views = this.watching >= 0 ? 1 : this.players.length || 1, W = win.w, H = win.h; this.arrival();
@@ -297,6 +297,12 @@ export class Session {
     if (this.paused ? this.rested > 0.8 : waits || !this.off) tilt.learn(dt); const a = tilt.lean(dt); if (!save.settings.level) return; cam.rotateZ(-a); cam.updateMatrixWorld();
   }
 
+  private readonly spots: Loc[] = [];
+  /** A recording only knows where the car was. The road says how far each spring gave way, so that the tyres don't sink into it. */
+  private stands(i: number, o: Pose): void {
+    const S = this.fleet.shape.spec, t = this.race.track, L = (this.spots[i] ??= newLoc(-1)); if (L.i < 0 || (o.p.x - t.px[L.i]!) ** 2 + (o.p.z - t.pz[L.i]!) ** 2 > 3600) L.i = nearestIndex(t, o.p.x, o.p.z); V3.set(0, 1, 0).applyQuaternion(o.q);
+    for (let w = 0; w < 4; w++) { V.set((w & 1 ? 1 : -1) * (w < 2 ? S.tf : S.tr), 0, w < 2 ? -S.a : S.b).applyQuaternion(o.q).add(o.p); locate(t, V.x, V.z, L); const up = V3.x * L.nx + V3.y * L.ny + V3.z * L.nz; o.comp[w] = up > 0.25 ? clamp(S.cg - ((V.y - L.h) * L.ny) / up + atRest(S, w), -0.2, 0.35) : 0; }
+  }
   // --- Replays -------------------------------------------------------------------------------------
   /** Plays clips through trackside cameras; `cap` gets each clip's title. */
   play(clips: Clip[], cap: (c: Clip | null) => void, done: () => void): void {
@@ -308,7 +314,7 @@ export class Session {
     Object.assign(st, { speed: 0, fade: 0, splash: 0, flash: 0 }); if (this.line) this.line.mesh.visible = false; this.pacecar?.hide(); for (let i = 0; i < this.rec.n; i++) this.fleet.setInside(i, false); this.fx.clear();
     list.forEach((m, k) => {
       for (let i = 0; i < this.rec.n; i++) { this.fleet.repair(i); this.fleet.views[i]!.U.uReveal!.value = 2; } for (const h of this.rec.hits) if (h.t <= m.t) this.fleet.dent(h.car, { ...h, other: 0, slide: 0 }, this.race.cfg.damage);
-      const pose = (time: number): THREE.Vector3 => { for (let i = 0; i < this.rec.n; i++) { const o = this.poses[i]!; this.rec.pose(time, i, o, 1 / 60); o.comp = [0, 1, 2, 3].map((w) => 9.81 / (2 * Math.PI * (w < 2 ? S.freqF : S.freqR)) ** 2); this.fleet.update(i, o, time); this.fx.shadow(i, M.compose(o.p, o.q, ONE), S.hx, S.hz, -S.cg + 0.03, true, S.boxZ); } if (this.ghostT) this.poses[this.rec.n]!.p.y = -900; this.fleet.flush(); return this.poses[m.car]!.p; };
+      const pose = (time: number): THREE.Vector3 => { for (let i = 0; i < this.rec.n; i++) { const o = this.poses[i]!; this.rec.pose(time, i, o, 1 / 60); this.stands(i, o); this.fleet.update(i, o, time); this.fx.shadow(i, M.compose(o.p, o.q, ONE), S.hx, S.hz, o.floor, true, S.boxZ); } if (this.ghostT) this.poses[this.rec.n]!.p.y = -900; this.fleet.flush(); return this.poses[m.car]!.p; };
       // Where they stand: ahead of the car, just inside the barrier, low. The first picture is taken from further away, to get the field in.
       pose(m.t); const s0 = this.rec.pose(m.t, m.car, this.poses[m.car]!, 0)[1], wide = k === 0, D = wide ? 34 : 15 + (k % 2) * 6, j = Math.floor((((s0 + D) % t.length) + t.length) % t.length / t.ds) % t.n, here = this.poses[m.car]!.p, d0 = (here.z - t.pz[Math.floor(s0 / t.ds) % t.n]!) * t.tx[Math.floor(s0 / t.ds) % t.n]! - (here.x - t.px[Math.floor(s0 / t.ds) % t.n]!) * t.tz[Math.floor(s0 / t.ds) % t.n]!, side = (t.k[j]! !== 0 && Math.abs(t.k[j]!) > 0.004 ? Math.sign(t.k[j]!) : d0 > 0 ? -1 : 1) || 1, room = Math.min((side > 0 ? t.wallR : t.wallL)[j]! - 0.7, t.hw[j]! + 5); at(t, s0 + D, side * room, at0); const eye = new THREE.Vector3(at0.x, at0.y + (wide ? 3.2 : 0.75 + (k % 2) * 0.5), at0.z);
       for (const back of [2, 1, 0]) { const p = pose(m.t - back / 60), far = eye.distanceTo(p), high = (S.hz * 2 * (wide ? 2.5 : 1.28)) / (W / H); cam.position.copy(eye); cam.fov = (2 * Math.atan(high / 2 / far) * 180) / Math.PI; cam.updateProjectionMatrix(); cam.lookAt(p.x, p.y + high * (wide ? 0.17 : 0.09), p.z); cam.updateMatrixWorld(); if (back === 2) engine.post.cut(); this.world.crowd.cheer.value = 0.8; this.world.crowd.near.value[0]!.set(p.x, p.y, p.z, 1); this.world.update(eye, p, m.t); this.scene.environmentIntensity = this.world.day; engine.post.size(win.w * engine.scale, win.h * engine.scale); engine.post.render(this.scene, cam, m.t, 1 / 60); }
@@ -327,7 +333,7 @@ export class Session {
     const p = this.playing!; let c = p.clips[p.i]!; const mid = (c.from + c.to) / 2, slow = c.score > 6 && Math.abs(p.t - mid) < 0.55 ? 0.35 : 1, prev = p.t; p.speed += (slow - p.speed) * Math.min(1, dt * 7); const d = dt * p.speed; p.t += d;
     if (p.t > c.to) { p.i++; if (p.i >= p.clips.length) { this.stopReplay(); return; } c = p.clips[p.i]!; p.t = c.from; p.cap(c); engine.post.cut(); this.fx.clear(); this.rcam.snap(); }
     for (const h of this.rec.hits) if (h.t > prev && h.t <= p.t) { this.fleet.dent(h.car, { ...h, other: 0, slide: 0 }, this.race.cfg.damage); const o = this.poses[h.car]!; V.set(h.x, h.y, h.z).applyQuaternion(o.q).add(o.p); this.fx.sparks(V.x, V.y, V.z, 20, 1, 0, 12, 7); this.fx.shards(V.x, V.y, V.z, 10, 1, 0, 10); audio.impact(h.dv, 0, true, V, false); }
-    let focus: [number, number] = [0, 0]; const S = this.fleet.shape.spec; for (let i = 0; i < this.rec.n; i++) { const o = this.poses[i]!, r = this.rec.pose(p.t, i, o, d); if (i === c.car) focus = r; o.comp = [0, 1, 2, 3].map((w) => 9.81 / (2 * Math.PI * (w < 2 ? S.freqF : S.freqR)) ** 2); this.fleet.update(i, o, p.t); this.fx.shadow(i, M.compose(o.p, o.q, ONE), S.hx, S.hz, -S.cg + 0.03, true, S.boxZ); }
+    let focus: [number, number] = [0, 0]; const S = this.fleet.shape.spec; for (let i = 0; i < this.rec.n; i++) { const o = this.poses[i]!, r = this.rec.pose(p.t, i, o, d); if (i === c.car) focus = r; this.stands(i, o); this.fleet.update(i, o, p.t); this.fx.shadow(i, M.compose(o.p, o.q, ONE), S.hx, S.hz, o.floor, true, S.boxZ); }
     if (this.ghostT) { const g = this.poses[this.rec.n]!; g.p.y = -900; this.fleet.update(this.rec.n, g, p.t); }
     this.fleet.flush(); const o = this.poses[c.car]!; let cam: THREE.PerspectiveCamera; const asp = win.w / win.h;
     if (p.i % 3 === 1) { this.rcam.mode = "chase"; this.rcam.front = true; this.rcam.cam.aspect = asp; V2.set(0, 0, -1).applyQuaternion(o.q).multiplyScalar(focus[0]); this.rcam.update({ p: o.p, q: o.q, v: V2, ax: 0, ay: 0, speed: focus[0], rough: 0 }, this.fleet.shape.eye, this.fleet.shape.hood, S, dt); cam = this.rcam.cam; } else { if (this.tv.update(o.p, focus[1], asp, dt)) engine.post.cut(); cam = this.tv.cam; }

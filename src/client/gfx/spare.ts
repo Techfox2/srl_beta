@@ -45,6 +45,8 @@ export function rough(parts: readonly THREE.BufferGeometry[], cell: number): THR
     for (let i = 0; i < x.count; i += 3) { const a = to[x.getX(i)]!, b = to[x.getX(i + 1)]!, c = to[x.getX(i + 2)]!; if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((q, w) => q - w).join(); if (seen.has(k)) continue; seen.add(k); idx.push(a, b, c); } }
   const g = new THREE.BufferGeometry(), pos = new Float32Array((sum.length / 4) * 3); for (let i = 0; i < sum.length / 4; i++) for (let q = 0; q < 3; q++) pos[i * 3 + q] = sum[i * 4 + q]! / sum[i * 4 + 3]!; g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); return g;
 }
+/** The road under a car, in the car's own space: height at its middle, and the slope to the rear and to the right. */
+export interface Floor { h: number; z: number; x: number }
 /**
  * The shadows of cars on a phone. A shadow map would paint every car a second time from the sun, for every picture. Here the simplest model of each is pressed flat onto the road along the light instead, all of them in one go.
  * A mark in the stencil keeps the places where a car lies over itself from getting darker twice.
@@ -53,13 +55,13 @@ export class Flat {
   readonly mesh: THREE.InstancedMesh; private readonly plane: THREE.InstancedBufferAttribute; private readonly U = { uSun: { value: new THREE.Vector3(0, 1, 0) }, uDark: { value: 0.5 } }; private n = 0; private static readonly UP = new THREE.Vector3();
   constructor(parts: readonly THREE.BufferGeometry[], most: number) {
     const g = rough(parts, 0.11); this.plane = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); this.plane.setUsage(THREE.DynamicDrawUsage); g.setAttribute("aP", this.plane);
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, uniforms: this.U, vertexShader: "attribute vec4 aP; uniform vec3 uSun; void main(){ vec3 w=(instanceMatrix*vec4(position,1.)).xyz; w-=uSun*(max(0.,dot(w,aP.xyz)-aP.w)/max(.12,dot(uSun,aP.xyz))); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }", fragmentShader: "uniform float uDark; void main(){ gl_FragColor=vec4(0.,0.,0.,uDark); }" });
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp, uniforms: this.U, vertexShader: "attribute vec4 aP; uniform vec3 uSun; void main(){ vec3 w=(instanceMatrix*vec4(position,1.)).xyz; w-=uSun*(max(-.2,dot(w,aP.xyz)-aP.w)/max(.12,dot(uSun,aP.xyz))); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }", fragmentShader: "uniform float uDark; void main(){ gl_FragColor=vec4(0.,0.,0.,uDark); }" });
     this.mesh = new THREE.InstancedMesh(g, m, most); this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.mesh.count = 0;
   }
   /** Towards the sun, and how much of the light it is. */
   light(sun: THREE.Vector3, dark: number): void { this.U.uSun.value.copy(sun); this.U.uDark.value = dark; }
-  /** `lift`: from the middle of a car to the road, `down`: from there to where its model begins. */
-  put(world: THREE.Matrix4, down: number, lift: number): void { if (this.n >= this.plane.count) return; const e = world.elements, u = Flat.UP.set(e[4]!, e[5]!, e[6]!), M = this.mesh.instanceMatrix.array as Float32Array, o = this.n * 16; for (let i = 0; i < 16; i++) M[o + i] = e[i]!; for (let i = 0; i < 3; i++) M[o + 12 + i] = e[12 + i]! - e[4 + i]! * down; const x = e[12]! - u.x * lift, y = e[13]! - u.y * lift, z = e[14]! - u.z * lift; this.plane.setXYZW(this.n, u.x, u.y, u.z, u.x * x + u.y * y + u.z * z + 0.012); this.n++; }
+  /** `down`: from the middle of a car to where its model begins. */
+  put(world: THREE.Matrix4, down: number, floor: Floor): void { if (this.n >= this.plane.count) return; const e = world.elements, u = Flat.UP.set(e[4]!, e[5]!, e[6]!), M = this.mesh.instanceMatrix.array as Float32Array, o = this.n * 16; for (let i = 0; i < 16; i++) M[o + i] = e[i]!; for (let i = 0; i < 3; i++) M[o + 12 + i] = e[12 + i]! - e[4 + i]! * down; const x = e[12]! + u.x * floor.h, y = e[13]! + u.y * floor.h, z = e[14]! + u.z * floor.h; u.set(e[4]! - e[0]! * floor.x - e[8]! * floor.z, e[5]! - e[1]! * floor.x - e[9]! * floor.z, e[6]! - e[2]! * floor.x - e[10]! * floor.z).normalize(); this.plane.setXYZW(this.n, u.x, u.y, u.z, u.x * x + u.y * y + u.z * z + 0.012); this.n++; }
   flush(): void { this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.n = 0; this.mesh.instanceMatrix.needsUpdate = this.plane.needsUpdate = true; }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.dispose(); }
 }
