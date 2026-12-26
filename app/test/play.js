@@ -1,0 +1,15 @@
+/** Runs inside the test build (SRL_PLAY) and plays: it says what the web view can do, starts a quick race and counts pictures. Everything it finds goes to the log as "SRL|...". */
+(() => {
+  const say = (...a) => console.log("SRL|" + a.join(" ")), wait = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (f, what, ms = 90000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) { say("FAILED waiting for", what); throw new Error(what); } await wait(150); } };
+  const press = async (word, sel = "button") => { const b = await until(() => [...document.querySelectorAll(sel)].find((x) => x.textContent.trim().startsWith(word) && !x.disabled), `"${word}"`); b.click(); await wait(900); };
+  addEventListener("error", (e) => say("ERROR", e.message, e.filename, e.lineno)); addEventListener("unhandledrejection", (e) => say("ERROR", e.reason?.message ?? e.reason));
+  const rate = async (sec) => { let n = 0, worst = 0, last = performance.now(); const t0 = last; while (performance.now() - t0 < sec * 1000) { await new Promise(requestAnimationFrame); const t = performance.now(); worst = Math.max(worst, t - last); last = t; n++; } return `${(n / sec).toFixed(1)} pictures a second, longest gap ${worst.toFixed(0)} ms`; };
+  void (async () => {
+    const G = document.createElement("canvas").getContext("webgl2"); say("page", location.href, "secure", isSecureContext, "crypto", !!crypto.subtle, "touch", navigator.maxTouchPoints, "motion", typeof DeviceOrientationEvent, "pads", !!navigator.getGamepads, "pack", typeof CompressionStream, "graphics", G ? G.getParameter(G.RENDERER) : "none"); G?.getExtension("WEBGL_lose_context")?.loseContext();
+    const was = JSON.parse(localStorage.getItem("srl.save") ?? "null"); say("driver at start:", was?.driver?.name || "nobody", "| files from:", [...document.scripts].map((s) => s.src).filter(Boolean)[0]);
+    await until(() => document.querySelector(".item"), "the menu"); await wait(1500); say("menu", `${innerWidth}x${innerHeight}`, document.documentElement.className, "|", await rate(2)); say("SHOT menu"); await wait(2500);
+    if (was?.driver?.name === "Robin") { say("DONE save came back"); return; }
+    await press("Single player"); await press("Quick race"); await wait(1500); say("SHOT choose"); await wait(2500); await press("Drive"); await until(() => document.querySelector(".hud"), "the race"); await wait(9000); say("race", `${innerWidth}x${innerHeight}`, document.documentElement.className, "|", await rate(5)); say("SHOT race"); await wait(2500);
+    const o = JSON.parse(localStorage.getItem("srl.save")); o.driver.name = "Robin"; await window.Capacitor.nativePromise("Shell", "keep", { save: JSON.stringify(o) }); for (const [m, a] of [["feel", { strong: 0.4, weak: 0.6 }], ["knock", { k: 1 }], ["awake", { on: true }], ["wide", { on: true }]]) { await window.Capacitor.nativePromise("Shell", m, a); say("shell", m, "ok"); } await wait(1500); say("after turning", `${innerWidth}x${innerHeight}`); say("SHOT wide"); await wait(2500); say("DONE played");
+  })().catch((e) => say("DONE failed", e.message));
+})();

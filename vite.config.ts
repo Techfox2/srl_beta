@@ -8,9 +8,12 @@ const app = (): Plugin => ({
   ],
   generateBundle(_, files) { this.emitFile({ type: "asset", fileName: "files.json", source: JSON.stringify(Object.keys(files).filter((f) => f.startsWith("assets/") && !f.endsWith(".mp4"))) }); },
 });
-export default defineConfig({
+/** `--mode app` builds the files for the iPhone app (app/). They lie on the phone, so there is nothing to install and nothing to keep copies of. */
+export default defineConfig(({ mode }) => ({
   base: "./",
-  plugins: [app()],
+  plugins: mode === "app" ? [] : [app()],
+  publicDir: mode === "app" ? false : "public",
+  define: mode === "app" ? { "import.meta.env.VITE_SERVER": JSON.stringify(process.env.SRL_SERVER ?? "") } : {},
   server: { port: 5173, host: "127.0.0.1", proxy: { "/ws": { target: "ws://127.0.0.1:8787", ws: true }, "/api": "http://127.0.0.1:8787" } },
-  build: { target: "es2022", cssMinify: false /* the minifier folds font-stretch into `font`, which browsers reject */, chunkSizeWarningLimit: 2000 },
-});
+  build: { outDir: mode === "app" ? "dist-app" : "dist", target: "es2022", cssMinify: false /* the minifier folds font-stretch into `font`, which browsers reject */, chunkSizeWarningLimit: 2000 },
+}));

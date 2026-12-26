@@ -1,12 +1,15 @@
 /** The line to the game server. */
 import { PROTOCOL, type ClientMsg, type LobbyState, type Profile, type ServerMsg } from "../sim/net.ts";
+import { app } from "./shell.ts";
 import { persist, save } from "./store.ts";
 
 const paint = () => { const d = save.driver; return { a: d.a, b: d.b, c: d.c, pattern: d.pattern, helmet: d.helmet, helmet2: d.helmet2, finish: d.finish, design: d.design, visor: d.visor, bodies: d.bodies }; };
 const assists = () => { const s = save.settings; return { abs: s.abs, tc: s.tc, stability: s.stability, auto: s.auto, pit: s.pit }; };
 const about = () => ({ name: save.driver.name.trim() || "Guest", num: save.driver.num, paint: paint(), assists: assists() });
+/** The app comes from the phone and not from a server, so it has to be told where one is. Set when the app is built (`SRL_SERVER`). */
+const HOME: string = app ? ((import.meta.env.VITE_SERVER as string | undefined) ?? "") : "";
 /** Where the server is: the page's own host, unless another address was typed in. */
-export function address(): string { const a = save.server.trim(); if (!a) return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`; const u = /^wss?:\/\//.test(a) ? a : `${/^(localhost|127\.|192\.168\.|10\.)/.test(a) ? "ws" : "wss"}://${a}`; return u.endsWith("/ws") ? u : `${u.replace(/\/$/, "")}/ws`; }
+export function address(): string { const a = save.server.trim() || HOME; if (!a) return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`; const u = /^wss?:\/\//.test(a) ? a : `${/^(localhost|127\.|192\.168\.|10\.)/.test(a) ? "ws" : "wss"}://${a}`; return u.endsWith("/ws") ? u : `${u.replace(/\/$/, "")}/ws`; }
 export class Net {
   you!: Profile; online = 1; queues: Record<string, number> = {}; lobby: LobbyState | null = null; waiting: Extract<ServerMsg, { type: "queue" }> | null = null; /** The server has no room for another race. */ full = false; /** Input groups per message, as the server wants them. */ pace = 1; /** The server can send e-mails. */ mails = false; ping = 0; closed = false; /** Closed on purpose: the account was deleted. */ left = false; private ws!: WebSocket; private subs = new Set<(m: ServerMsg) => void>(); onState: ((b: Uint8Array) => void) | null = null; private timer = 0; private why = ""; private told = 0; /** The private lobby to go back to when the line is up again: its code, first while the server may still have a race for us, then while it looks for the lobby. */ private back = ""; private asked = false;
   static open(): Promise<Net> { const n = new Net(); return n.dial().then(() => n); }

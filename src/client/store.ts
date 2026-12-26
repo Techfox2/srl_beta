@@ -1,4 +1,5 @@
 /** Everything kept on this device: settings, driver, career, tracks. The server keeps its own record for online play. */
+import { shell } from "./shell.ts";
 import type { Licence } from "../sim/licence.ts";
 import { newPro, type Pro } from "../sim/pro.ts";
 import type { TrackSpec } from "../sim/track.ts";
@@ -117,13 +118,13 @@ export const room: { make: () => boolean; /** Nothing can be kept any more, alth
 /** Another window of this browser has written since this one did, so what is in here is older. */
 let theirs = false; export const elsewhere = (): boolean => theirs;
 /** Writes, and gives up photographs if there is no room. */
-function put(text: string): boolean { for (;;) { try { localStorage.setItem(KEY, text); theirs = false; return true; } catch { if (!room.make()) return false; } } }
+function put(text: string): boolean { for (;;) { try { localStorage.setItem(KEY, text); theirs = false; shell.keep(text); return true; } catch { if (!room.make()) return false; } } }
 export function persist(now = false): void {
   const go = () => { timer = 0; if (over) return; save.stats.lastSeen = Date.now(); if (put(JSON.stringify(save))) { wrote.then(); return; } /* In a private window the game still runs, it just forgets. */ try { if (localStorage.getItem(KEY)) room.full(); } catch { /* blocked */ } };
   if (now) go(); else if (!timer) timer = window.setTimeout(go, 400);
 }
 /** Both of these need the page to be loaded anew. Until then nothing is written, or the page would save the old state on its way out. */
-export function wipe(): void { over = true; try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } }
+export function wipe(): void { over = true; shell.keep(""); try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } }
 export function replace(s: Partial<Save>): boolean { if (!put(JSON.stringify(s))) return false; over = true; return true; }
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => { if (e.key === KEY || e.key === null) theirs = true; });

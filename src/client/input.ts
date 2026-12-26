@@ -2,6 +2,7 @@
  * Every way to hold a steering wheel: keyboard, gamepad, wheel with pedals (also when they are separate USB devices), and fingers on glass.
  * A slot is one local player. Menus are driven by the same devices through `onNav`.
  */
+import { app, shell } from "./shell.ts";
 import { clamp, clamp01 } from "../sim/math.ts";
 import type { Controls, Vehicle } from "../sim/vehicle.ts";
 import { awake, sideways, touchy } from "./device.ts";
@@ -115,13 +116,18 @@ export class Slot {
   feel(v: Vehicle, dt: number, hit: number): void {
     const S = save.settings;
     if (this.device === "wheel") { ffb.push(clamp(v.ffb * S.ffb * 0.8 + (v.surf.some((x) => x === 1) ? Math.sin(performance.now() * 0.09) * 0.16 * S.ffb : 0) + (hit > 2 ? (Math.random() - 0.5) * S.ffb : 0), -1, 1)); return; }
-    if (this.device === "touch") { this.rumbleAt -= dt; if (this.rumbleAt > 0 || S.rumble <= 0 || !navigator.vibrate) return; const sp = clamp01(v.speed / 30), ms = hit > 2 ? Math.min(90, 14 + hit * 7) : sp > 0.2 && v.surf.some((x) => x === 1) ? 9 : sp > 0.2 && v.surf.some((x) => x === 2 || x === 3) ? 12 : 0; if (ms) { navigator.vibrate(Math.round(ms * S.rumble)); this.rumbleAt = 0.07 + ms / 1000; } return; }
+    if (this.device === "touch") { this.rumbleAt -= dt; if (this.rumbleAt > 0 || S.rumble <= 0) return; if (app) { this.hands_(v, hit); return; } if (!navigator.vibrate) return; const sp = clamp01(v.speed / 30), ms = hit > 2 ? Math.min(90, 14 + hit * 7) : sp > 0.2 && v.surf.some((x) => x === 1) ? 9 : sp > 0.2 && v.surf.some((x) => x === 2 || x === 3) ? 12 : 0; if (ms) { navigator.vibrate(Math.round(ms * S.rumble)); this.rumbleAt = 0.07 + ms / 1000; } return; }
     this.rumbleAt -= dt; if (this.rumbleAt > 0 || S.rumble <= 0) return; const g = this.pad(), m = g?.vibrationActuator; if (!m) return; this.rumbleAt = 0.045;
     const slip = Math.max(...v.slip), kerb = v.surf.some((x) => x === 1) ? (this.shaker ? 0.75 : 0.45) : this.shaker && v.shift > 0 && v.spec.gears.length > 1 ? 0.3 : 0, off = v.surf.some((x) => x === 2 || x === 3) ? 0.4 : 0, sp = clamp01(v.speed / 30);
     // Newer controllers can shake each trigger: the brakes when the tyres are about to lock, the gas when they spin.
     if ((m as { effects?: readonly string[] }).effects?.includes("trigger-rumble")) { const lock = clamp01((Math.max(...v.spinK.map((k) => -k)) / v.spec.peakK - 0.8) * 1.2) * v.brake, spin = clamp01((Math.max(...v.spinK) / v.spec.peakK - 0.8) * 1.2) * v.throttle; if (lock + spin > 0.05 && v.speed > 4) { void m.playEffect("trigger-rumble" as GamepadHapticEffectType, { duration: 70, leftTrigger: lock * S.rumble * 0.7, rightTrigger: spin * S.rumble * 0.6, strongMagnitude: clamp01(hit * 0.09 + off * sp) * S.rumble, weakMagnitude: kerb * sp * S.rumble } as GamepadEffectParameters).catch(() => undefined); return; } }
     const strong = clamp01(hit * 0.09 + off * sp), weak = clamp01(kerb * sp + clamp01((slip - 1) * 0.5) * 0.5 * sp + (v.rpm > v.spec.redline * 0.97 ? 0.12 : 0));
     if (strong + weak > 0.02) m.playEffect?.("dual-rumble", { duration: 70, strongMagnitude: strong * S.rumble, weakMagnitude: weak * S.rumble })?.catch?.(() => undefined);
+  }
+  /** In the app a phone can do more than buzz: a deep shake off the road, a fine one on kerbs and when a tyre lets go, and a knock for every hit. */
+  private hands_(v: Vehicle, hit: number): void {
+    const R = save.settings.rumble, sp = clamp01(v.speed / 30), kerb = v.surf.filter((x) => x === 1).length / 4, off = v.surf.filter((x) => x === 2 || x === 3).length / 4, slip = Math.max(...v.slip); this.rumbleAt = 0.05; if (hit > 1.2) { shell.knock(clamp01(0.25 + hit * 0.09) * R); this.rumbleAt = 0.12; return; }
+    const strong = clamp01(off * 0.9 * sp), weak = clamp01(kerb * 1.3 * sp + clamp01((slip - 1.1) * 0.5) * 0.45 * sp + (v.shift > 0 && v.spec.gears.length > 1 ? 0.5 : 0)); if (strong + weak > 0.03) shell.feel(strong * R, weak * R);
   }
   reset(): void { this.hands.rest(); finger.tap.clear(); }
 }

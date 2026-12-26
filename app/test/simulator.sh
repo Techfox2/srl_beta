@@ -1,0 +1,30 @@
+#!/bin/bash
+# Installs the built app on a simulated iPhone, lets it play (play.js) and takes a picture whenever it asks for one.
+# usage: simulator.sh <App.app> <folder for pictures>
+set -euo pipefail
+APP=$1 OUT=$2 HERE=$(cd "$(dirname "$0")" && pwd) ID=app.srl.league
+mkdir -p "$OUT"
+PHONE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys,re
+D=[(tuple(map(int,re.findall(r"\d+",r.split("iOS")[-1]))),d["name"],d["udid"]) for r,l in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in l if re.match(r"iPhone \d+( Pro)?$",d["name"])]
+print(max(D)[2], max(D)[1].replace(" ","_"), ".".join(map(str,max(D)[0])))')
+read -r UDID NAME IOS <<< "$PHONE"; echo "Phone: $NAME, iOS $IOS"
+xcrun simctl bootstatus "$UDID" -b > /dev/null
+xcrun simctl install "$UDID" "$APP"
+
+# One start of the app. $1 names the pictures.
+go() {
+  local log="$OUT/$1.log" done=""; : > "$log"
+  SIMCTL_CHILD_SRL_QUERY="?menu" SIMCTL_CHILD_SRL_PLAY="$HERE/play.js" xcrun simctl launch --console --terminate-running-process "$UDID" $ID > "$log" 2>&1 & local pid=$!
+  for _ in $(seq 1 360); do
+    while read -r shot; do case " $done " in *" $shot "*) ;; *) done="$done $shot"; xcrun simctl io "$UDID" screenshot "$OUT/$1-$shot.png" > /dev/null 2>&1; esac; done < <(grep -o 'SRL|SHOT [a-z]*' "$log" | awk '{print $2}')
+    grep -q 'SRL|DONE' "$log" && break; sleep 0.5
+  done
+  xcrun simctl io "$UDID" screenshot "$OUT/$1-end.png" > /dev/null 2>&1 || true
+  xcrun simctl terminate "$UDID" $ID || true; kill $pid 2> /dev/null || true
+  grep -o 'SRL|.*' "$log" || { echo "Nothing heard from the game:"; tail -40 "$log"; }
+}
+go first
+echo "--- The web view loses everything it has stored ---"
+rm -rf "$(xcrun simctl get_app_container "$UDID" $ID data)/Library/WebKit"
+go second
+grep -q 'DONE played' "$OUT/first.log" && grep -q 'DONE save came back' "$OUT/second.log" && ! grep -q 'SRL|ERROR' "$OUT"/*.log

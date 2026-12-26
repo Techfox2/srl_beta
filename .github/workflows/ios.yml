@@ -1,0 +1,37 @@
+# Builds the iPhone app on one of GitHub's Macs and plays it on a simulated iPhone. Needs no Apple account.
+name: iPhone app
+on:
+  workflow_dispatch:
+  push:
+    paths: ["app/**", ".github/workflows/ios.yml", "src/client/shell.ts"]
+concurrency: { group: "ios-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: npm, cache-dependency-path: "package-lock.json\napp/package-lock.json" }
+      - name: Newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          xcodebuild -version
+      - run: npm ci
+      - run: npm ci
+        working-directory: app
+      - name: The game into the app
+        run: npm run sync
+        working-directory: app
+        env: { SRL_SERVER: "${{ vars.SRL_SERVER }}" }
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project app/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: .*App/App/|BUILD|\*\*" 
+      - name: Play
+        run: app/test/simulator.sh build/Build/Products/Debug-iphonesimulator/App.app pictures
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: pictures, path: pictures, if-no-files-found: ignore }

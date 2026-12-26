@@ -14,3 +14,4 @@ dist-server
 .wrangler
 .dev.vars*
 *.cpuprofile
+dist-app

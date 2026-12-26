@@ -2,6 +2,7 @@
 import { audio } from "../audio/audio.ts";
 import { touchy } from "../device.ts";
 import { pack, unpack, type Parcel } from "../pack.ts";
+import { app } from "../shell.ts";
 import { only } from "../photos.ts";
 import { replace, save } from "../store.ts";
 import { el, text } from "../ui/dom.ts";
@@ -13,7 +14,7 @@ export async function takeAlong(): Promise<void> {
   await ask<void>((done) => {
     const a = el("textarea", { class: "share", readonly: "", "aria-label": "Your save" }); a.value = code; const file = `srl-save-${save.driver.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "driver"}.txt`;
     // The single-file version runs where pages may not start a download.
-    const l = layer("dialog", el("h2", {}, "Your save"), el("p", { class: "dim" }, "Every driver and career, tracks and settings. Load it under Settings, Data in another browser, on another device or at the game's new address. Your online account isn't in it, so sign in again there."), a, el("nav", { class: "row-nav" }, button("Copy", () => copy(a), { class: "btn main", first: true }), import.meta.env.MODE === "single" ? null : button("Save as a file", () => download(file, code, "text/plain")), backButton(() => done(), "Close"))); l.back = () => done(); return l;
+    const l = layer("dialog", el("h2", {}, "Your save"), el("p", { class: "dim" }, "Every driver and career, tracks and settings. Load it under Settings, Data in another browser, on another device or at the game's new address. Your online account isn't in it, so sign in again there."), a, el("nav", { class: "row-nav" }, button("Copy", () => copy(a), { class: "btn main", first: true }), import.meta.env.MODE === "single" || app ? null : button("Save as a file", () => download(file, code, "text/plain")), backButton(() => done(), "Close"))); l.back = () => done(); return l;
   });
 }
 export async function bringBack(): Promise<void> {

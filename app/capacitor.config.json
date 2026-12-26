@@ -1,0 +1,7 @@
+{
+  "appId": "app.srl.league",
+  "appName": "SRL",
+  "webDir": "../dist-app",
+  "backgroundColor": "#0b0c12",
+  "ios": { "contentInset": "never", "scrollEnabled": false, "allowsLinkPreview": false, "webContentsDebuggingEnabled": false }
+}

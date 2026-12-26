@@ -1,0 +1,12 @@
+{
+  "name": "srl-app", "version": "1.0.0", "private": true, "type": "module",
+  "description": "The game as an iPhone app: a shell in Swift with the whole game inside. See docs/apps.md.",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "game": "npm --prefix .. run build:app",
+    "sync": "npm run game && cap sync ios",
+    "open": "cap open ios"
+  },
+  "dependencies": { "@capacitor/core": "9.2.1", "@capacitor/ios": "9.2.1" },
+  "devDependencies": { "@capacitor/cli": "9.2.1" }
+}
