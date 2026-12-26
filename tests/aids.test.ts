@@ -1,6 +1,6 @@
 /** The driving aids: each one does what its name says, and whoever can drive without them is quicker. */
 import { describe, expect, it } from "vitest";
-import { Hands, wheelRack } from "../src/client/hands.ts";
+import { calmed, Hands, wheelRack } from "../src/client/hands.ts";
 import { CARS, GUESTS } from "../src/sim/cars.ts";
 import { createVehicle, DT, noControls, place, stepVehicle } from "../src/sim/vehicle.ts";
 import { ALL, carPark, kick, lap, launch, NONE, stop, wild } from "../tools/aids.ts";
@@ -19,6 +19,7 @@ describe("without any help", () => {
   it("changing gear by hand is quicker", () => { const wait = (auto: boolean) => { const c = createVehicle(CARS.gt!), u = noControls(); place(c, park, 1000, 0, 0); u.throttle = 1; for (let i = 0; i < 9 / DT && c.gear < 2; i++) { u.up = !auto && c.rpm > 7500; stepVehicle(c, park, u, { ...ALL, auto }); } return c.shift; }; expect(wait(false)).toBeLessThan(wait(true) * 0.7); });
 });
 describe("steering", () => {
+  it("is calmer round the middle in the car that corners three times as hard, and as strong as ever at the end", () => { const at = (id: string, v: number, dir: number, help = 1) => { const c = createVehicle(CARS[id]!); place(c, park, 1000, 0, v); return calmed(c, dir, help); }; expect(at("zenith", 95, 0.3)).toBeLessThan(0.15); expect(at("zenith", 95, -1)).toBeCloseTo(-1, 6); expect(at("zenith", 95, 0.3, 0)).toBe(0.3); expect(at("zenith", 20, 0.3)).toBeGreaterThan(0.27); expect(at("gt", 95, 0.3)).toBe(0.3); let last = -1.01; for (let d = -1; d <= 1; d += 0.05) { const x = at("zenith", 110, d); expect(x).toBeGreaterThan(last); last = x; } });
   it("help goes all the way down to none, for keys as well", () => { const c = createVehicle(CARS.gt!); place(c, park, 1000, 0, 50); const full = (help: number) => { const h = new Hands(); let r = 0; for (let i = 0; i < 90; i++) r = h.move(c, "keys", 1, 0, 0, help, 1 / 60); return r; }; expect(full(0)).toBe(1); expect(full(0.5)).toBeLessThan(0.75); expect(full(1)).toBeLessThan(0.3); expect(full(1)).toBeGreaterThan(0.1); });
   it("a wheel turns the car's own wheel by the same angle, however far it goes", () => {
     /* `deg`: how far the hands have turned it. */ const rack = (range: number, deg: number) => wheelRack(deg / (range / 2), range); for (const range of [540, 900, 1080]) { expect(rack(range, 90)).toBeCloseTo(1 / 3, 5); expect(rack(range, 270)).toBeCloseTo(1, 5); expect(rack(range, -270)).toBeCloseTo(-1, 5); expect(rack(range, range / 2)).toBe(1); }

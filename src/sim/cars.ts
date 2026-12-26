@@ -34,7 +34,7 @@ export interface CarSpec {
   special: SpecialKind;
   openWheel: boolean;
   /** AI grip use, calibrated by tools/bench.ts so the fastest driver laps cleanly at the limit. */ aiGrip: number;
-  /** Share of the usual inertia of a wheel, for small ones. */ spin?: number; /** One gear and a clutch that slips until the engine turns fast enough. */ clutch?: boolean; /** How quickly its tail comes to rest by itself, 1/s, where it isn't the usual. */ settle?: number;
+  /** Share of the usual inertia of a wheel, for small ones. */ spin?: number; /** One gear and a clutch that slips until the engine turns fast enough. */ clutch?: boolean; /** How quickly its tail comes to rest by itself, 1/s, where it isn't the usual. */ settle?: number; /** For cars that corner far harder than others at speed: keys, sticks and thumbs steer round the middle as if it could only pull this many g. All the way over is still all it has. */ calm?: number;
   /** What is different outside a race: more wing, more drag, and the motors at full power. */ quali?: { cdA: number; clF: number; clR: number; peakTq: number };
 }
 
@@ -124,7 +124,7 @@ export const CARS: Record<string, CarSpec> = {
     muF: 1.86, muR: 1.98, peakA: 0.078, peakK: 0.105, slide: 0.85, steerMax: 0.38,
     torque: TURBINE, peakTq: 1010, idle: 2600, redline: 15000, gears: [2.9, 2.12, 1.64, 1.32, 1.09, 0.9], final: 5.85, shiftTime: 0.02,
     driveF: 0.42, lock: 220, active: true, brake: 15200, bias: 0.55, cdA: 1.1, clF: 3.3, clR: 4.35, tow: 0.3, dirty: 0.18,
-    special: "vortex", openWheel: false, aiGrip: 1,
+    special: "vortex", openWheel: false, aiGrip: 1, calm: 3.4,
   },
 };
 

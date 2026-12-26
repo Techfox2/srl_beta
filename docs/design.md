@@ -200,7 +200,7 @@ You sit in the middle, under glass, with a yoke in your hands. One handle is lab
 
 **Vortex.** Two fans under the floor pull with 650 kilos, whatever the speed, for five seconds. Speed winds them up again. That turns the usual order round: the trick of every other series is for the straight, this one is for the corner.
 
-**The places.** Honest roads with long bends, steep banks and hills. No loops and no jumps. What is special is what they stand on. The season stays on the Earth and drives at night, like the league always does:
+**The places.** Honest roads with long bends, steep banks and hills. No loops and no jumps. The roads are 20 to 23 metres wide, up to six more in bends, and every bend is banked: about ten degrees for the slowest, up to 24 for the fast ones. Where one bend follows close on another to the other side both are flatter, because a wide road that tips over at once throws the car. What is special is what they stand on. The season stays on the Earth and drives at night, like the league always does:
 
 | Night | Place | What it is |
 | --- | --- | --- |
