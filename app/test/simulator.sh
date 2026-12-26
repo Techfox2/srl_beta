@@ -13,15 +13,17 @@ xcrun simctl install "$UDID" "$APP"
 
 # One start of the app. $1 names the pictures.
 go() {
-  local log="$OUT/$1.log" done=""; : > "$log"
+  local log="$OUT/$1.log" done="" began; began=$(date +%s); : > "$log"
   SIMCTL_CHILD_SRL_QUERY="?menu" SIMCTL_CHILD_SRL_PLAY="$HERE/play.js" xcrun simctl launch --console --terminate-running-process "$UDID" $ID > "$log" 2>&1 & local pid=$!
-  for _ in $(seq 1 360); do
+  while (($(date +%s) - began < 200)); do
     while read -r shot; do case " $done " in *" $shot "*) ;; *) done="$done $shot"; xcrun simctl io "$UDID" screenshot "$OUT/$1-$shot.png" > /dev/null 2>&1; esac; done < <(grep -o 'SRL|SHOT [a-z]*' "$log" | awk '{print $2}')
     grep -q 'SRL|DONE' "$log" && break; sleep 0.5
   done
   xcrun simctl io "$UDID" screenshot "$OUT/$1-end.png" > /dev/null 2>&1 || true
   xcrun simctl terminate "$UDID" $ID || true; kill $pid 2> /dev/null || true
-  grep -o 'SRL|.*' "$log" || { echo "Nothing heard from the game:"; tail -40 "$log"; }
+  echo "=== $1, $(($(date +%s) - began)) s"; grep -o 'SRL|.*' "$log" || { echo "Nothing heard from the game:"; tail -40 "$log" | cut -c1-600; }
+  # Small copies go into the log, for whoever can't download the pictures.
+  for f in "$OUT/$1"-*.png; do sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out /tmp/small.jpg > /dev/null 2>&1 && echo "PIC|$(basename "$f" .png)|$(base64 -i /tmp/small.jpg | tr -d '\n')"; done
 }
 go first
 echo "--- The web view loses everything it has stored ---"
