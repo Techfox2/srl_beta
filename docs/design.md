@@ -185,7 +185,7 @@ The last stage has to be the fastest thing the league owns, so its numbers are t
 "Prototypes. This is the last stage. There isn't anything above it." Tilda says so, the league's own page says so, and both are wrong. Whoever comes through the Prototype season reads "Nobody left to beat", goes back to the room, and then the Steward says that it never said there were only six.
 
 - **Nobody is told.** The ladder ends at six, menus list six cars, no list of circuits has the new ones, and the letter S on the licence asks for six classes. All of that changes the moment somebody in the house has got there. Whoever had finished the game before there was a seventh series finds the light on in the old room.
-- **There is a word** that opens it early for quick races and lobbies: the name of the series, typed where track codes are typed. The Steward wants to know who told you.
+- **There is a word** that opens it early for quick races and lobbies: the name of the series, typed where track codes are typed. The Steward wants to know who told you. Typed again, it says that everything is open already.
 - The phone rings, and the ending comes, only after the seventh.
 
 **The car** has no example in reality and no rulebook. 1,555 hp from a turbine that drives all four wheels, 900 kg with the driver, 416 km/h, 1.4 seconds to 100. It is as low as possible, as wide as the road allows, and there is little on it: a few large surfaces, all four wheels inside the body, black glass over the only seat, two colours. The two fans that hold it down sit in the tail for everybody behind to see, each in a ring of light in the second colour of the car, and a thin line of the same light runs along the sills. The designs are the league's own:

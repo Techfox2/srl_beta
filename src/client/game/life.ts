@@ -11,7 +11,7 @@ import { away, mmss, plugCables, raceClock, searchDrawers, sortBins } from "./ch
 import { face, pic } from "./feed.ts";
 import type { Ui } from "./phone.ts";
 import type { Scene } from "./play.ts";
-import { KNOWN } from "../../sim/career.ts";
+import { KNOWN, nightsLeft } from "../../sim/career.ts";
 
 const C = () => save.career;
 const knows = (k: string): boolean => C().mem.includes(k), note = (k: string): void => { if (!knows(k)) C().mem.push(k); };
@@ -134,12 +134,12 @@ export function messages(ui: Ui, open: Who | null = null, only: (() => void) | n
 }
 
 // --- After a drive -----------------------------------------------------------------------------------------
-export interface Night { pos: number; out: boolean; best: number; bang: boolean; track: string; /** What the race meant for the season: the new league's name, one last race, another year in the same one. */ up?: string; chance?: boolean; held?: boolean }
+export interface Night { pos: number; out: boolean; best: number; bang: boolean; track: string; /** What the race meant for the season: the new league's name, one last race, another year in the same one. */ up?: string; /** Nobody can catch you any more, so there may be no night after this one. */ through?: boolean; chance?: boolean; held?: boolean }
 /** Decides who writes to you after a race: a piece of the story if one is due, a reaction if not. */
 export function afterRace(o: Night): void {
   const c = C(), n = c.totalNights, how = o.out ? "out" : o.pos === 1 ? "win" : o.pos <= 3 ? "pod" : o.pos <= 12 ? "ok" : "bad", place = ordinal(o.pos), did = (k: string) => c.seen.includes(k);
   const beats: [string, boolean, () => void][] = [
-    ["last", c.stage === 5 && c.round === 1, () => send("last")],
+    ["last", nightsLeft(c) === 1 && !o.through, () => send("last")],
     ["seven", c.stage === KNOWN, () => send("seven")], ["deep", c.stage === KNOWN && o.track.startsWith("Glass"), () => send("deep")], ["fjord", c.stage === KNOWN && o.track.startsWith("Ljos"), () => send("fjord")], ["manual", c.stage === KNOWN && c.round >= 2, () => send("manual")],
     ["first", n >= 1, () => send("first", how === "ok" || how === "bad" ? place : how)], ["chicken", did("door:chicken"), () => send("chicken", c.mem.find((x) => x.startsWith("food:"))?.slice(5) ?? "no")], ["after", knows("came"), () => send("after", how)], ["app", n >= 2, () => send("app")], ["bang", o.bang && n >= 2, () => send("bang")], ["over", n >= 4, () => send("over")], ["truth", n >= 5 && did("app"), () => send("truth")], ["bday", n >= 6, () => send("bday")], ["wren", n >= 8, () => send("wren")], ["cake", n >= 9 && did("bday"), () => send("cake")], ["power", n >= 10, () => send("power")], ["watch", n >= 11 && o.best < 1e6, () => send("watch", time(o.best), o.track)], ["fair", n >= 12, () => send("fair")], ["wheel", n >= 13 && did("fair") && (!knows("fair") || did("fairday")), () => send("wheel")], ["bins", n >= 14, () => send("bins")], ["proud", n >= 15, () => send("proud")], ["grown", n >= 17, () => send("grown")],
   ];
@@ -188,7 +188,7 @@ const screw: Caller = async (room, D) => {
   const how = await searchDrawers(); if (how === "done") { note("found"); D.intro.push("e_found"); } D.late = how === "late"; if (D.late) D.intro.unshift("w_kitchen2"); return again();
 };
 const DOORS: { id: string; from: number; if?: () => boolean; run: Caller }[] = [
-  { id: "family", from: 0, if: () => C().stage === 5 && C().round === 2, run: async (room, D) => { audio.knock(); await narrate("m_quiet"); D.intro.push("e_quiet"); D.scenes.push({ at: 0.86, run: (_, r) => void r.say("d_race", 6) }); return room; } },
+  { id: "family", from: 0, if: () => nightsLeft(C()) === 0, run: async (room, D) => { audio.knock(); await narrate("m_quiet"); D.intro.push("e_quiet"); D.scenes.push({ at: 0.86, run: (_, r) => void r.say("d_race", 6) }); return room; } },
   { id: "chicken", from: 0, run: meal("chicken") },
   { id: "screw", from: 2, run: screw },
   { id: "guest", from: 4, if: () => knows("guest"), run: async (room, D) => { audio.knock(); await narrate("i_sit"); note("came"); D.after = (pos) => (pos === 1 ? "i_win" : "i_end"); D.intro.push("e_plus"); D.scenes.push({ at: 0.22, run: (_, r) => void r.say("i_brake", 4) }, { at: 0.5, run: (_, r) => void r.say("i_who", 4) }, { at: 0.74, run: (_, r) => void r.say("i_breathe", 4) }); return room; } },

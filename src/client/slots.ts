@@ -25,7 +25,8 @@ const house = (): Career[] => [save.career, ...save.parked.map((p) => p.career)]
 export const initiated = (): boolean => house().some((c) => c.stage >= KNOWN || c.mem.includes("seven"));
 /** The word itself, typed where codes are typed. */
 export const WORD = "ZENITH";
-export function whisper(word: string): boolean { if (word.trim().toUpperCase() !== WORD || save.career.mem.includes("seven")) return false; save.career.mem.push("seven"); persist(true); return true; }
+/** "new" the first time, "known" if this career has heard it before. Phones like to put a full stop behind a word. */
+export function whisper(word: string): "new" | "known" | null { if (word.replace(/[^\p{L}\d]/gu, "").toUpperCase() !== WORD) return null; if (save.career.mem.includes("seven")) return "known"; save.career.mem.push("seven"); persist(true); return "new"; }
 /** The series this house has heard of. */
 export const series = (): readonly Stage[] => (initiated() ? STAGES : STAGES.slice(0, KNOWN));
 /** Whether anybody in the house has come far enough for a car. The end of a career opens all of them but the one nobody mentions. */
