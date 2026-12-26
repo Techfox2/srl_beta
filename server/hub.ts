@@ -30,7 +30,7 @@ const cleanPaint = (p: unknown): Paint => { const q = (p ?? {}) as Partial<Paint
 const n01 = (v: unknown, d: number): number => (Number.isFinite(Number(v)) ? clamp(Number(v), 0, 1) : d);
 const cleanAssists = (a: unknown): Assists => { const q = (a ?? {}) as Partial<Assists>; return { abs: n01(q.abs, 1), tc: n01(q.tc, 1), stability: n01(q.stability, 0.6), auto: q.auto !== false, pit: q.pit !== false }; };
 /** Fixed for event races, so nobody wins on settings. */
-const EVENT_ASSISTS: Assists = { abs: 1, tc: 0.5, stability: 0, auto: true, pit: false };
+const EVENT_ASSISTS: Assists = { abs: 1, tc: 0.5, stability: 0.3, auto: true, pit: false };
 const LIGHT = ["dawn", "day", "dusk", "night"] as const;
 /** Checking a foreign track means building it, up to a fifth of a second in which every race stands still. So the last few are remembered: changing the laps costs nothing. */
 const checked = new Map<string, TrackSpec>();

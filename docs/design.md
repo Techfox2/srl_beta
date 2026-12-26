@@ -147,6 +147,8 @@ Five levels, the same in the career, quick races, split screen, private lobbies 
 
 After a race that was none, the game asks. Win by far and it offers faster rivals; finish near the back, far behind, and it offers slower ones. The answer is one button, and the question can be switched off.
 
+**Driving aids** are separate from that. Each one does what its name says and costs a little speed, so there is always a reason to try without. With all of them off a car can spin, and good hands are quicker. Everybody keeps their own aids everywhere, in ranked races too. Only an event with fixed rules gives everyone the same.
+
 ## The safety car
 
 A wreck on the road or a pile-up brings it out. It takes the lead, everybody closes up behind it, nobody overtakes, and when the field is together it drives off. The race starts again at two boards of light on the next straight, amber until the leader gets there, then green. From the crash to the green light it takes 40 to 60 seconds.

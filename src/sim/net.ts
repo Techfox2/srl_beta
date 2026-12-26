@@ -6,7 +6,7 @@ import type { Race } from "./race.ts";
 import { locate, type TimeOfDay, type TrackSpec } from "./track.ts";
 import { DT, type Assists, type Controls } from "./vehicle.ts";
 
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 /** Inputs are sampled every 4 physics ticks (60 Hz); snapshots go out every 12 (20 Hz). */
 export const GROUP = 4, SNAP = 12;
 /** Seconds between the moment everybody is there and the lights, while the cars arrive. */

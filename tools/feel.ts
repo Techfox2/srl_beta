@@ -9,9 +9,9 @@ import { clamp, loopDiff, qRotate, v3 } from "../src/sim/math.ts";
 import { Race } from "../src/sim/race.ts";
 import { REFLAPS } from "../src/sim/reflaps.ts";
 import { sample, type Track } from "../src/sim/track.ts";
-import { createVehicle, DT, FULL_ASSISTS, noControls, place, stepVehicle, type Vehicle } from "../src/sim/vehicle.ts";
+import { createVehicle, DT, FULL_ASSISTS, noControls, place, stepVehicle, type Assists, type Vehicle } from "../src/sim/vehicle.ts";
 
-const CARS = { ...LEAGUE, ...GUESTS }, only = CARS[process.argv[2] ?? ""] ? process.argv[2] : undefined, what = process.argv.slice(2).find((x) => ["step", "body", "lap"].includes(x)), DEG = 180 / Math.PI, base = getTrack("larkmoor-superspeedway"), F = v3(), U = v3(), R = v3();
+const CARS = { ...LEAGUE, ...GUESTS }, only = CARS[process.argv[2] ?? ""] ? process.argv[2] : undefined, /* Tests borrow the driver and don't want the tables. */ what = /feel\.ts$/.test(process.argv[1] ?? "") ? process.argv.slice(2).find((x) => ["step", "body", "lap"].includes(x)) : "nothing", DEG = 180 / Math.PI, base = getTrack("larkmoor-superspeedway"), F = v3(), U = v3(), R = v3();
 /** An endless flat car park. */
 const flat: Track = { ...base, bank: new Float64Array(base.n), grade: new Float64Array(base.n), px: Float64Array.from({ length: base.n }, (_, i) => i * base.ds), pz: new Float64Array(base.n), py: new Float64Array(base.n), tx: new Float64Array(base.n).fill(1), tz: new Float64Array(base.n), wallL: new Float64Array(base.n).fill(9000), wallR: new Float64Array(base.n).fill(9000), hw: new Float64Array(base.n).fill(8000), pit: undefined } as unknown as Track;
 const rate = (c: Vehicle): number => { qRotate(c.q, 0, 1, 0, U); return -(c.w.x * U.x + c.w.y * U.y + c.w.z * U.z); }, slip = (c: Vehicle): number => Math.atan2(c.vy, Math.max(5, c.vx)) * DEG;
@@ -40,10 +40,10 @@ if (!what || what === "body") for (const id of Object.keys(CARS)) {
 }
 /**
  * A person on a keyboard, not a very good one. They look down the road, decide a few times a second how long to hold a key,
- * and see the result only after `late` seconds. `push` is the share of the ideal speed they dare to carry in.
+ * and see the result only after `late` seconds. `push` is the share of the ideal speed they dare to carry in, `aids` what differs from full driving help.
  */
-export function keyboardLap(car: string, track: string, push = 0.92, late = 0.16, laps = 2): { best: number; off: number; spins: number; wall: number; slide: number; taps: number } {
-  const t = getTrack(track), l = getLine(t, car), S = CARS[car]!, r = new Race(t, { car, laps: 9, seed: 5, mode: "practice", damage: 0, wet: false, rolling: false, steward: false }, [{ id: "a", name: "A", num: 1, look: 1 }]), c = r.cars[0]!, h = new Hands(), q: Keys[] = []; let now: Keys = { dir: 0, t: 0, b: 0 }, off = 0, spins = 0, spun = false, wall = 0, slide = 0, taps = 0, n = 0, plan = 0, press = 0, dir = 0; const max = l.time * (laps + 1.2) * 1.6 * 240, BEAT = 0.26;
+export function keyboardLap(car: string, track: string, push = 0.92, late = 0.16, laps = 2, aids: Partial<Assists> = {}): { best: number; off: number; spins: number; wall: number; slide: number; taps: number } {
+  const t = getTrack(track), l = getLine(t, car), S = CARS[car]!, r = new Race(t, { car, laps: 9, seed: 5, mode: "practice", damage: 0, wet: false, rolling: false, steward: false }, [{ id: "a", name: "A", num: 1, look: 1 }]), c = r.cars[0]!, h = new Hands(), q: Keys[] = []; let now: Keys = { dir: 0, t: 0, b: 0 }, off = 0, spins = 0, spun = false, wall = 0, slide = 0, taps = 0, n = 0, plan = 0, press = 0, dir = 0; Object.assign(r.assists[0]!, aids); const max = l.time * (laps + 1.2) * 1.6 * 240, BEAT = 0.26;
   while (r.st[0]!.lap <= laps && n++ < max) {
     if (r.tick % 4 === 0) {
       const s = c.loc.s, v = Math.max(5, c.vx);

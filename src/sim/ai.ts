@@ -188,8 +188,8 @@ export function driveAi(ai: AiDriver, me: number, w: AiView, dt: number): Contro
   return u;
 }
 
-/** Slowing down a pit-bound car counts on, m/s². */
-const easy = (c: Vehicle): number => Math.min(c.spec.muF, c.spec.muR) * 9.81 * 0.62 * c.grip;
+/** Slowing down a pit-bound car counts on, m/s². Two of them often arrive side by side, with a wall ahead, so it leaves something in hand. */
+const easy = (c: Vehicle): number => Math.min(c.spec.muF, c.spec.muR) * 9.81 * 0.52 * c.grip;
 /** Is this car on its way into, through or out of the pits? */
 export function pitting(me: number, w: AiView): boolean {
   const P = w.track.pit, q = w.pit[me]!; if (!P) return false; if (q.at !== ROAD) return true; if (!q.want) return false;

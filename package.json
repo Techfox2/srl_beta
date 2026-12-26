@@ -18,7 +18,8 @@
     "figures": "node --experimental-strip-types --no-warnings tools/figures.ts",
     "deploy": "node --experimental-strip-types --no-warnings tools/deploy.ts",
     "hostcheck": "node --experimental-strip-types --no-warnings tools/hostcheck.ts",
-    "feel": "node --experimental-strip-types --no-warnings tools/feel.ts"
+    "feel": "node --experimental-strip-types --no-warnings tools/feel.ts",
+    "aids": "node --experimental-strip-types --no-warnings tools/aids.ts"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

@@ -29,6 +29,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 | `npm run figures` | Measures power, acceleration, top speed and braking of every car again, for the data sheet in the game. Needed after any change to physics or cars. |
 | `npm run bench` | Lap times, braking distances and race statistics for every car |
 | `npm run feel` | How calm every car is with a keyboard: spins, swing-back, line under power |
+| `npm run aids` | What each driving aid does and costs, for every car |
 
 ## What is in it
 

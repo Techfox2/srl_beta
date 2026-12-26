@@ -104,8 +104,17 @@ export function invMass(c: Vehicle, rx: number, ry: number, rz: number, nx: numb
   return 1 / m + (L.x * L.x) / (m * g[0] * g[0]) + (L.y * L.y) / (m * g[1] * g[1]) + (L.z * L.z) / (m * g[2] * g[2]);
 }
 
-/** How quickly a swinging tail comes to rest, 1/s. */
-const SETTLE = 20;
+/** How quickly a swinging tail comes to rest, 1/s: what the car does by itself, and with the stability help at its usual strength or above. */
+const SETTLE = { own: 5, help: 20, usual: 0.6 } as const;
+/**
+ * What the driving help costs: it keeps the tyres a little below their best, so a driver who can do without it is quicker. `npm run aids` shows what each number does.
+ * `abs`: slip it holds, as a share of the one with the most grip, and `turn`, how much of the cornering it counts in. `tc`: slip it allows, `bend` and `front`, how much it leaves to cornering
+ * at the rear and at driven front wheels, `firm`, how sharply it cuts. `esc`: drag for catching a tail, N per N at the wheels. `auto`: how much longer a change of gear takes.
+ * `rackOn`, `rackOff`: how far keys and sticks may lean on the front tyres with all the steering help and with hardly any.
+ */
+export const COST = { abs: 0.7, turn: 0.7, tc: 0.93, bend: 1.55, front: 1.05, firm: 3, esc: 0.3, auto: 1.8, rackOn: 0.95, rackOff: 1.08 } as const;
+/** Grip that a locked wheel loses on top of sliding. */
+const LOCKED = 0.14;
 /** Grip against combined slip (1 = peak): rises, peaks, then falls to a plateau so slides can be caught. */
 const tyre = (s: number, slide: number): number => (s < 1 ? s * (1.5 - 0.5 * s * s) : slide + ((1 - slide) * 2 * s) / (1 + s * s));
 
@@ -119,6 +128,13 @@ function rigFor(S: CarSpec): typeof rig {
   const m = S.mass, fzNom = (m * G) / 4, kF = m * (S.b / (S.a + S.b)) * 0.5 * (2 * Math.PI * S.freqF) ** 2, kR = m * (S.a / (S.a + S.b)) * 0.5 * (2 * Math.PI * S.freqR) ** 2;
   rig.of = S; rig.kF = kF; rig.kR = kR; rig.cF = 2 * S.zeta * Math.sqrt(kF * m * (S.b / (S.a + S.b)) * 0.5); rig.cR = 2 * S.zeta * Math.sqrt(kR * m * (S.a / (S.a + S.b)) * 0.5);
   rig.restF = kF > 0 ? (fzNom * ((2 * S.b) / (S.a + S.b))) / kF : 0; rig.restR = kR > 0 ? (fzNom * ((2 * S.a) / (S.a + S.b))) / kR : 0; return rig;
+}
+/** How hard a braking wheel leans on its tyre, 1 is the most it can give, with a part of the cornering counted in. */
+const leans = (c: Vehicle, i: number): number => (c.spinK[i]! < 0 ? len2(c.spinK[i]! / c.spec.peakK, (c.sa[i]! / c.spec.peakA) * COST.turn) : 0);
+/** ABS has one valve for each axle: the wheel that is about to lock lets go of the other one as well, unless it hangs in the air. Gives the share of the pressure that gets through. */
+function ease(c: Vehicle, abs: number, l: 0 | 2, r: 1 | 3): number {
+  const a = leans(c, l), b = leans(c, r), first = c.load[a > b ? l : r]! > 0.2 * (c.load[l]! + c.load[r]!) ? Math.max(a, b) : Math.min(a, b);
+  return 1 - 0.85 * abs * clamp01((first - lerp(1.7, COST.abs, abs)) * 5);
 }
 /** An anti-roll bar moves load across an axle. */
 function rollBar(c: Vehicle, l: 0 | 2, r: 1 | 3, bar: number): void {
@@ -157,8 +173,8 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
       const slipping = Math.max(c.spinK[2]!, c.spinK[3]!) > 0.25;
       if (as.auto) {
         const next = c.gear < n ? S.gears[c.gear]! / S.gears[c.gear - 1]! : 1;
-        if (c.gear < n && wheelRpm > S.redline * 0.965 && !slipping) { c.gear++; c.shift = S.shiftTime; }
-        else if (c.gear > 1 && wheelRpm * (S.gears[c.gear - 2]! / S.gears[c.gear - 1]!) < S.redline * (c.brake > 0.1 ? 0.9 : 0.78) && wheelRpm < S.redline * next * 0.94) { c.gear--; c.shift = S.shiftTime; }
+        if (c.gear < n && wheelRpm > S.redline * 0.965 && !slipping) { c.gear++; c.shift = S.shiftTime * COST.auto; }
+        else if (c.gear > 1 && wheelRpm * (S.gears[c.gear - 2]! / S.gears[c.gear - 1]!) < S.redline * (c.brake > 0.1 ? 0.9 : 0.78) && wheelRpm < S.redline * next * 0.94) { c.gear--; c.shift = S.shiftTime * COST.auto; }
       } else if (u.up && c.gear < n) { c.gear++; c.shift = S.shiftTime; }
       else if (u.down && c.gear > 1 && wheelRpm * (S.gears[c.gear - 2]! / S.gears[c.gear - 1]!) < S.redline * 1.06) { c.gear--; c.shift = S.shiftTime; }
     }
@@ -199,8 +215,8 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   let tcMul = 1;
   if (as.tc > 0 && pedal > 0) {
     // Grip goes to the side first and to the drive second: the engine gets what cornering leaves over.
-    let s = 0; for (let i = S.driveF > 0 ? 0 : 2; i < 4; i++) if (c.spinK[i]! > 0) s = Math.max(s, len2(c.spinK[i]! / S.peakK, c.sa[i]! / S.peakA));
-    tcMul = 1 - 0.94 * clamp01((s - lerp(1.8, 0.94, as.tc)) * 2.2) * as.tc;
+    let s = 0; for (let i = S.driveF > 0 ? 0 : 2; i < 4; i++) if (c.spinK[i]! > 0) s = Math.max(s, len2(c.spinK[i]! / S.peakK, (c.sa[i]! / S.peakA) * (i < 2 ? COST.front : COST.bend)));
+    tcMul = 1 - 0.94 * clamp01((s - lerp(1.8, COST.tc, as.tc)) * COST.firm) * as.tc;
   }
   // An active split looks at the weight each axle carried a moment ago. extraF is the prototype's front hybrid motor (a force at the tyres).
   const onF = c.load[0]! + c.load[1]!, onAll = onF + c.load[2]! + c.load[3]!, split = S.active && drive > 0 && onAll > 1000 ? clamp(onF / onAll, 0.2, 0.55) : S.driveF;
@@ -208,6 +224,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   const own = c.extraF > 0 ? 1 - 0.94 * clamp01((Math.max(len2(c.spinK[0]! / S.peakK, c.sa[0]! / S.peakA), len2(c.spinK[1]! / S.peakK, c.sa[1]! / S.peakA)) - 0.92) * 2.2) : 1;
   const frontT = axle * split * tcMul + c.extraF * own * S.rf, rearT = axle * (1 - split) * tcMul; c.power = Math.max(0, axle * tcMul * wr);
   let align = 0;
+  const braking = as.abs > 0 && c.brake > 0 && Math.abs(vF) >= 4, easeF = braking ? ease(c, as.abs, 0, 1) : 1, easeR = braking ? ease(c, as.abs, 2, 3) : 1;
   for (let i = 0; i < 4; i++) {
     const front = i < 2, side = i & 1 ? 1 : -1, rad0 = front ? S.rf : S.rr, H = hub[i]!, wl = under[i]!;
     const lost = d.susp[i]! >= 1, rad = lost ? rad0 * 0.62 : rad0;
@@ -239,7 +256,7 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     const front = i < 2, side = i & 1 ? 1 : -1, rad = front ? S.rf : S.rr, lost = d.susp[i]! >= 1;
     const Fz = c.load[i]!;
     const driveT = (front ? frontT : rearT) * 0.5 - (front ? (S.driveF > 0 ? lockF : 0) : lockR) * (i & 1 ? -1 : 1);
-    let brakeT = (reverse ? c.throttle : c.brake) * S.brake * (front ? S.bias : 1 - S.bias) * 0.5 + (front ? 0 : u.hand * 2600);
+    const brakeT = (reverse ? c.throttle : c.brake) * (front ? easeF : easeR) * S.brake * (front ? S.bias : 1 - S.bias) * 0.5 + (front ? 0 : u.hand * 2600);
     const spinSmall = 0.9 + (front ? S.driveF : 1 - S.driveF) * (S.gears.length > 1 ? 0.09 : 0.02) * ratio * ratio * (S.gears.length > 1 ? 0.35 : 0.25);
     const inertia = clamp(spinSmall, 1, 9) * (S.spin ?? 1);
     if (Fz <= 0) {
@@ -272,8 +289,6 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     const mu = (front ? S.muF : S.muR) * GRIP[surf]! * wet * rubber.grip * heat * (1 - 0.16 * c.wear[i]!) * clamp(loadS, 0.72, 1.12) * (lost ? 0.45 : 1);
     const sa = c.sa[i]! / S.peakA;
     let om = c.om[i]!;
-    // ABS keeps the wheel just short of locking.
-    if (as.abs > 0 && brakeT > 0 && c.spinK[i]! < -S.peakK * lerp(1.7, 0.95, as.abs) && Math.abs(vl) > 4) brakeT *= lerp(1, 0.25, as.abs);
     const kap0 = (om * rad - vl) / ref;
     const s0 = len2(kap0 / S.peakK, sa);
     const f0 = (tyre(s0, S.slide) * mu * Fz) / Math.max(s0, 1e-4);
@@ -289,7 +304,8 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     c.om[i] = om;
     const kap = (om * rad - vl) / ref;
     const sk = kap / S.peakK, s = len2(sk, sa);
-    const f = (tyre(s, S.slide) * mu * Fz) / Math.max(s, 1e-4);
+    // A wheel that stands still melts one spot of its tread and holds less than one that only slips.
+    const f = (tyre(s, S.slide) * mu * Fz * (kap < -0.3 ? 1 - LOCKED * smooth(0.3, 0.9, -kap) : 1)) / Math.max(s, 1e-4);
     let Fx = f * sk - roll / rad, Fy = -f * sa;
     // Digging sideways through gravel slows the car.
     if (surf === SURFACE.gravel) Fy -= Math.sign(vs) * Math.min(Math.abs(vs) * 0.12, 0.35) * Fz;
@@ -310,9 +326,9 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
   c.onGround = ground;
   c.ffb = clamp(align / (m * 9), -1.4, 1.4);
 
-  // --- The nose and the path should turn together. Whatever the body swings more or less than the car's track bends is damped, in every car and without any help switched on. ---
+  // --- The nose and the path want to turn together. Whatever the body swings more or less than the car's track bends dies down: slowly by itself, so that a tail can come round, and at once with the stability help. ---
   if (ground >= 3 && Math.abs(vF) > 6) {
-    const path = ((fx * R.x + fy * R.y + fz * R.z) / m - G * R.y) / vF, M = clamp((-yaw - path) * SETTLE, -14, 14) * smooth(6, 16, Math.abs(vF)) * m * S.gyr[1] * S.gyr[1];
+    const path = ((fx * R.x + fy * R.y + fz * R.z) / m - G * R.y) / vF, M = clamp((-yaw - path) * lerp(S.settle ?? SETTLE.own, SETTLE.help, Math.min(1, as.stability / SETTLE.usual)), -14, 14) * smooth(6, 16, Math.abs(vF)) * m * S.gyr[1] * S.gyr[1];
     Tq.x += U.x * M; Tq.y += U.y * M; Tq.z += U.z * M;
   }
   // --- Stability assist: the body turns as fast as the front tyres can bend the path, no faster, and the tail stays behind. ---
@@ -321,7 +337,10 @@ export function stepVehicle(c: Vehicle, t: Track, u: Controls, as: Assists, dt =
     // What the fronts are asked for, as a yaw rate the tyres can sustain.
     const hold = S.muF * GRIP[c.loc.surface]! * c.grip * load * 0.94 * Math.sign(ask) * tyre(Math.min(1, Math.abs(ask)), 1), want = (hold - G * R.y) / vF;
     const tail = (vR - right * S.b) / vF / S.peakA, over = Math.sign(tail) * Math.max(0, Math.abs(tail) - 0.95);
-    const turn = clamp((want - right) * 9 + over * S.peakA * 60, -9, 9) * smooth(6, 14, vF) * as.stability, M = -turn * m * S.gyr[1] * S.gyr[1];
+    // It only ever holds the body back. Turning in is the driver's own work.
+    const back = clamp((want - right) * 9 + over * S.peakA * 60, -9, 9), turn = back * right < 0 || over !== 0 ? back * smooth(6, 14, vF) * as.stability : 0, M = -turn * m * S.gyr[1] * S.gyr[1];
+    // A tail that is out is caught by braking the wheel outside. That costs speed, which a driver who catches it by hand keeps.
+    if (over !== 0) { const F1 = (Math.abs(M) / ((S.tf + S.tr) * 0.5)) * COST.esc; fx -= F.x * F1; fy -= F.y * F1; fz -= F.z * F1; }
     Tq.x += U.x * M; Tq.y += U.y * M; Tq.z += U.z * M;
   }
 
@@ -461,7 +480,7 @@ export function assistedRack(c: Vehicle, dir: number, help: number): number {
   // Direction of travel at the front axle, positive to the right.
   const beta = Math.atan2(c.vy + yaw * S.a, Math.max(c.vx, 5));
   // The shorter the car, the slower it may go before full lock is more than its tyres can use.
-  const short = Math.sqrt(Math.min(1, (S.a + S.b) / 2.4)), maxSlip = S.peakA * 1.03, free = smooth(22 * short, 6 * short, c.vx);
+  const short = Math.sqrt(Math.min(1, (S.a + S.b) / 2.4)), /* Full help stops a little short of the best angle, so nobody pushes wide by holding on. */ maxSlip = S.peakA * lerp(COST.rackOff, COST.rackOn, help), free = smooth(22 * short, 6 * short, c.vx);
   const want = beta * lerp(0.55, 1, help) + dir * lerp(maxSlip, S.steerMax, free);
   const raw = dir * S.steerMax;
   return clamp(lerp(raw, want, help * (1 - free * 0.5)) / S.steerMax, -1, 1);

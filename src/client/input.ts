@@ -5,7 +5,7 @@
 import { clamp, clamp01 } from "../sim/math.ts";
 import type { Controls, Vehicle } from "../sim/vehicle.ts";
 import { awake, sideways, touchy } from "./device.ts";
-import { Hands } from "./hands.ts";
+import { Hands, wheelRack } from "./hands.ts";
 import { buttonName, isWheel, padName, PB, stateOf, stick, trigger, type PadState } from "./pads.ts";
 import { tilt } from "./tilt.ts";
 import { KEYS_L, KEYS_R, save, type Action, type Keys, type Rig, type Source } from "./store.ts";
@@ -107,7 +107,7 @@ export class Slot {
   read(v: Vehicle, dt: number, out: Controls): void {
     const pad = this.pad(); this.seen = pad ? stateOf(pad) : null; this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause", "pit"] as const) if (this.want(a) > 0.5) this.now.add(a); if (this.device === "touch") finger.tap.clear();
     const S = save.settings, arrows = this.device === "touch" && S.touch === "arrows", dir = this.want("steerR") - this.want("steerL"), t = this.want("throttle"), b = this.want("brake"), H = this.hands, help = this.raw ? -1 : S.help;
-    if (this.device === "wheel" && !S.rigStick) { out.steer = clamp(dir * (S.wheelRange / 540) ** -1 * 1, -1, 1); H.thr = t; H.brk = b; }
+    if (this.device === "wheel" && !S.rigStick) { out.steer = wheelRack(dir, S.wheelRange); H.thr = t; H.brk = b; }
     else out.steer = H.move(v, this.device.startsWith("keys") || arrows ? "keys" : this.device === "touch" ? (S.touch === "tilt" && tilt.live ? "tilt" : "thumb") : "stick", this.device === "wheel" ? stick(dir, S.deadzone, S.curve) : dir, t, b, help, dt);
     out.throttle = H.thr; out.brake = H.brk; out.hand = this.want("hand"); out.boost = this.now.has("boost"); out.up = this.now.has("up"); out.down = this.now.has("down"); out.pit = this.order;
   }

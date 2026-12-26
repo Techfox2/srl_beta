@@ -34,7 +34,7 @@ export interface CarSpec {
   special: SpecialKind;
   openWheel: boolean;
   /** AI grip use, calibrated by tools/bench.ts so the fastest driver laps cleanly at the limit. */ aiGrip: number;
-  /** Share of the usual inertia of a wheel, for small ones. */ spin?: number; /** One gear and a clutch that slips until the engine turns fast enough. */ clutch?: boolean;
+  /** Share of the usual inertia of a wheel, for small ones. */ spin?: number; /** One gear and a clutch that slips until the engine turns fast enough. */ clutch?: boolean; /** How quickly its tail comes to rest by itself, 1/s, where it isn't the usual. */ settle?: number;
   /** What is different outside a race: more wing, more drag, and the motors at full power. */ quali?: { cdA: number; clF: number; clR: number; peakTq: number };
 }
 
@@ -56,7 +56,7 @@ export const CARS: Record<string, CarSpec> = {
     freqF: 3.1, freqR: 2.9, zeta: 0.8, arbF: 34000, arbR: 30000, travel: 0.1,
     muF: 1.56, muR: 1.6, peakA: 0.084, peakK: 0.11, slide: 0.85, steerMax: 0.42,
     torque: V8, peakTq: 660, idle: 1100, redline: 9200, gears: [2.9, 1.95, 1.45, 1.14, 0.92], final: 3.42, shiftTime: 0.09,
-    driveF: 0, lock: 260, brake: 9000, bias: 0.6, cdA: 0.92, clF: 0.75, clR: 1.05, tow: 0.42, dirty: 0.16,
+    driveF: 0, lock: 260, brake: 10400, bias: 0.67, cdA: 0.92, clF: 0.75, clR: 1.05, tow: 0.42, dirty: 0.16,
     special: "slingshot", openWheel: false, aiGrip: 0.86,
   },
   cup: {
@@ -65,8 +65,8 @@ export const CARS: Record<string, CarSpec> = {
     freqF: 3.4, freqR: 3.3, zeta: 0.8, arbF: 48000, arbR: 30000, travel: 0.085,
     muF: 1.58, muR: 1.7, peakA: 0.082, peakK: 0.1, slide: 0.85, steerMax: 0.45,
     torque: FLAT6, peakTq: 470, idle: 1100, redline: 8700, gears: [3.0, 2.1, 1.62, 1.31, 1.08, 0.92], final: 3.9, shiftTime: 0.06,
-    driveF: 0, lock: 240, brake: 8400, bias: 0.55, cdA: 0.9, clF: 0.85, clR: 1.35, tow: 0.3, dirty: 0.12,
-    special: "push", openWheel: false, aiGrip: 0.97,
+    driveF: 0, lock: 240, brake: 8400, bias: 0.57, cdA: 0.9, clF: 0.85, clR: 1.35, tow: 0.3, dirty: 0.12,
+    special: "push", openWheel: false, aiGrip: 0.95,
   },
   gt: {
     id: "gt", series: "gt", mass: 1310, gyr: [1.32, 1.36, 0.57], cg: 0.41, a: 1.36, b: 1.32, tf: 0.85, tr: 0.84,
@@ -74,8 +74,8 @@ export const CARS: Record<string, CarSpec> = {
     freqF: 3.8, freqR: 3.6, zeta: 0.8, arbF: 60000, arbR: 34000, travel: 0.08,
     muF: 1.62, muR: 1.7, peakA: 0.08, peakK: 0.1, slide: 0.84, steerMax: 0.42,
     torque: TURBO, peakTq: 640, idle: 1200, redline: 7700, gears: [2.75, 1.96, 1.52, 1.23, 1.02, 0.87], final: 3.55, shiftTime: 0.05,
-    driveF: 0, lock: 260, brake: 9800, bias: 0.57, cdA: 1.06, clF: 1.35, clR: 1.75, tow: 0.27, dirty: 0.18,
-    special: "redline", openWheel: false, aiGrip: 0.97,
+    driveF: 0, lock: 260, brake: 9800, bias: 0.64, cdA: 1.06, clF: 1.35, clR: 1.75, tow: 0.27, dirty: 0.18,
+    special: "redline", openWheel: false, aiGrip: 0.95,
   },
   // Formula runs in two trims: low downforce on the ovals (with DRS), full wings on road courses (with the override).
   "formula-oval": {
@@ -93,7 +93,7 @@ export const CARS: Record<string, CarSpec> = {
     freqF: 5.4, freqR: 4.9, zeta: 0.8, arbF: 110000, arbR: 56000, travel: 0.05,
     muF: 1.66, muR: 1.8, peakA: 0.072, peakK: 0.1, slide: 0.82, steerMax: 0.36,
     torque: V6H, peakTq: 600, idle: 3500, redline: 12800, gears: [2.85, 2.2, 1.78, 1.48, 1.26, 1.09, 0.95, 0.84], final: 4.9, shiftTime: 0.03,
-    driveF: 0, lock: 180, brake: 12500, bias: 0.57, cdA: 1.12, clF: 2.0, clR: 2.75, tow: 0.3, dirty: 0.27,
+    driveF: 0, lock: 180, brake: 12500, bias: 0.53, cdA: 1.12, clF: 2.0, clR: 2.75, tow: 0.3, dirty: 0.27,
     special: "override", openWheel: true, aiGrip: 0.97,
   },
   // Numbers of the fourth-generation electric cars: 954 kg and a driver, 450 kW in a race, 600 kW with the surge and in every other session, four driven wheels, two sets of bodywork.
@@ -123,7 +123,7 @@ export const CARS: Record<string, CarSpec> = {
     freqF: 5.4, freqR: 5.1, zeta: 0.82, arbF: 112000, arbR: 60000, travel: 0.06,
     muF: 1.86, muR: 1.98, peakA: 0.078, peakK: 0.105, slide: 0.85, steerMax: 0.38,
     torque: TURBINE, peakTq: 1010, idle: 2600, redline: 15000, gears: [2.9, 2.12, 1.64, 1.32, 1.09, 0.9], final: 5.85, shiftTime: 0.02,
-    driveF: 0.42, lock: 220, active: true, brake: 15200, bias: 0.58, cdA: 1.1, clF: 3.3, clR: 4.35, tow: 0.3, dirty: 0.18,
+    driveF: 0.42, lock: 220, active: true, brake: 15200, bias: 0.55, cdA: 1.1, clF: 3.3, clR: 4.35, tow: 0.3, dirty: 0.18,
     special: "vortex", openWheel: false, aiGrip: 1,
   },
 };
@@ -136,7 +136,7 @@ export const KART: CarSpec = {
   muF: 1.36, muR: 1.46, peakA: 0.112, peakK: 0.12, slide: 0.86, steerMax: 0.36,
   torque: [[0, 0.62], [1800, 0.78], [3200, 1], [4600, 0.98], [5600, 0.86], [6300, 0.62]], peakTq: 37, idle: 1700, redline: 6300, gears: [1], final: 3.7, shiftTime: 0,
   driveF: 0, lock: 5, brake: 440, bias: 0.42, cdA: 0.62, clF: 0, clR: 0, tow: 0.12, dirty: 0,
-  special: "none", openWheel: true, aiGrip: 0.95, spin: 0.085, clutch: true,
+  special: "none", openWheel: true, aiGrip: 0.95, spin: 0.085, clutch: true, settle: 11,
 };
 /** Twelve cylinders, five litres, nothing that helps them breathe: they pull hardest where others have changed up already. */
 const V12: [number, number][] = [[0, 0.42], [2000, 0.6], [4000, 0.8], [5800, 0.94], [7000, 1], [8200, 0.98], [9200, 0.9], [9700, 0.72]];
@@ -149,7 +149,7 @@ export const GUESTS: Record<string, CarSpec> = {
     freqF: 2.4, freqR: 2.3, zeta: 0.74, arbF: 24000, arbR: 16000, travel: 0.095,
     muF: 1.52, muR: 1.6, peakA: 0.1, peakK: 0.125, slide: 0.9, steerMax: 0.5,
     torque: V12, peakTq: 560, idle: 1100, redline: 9500, gears: [2.75, 1.98, 1.54, 1.24, 1.02], final: 4.05, shiftTime: 0.11,
-    driveF: 0, lock: 300, brake: 8600, bias: 0.58, cdA: 0.94, clF: 0.6, clR: 1.05, tow: 0.36, dirty: 0.12,
+    driveF: 0, lock: 300, brake: 8600, bias: 0.59, cdA: 0.94, clF: 0.6, clR: 1.05, tow: 0.36, dirty: 0.12,
     special: "none", openWheel: false, aiGrip: 0.94,
   },
 };

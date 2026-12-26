@@ -71,7 +71,8 @@ export function engineForce(S: CarSpec, v: number): number {
   return best;
 }
 
-export function speedProfile(t: Track, S: CarSpec, d: Float64Array, use: number, wet = 1): Line {
+/** `foot`: how much of the grip is left to the brakes on a straight, and how fast that goes away as the car turns (1: as the tyres have it). */
+export function speedProfile(t: Track, S: CarSpec, d: Float64Array, use: number, wet = 1, foot: readonly [hard: number, early: number] = [0.86, 1]): Line {
   if (wet < 1) groove(t); const /** In the rain it matters where on the road the wheels are, on both sides of the car. */ at = wet < 1 ? Float64Array.from(d, (o, i) => (damp(t, i, o - S.tf, SURFACE.road) + damp(t, i, o + S.tf, SURFACE.road)) / 2) : null, n = t.n, k = new Float64Array(n), v = new Float64Array(n), seg = new Float64Array(n);
   const x = (i: number) => t.px[i]! - t.tz[i]! * d[i]!, z = (i: number) => t.pz[i]! + t.tx[i]! * d[i]!;
   const w = 3;
@@ -107,7 +108,7 @@ export function speedProfile(t: Track, S: CarSpec, d: Float64Array, use: number,
     for (let i = n - 1; i >= 0; i--) {
       const j = (i + 1) % n, vv = v[j]! * v[j]!;
       const lat = Math.abs(k[i]!) * vv, share = Math.sqrt(Math.max(0.04, 1 - Math.min(1, lat / Math.max(1, latMax(i, vv))) ** 2));
-      const dec = Math.min(bite, mu(i) * Math.max(2, G + (df * 0.9 + kv(i)) * vv) * 0.86 * share) + dr * vv + G * t.grade[i]!;
+      const dec = Math.min(bite, mu(i) * Math.max(2, G + (df * 0.9 + kv(i)) * vv) * foot[0] * share ** foot[1]) + dr * vv + G * t.grade[i]!;
       v[i] = Math.min(v[i]!, Math.sqrt(vv + 2 * dec * seg[i]!));
     }
     if (!pass) m = v.slice();

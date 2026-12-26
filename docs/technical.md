@@ -19,12 +19,31 @@ tests/        Vitest
 How the car is kept calm, in this order:
 
 - The slip angle of a tyre follows the wheel over 24 cm of road. That is real, and it takes the twitch out.
-- The nose and the path have to turn together. Swinging that has nothing to do with the bend is damped in every car, with or without help.
-- The stability help asks how fast the front tyres could bend the path and lets the body turn exactly that fast. The tail stays behind the nose.
+- The nose and the path want to turn together. Swinging that has nothing to do with the bend dies down by itself, but slowly (`SETTLE.own`): a tail that has come loose comes round unless somebody catches it. With the stability help it dies down at once (`SETTLE.help`).
+- The stability help also asks how fast the front tyres could bend the path, and holds the body back when it turns faster than that. It never helps the car to turn in.
 - Traction control looks at both directions of a tyre together. Grip goes sideways first and the engine gets the rest, so full gas in a bend holds the line instead of pushing the car wide.
 - `src/client/hands.ts` turns keys into a wheel. Full lock on a key means "as far as the front tyres can use right now", and letting go straightens at once.
 
 `npm run feel` measures all this with a pretend keyboard driver: how often a car spins, how far it swings back, and how wide it runs under power.
+
+### Driving aids
+
+The rule: an aid does what its name says, and it costs a little speed. Without it the car is harder to hold and quicker. `COST` in `vehicle.ts` has the numbers.
+
+| Aid | What it does | What it costs |
+| --- | --- | --- |
+| Anti-lock brakes | Holds the wheels at seven tenths of the slip where they brake best, axle by axle, and earlier while the car turns. Without them a wheel can lock: it no longer steers, and it loses grip on top | Up to 7 per cent more braking distance than a good foot needs |
+| Traction control | Cuts the engine before the driven wheels spin, earlier in a bend | Drive on the way out of a corner |
+| Stability | Damps the swinging and catches a tail that is out, by braking the wheel outside | Speed whenever it has to catch the car. With it at 0 a car can spin |
+| Automatic gears | Changes gear | Each change takes 1.8 times as long |
+| Steering help | For keys and controllers: opposite lock, and never more lock than the tyres can use. At 0 the rack goes where the key or stick says | It stops a little short of the best angle |
+
+- Rivals drive with all of it, so they pay for it too.
+- `npm run aids` measures each aid for every car with two pretend drivers: one that knows only "to the floor", and one with a good foot who learns every bend. In the GT and the Cup the good foot is 1 to 1.5 per cent quicker round a lap without any aid (`tests/aids.test.ts` keeps it so). In the Stock, Formula, Prototype, Zenith and Shadow the two are level. The Volt depends on the circuit: half a per cent quicker at Fernhallow, 2 per cent slower at Port Vellamy. The pretend driver has one plan for the pedals and never gets better, so people may find more. Whether they do has to be tried by people.
+- The balance of the brakes (`bias`) is set so that without ABS the front wheels lock a little before the rear ones.
+- The drag for catching a slide counts only then. Charged on every small correction it cost a keyboard driver up to ten seconds a lap on an oval.
+- The kart settles faster than the cars (`settle`), so that the lesson about the tail can be learned.
+- A steering wheel turns the car's wheel by the same angle (`wheelRack` in `src/client/hands.ts`): 540 degrees from lock to lock, or as far as a smaller wheel goes.
 
 Units are metres, seconds and kilograms. `x` is east, `y` up, `z` south. A car looks along `-z`.
 
