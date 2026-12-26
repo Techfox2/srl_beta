@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ago } from "../src/client/ago.ts";
-import { BEDS, begin, called, current, other, reached, remove, standing, started, wake } from "../src/client/slots.ts";
+import { BEDS, begin, called, current, lockedBy, news, openOr, other, reached, remove, standing, started, wake } from "../src/client/slots.ts";
 import { mend, newCareer, newDriver, newStats, save } from "../src/client/store.ts";
 
 const name = (n: string): void => { save.driver.name = n; save.career.begun = true; };
@@ -20,4 +20,12 @@ describe("several careers", () => {
   it("knows who else was here, and where they stand", () => { expect(other()).toBeUndefined(); name("Robin"); begin(); expect(other()?.driver.name).toBe("Robin"); expect(called(save.driver)).toBe("Nobody yet"); expect(standing(save.career)).toBe("Hasn't seen the advert yet"); expect(standing(save.parked[0]!.career)).toMatch(/league 1, night 1/); expect(standing({ ...newCareer(), begun: true, done: true, ended: true })).toBe("Races in the real world"); });
   it("fills the gaps of an older save", () => { const m = mend({ driver: { name: "Old" }, career: { begun: true, stage: 1 } as never }); expect(m.driver.num).toBeGreaterThan(0); expect(m.career.purse).toBe(30); expect(m.career.social.fans).toBeGreaterThanOrEqual(0); expect(m.stats.laps).toEqual({}); expect(m.at).toBe(0); });
   it("says when somebody was last here", () => { const now = new Date(2026, 11, 23, 0, 30).getTime(), h = 36e5; expect(ago(0, now)).toBe(""); expect(ago(now - 0.2 * h, now)).toBe("today"); expect(ago(now - h, now)).toBe("yesterday"); expect(ago(now - 73 * h, now)).toBe("4 days ago"); expect(ago(new Date(2026, 9, 4).getTime(), now)).toBe("4 October"); expect(ago(new Date(2024, 9, 4).getTime(), now)).toBe("4 October 2024"); });
+});
+describe("cars open with the career", () => {
+  const ALL = ["stock", "cup", "gt", "formula-oval", "formula", "volt", "proto"], open = (): string[] => ALL.filter((c) => !lockedBy(c));
+  it("one series after the other, everywhere outside the league too", () => {
+    expect(open()).toEqual(["stock"]); expect(lockedBy("gt")).toBe("SRL GT"); expect(openOr("gt")).toBe("stock"); save.career.begun = true; const want = [1, 2, 3, 5, 6, 7]; want.forEach((n, stage) => { save.career.stage = stage; expect(open(), `stage ${stage}`).toEqual(ALL.slice(0, n)); }); save.career.stage = 1; expect(openOr("gt")).toBe("cup"); save.career.stage = 4; expect(openOr("gt")).toBe("gt");
+  });
+  it("cars outside the classes are nobody's to lock, the last series stays a secret of its own, and the end opens the rest", () => { expect(lockedBy("shadow")).toBeNull(); expect(lockedBy("zenith")).toBe("SRL Zenith"); save.career.done = true; expect(open()).toEqual(ALL); expect(lockedBy("zenith")).not.toBeNull(); save.career.mem.push("seven"); expect(lockedBy("zenith")).toBeNull(); expect(openOr("nothing")).toBe("nothing"); });
+  it("is told once: not when somebody else in the house has them already", () => { save.career.begun = true; expect(news(2)).toBe(true); save.parked = [{ driver: newDriver(), career: { ...newCareer(), begun: true, stage: 2 }, stats: newStats(), at: 0 }]; expect(news(2)).toBe(false); expect(news(3)).toBe(true); expect(news(6)).toBe(true); save.career.mem.push("seven"); expect(news(6)).toBe(false); });
 });

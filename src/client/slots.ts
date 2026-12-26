@@ -31,6 +31,12 @@ export function whisper(word: string): "new" | "known" | null { if (word.replace
 export const series = (): readonly Stage[] => (initiated() ? STAGES : STAGES.slice(0, KNOWN));
 /** Whether anybody in the house has come far enough for a car. The end of a career opens all of them but the one nobody mentions. */
 export const reached = (car: string): boolean => { const i = stageOf(car); return house().some((c) => (i < KNOWN ? c.done : c.mem.includes("seven")) || i <= (c.begun ? c.stage : 0)); };
+/** What opens a car that nobody in the house may drive yet, or null if it is open. Cars outside the classes always are. */
+export const lockedBy = (car: string): string | null => (reached(car) ? null : STAGES[stageOf(car)]!.name);
+/** A car to begin with: the wished one if it is open, otherwise the best there is. */
+export const openOr = (wish: string): string => (reached(wish) ? wish : STAGES.slice(0, KNOWN).flatMap((s) => s.rounds.map((r) => r.car)).filter(reached).at(-1)!);
+/** Going up to this stage opens its cars: nobody else in the house has them already. */
+export const news = (stage: number): boolean => !save.parked.some((p) => p.career.stage >= stage || p.career.done) && !(stage >= KNOWN && house().some((c) => c.mem.includes("seven")));
 /** How far this house has come, as the server wants to hear it for a car. */
 export const farFor = (car: string): number => Math.max(stageOf(car) < 0 || !reached(car) ? 0 : stageOf(car), save.career.begun ? save.career.stage : 0);
 /** Somebody else who has raced here, for those who notice such things. */

@@ -1,4 +1,5 @@
 /** The league as the player sees it: what it is, how the season stands, what a night has changed, and the way up. */
+import { news } from "../slots.ts";
 import { win } from "../device.ts";
 import { CARS } from "../../sim/cars.ts";
 import { CHANCE, circuitOf, GRID, KNOWN, LEAGUES, RIVALS, STAGES, THROUGH, toGo, type Row } from "../../sim/career.ts";
@@ -103,7 +104,7 @@ export async function rise(from: number, with2: string[], head: string, says: Li
   // The old car goes back into the light it was made of.
   s.side = 0; s.zoom = 1; await seconds(skip ? 0.1 : 0.7); const st = engine.post.state, calm = save.settings.calm; audio.ui("beam"); s.swap(car); void (async () => { if (calm) return; await seconds(0.7); await tween(0.5, (k) => { st.flash = k * 0.5; st.glitch = k * 0.35; }); await tween(0.9, (k) => { st.flash = 0.5 * (1 - k); st.glitch = 0.35 * (1 - k); }); })(); await seconds(skip ? 0.6 : 1.7); audio.ignite(car); await seconds(skip ? 0.2 : 1.6); audio.score("podium"); s.side = 1.55; s.zoom = 1.18;
   const x = SPECIAL[CARS[car]!.special]!, tiles = el("ol", { class: "season" }, ...B.rounds.map((r) => { const t = trackSpec(r.track); return el("li", {}, mapSvg(t), el("b", {}, brief(r.track, from + 1)), el("small", {}, `${r.laps} laps${r.wet ? ", wet" : ""}`)); }));
-  await ask<void>((done) => layer("rise up", el("p", { class: "ri-where" }, "Your next series"), el("h1", { class: "ri-name" }, B.name), el("p", { class: "ri-line" }, B.line), el("dl", { class: "ri-stats" }, ...gains(from).map((g) => bar(...g))), BUT[B.id] ? el("p", { class: "ri-but" }, BUT[B.id]!) : "", el("p", { class: "ri-trick" }, el("b", {}, x.name), ` ${x.how}`), el("h3", {}, `${words(B.rounds.length)} nights`), tiles, el("nav", { class: "row-nav" }, button("Back to your room", () => done(), { class: "btn main", first: true }))));
+  await ask<void>((done) => layer("rise up", el("p", { class: "ri-where" }, "Your next series"), el("h1", { class: "ri-name" }, B.name), el("p", { class: "ri-line" }, B.line), el("dl", { class: "ri-stats" }, ...gains(from).map((g) => bar(...g))), BUT[B.id] ? el("p", { class: "ri-but" }, BUT[B.id]!) : "", el("p", { class: "ri-trick" }, el("b", {}, x.name), ` ${x.how}`), news(from + 1) ? el("p", { class: "ri-open" }, "You can drive it outside the league now too: in quick races, practice and lobbies.") : "", el("h3", {}, `${words(B.rounds.length)} nights`), tiles, el("nav", { class: "row-nav" }, button("Back to your room", () => done(), { class: "btn main", first: true }))));
 }
 /** Who else comes along: the two rivals who climb with the player first, then whoever else was in the three. */
 export const company = (rows: readonly Row[], F: readonly Entrant[]): string[] => rows.filter((r) => r.i && r.pos <= THROUGH).map((r) => F[r.i]!.name).sort((a, b) => Number(RIVALS.some((q) => q.name === b)) - Number(RIVALS.some((q) => q.name === a)));
