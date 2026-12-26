@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { KNOWN, STAGES } from "../src/sim/career.ts";
 import { ATTIC, GIFTS, thing } from "../src/client/game/attic.ts";
 import { print } from "../src/client/game/paper.ts";
-import { testsFor } from "../src/sim/licence.ts";
+import { newLicence, testsFor } from "../src/sim/licence.ts";
 import { buy, deliver, fill, FORM, gift, MAIL, owns, POPS, reply, TALK, unopened, wages } from "../src/client/game/post.ts";
 import { newCareer, newDriver, save } from "../src/client/store.ts";
 
@@ -16,7 +16,7 @@ describe("the post", () => {
   });
   it("brings one letter before the first race and two at most after each, and every letter in the end", () => {
     expect(deliver()).toBe(1); expect(save.career.mail[0]!.id).toBe("seat"); expect(unopened()).toBe(1); save.career.seen.push("gran2", "apex", "wren3", "arno"); save.career.mem.push("glove");
-    for (const t of testsFor("stock")) save.stats.licence.tests[t.id] = 1; for (let n = 1; n < 34; n++) { save.career.totalNights = n; expect(deliver(HOWS[n % 5])).toBeLessThanOrEqual(2); for (const l of save.career.mail) if (!l.said) { const m = MAIL[l.id]!(l.a); if (m.pick) reply(l, n % m.pick.length); if (m.go?.[1] === "form") fill(l, [2, 1, 0], "applied"); if (m.go?.[1] === "talk") fill(l, [0, 1, 2], "talked"); if (m.go?.[1] === "prize" && !l.said) { save.career.mem.push("prize", "prize:8.1"); l.said = [0]; } } print({ n, track: "Proving Oval", how: "ok", pos: 7, of: 21, winner: "Ada Vell", second: "Bram Quillon", out: 2, bang: false, pic: "", place: 6, leader: "Ada Vell" }); }
+    save.card = { ...newLicence(), tests: Object.fromEntries(testsFor("stock").map((t) => [t.id, 1])) }; for (let n = 1; n < 34; n++) { save.career.totalNights = n; expect(deliver(HOWS[n % 5])).toBeLessThanOrEqual(2); for (const l of save.career.mail) if (!l.said) { const m = MAIL[l.id]!(l.a); if (m.pick) reply(l, n % m.pick.length); if (m.go?.[1] === "form") fill(l, [2, 1, 0], "applied"); if (m.go?.[1] === "talk") fill(l, [0, 1, 2], "talked"); if (m.go?.[1] === "prize" && !l.said) { save.career.mem.push("prize", "prize:8.1"); l.said = [0]; } } print({ n, track: "Proving Oval", how: "ok", pos: 7, of: 21, winner: "Ada Vell", second: "Bram Quillon", out: 2, bang: false, pic: "", place: 6, leader: "Ada Vell" }); }
     expect(save.career.mail.map((m) => m.id).sort()).toEqual(Object.keys(MAIL).sort()); expect(MAIL.prize2!(save.career.mail.find((m) => m.id === "prize2")!.a).text.join()).toContain("8.1 seconds");
   });
   it("answers once and gives what it promised", () => { save.career.mail = [{ id: "emil2", n: 9, a: [] }]; const l = save.career.mail[0]!; expect(reply(l, 0)?.then).toMatch(/stamp/); expect(reply(l, 1)).toBeNull(); expect(owns("drawing")).toBe(true); });

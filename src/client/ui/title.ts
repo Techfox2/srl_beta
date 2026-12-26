@@ -3,8 +3,9 @@ import { audio } from "../audio/audio.ts";
 import { fill, touchy } from "../device.ts";
 import { onNav } from "../input.ts";
 import { portrait } from "../game/driver.ts";
+import { cloud, cloudLine } from "../cloud.ts";
 import { save } from "../store.ts";
-import { el } from "./dom.ts";
+import { el, text } from "./dom.ts";
 import { layer, type Layer } from "./kit.ts";
 /** Resolves on the first press. Browsers keep quiet until then, so this press is also the key that starts the engines. */
 export function pressStart(line: string): Promise<void> {
@@ -16,4 +17,4 @@ export function anyPress(l: Layer, first?: () => void, free?: Promise<unknown>):
     let over = false; const go = () => { if (over) return; over = true; first?.(); off(); removeEventListener("keydown", key); l.close(); res(); }; void free?.then(go); const key = (e: KeyboardEvent) => { if (!e.repeat && !["Tab", "F5", "F11", "F12"].includes(e.code)) { e.preventDefault(); go(); } }; const off = onNav((n) => { if (n === "ok" || n === "menu") go(); }); l.root.addEventListener(touchy ? "click" : "pointerdown", go); addEventListener("keydown", key); l.nav = () => true;
   });
 }
-export const accountBox = (open: () => void): HTMLElement => { const d = save.driver, guest = !save.account; return el("button", { type: "button", class: "account", onclick: open }, portrait(el("canvas", { width: 144, height: 144, class: "mugshot", "aria-hidden": "true" })), el("span", {}, d.name || "New driver", el("small", {}, guest ? "Guest, saved on this device" : `Signed in as ${save.account}`))); };
+export const accountBox = (open: () => void): HTMLElement => { const d = save.driver, small = el("small", {}, cloudLine()), off = cloud.watch(() => { if (small.isConnected) seen = true; else if (seen) { off(); return; } text(small, cloudLine()); }); let seen = false; return el("button", { type: "button", class: "account", onclick: open }, portrait(el("canvas", { width: 144, height: 144, class: "mugshot", "aria-hidden": "true" })), el("span", {}, d.name || "New driver", small)); };

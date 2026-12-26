@@ -137,10 +137,11 @@ When all cars are taken, new races wait and the players are told why. They get i
 ## What is stored
 
 - An account is a name and a password, kept as a salted scrypt hash. No e-mail is asked for, so a lost password can't be reset.
-- With it: level, safety, rank per car, races, and reports against other drivers.
+- With it: level, licence, rank per car, races, and reports against other drivers.
+- The player's own save: driver, careers and tracks, packed, at most 900 kilobytes. The server keeps the last version and never looks inside. It is there for as long as the account.
 - Results and reports are deleted after a year, sign-ins that nobody used after half a year.
-- Players can delete their account in the game (Online, Account). Results of others stay, without that player's name.
-- Everything about the career stays in the player's browser. The server never sees it.
+- Players can delete their account in the game (Racing licence, Account), and the save goes with it. Results of others stay, without that player's name.
+- Whoever plays without an account leaves nothing of the career on the server.
 - The game writes down no addresses and sets no cookies. A web server in front may keep a log of its own.
 - On Cloudflare, records of single visits are switched off in `cloudflare.config.ts`, because they would hold each player's address and town. Errors are still recorded there.
 

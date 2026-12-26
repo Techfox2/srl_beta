@@ -11,15 +11,17 @@ import type { Entrant } from "../../sim/race.ts";
 import { audio } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
 import { devices, pads, isWheel, type Device } from "../input.ts";
+import { cloud, push, signedIn } from "../cloud.ts";
 import { awayFor, elsewhere, persist, save, tellAids } from "../store.ts";
 import { clear, el, time } from "../ui/dom.ts";
 import { SPECIAL } from "../ui/hud.ts";
 import { ask, backButton, button, layer, pick, slider, toast } from "../ui/kit.ts";
 import { accountBox, anyPress, pressStart } from "../ui/title.ts";
-import { clearLens, nameOf, showroom } from "./app.ts";
+import { clearLens, nameOf, seconds, showroom } from "./app.ts";
 import { bodyRow } from "./bodies.ts";
 import { allTracks, circuits, mapSvg, SKIES, specFor, under, where, type Sky } from "./circuits.ts";
 import { driver } from "./driver.ts";
+import { arrive } from "./keeping.ts";
 import { levelRow } from "./level.ts";
 import { licenceLine, openLicence } from "./licence.ts";
 import { bestDevice, results, run, type RunOptions } from "./play.ts";
@@ -45,7 +47,7 @@ const rankLine = (): string => { const all = Object.entries(save.ranks), best = 
 const proLine = (): string => { const p = save.career.pro; return p.signed && !seasonOver(p) ? `${SERIES[p.series]!.name}, weekend ${p.round + 1} of ${ROUNDS}` : "Real cars, real sponsors, six weekends"; };
 /** Who else drives here. */
 const house = (): string => { const n = save.parked.length, a = n ? called(save.parked[0]!.driver) : ""; return !n ? "Start another one beside this one" : n === 1 ? `${called(save.driver)} and ${a}` : `${called(save.driver)}, ${a} and ${n === 2 ? called(save.parked[1]!.driver) : `${n - 1} more`}`; };
-type Go = "pro" | "licence" | "ranked" | "career" | "quick" | "practice" | "split" | "online" | "builder" | "settings" | "driver" | "careers" | "story" | "kart";
+type Go = "fresh" | "pro" | "licence" | "ranked" | "career" | "quick" | "practice" | "split" | "online" | "builder" | "settings" | "driver" | "careers" | "story" | "kart";
 /** Three cars in the dark, one press, three engines. The music waits for the name on the floor. A second press skips to the menu. */
 export async function title(): Promise<void> {
   const s = showroom(); s.restart(); audio.score("off"); await pressStart(awayFor ? `You came back${save.driver.name ? `, ${nameOf()}` : ""}.` : "I have kept a place for you."); s.fire(); let over = false; const until = (sec: number) => new Promise<void>((r) => { const look = () => (over || s.t >= sec ? r() : setTimeout(look, 60)); look(); });
@@ -54,14 +56,17 @@ export async function title(): Promise<void> {
 export async function mainMenu(): Promise<void> {
   let sub = "";
   for (;;) {
+    /* What another device has saved online moves in here, where nothing is running. If the answer takes long, the menu is there first and changes then. */ cloud.home = true; let fresh = (): void => undefined; const late = !cloud.checked || cloud.state === "behind", came = !signedIn() ? null : late || Date.now() - cloud.checked > 60e3 ? arrive().then((x) => { if (x) fresh(); }) : push(); if (came && late) await Promise.race([came, seconds(1.5)]);
     const s = showroom(); s.toMenu(); s.side = 1; s.setCar(STAGES[save.career.stage]!.rounds[Math.min(save.career.round, 2)]!.car); s.relook(); if (engine.swarm.on || engine.post.state.fade + engine.post.state.flash + engine.post.state.splash > 0.2) void clearLens(1); audio.score("title");
     const go = await ask<Go>((done) => {
+      fresh = () => done("fresh");
       const list = el("nav", { class: "list big" }), head = el("h1", { class: "crumb" }), c = save.career, st = STAGES[c.stage]!; const item = (n: string, f: () => void, note = "", first = false) => list.append(button(n, f, { class: "item", note, first }));
       const paint = (m: string) => { sub = m; clear(list); head.textContent = m === "single" ? "Single player" : m === "multi" ? "Multiplayer" : ""; if (m === "single") { if (c.ended) item("Professional season", () => done("pro"), proLine(), true); item(c.ended ? "Your old room" : c.begun ? "Continue career" : "Start career", () => done("career"), c.ended ? (c.stage < 6 ? "Something in there is lit" : "The league still runs at night") : c.begun ? `${st.name}, league ${c.league}, night ${c.round + 1}` : "One night, one advert, one seat", !c.ended); if (started(save) || save.parked.length) item("Careers", () => done("careers"), house()); const all = openCars(), mine = all.filter(([id]) => reached(id)).length; item("Quick race", () => done("quick"), mine === all.length ? "Any circuit, any car" : `Any circuit, ${mine} of ${all.length} cars. The career opens more`); item("Practice", () => done("practice"), "Empty track, no clock"); if (c.begun || c.seen.includes("school")) item("Karting", () => done("kart"), save.stats.kart ? `Lessons, and your best lap of ${time(save.stats.kart, 1)}` : "Lessons for every part of driving"); if (c.begun) item("Replay the first night", () => done("story")); item("Back", () => paint("")); } else if (m === "multi") { item("Online", () => done("online"), "Private lobbies, public races, events", true); if (!phone || pads().length > 1) item("Split screen", () => done("split"), "Two drivers, one sofa"); item("Back", () => paint("")); } else { item("Single player", () => paint("single"), c.ended ? proLine() : c.begun ? `${st.name}, night ${c.round + 1}` : "", true); item("Racing licence", () => done("licence"), licenceLine()); item("Ranked", () => done("ranked"), rankLine()); item("Multiplayer", () => paint("multi"), "Private lobbies, public races, split screen"); item("Track builder", () => done("builder")); item("Settings", () => done("settings")); } list.style.setProperty("--n", String(list.children.length)); l.back = m ? () => paint("") : null; requestAnimationFrame(() => (list.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true })); };
       const l = layer("menu", el("div", { class: "menu-left" }, el("div", { class: "mini-logo" }, "SRL"), head, list), accountBox(() => done("driver"))); paint(sub);
       /* Once the menu can be seen, however long that took. */ requestAnimationFrame(() => requestAnimationFrame(() => { if (tellAids()) toast("Your Sim driver aids have new values. With the old ones the car would now spin. See Settings, Driving.", 9000); })); return l;
     });
     /* Somebody has played on in another window. From here it would be the old state that goes on. */ if (elsewhere()) { location.reload(); return; }
+    fresh = () => undefined; if (go !== "licence" && go !== "online" && go !== "ranked" && go !== "fresh") cloud.home = false;
     if (go === "career") { if (save.career.ended) save.career.done = true; await career(); } if (go === "pro") await pro(); if (go === "kart") await school(true); if (go === "quick") await quick("race"); if (go === "practice") await quick("practice"); if (go === "split") await split(); if (go === "settings") await settings(); if (go === "driver") await driver(); if (go === "story") await firstNight(true, true); if (go === "careers" && (await careers()) === "go") { if (save.career.ended) await pro(); else await career(); /* Somebody new who never sat down leaves no trace. */ if (!started(save) && save.parked.length) wake(0); }
     if (go === "builder") await (await import("./builder.ts")).builder(); if (go === "licence") await openLicence(); if (go === "online" || go === "ranked") await (await import("./online.ts")).online(go === "ranked" ? "ranked" : "hub");
   }

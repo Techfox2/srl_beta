@@ -4,12 +4,11 @@
  */
 import { LEAGUES, STAGES } from "../sim/career.ts";
 import { cleanBodies } from "../sim/cars.ts";
-import { cleanLicence } from "../sim/licence.ts";
 import { SERIES, SPONSORS, TRUST_MAX } from "../sim/pro.ts";
 import { cleanTrack } from "../sim/share.ts";
 import { BUILT_IN } from "../sim/tracks.data.ts";
 import { SPOTS } from "./laps.ts";
-import { BEDS } from "./slots.ts";
+import { HOUSE } from "./slots.ts";
 import { CAMERAS, defaults, lineFrom, type Save } from "./store.ts";
 
 type Rule = (x: unknown) => unknown;
@@ -48,10 +47,10 @@ const CAREER = some({
   chat: map(list(row(one(0, 1), str(1000)), 600), 60), inbox: list(list(str(80), 9), 99), fresh: list(str(40), 60), mem: list(str(80)), pro: PRO, social: SOCIAL, wall: str(80), lights: num(0, 99),
   paper: list(part({ n: count, h: str(200), t: str(1200) }, { pic: str(60) }), 40), mail: list(part({ id: str(24), n: count, a: list(str(80), 6) }, { read: bool, said: list(int(0, 9), 9) }), 60), purse: int(0, 1e6), things: list(str(24), 60), kit: list(str(24), 30), parcels: list(str(24), 30),
 });
-const STATS = some({ ...Object.fromEntries(["firstSeen", "lastSeen", "sessions", "seconds", "metres", "races", "wins", "crashes", "topSpeed", "warnings", "rescues", "kart"].map((k) => [k, sum])), bests: called(map(sum, 5000)), laps: called(map(lap, 60)), licence: (x) => (isObj(x) ? cleanLicence(x) : undefined) });
+const STATS = some({ ...Object.fromEntries(["firstSeen", "lastSeen", "sessions", "seconds", "metres", "races", "wins", "crashes", "topSpeed", "warnings", "rescues", "kart"].map((k) => [k, sum])), bests: called(map(sum, 5000)), laps: called(map(lap, 60)) });
 const PARKED: Rule = (x) => { const p = some({ driver: DRIVER, career: CAREER, stats: STATS, at: count })(x); return isObj(p) && p.driver && p.career ? p : undefined; };
 const TRACK: Rule = (x) => { try { const t = cleanTrack(x), id = isObj(x) && typeof x.id === "string" && /^mine-[\w-]{1,60}$/.test(x.id) ? x.id : `mine-${t.id}`; return { ...t, id }; } catch { return undefined; } };
-const PARCEL = some({ at: count, touch: bool, settings: SETTINGS, driver: DRIVER, career: CAREER, stats: STATS, parked: list(PARKED, BEDS - 1), tracks: list(TRACK, 300), heard: list(str(24), 900) });
+const PARCEL = some({ at: count, touch: bool, settings: SETTINGS, driver: DRIVER, career: CAREER, stats: STATS, parked: list(PARKED, HOUSE - 1), tracks: list(TRACK, 300), heard: list(str(24), 900) });
 
 const HEAD = "SRLSAVE1.", MOST = 12e6, DAMAGED = "This save is damaged. Copy it again, whole.";
 async function through(b: Uint8Array<ArrayBuffer>, by: CompressionStream | DecompressionStream): Promise<Uint8Array<ArrayBuffer>> {
@@ -68,5 +67,5 @@ export async function unpack(text: string, here: Save, touch: boolean): Promise<
   // Rounds are counted within a series, so a number past its end would point at nothing.
   for (const c of [p.career, ...(p.parked ?? []).map((q) => q.career)] as Partial<Save["career"]>[]) { const { stage = 0, round = 0, pro } = c; if (round >= STAGES[stage]!.rounds.length) c.round = 0; if (pro && pro.round >= (SERIES[pro.series]?.dates.length ?? 0)) pro.round = 0; }
   if (p.touch !== touch && p.settings) { const { quality, autoQuality, blur, path, pace } = here.settings; Object.assign(p.settings, { quality, autoQuality, blur, path, pace }); }
-  return { at: p.at ?? 0, name: p.driver.name || "Unnamed", save: { v: 1, settings: p.settings, driver: p.driver, career: p.career, stats: p.stats, parked: p.parked ?? [], tracks: p.tracks ?? [], heard: p.heard ?? [], ranks: here.ranks, card: here.card, token: here.token, account: here.account, server: here.server } as Partial<Save> };
+  return { at: p.at ?? 0, name: p.driver.name || "Unnamed", save: { v: 1, settings: p.settings, driver: p.driver, career: p.career, stats: p.stats, parked: p.parked ?? [], tracks: p.tracks ?? [], heard: p.heard ?? [], ranks: here.ranks, card: here.card, token: here.token, account: here.account, server: here.server, cloud: here.cloud } as Partial<Save> };
 }

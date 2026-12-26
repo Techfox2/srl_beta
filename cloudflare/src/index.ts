@@ -5,6 +5,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { Store, type Sql } from "../../server/db.ts";
 import { Hub, welcome } from "../../server/hub.ts";
+import { Locker, SAVE_MOST } from "../../server/locker.ts";
 
 const inside = (sql: SqlStorage): Sql => ({ run: (q, ...v) => { sql.exec(q, ...v).toArray(); }, get: (q, ...v) => sql.exec(q, ...v).toArray()[0] as never, all: (q, ...v) => sql.exec(q, ...v).toArray() as never, close: () => undefined });
 /** The game server. It is awake while somebody is connected. Accounts and results stay in its own database. */
@@ -13,8 +14,13 @@ export class Game extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) { super(ctx, env); this.hub = new Hub(new Store(inside(ctx.storage.sql))); this.hub.cars = Number(env.CARS) || 63; this.hub.people = 200; this.hub.pace = 2; }
   /** Ticks only while there is something to do, so that the object can fall asleep and stops counting towards the bill. */
   private run(): void { this.beat ??= setInterval(() => { this.hub.tick(performance.now()); if (this.beat && !this.hub.clients.size && !this.hub.rooms.size) { clearInterval(this.beat); this.beat = null; } }, 1000 / 90); }
-  override fetch(q: Request): Response {
-    if (new URL(q.url).pathname === "/api/health") return Response.json({ ok: true, ...this.hub.status() }, { headers: { "Cache-Control": "no-store" } });
+  /** The packed save of an account. */
+  private async locker(q: Request, u: URL): Promise<Response> {
+    const L = this.hub.locker, end = (a: { status: number; body: string }): Response => new Response(a.status === 204 ? null : a.body, { status: a.status, headers: Locker.headers(q.headers.get("Origin")) }); if (q.method === "OPTIONS") return end({ status: 204, body: "" }); const who = L.who(q.headers.get("Authorization"));
+    if (!who) return end({ status: 401, body: "{}" }); if (q.method === "GET") return end(L.take(who, Number(u.searchParams.get("have")))); if (q.method !== "PUT") return end({ status: 405, body: "{}" }); if (!(Number(q.headers.get("Content-Length")) <= SAVE_MOST + 200)) return end({ status: 413, body: "{}" }); return end(L.put(who, await q.text()));
+  }
+  override fetch(q: Request): Response | Promise<Response> {
+    const u = new URL(q.url); if (u.pathname === "/api/save") return this.locker(q, u); if (u.pathname === "/api/health") return Response.json({ ok: true, ...this.hub.status() }, { headers: { "Cache-Control": "no-store" } });
     const { 0: theirs, 1: ws } = new WebSocketPair(); ws.binaryType = "arraybuffer"; ws.accept(); this.run();
     const h = this.hub.connect({ send: (m) => { if (ws.readyState === WebSocket.OPEN) ws.send(m); }, close: () => ws.close(1000), ip: q.headers.get("CF-Connecting-IP") ?? "?" });
     ws.addEventListener("message", (e) => h.message(typeof e.data === "string" ? e.data : new Uint8Array(e.data as ArrayBuffer))); ws.addEventListener("close", () => h.close()); ws.addEventListener("error", () => h.close());
@@ -29,9 +35,9 @@ async function film(q: Request, env: Env): Promise<Response> {
 }
 export default {
   async fetch(q, env) {
-    const u = new URL(q.url), live = u.pathname === "/ws"; if (q.method !== "GET" && q.method !== "HEAD") return new Response(null, { status: 405 });
-    if (live && q.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("This address is for the running game.", { status: 426 }); if (live && !welcome(q.headers.get("Origin"), [u.host], env.ORIGINS.split(","))) return new Response("Not from that page.", { status: 403 });
-    if (live || u.pathname === "/api/health") return env.GAME.getByName("srl", { locationHint: env.REGION as DurableObjectLocationHint }).fetch(q);
+    const u = new URL(q.url), live = u.pathname === "/ws", locker = u.pathname === "/api/save"; if (!locker && q.method !== "GET" && q.method !== "HEAD") return new Response(null, { status: 405 });
+    if (live && q.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("This address is for the running game.", { status: 426 }); if ((live || locker) && !welcome(q.headers.get("Origin"), [u.host], env.ORIGINS.split(","))) return new Response("Not from that page.", { status: 403 });
+    if (live || locker || u.pathname === "/api/health") return env.GAME.getByName("srl", { locationHint: env.REGION as DurableObjectLocationHint }).fetch(q);
     return u.pathname.endsWith(".mp4") ? film(q, env) : new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;

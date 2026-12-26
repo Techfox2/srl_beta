@@ -19,6 +19,7 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS reports(race TEXT NOT NULL, by TEXT NOT NULL, against TEXT NOT NULL, at INTEGER NOT NULL, upheld INTEGER NOT NULL, PRIMARY KEY(race, by, against))",
   "CREATE TABLE IF NOT EXISTS licences(user INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, clean INTEGER NOT NULL, pen INTEGER NOT NULL, held INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS exams(user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, test TEXT NOT NULL, grade INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(user, test))",
+  "CREATE TABLE IF NOT EXISTS saves(user INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, rev INTEGER NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS ratings_car ON ratings(car)", "CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user)",
 ];
 const DAY = 864e5;
@@ -31,7 +32,7 @@ export class Store {
   async forget(id: number, pass: string): Promise<void> {
     const r = this.sql.get<{ salt: string; pass: string }>("SELECT salt,pass FROM users WHERE id=?", id); if (!r || !timingSafeEqual(await derive(pass, r.salt), Buffer.from(r.pass, "hex"))) throw new Error("That is not the password of this account."); const me = `u${id}`;
     for (const q of this.sql.all<{ id: string; result: string }>("SELECT id,result FROM races WHERE result LIKE ?", `%"id":"${me}"%`)) this.sql.run("UPDATE races SET result=? WHERE id=?", JSON.stringify((JSON.parse(q.result) as ResultRow[]).map((x) => (x.id === me ? { ...x, id: "gone", name: "Former driver" } : x))), q.id);
-    this.sql.run("DELETE FROM reports WHERE by=? OR against=?", me, me); this.sql.run("DELETE FROM tokens WHERE user=?", id); for (const t of ["ratings", "licences", "exams"]) this.sql.run(`DELETE FROM ${t} WHERE user=?`, id); this.sql.run("DELETE FROM users WHERE id=?", id);
+    this.sql.run("DELETE FROM reports WHERE by=? OR against=?", me, me); this.sql.run("DELETE FROM tokens WHERE user=?", id); for (const t of ["ratings", "licences", "exams", "saves"]) this.sql.run(`DELETE FROM ${t} WHERE user=?`, id); this.sql.run("DELETE FROM users WHERE id=?", id);
   }
   /** Sign-ins nobody used for half a year, and results and reports older than a year. */
   tidy(now = Date.now()): void { this.sql.run("DELETE FROM tokens WHERE seen<?", now - 180 * DAY); this.sql.run("DELETE FROM races WHERE at<?", now - 365 * DAY); this.sql.run("DELETE FROM reports WHERE at<?", now - 365 * DAY); }
@@ -47,6 +48,8 @@ export class Store {
   licence(user: number): Licence { const r = this.sql.get<{ clean: number; pen: number; held: number }>("SELECT clean,pen,held FROM licences WHERE user=?", user), t = this.sql.all<{ test: string; grade: number }>("SELECT test,grade FROM exams WHERE user=?", user); return { tests: Object.fromEntries(t.map((x) => [x.test, x.grade])), clean: r?.clean ?? 0, pen: r?.pen ?? 0, held: !!r?.held }; }
   /** Everything on the licence but the tests. */ setLicence(user: number, l: Licence): void { this.sql.run("INSERT INTO licences VALUES(?,?,?,?) ON CONFLICT(user) DO UPDATE SET clean=excluded.clean, pen=excluded.pen, held=excluded.held", user, l.clean, l.pen, l.held ? 1 : 0); }
   /** A test that was passed. Only the best mark stays. */ passed(user: number, test: string, grade: number): void { this.sql.run("INSERT INTO exams VALUES(?,?,?,?) ON CONFLICT(user,test) DO UPDATE SET grade=MAX(grade,excluded.grade), at=excluded.at", user, test, grade, Date.now()); }
+  /** The packed save of an account, with the number of its version. */ kept(user: number): { rev: number; at: number; data: string } | null { return this.sql.get<{ rev: number; at: number; data: string }>("SELECT rev,at,data FROM saves WHERE user=?", user) ?? null; }
+  /** Replaces version `base` and gives the new number, or 0 if that is not the version here. */ keep(user: number, base: number, data: string): number { const now = this.sql.get<{ rev: number }>("SELECT rev FROM saves WHERE user=?", user)?.rev ?? 0; if (now !== base) return 0; this.sql.run("INSERT INTO saves VALUES(?,?,?,?) ON CONFLICT(user) DO UPDATE SET rev=excluded.rev, at=excluded.at, data=excluded.data", user, now + 1, Date.now(), data); return now + 1; }
   strike(user: number, until: number): void { this.sql.run("UPDATE users SET strikes=strikes+1, strike_at=?, ban_until=? WHERE id=?", Date.now(), until, user); }
   /** One strike is forgiven for every two weeks without a new one. */
   forgive(u: User): User { if (u.strikes > 0 && Date.now() - u.strike_at > 14 * DAY) { this.sql.run("UPDATE users SET strikes=strikes-1, strike_at=? WHERE id=?", Date.now(), u.id); return this.byId(u.id)!; } return u; }

@@ -14,6 +14,7 @@ import type { TrackSpec } from "../src/sim/track.ts";
 import { BUILT_IN } from "../src/sim/tracks.data.ts";
 import { FULL_ASSISTS, type Assists } from "../src/sim/vehicle.ts";
 import type { Store, User } from "./db.ts";
+import { Locker } from "./locker.ts";
 import { Room, type Outcome, type Seat } from "./room.ts";
 
 export interface Wire { send(m: string | Uint8Array): void; close(): void; ip: string }
@@ -51,8 +52,8 @@ export const welcome = (origin: string | null | undefined, hosts: unknown[], lis
 const MAX_CARS = 21, PUBLIC = 12, FULL = "The server is full right now. Try again when a race has finished.";
 export class Hub {
   /** Most cars the physics carries at once over all races, and most people connected at once. */ cars = 168; people = 400; /** Input groups a client puts into one message. */ pace = 1;
-  readonly store: Store; readonly clients = new Set<Client>(); private lobbies = new Map<string, Lobby>(); readonly rooms = new Set<Room>(); private tries = new Map<string, { n: number; at: number }>(); private recent = new Map<string, Outcome>(); /** Seconds before a public race starts with rivals filling in, and before a ranked one starts short-handed. */ patience = 20; private matchAt = 0; private newsAt = 0; private tidyAt = 0; private boards = new Map<string, { at: number; rows: ReturnType<Store["board"]> }>(); private guests = new Map<string, { id: string; licence: Licence; at: number }>();
-  constructor(store: Store) { this.store = store; }
+  readonly store: Store; readonly locker: Locker; readonly clients = new Set<Client>(); private lobbies = new Map<string, Lobby>(); readonly rooms = new Set<Room>(); private tries = new Map<string, { n: number; at: number }>(); private recent = new Map<string, Outcome>(); /** Seconds before a public race starts with rivals filling in, and before a ranked one starts short-handed. */ patience = 20; private matchAt = 0; private newsAt = 0; private tidyAt = 0; private boards = new Map<string, { at: number; rows: ReturnType<Store["board"]> }>(); private guests = new Map<string, { id: string; licence: Licence; at: number }>();
+  constructor(store: Store) { this.store = store; this.locker = new Locker(store); }
 
   connect(wire: Wire): { message(d: string | Uint8Array): void; close(): void } {
     const c: Client = { wire, id: "", name: "Guest", num: 27, paint: PAINT, assists: { ...FULL_ASSISTS }, user: null, token: "", lobby: null, room: null, queue: null, ready: false, spectator: false, hello: false, licence: newLicence(), points: 0, busy: false, chats: tap(5, 0.7), roads: tap(4, 0.2), heard: Date.now() }, says = tap(80, 20), drives = tap(400, 130); if (this.clients.size >= this.people) { this.to(c, { type: "error", text: FULL }); wire.close(); return { message: () => undefined, close: () => undefined }; } this.clients.add(c);

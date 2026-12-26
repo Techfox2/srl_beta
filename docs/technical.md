@@ -271,17 +271,14 @@ The lane is worked out from the shape of a circuit, so home-made tracks get one 
 
 ### Licence tests
 
-`src/sim/licence.ts` holds the tests, the letters and the `Examiner`, who looks at a race after every step and writes down what happened. He runs wherever the race is decided:
+`src/sim/licence.ts` holds the tests, the letters and the `Examiner`, who looks at a race after every step and writes down what happened. He runs on the server and nowhere else, because a licence belongs to an account: `{type: "exam", id}` opens a room with one driver (`Hub.examine`), and what comes back is the verdict. The client never says how it went. If the line breaks or the driver leaves, the test doesn't count, because an autopilot would drive it to the end.
 
-- **On the server** for an account: `{type: "exam", id}` opens a room with one driver (`Hub.examine`), and what comes back is the verdict. The client never says how it went. If the line breaks or the driver leaves, the test doesn't count, because an autopilot would drive it to the end.
-- **In the game** for everybody else (`RunOptions.exam` in `game/play.ts`), with the result in `save.stats.licence`.
-
-His remarks travel as race events of the type `exam`, so `game/exam.ts` shows the same strip in both cases. `raceOf` builds the same race on both ends: `RaceConfig.grid` and `gap` put the driver last with the others spread along the road, `hold` keeps the car on its brakes until it has arrived. `show()` drives a test the way it is meant, for the unit tests, for `/?menu&bot` and for a check over the line.
+His remarks travel as race events of the type `exam`, and `game/exam.ts` shows them as a strip. `raceOf` builds the same race on both ends: `RaceConfig.grid` and `gap` put the driver last with the others spread along the road, `hold` keeps the car on its brakes until it has arrived. `show()` drives a test the way it is meant, for the unit tests, for `/?menu&bot` and for a check over the line.
 - Tracks from players are checked and rebuilt before use (`cleanTrack`).
 
 ### Two homes for the server
 
-`server/hub.ts`, `room.ts` and `db.ts` know neither files nor sockets. All they take from Node is its crypto module, which Workers have too. For each player they get a wire (`send`, `close`, the address), and for the accounts a small `Sql` interface. Two thin shells bring those:
+`server/hub.ts`, `room.ts`, `locker.ts` and `db.ts` know neither files nor sockets. All they take from Node is its crypto module, which Workers have too. For each player they get a wire (`send`, `close`, the address), and for the accounts a small `Sql` interface. Two thin shells bring those:
 
 - **Node:** `server/main.ts` serves files, health and WebSockets, `sqlite.ts` opens the accounts file, `start.ts` reads the settings. `npm run build:server` packs all of it into one file that needs nothing but Node.
 - **Cloudflare:** `cloudflare/src/index.ts`. The Worker answers with files and passes `/ws` and `/api` on to one Durable Object, which holds the hub and its SQLite. The object runs only while someone is connected.
@@ -302,13 +299,25 @@ Rules that keep both healthy:
 
 ## What is kept where
 
-- **In the browser** (`src/client/store.ts`): settings, driver, career, own tracks and the sign-in, as one JSON text in the browser's storage. The storage belongs to the web address, so a new address starts empty. `Settings.aids` says which driving aids the numbers were chosen for: `aidsFrom()` moves the exact numbers of the old "Sim driver" to the new ones, once.
+- **In the browser** (`src/client/store.ts`): settings, driver, career, own tracks and the sign-in, as one JSON text in the browser's storage. The storage belongs to the web address, so a new address starts empty. With an account this is the copy that lets you play without a connection. `Settings.aids` says which driving aids the numbers were chosen for: `aidsFrom()` moves the exact numbers of the old "Sim driver" to the new ones, once.
 - **Photographs** (`src/client/photos.ts`): up to twelve small pictures for each career, beside the save under a key of their own. `Session.photograph()` takes them after a race from the replay data: a long lens at the fence, three frames for the blur. They are not part of a packed save, and a post whose picture is gone shows its words.
 - **Several careers** (`src/client/slots.ts`): the open one is `save.driver`, `save.career` and `save.stats`, as everywhere in the code. The others wait in `save.parked` and change places with it. Only the main menu does that, so nothing in the game has to know. Settings, tracks, the sign-in and online ranks belong to the browser and not to a career.
 - **When the browser has no room left**, the oldest photographs go first (`room.make`), then the save is written.
-- **On the server** (`server/db.ts`): accounts, sign-ins, ratings, results, reports.
+- **On the server** (`server/db.ts`): accounts, sign-ins, licences, ratings, results, reports, and one packed save for each account.
 - **A save to take along** (`src/client/pack.ts`): the browser's part without the sign-in, compressed into text. What comes back may be written by anybody, so every field is checked against its own rule and dropped if it doesn't fit; tracks go through `cleanTrack()`. A new field in the save needs a rule there too. `tests/save.test.ts` fails if one is forgotten.
 - After "Erase everything" or loading a save, nothing more is written until the page is loaded anew. Otherwise the page would put the old state back on its way out.
+
+### Careers online
+
+Creating a racing licence creates an account, and from then on driver, careers and tracks are saved online (`src/client/cloud.ts`, `server/locker.ts`).
+
+- **What travels** is the packed save from `pack.ts`, over `GET` and `PUT /api/save` with the sign-in in the `Authorization` line. It does not use the game's connection, because a second one would throw another device of the same player out of a race. Settings and photographs stay on the device. Only a device with nothing on it takes the settings along.
+- **The server never looks inside.** It checks who asks, the size and the first letters. Nothing in there counts for a rank, a level or the licence.
+- **Versions have numbers.** A device sends its save as the successor of the version it knows. If another device was faster, the server says 409 and keeps what it has.
+- **Joining** (`together()` in `slots.ts`) happens only while the main menu is open (`cloud.home`). A device without changes of its own simply takes the newer version. Otherwise all careers move in together, and one that is on both sides goes on from where more time was spent at the wheel. Up to twelve fit then, although only six can be started.
+- **When it is sent:** twenty seconds after a change, on the way back to the menu, and when the page is hidden. Without a connection it stays here and is tried again.
+- **Signing out** sends the last version first. Only when that worked do the careers leave the device. If the sign-in has run out, they stay.
+- The corner of the menu always says how it stands.
 
 ## Two ways to draw
 

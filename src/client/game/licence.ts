@@ -1,35 +1,33 @@
-/** The racing licence: the card with your face on it, the tests, and what the examiner says afterwards. The same page serves the licence on this device and the one the league keeps. */
+/** The racing licence: the card with your face on it, the tests, and what the examiner says afterwards. It belongs to an account, and the league keeps it. */
 import { STAGES } from "../../sim/career.ts";
-import { getTrack } from "../../sim/catalog.ts";
-import { CLASSES, covers, LETTERS, letterOf, MARKS, MOST, raceOf, testsFor, topTier, verdictOf, wanted, type Licence, type Test, type Verdict } from "../../sim/licence.ts";
+import { CLASSES, covers, LETTERS, letterOf, MARKS, MOST, newLicence, testsFor, topTier, wanted, type Licence, type Test, type Verdict } from "../../sim/licence.ts";
 import { hashString, rng } from "../../sim/math.ts";
 import { TIERS } from "../../sim/net.ts";
 import { audio, line, type Line } from "../audio/audio.ts";
 import { worn } from "../audio/said.ts";
 import { small } from "../device.ts";
-import { engine } from "../engine.ts";
-import { bestDevice } from "../input.ts";
 import { initiated, reached } from "../slots.ts";
-import { persist, save } from "../store.ts";
+import { save } from "../store.ts";
 import { clear, el, svg } from "../ui/dom.ts";
 import { ask, backButton, button, layer, type Layer } from "../ui/kit.ts";
 import { narrate, showroom } from "./app.ts";
 import { mapSvg, specFor } from "./circuits.ts";
 import { portrait } from "./driver.ts";
 import { inUnits, scale, TASK } from "./exam.ts";
-import { run } from "./play.ts";
 
 /** The classes on the form. */
 const listed = (): readonly string[] => CLASSES.filter((c) => c !== "zenith" || initiated());
 const nameOfClass = (cls: string): string => STAGES[CLASSES.indexOf(cls)]!.short, plural = (n: number, a: string, b = `${a}s`): string => `${n === 1 ? "one" : n} ${n === 1 ? a : b}`;
-/** What is known about the licence without asking: the league's record if there is an account, or else this device's. */
-export const known = (): Licence => (save.account && save.card ? save.card : save.stats.licence);
+/** The licence as it was last seen. Null when there is none: it belongs to an account, and the league keeps it. */
+export const known = (): Licence | null => (save.account ? (save.card ?? newLicence()) : null);
+/** Tests passed in the class that is nearest to being complete. */
+const done3 = (l: Licence): number => Math.max(...CLASSES.map((c) => testsFor(c).filter((t) => l.tests[t.id]).length));
 /** For the menu, in a few words. */
-export function licenceLine(): string { const l = known(), k = letterOf(l), n = CLASSES.filter((c) => covers(l, c)).length, t = Object.keys(l.tests).length; return l.held ? "Suspended. One test in traffic brings it back" : k ? `Class ${LETTERS[k]}, ${n} of ${Math.max(n, listed().length)} cars` : t ? `${t} of 3 tests to your first one` : "Three tests for every car"; }
+export function licenceLine(): string { const l = known(); if (!l) return "Not created yet"; const k = letterOf(l), n = CLASSES.filter((c) => covers(l, c)).length; return l.held ? "Suspended. One test in traffic brings it back" : k ? `Class ${LETTERS[k]}, ${n} of ${Math.max(n, listed().length)} cars` : `Not initialized, ${done3(l)} of 3 tests`; }
 /** What the next letter wants. */
 function nextLine(l: Licence): string {
   if (l.held) return `${MOST} penalty points. Pass a test in traffic, in any car, and you get the licence back.`; const w = wanted(l); if (!w) return "The highest there is. The Steward knows you by name.";
-  const need = [w.classes ? `${w.letter === 1 ? "all three tests of" : "the tests of"} ${plural(w.classes, w.letter === 1 ? "class" : "more class", w.letter === 1 ? "classes" : "more classes")}` : "", w.clean ? plural(w.clean, "clean race") : "", w.merits ? `merit in ${plural(w.merits, "more test")}` : ""].filter(Boolean); return `For ${w.letter > 3 ? "an" : "a"} ${LETTERS[w.letter]}: ${need.length > 1 ? `${need.slice(0, -1).join(", ")} and ${need.at(-1)}` : need[0]}.`;
+  const raw = !letterOf(l) ? "Your licence is created, but not initialized. Pass the three tests of one car, and it is valid. " : "", need = [w.classes ? `${w.letter === 1 ? "all three tests of" : "the tests of"} ${plural(w.classes, w.letter === 1 ? "class" : "more class", w.letter === 1 ? "classes" : "more classes")}` : "", w.clean ? plural(w.clean, "clean race") : "", w.merits ? `merit in ${plural(w.merits, "more test")}` : ""].filter(Boolean); if (raw && w.letter === 1) return raw.trim(); return `${raw}For ${w.letter > 3 ? "an" : "a"} ${LETTERS[w.letter]}: ${need.length > 1 ? `${need.slice(0, -1).join(", ")} and ${need.at(-1)}` : need[0]}.`;
 }
 
 // --- The card ------------------------------------------------------------------------------------------
@@ -49,31 +47,32 @@ function signature(name: string): SVGElement {
   });
   go(7, -3, 16, -5, 24, -1); d += `c-20 3 ${f(-w * 0.6)} 4 ${f(-w * 0.8)} 7`; return svg("svg", { viewBox: `0 0 ${f(w + 6)} 42`, class: "li-sign", "aria-hidden": "true" }, svg("path", { d }));
 }
-/** The licence as something you could hold in your hand. */
-export function cardOf(l: Licence, name: string, official: boolean): HTMLElement {
-  const k = letterOf(l), d = save.driver; return el("div", { class: "li-fit" }, el("div", { class: `li-card l${k}${l.held ? " held" : ""}`, role: "img", "aria-label": `Racing licence of ${name}. ${k ? `Class ${LETTERS[k]}` : "No class yet"}, ${l.pen} penalty points${l.held ? ", suspended" : ""}` }, lines(),
-    el("div", { class: "li-head" }, el("span", { class: "mini-logo" }, "SRL"), el("b", {}, "Racing licence"), el("small", {}, official ? "Kept by the league" : "Kept on this device")),
+/** The licence as something you could hold in your hand. Without one, the form it is printed on. */
+export function cardOf(l: Licence | null, name: string): HTMLElement {
+  if (!l) return el("div", { class: "li-fit" }, el("div", { class: "li-card l0 blank", role: "img", "aria-label": "Racing licence, not created yet" }, lines(), el("div", { class: "li-head" }, el("span", { class: "mini-logo" }, "SRL"), el("b", {}, "Racing licence")), el("div", { class: "li-face" }), el("div", { class: "li-who" }, el("i"), el("i"), el("i")), el("div", { class: "li-letter" }, el("b", {}, "–")), el("ul", { class: "li-classes" }, ...listed().map((c) => el("li", {}, nameOfClass(c)))), el("em", { class: "li-stamp" }, "Not created yet")));
+  const k = letterOf(l), d = save.driver; return el("div", { class: "li-fit" }, el("div", { class: `li-card l${k}${l.held ? " held" : ""}${k ? "" : " raw"}`, role: "img", "aria-label": `Racing licence of ${name}. ${k ? `Class ${LETTERS[k]}` : "Not initialized"}, ${l.pen} penalty points${l.held ? ", suspended" : ""}` }, lines(),
+    el("div", { class: "li-head" }, el("span", { class: "mini-logo" }, "SRL"), el("b", {}, "Racing licence"), el("small", {}, "Kept by the league")),
     portrait(el("canvas", { width: 300, height: 300, class: "li-face", "aria-hidden": "true" })),
     el("div", { class: "li-who" }, el("b", {}, name), el("span", {}, `No. ${d.num}`), signature(name)),
-    el("div", { class: "li-letter" }, el("b", {}, LETTERS[k] || "–"), el("small", {}, k ? `up to ${TIERS[topTier(k)]}` : "no class yet")),
+    el("div", { class: "li-letter" }, el("b", {}, LETTERS[k] || "–"), k ? el("small", {}, `up to ${TIERS[topTier(k)]}`) : null),
     el("ul", { class: "li-classes" }, ...listed().map((c) => el("li", { class: covers(l, c) ? "on" : "" }, nameOfClass(c)))),
-    el("div", { class: "li-pen" }, el("span", {}, ...Array.from({ length: MOST }, (_, i) => el("i", { class: i < l.pen ? "on" : "" }))), el("small", {}, l.pen ? `${l.pen} of ${MOST} penalty points` : "No penalty points"), el("small", {}, l.clean === 1 ? "1 clean race" : `${l.clean} clean races`)), l.held ? el("em", { class: "li-stamp" }, "Suspended") : null));
+    el("div", { class: "li-pen" }, el("span", {}, ...Array.from({ length: MOST }, (_, i) => el("i", { class: i < l.pen ? "on" : "" }))), el("small", {}, l.pen ? `${l.pen} of ${MOST} penalty points` : "No penalty points"), el("small", {}, l.clean === 1 ? "1 clean race" : `${l.clean} clean races`)), l.held ? el("em", { class: "li-stamp" }, "Suspended") : k ? null : el("em", { class: "li-stamp" }, "Not initialized")));
 }
 
 // --- The page ------------------------------------------------------------------------------------------
-export interface Shelf { get: () => Licence; name: () => string; /** The server watches, and it counts for ranked. */ official: boolean; /** Under the card: what this licence is good for. */ note?: string; act?: HTMLElement | null; take: (T: Test) => void; out: () => void }
+export interface Shelf { get: () => Licence; name: () => string; /** Under the card: what this licence is good for. */ note?: string; act?: HTMLElement | null; /** Missing when there is nobody to watch a test. */ take?: (T: Test) => void; out: () => void }
 const pips = (g: number): HTMLElement => el("span", { class: "li-pips", "aria-hidden": "true" }, ...[1, 2, 3].map((i) => el("i", { class: i <= g ? "on" : "" })));
 export function licencePage(o: Shelf): { layer: Layer; paint: () => void } {
   const s = showroom(); s.toMenu(); s.side = 1.55; s.zoom = 1.22; const open = listed().filter((c) => reached(c)); s.setCar(open.find((c) => !covers(o.get(), c)) ?? open.at(-1) ?? "stock"); const top = el("div", { class: "li-top" }), list = el("div", { class: "li-list" }); let was = "";
   const l = layer(`sheet left li-page${small() ? " whole" : ""}`, el("header", {}, el("h1", {}, "Racing licence"), el("div", { class: "row-nav" }, o.act ?? null, backButton(o.out))), el("div", { class: "scroll set-body li-body", tabindex: "-1" }, top, list)); l.back = o.out;
   const paint = (): void => {
-    const L = o.get(), key = JSON.stringify([L, o.name()]); if (key === was) return; was = key; const at = (document.activeElement as HTMLElement | null)?.dataset.k; clear(top); clear(list); top.append(cardOf(L, o.name(), o.official), el("div", { class: "li-next" }, el("p", {}, nextLine(L)), o.note ? el("p", { class: "dim" }, o.note) : null)); let first = true;
+    const L = o.get(), key = JSON.stringify([L, o.name()]); if (key === was) return; was = key; const at = (document.activeElement as HTMLElement | null)?.dataset.k; clear(top); clear(list); top.append(cardOf(L, o.name()), el("div", { class: "li-next" }, el("p", {}, o.take ? nextLine(L) : o.note), o.take && o.note ? el("p", { class: "dim" }, o.note) : null)); let first = true;
     for (const c of listed()) {
-      const ok = reached(c), mine = covers(L, c); list.append(el("div", { class: `li-row${ok ? "" : " locked"}${mine ? " mine" : ""}` }, el("b", {}, nameOfClass(c)), ...(ok ? testsFor(c).map((T) => { const g = L.tests[T.id] ?? 0, b = el("button", { type: "button", class: `li-test g${g}`, "data-k": T.id, "aria-label": `${nameOfClass(c)}, ${TASK[T.kind].name}: ${MARKS[g]}`, onclick: () => { s.setCar(T.car); void brief(T, g).then((go) => { if (go) o.take(T); }); } }, el("span", {}, TASK[T.kind].name), pips(g)); if (!g && first) { first = false; b.dataset.first = ""; } return b; }) : [el("span", { class: "li-lock" }, "Reach this series in the career first")])));
+      const ok = reached(c), mine = covers(L, c); list.append(el("div", { class: `li-row${ok ? "" : " locked"}${mine ? " mine" : ""}` }, el("b", {}, nameOfClass(c)), ...(ok ? testsFor(c).map((T) => { const g = L.tests[T.id] ?? 0, b = el("button", { type: "button", class: `li-test g${g}`, disabled: !o.take, "data-k": T.id, "aria-label": `${nameOfClass(c)}, ${TASK[T.kind].name}: ${MARKS[g]}`, onclick: () => { s.setCar(T.car); void brief(T, g).then((go) => { if (go) o.take?.(T); }); } }, el("span", {}, TASK[T.kind].name), pips(g)); if (!g && first) { first = false; b.dataset.first = ""; } return b; }) : [el("span", { class: "li-lock" }, "Reach this series in the career first")])));
     }
     if (at) list.querySelector<HTMLElement>(`[data-k="${at}"]`)?.focus();
   };
-  paint(); return { layer: l, paint };
+  paint(); if (o.take && !letterOf(o.get()) && worn("e_lic", save.heard) === 0) void narrate("e_lic"); return { layer: l, paint };
 }
 /** What is asked for, before you get in. */
 function brief(T: Test, best: number): Promise<boolean> {
@@ -92,21 +91,19 @@ export async function examVerdict(T: Test, v: Verdict): Promise<"again" | "next"
   /* The first licence of all is something somebody else has to say a word about. */ if (N.cls && CLASSES.filter((c) => covers(L, c)).length === 1 && worn("e_licok", save.heard) === 0) await narrate("e_licok"); return go;
 }
 
-// --- On this device --------------------------------------------------------------------------------------
-/** Drives a test without a server and writes the result into this device's own record. */
-async function drive(T: Test): Promise<void> {
-  for (let t: Test | undefined = T; t; ) {
-    const q = raceOf(t, { id: "me", name: save.driver.name.trim() || "You", num: save.driver.num }), fresh = worn("x_hello", save.heard) < 0.6, R = await run({ track: getTrack(t.track).spec, car: t.car, mode: t.kind === "traffic" ? "race" : "practice", laps: t.laps, wet: t.wet, ...(t.time ? { time: t.time } : {}), entrants: q.entrants, players: [{ car: 0, device: bestDevice() }], exam: t, intro: [...(fresh ? (["x_hello"] as const) : []), TASK[t.kind].say], restart: true, loading: `${nameOfClass(t.cls)}: ${TASK[t.kind].name.toLowerCase()}`, calm: true });
-    for (const p of R.session.players) p.hud.show(false); if (R.how !== "done" || !R.examiner) { engine.frame = null; R.session.dispose(); if (R.how === "restart") continue; return; }
-    const v = verdictOf(R.examiner, save.stats.licence); save.stats.licence = v.news.licence; persist(true); R.session.watching = 0; engine.post.cut(); const go = await examVerdict(t, v); engine.frame = null; R.session.dispose(); if (go === "back") return; if (go === "next") t = testsFor(t.cls).find((x) => !save.stats.licence.tests[x.id]);
-  }
+// --- With and without one ----------------------------------------------------------------------------------
+/** Opens the licence, from wherever somebody asks for it. It belongs to an account, so whoever has none gets the empty form. */
+export async function openLicence(): Promise<void> {
+  audio.score("title"); if (import.meta.env.MODE !== "single" && save.account) { await (await import("./online.ts")).online("licence"); return; }
+  const go = await form(); if (go) await (await import("./online.ts")).online("licence", go);
 }
-/** Opens the licence, from wherever somebody asks for it. With an account the league keeps it, and without one this device does. */
-export async function openLicence(): Promise<void> { const league = async (): Promise<boolean> => { await (await import("./online.ts")).online("licence"); return true; }; if (import.meta.env.MODE === "single") await licence(); else if (save.account) await league(); else await licence(league); }
-/** The page for whoever has no account, or no line. `signIn` leads to the league. */
-export async function licence(signIn?: () => Promise<boolean>, why = ""): Promise<void> {
-  audio.score("title"); for (;;) {
-    const T = await ask<Test | "in" | null>((done) => { const p = licencePage({ get: () => save.stats.licence, name: () => save.driver.name.trim() || "New driver", official: false, note: why || (signIn ? "This one stays on this device. For ranked, sign in and take the tests with the league watching." : "This one stays on this device."), act: signIn ? button("Sign in", () => done("in")) : null, take: (t) => done(t), out: () => done(null) }); if (worn("e_lic", save.heard) === 0) void narrate("e_lic"); return p.layer; });
-    if (!T) return; if (T === "in") { if (await signIn!()) return; continue; } await drive(T); audio.score("title");
-  }
+/** Nobody has a licence yet: what it is, and how to get one. */
+function form(): Promise<"new" | "in" | null> {
+  const s = showroom(); s.toMenu(); s.side = 1.55; s.zoom = 1.22; const alone = import.meta.env.MODE === "single";
+  return ask<"new" | "in" | null>((done) => {
+    const l = layer(`sheet left li-page${small() ? " whole" : ""}`, el("header", {}, el("h1", {}, "Racing licence"), backButton(() => done(null))), el("div", { class: "scroll set-body li-body li-form", tabindex: "-1" }, el("div", { class: "li-top" }, cardOf(null, "")), el("div", { class: "li-next" }, el("p", {}, alone ? "Licences are issued by the league's server, and this version of the game has none." : "Create it with a name and a password. No e-mail."),
+      ...(alone ? ["The full version of the game has one. There a licence also keeps your careers online."] : ["Your driver, careers and tracks are saved online with it, and you find them again on any device.", "Then three tests in one car make it valid, and ranked is open to you."]).map((t) => el("p", { class: "dim" }, t))), alone ? null : el("nav", { class: "row-nav" }, button("Create my licence", () => done("new"), { class: "btn main", first: true }), button("I have one already", () => done("in"))))); l.back = () => done(null); return l;
+  });
 }
+/** The card while the league's server doesn't answer. */
+export function licenceAlone(why: string): Promise<boolean> { return ask<boolean>((done) => licencePage({ get: () => known() ?? newLicence(), name: () => save.account, note: `No answer from the league's server, so there are no tests right now. This is your licence as it last was. ${why}`, act: button("Connect", () => done(true), { class: "btn main" }), out: () => done(false) }).layer); }

@@ -1,5 +1,5 @@
 /** Everything kept on this device: settings, driver, career, tracks. The server keeps its own record for online play. */
-import { type Licence, newLicence } from "../sim/licence.ts";
+import type { Licence } from "../sim/licence.ts";
 import { newPro, type Pro } from "../sim/pro.ts";
 import type { TrackSpec } from "../sim/track.ts";
 import type { Lap } from "./laps.ts";
@@ -76,13 +76,15 @@ export interface Career {
 }
 export const newCareer = (): Career => ({ begun: false, stage: 0, league: 1, round: 0, attempt: 1, points: [], nights: [], seed: Math.floor(Math.random() * 1e9), grid: 0, qualiTime: 0, last: false, cups: [], again: 0, done: false, ended: false, totalNights: 0, seen: [], hold: 0, chat: {}, inbox: [], fresh: [], mem: [], pro: newPro(Math.floor(Math.random() * 1e9)), social: newSocial(), wall: "stripes", lights: 0, paper: [], mail: [], purse: 30, things: [], kit: [], parcels: [] });
 
-export interface Stats { firstSeen: number; lastSeen: number; sessions: number; seconds: number; metres: number; races: number; wins: number; crashes: number; topSpeed: number; warnings: number; rescues: number; bests: Record<string, number>; /** Best lap in the kart, 0 for none. */ kart: number; /** Your best laps, place by place. */ laps: Record<string, Lap>; /** The racing licence as far as this device knows. The one that counts for ranked is on the server. */ licence: Licence }
-export const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {}, kart: 0, laps: {}, licence: newLicence() });
+export interface Stats { firstSeen: number; lastSeen: number; sessions: number; seconds: number; metres: number; races: number; wins: number; crashes: number; topSpeed: number; warnings: number; rescues: number; bests: Record<string, number>; /** Best lap in the kart, 0 for none. */ kart: number; /** Your best laps, place by place. */ laps: Record<string, Lap>; }
+export const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {}, kart: 0, laps: {} });
 /** What the server last said about your rank, for the menu. Never sent back. */
 export interface KnownRank { tier: number; rating: number; races: number; placed: boolean }
 /** A career that waits while another one is played, with its own driver and numbers. See slots.ts. */
 export interface Parked { driver: Driver; career: Career; stats: Stats; /** When it was last played. */ at: number }
-export interface Save { v: 1; ranks: Record<string, KnownRank>; /** The licence the server keeps, as it last was. Like the ranks: for the menu, never sent back. */ card: Licence | null; settings: Settings; driver: Driver; career: Career; stats: Stats; parked: Parked[]; tracks: TrackSpec[]; /** Which wordings this browser has heard, the latest at the end, so that nobody says the same thing twice in a row. */ heard: string[]; token: string; account: string; server: string }
+export interface Save { v: 1; ranks: Record<string, KnownRank>; /** The racing licence as the server last showed it, or null without an account. Like the ranks: for the menu, never sent back. */ card: Licence | null; settings: Settings; driver: Driver; career: Career; stats: Stats; parked: Parked[]; tracks: TrackSpec[]; /** Which wordings this browser has heard, the latest at the end, so that nobody says the same thing twice in a row. */ heard: string[]; token: string; account: string; server: string; /** What the account has online. See cloud.ts. */ cloud: Kept | null }
+/** Which version of the online save this device has seen, whose it is, and what the careers here looked like then. */
+export interface Kept { who: string; rev: number; key: string }
 
 const KEY = "srl.save";
 /** Older saves lack the newer actions. A new default never takes a key the driver already uses for something else. */
@@ -92,11 +94,14 @@ export const lineFrom = (x: unknown): Settings["line"] | undefined => (x === tru
 /** Older saves lack what is newer; every gap gets its default. */
 export function mend(p: { driver?: Partial<Driver> | undefined; career?: Partial<Career> | undefined; stats?: Partial<Stats> | undefined; at?: number | undefined }): Parked { const c = newCareer(); return { driver: driverFrom(p.driver), career: { ...c, ...p.career, pro: { ...c.pro, ...p.career?.pro }, social: { ...c.social, ...p.career?.social } }, stats: { ...newStats(), ...p.stats }, at: p.at ?? 0 }; }
 function read(): Save {
-  const fresh: Save = { v: 1, ranks: {}, card: null, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), parked: [], tracks: [], heard: [], token: "", account: "", server: "" };
+  const fresh: Save = { v: 1, ranks: {}, card: null, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), parked: [], tracks: [], heard: [], token: "", account: "", server: "", cloud: null };
   try {
-    const raw = localStorage.getItem(KEY); if (!raw) return fresh; const s = JSON.parse(raw) as Partial<Save>;
-    return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, ...aidsFrom(s.settings), line: lineFrom(s.settings?.line) ?? fresh.settings.line, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, ...(({ driver, career, stats }) => ({ driver, career, stats }))(mend(s)), parked: (Array.isArray(s.parked) ? s.parked : []).map(mend), heard: (Array.isArray(s.heard) ? s.heard : []).filter((x) => typeof x === "string") };
+    const raw = localStorage.getItem(KEY); return raw ? whole(JSON.parse(raw) as Partial<Save>, fresh) : fresh;
   } catch { return fresh; }
+}
+/** Fills every gap of a save that was stored or came from somewhere else. */
+export function whole(s: Partial<Save>, fresh: Save): Save {
+  return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, ...aidsFrom(s.settings), line: lineFrom(s.settings?.line) ?? fresh.settings.line, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, ...(({ driver, career, stats }) => ({ driver, career, stats }))(mend(s)), parked: (Array.isArray(s.parked) ? s.parked : []).map(mend), heard: (Array.isArray(s.heard) ? s.heard : []).filter((x) => typeof x === "string") };
 }
 export const save = read();
 /** Has `aidsFrom` changed something the driver doesn't know about yet? Says so once. */
@@ -105,6 +110,8 @@ export const tellAids = (): boolean => { if (save.settings.aids !== 0) return fa
 export let awayFor = save.stats.lastSeen ? (Date.now() - save.stats.lastSeen) / 1000 : 0; export const cameBack = (sec: number): void => { awayFor = sec; };
 save.stats.sessions++; save.stats.lastSeen = Date.now();
 let timer = 0, over = false;
+/** Called after every time something was written. */
+export const wrote: { then: () => void } = { then: () => undefined };
 /** Gives up something less important when the browser has no room left. False when there is nothing more to give. */
 export const room: { make: () => boolean; /** Nothing can be kept any more, although it could before. */ full: () => void } = { make: () => false, full: () => undefined };
 /** Another window of this browser has written since this one did, so what is in here is older. */
@@ -112,7 +119,7 @@ let theirs = false; export const elsewhere = (): boolean => theirs;
 /** Writes, and gives up photographs if there is no room. */
 function put(text: string): boolean { for (;;) { try { localStorage.setItem(KEY, text); theirs = false; return true; } catch { if (!room.make()) return false; } } }
 export function persist(now = false): void {
-  const go = () => { timer = 0; if (over) return; save.stats.lastSeen = Date.now(); if (put(JSON.stringify(save))) return; /* In a private window the game still runs, it just forgets. */ try { if (localStorage.getItem(KEY)) room.full(); } catch { /* blocked */ } };
+  const go = () => { timer = 0; if (over) return; save.stats.lastSeen = Date.now(); if (put(JSON.stringify(save))) { wrote.then(); return; } /* In a private window the game still runs, it just forgets. */ try { if (localStorage.getItem(KEY)) room.full(); } catch { /* blocked */ } };
   if (now) go(); else if (!timer) timer = window.setTimeout(go, 400);
 }
 /** Both of these need the page to be loaded anew. Until then nothing is written, or the page would save the old state on its way out. */

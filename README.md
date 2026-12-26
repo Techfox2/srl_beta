@@ -45,6 +45,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 - **Pit stops** in which every broken part is taken off and replaced in front of your eyes.
 - **Track builder** with hills, kerbs, banking, width, checks, test drives and share codes.
 - **The SRL racing licence:** three tests for every class of car, a letter that grows with clean races, and points for hitting people. A card with your face on it.
+- **Careers online:** the licence is also an account. Driver, careers and tracks are saved with it, and every device you sign in on has them.
 - **Ranked** on the first page of the menu: six tiers per series, five placement races. The licence opens it, and its letter says how high you can go.
 - **Online:** private lobbies with a code, public races, events with spectators and a results export.
 - **A map that looks ahead:** the next stretch of road, turned the way you drive, with the next corner announced in metres.
