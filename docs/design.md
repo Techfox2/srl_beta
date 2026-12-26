@@ -357,9 +357,9 @@ Neither of them may ever be the quicker way.
 **"Back on track"** is for a car that is stuck (two seconds without moving), off the road, facing the wrong way or wrecked. Otherwise the button does nothing and says why.
 
 - The car goes back to where it left the road, never further on.
-- In a race it stands there for four seconds, and longer if it was still moving fast. That is about as long as it takes to turn round by hand.
+- It stands there for one second. A bar fills up, without words or numbers, and when it is full the car may drive.
+- Whoever was still fast in a race is put back a little further before that place: 40 metres at 280 km/h. Otherwise it would be as quick to miss a hairpin and ask for help as to brake for it.
 - For three more seconds others can drive through it from behind. It can't drive through anybody in front of it.
-- Outside a race it waits for a second and a half.
 - Rivals who get stuck are put back by the same rule.
 
 ## Pit stops

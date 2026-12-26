@@ -38,11 +38,11 @@ export interface RaceConfig {
 /** What a missing stop costs, s. More than any stop takes. */
 export const NO_STOP = 40;
 /**
- * Back on track. `after`: seconds without moving until a car counts as stuck. `stand`: how long it stands where it was put back, plus a second
- * for every `per` m/s it still had, because it would have had to stop first. `free`: outside a race, where there is nobody to gain on.
+ * Back on track. `after`: seconds without moving until a car counts as stuck. `stand`: how long it stands where it was put back. `run`: metres further
+ * back for every m/s over `slow` it still had. Otherwise not braking for a hairpin and asking to be put back would be as quick as driving round it.
  * `air`: seconds after that in which cars from behind pass through it.
  */
-export const BACK = { after: 2, stand: 4, per: 12, free: 1.5, air: 3 } as const;
+export const BACK = { after: 2, stand: 1, slow: 10, run: 0.6, air: 3 } as const;
 /** Corner cuts. `pay`: seconds gained, added up over the race, that cost a penalty. `least`: less than this can't be told from good driving. `time`: how long a driver has to give it back. */
 export const CUT = { pay: 0.3, least: 0.05, time: 5, push: 2 } as const;
 /** The penalty for so many seconds gained: always more than it was worth, in whole seconds. */
@@ -190,20 +190,20 @@ export class Race {
   /** A driver asks to be put back. False: there is no reason to. */
   callRescue(i: number): boolean { if (!this.stranded(i)) return false; this.rescue(i); return true; }
   /**
-   * Puts a stranded car back where it left the road, never further on. It stands there for a while, so that this is no way to save time,
+   * Puts a stranded car back where it left the road, never further on, and before that place if it was fast. It stands there for a moment, so that this is no way to save time,
    * and never drives through the cars in front of it, so that it is no way to win places either.
    */
   rescue(i: number): void {
     const c = this.cars[i]!, st = this.st[i]!;
     if (st.out || st.finished || this.phase !== "run") return;
-    const t = this.track, lane = st.pit.at !== ROAD && t.pit, away = !lane && this.outside(i), s = mod(c.loc.s + (away ? Math.min(0, st.onAt - st.prog) : 0), t.length), dmg = c.dmg, wear = c.wear, temp = c.temp, v = c.speed;
+    const t = this.track, lane = st.pit.at !== ROAD && t.pit, away = !lane && this.outside(i), far = lane || this.cfg.mode !== "race" ? 0 : Math.max(0, c.speed - BACK.slow) * BACK.run, s = mod(c.loc.s + (away ? Math.min(0, st.onAt - st.prog) : 0) - far, t.length), dmg = c.dmg, wear = c.wear, temp = c.temp;
     place(c, t, s, lane ? lane.side * (t.hw[c.loc.i]! + pathO(lane, pitU(t, s))) : sample(t, this.line.d, s), 0);
     c.dmg = dmg; c.wear = wear; c.temp = temp;
     // Whoever plays alone gets lost wheels bolted back on, crooked. The way back to full speed still leads through the pits.
     if (this.cfg.gentle && !this.cfg.real && !this.ai[i]) dmg.susp.forEach((x, w) => { dmg.susp[w] = Math.min(x, 0.6); });
     // Outside a race there is nothing to lose but the lap: the reset comes with a sound car.
     if (this.cfg.mode !== "race" && !this.ai[i]) c.dmg = noDamage();
-    st.ghostUntil = this.time + (this.cfg.mode === "race" ? BACK.stand + v / BACK.per : BACK.free) + BACK.air; st.valid = false; st.stuckT = 0; st.wrongT = 0; st.offT = 0;
+    st.ghostUntil = this.time + BACK.stand + BACK.air; st.valid = false; st.stuckT = 0; st.wrongT = 0; st.offT = 0;
     const a = this.ai[i]; if (a) { a.off = 0; a.want = 0; }
   }
   /** Practice only: puts a car somewhere else, as if it had just come out. */

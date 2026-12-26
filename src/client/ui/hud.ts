@@ -120,8 +120,8 @@ export class Hud {
       else if (q.want && u > 0 && u < P.a) { kind = "lane"; head = `${Math.round(PIT_LIMIT * (save.settings.units === "mph" ? 2.23694 : 3.6))} at the line`; sub = `${m(P.a - u)} to go`; bar = clamp01(u / P.a); }
       else if (q.want) { const d = u < 0 ? -u : t.length - u; kind = d < 420 ? "near" : "call"; head = d < 420 ? `Pit entry ${side}` : c.loc.s > P.s0 ? "Box next lap" : "Box this lap"; sub = d < 420 ? m(d) : `${rubber} tyres, about ${Math.round(R.pitLoss + fixTime(c.dmg))} s${this.thumbs ? "" : `. ${R.cfg.wet ? `${key} cancels` : `${key} changes it`}`}`; if (d < 420) bar = 1 - d / 420; }
     }
-    // Put back on the road: when the car may drive again.
-    const wait = R.held(this.car); if (wait > 0 && !st.out && !st.finished) { if (wait > this.stood) this.stood = wait; kind = "lane"; head = "Back on track"; sub = `Drive in ${Math.ceil(wait)}`; bar = 1 - wait / this.stood; } else this.stood = 0;
+    // Put back on the road: a bar without a word, and when it is full the car may drive.
+    const wait = R.held(this.car); if (wait > 0 && !st.out && !st.finished) { if (wait > this.stood) this.stood = wait; kind = "reset"; bar = 1 - wait / this.stood; } else this.stood = 0;
     // The safety car talks in the same place, unless the pits have something to say.
     const C = R.pace, slow = C.phase >= CALLED && !kind && !st.out && !st.finished; if (slow) { kind = "safety"; if (C.phase === HOME) { const i = R.order.find((q2) => !R.st[q2]!.out && R.st[q2]!.pit.at === ROAD) ?? this.car, d = mod(C.gate - R.cars[i]!.loc.s, t.length); head = "Safety car in"; sub = d > t.length * 0.9 ? "Now" : `Green in ${m(d)}`; bar = 1 - d / 900; } else { head = "Safety car"; sub = C.phase === LEADING ? "Stay in line. The car keeps its distance" : "Slow down. Nobody overtakes"; } }
     cls(this.pit, `h-pit ${kind ? "on" : ""} ${kind}`); this.root.classList.toggle("pitting", !!kind && !slow); if (!kind) return; text(this.pitH, head); text(this.pitS, sub); this.pitB.parentElement!.style.visibility = bar < 0 ? "hidden" : ""; move(this.pitB, `scaleX(${clamp01(bar).toFixed(3)})`);

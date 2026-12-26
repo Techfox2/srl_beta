@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Room, type Seat } from "../server/room.ts";
 import { driveAi, newAi } from "../src/sim/ai.ts";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
+import { sample } from "../src/sim/track.ts";
 import { len2, loopDiff } from "../src/sim/math.ts";
 import { BACK, CUT, cutCost, Race, type Entrant, type RaceConfig, type RaceEvent } from "../src/sim/race.ts";
 import { DT, noControls, place, type Vehicle } from "../src/sim/vehicle.ts";
@@ -33,11 +34,11 @@ describe("back on track", () => {
     const r = go(make("monza")), h = hands(r), c = r.cars[0]!, t = r.track; r.put(0, 900, 0, 50); run(r, 0.5, h); const left = r.st[0]!.prog, s = c.loc.s;
     // Two hundred metres further on, somewhere in the grass.
     place(c, t, s + 200, t.hw[0]! + 8, 40); r.step(); expect(r.st[0]!.prog).toBeGreaterThan(left + 190); expect(r.callRescue(0)).toBe(true); expect(c.speed).toBe(0); r.step(); expect(r.st[0]!.prog).toBeLessThan(left + 2); expect(r.outside(0)).toBe(false);
-    const wait = r.held(0); expect(wait).toBeGreaterThan(BACK.stand + 3); /* It still had 144 km/h. */ expect(r.callRescue(0)).toBe(false); const at = r.st[0]!.prog; run(r, wait - 0.05, h); expect(Math.abs(r.st[0]!.prog - at)).toBeLessThan(0.5); run(r, 3, h); expect(r.st[0]!.prog).toBeGreaterThan(at + 10);
+    const wait = r.held(0); expect(wait).toBeCloseTo(1, 1); /* It still had 144 km/h, so it is a little before that place. */ expect(r.st[0]!.prog).toBeLessThan(left - 12); expect(r.st[0]!.prog).toBeGreaterThan(left - 25); expect(r.callRescue(0)).toBe(false); const at = r.st[0]!.prog; run(r, wait - 0.05, h); expect(Math.abs(r.st[0]!.prog - at)).toBeLessThan(0.5); run(r, 3, h); expect(r.st[0]!.prog).toBeGreaterThan(at + 10);
   });
   it("costs more than driving on, whenever and wherever it is asked for", () => {
     for (const [d, ask] of [[0, "wrong"], [9, "off"], [-9, "off"]] as const) {
-      const on = go(make("monza")), a = hands(on); on.put(0, 400, 0, 45); run(on, 14, a); const r = go(make("monza")), h = hands(r), c = r.cars[0]!; r.put(0, 400, 0, 45); r.step(); if (d) place(c, r.track, 400, d + r.track.hw[c.loc.i]! * Math.sign(d) * 0.4, 45); else turn(c); r.step(); expect(r.stranded(0)).toBe(ask); r.callRescue(0); run(r, 14, h); expect(on.st[0]!.prog - r.st[0]!.prog).toBeGreaterThan(200);
+      const on = go(make("monza")), a = hands(on); on.put(0, 400, 0, 45); run(on, 14, a); const r = go(make("monza")), h = hands(r), c = r.cars[0]!; r.put(0, 400, 0, 45); r.step(); if (d) place(c, r.track, 400, d + r.track.hw[c.loc.i]! * Math.sign(d) * 0.4, 45); else turn(c); r.step(); expect(r.stranded(0)).toBe(ask); r.callRescue(0); run(r, 14, h); expect(on.st[0]!.prog - r.st[0]!.prog).toBeGreaterThan(150);
     }
   });
   it("never leads through a car in front, but lets the ones from behind pass", () => {
@@ -50,11 +51,16 @@ describe("back on track", () => {
     const room = new Room({ kind: "ranked", track: "monza", car: "gt", laps: 3, wet: false, damage: 1, contact: true, stops: 0, safetyCar: false, seats: [seat("a"), seat("b")], bots: [], watchers: [], round: 1, rounds: 1, done: () => undefined }), r = go(room.race), h = hands(r, 0), g = hands(r, 1);
     /* What the room does before every step. */ const wishes = (room as unknown as { wishes: () => void }).wishes.bind(room); run(r, 5, () => { h(); g(); room.rescue("a"); room.rescue("nobody"); wishes(); }); expect(r.st[0]!.ghostUntil).toBe(0); expect(r.st[0]!.prog).toBeGreaterThan(20); run(r, 0.7, () => { h(); g(); wishes(); });
     // The driver sees the car turn round a moment before the server does.
-    room.rescue("a"); wishes(); expect(r.held(0)).toBe(0); run(r, 0.2, () => { h(); g(); wishes(); }); turn(r.cars[0]!); r.step(); wishes(); expect(r.held(0)).toBeGreaterThan(3); expect(r.cars[0]!.speed).toBe(0);
+    room.rescue("a"); wishes(); expect(r.held(0)).toBe(0); run(r, 0.2, () => { h(); g(); wishes(); }); turn(r.cars[0]!); r.step(); wishes(); expect(r.held(0)).toBeGreaterThan(0.9); expect(r.cars[0]!.speed).toBe(0);
     // But an old wish is forgotten.
     run(r, 9, () => { h(); g(); wishes(); }); room.rescue("a"); run(r, 0.7, () => { h(); g(); wishes(); }); turn(r.cars[0]!); r.step(); wishes(); expect(r.held(0)).toBe(0);
   });
-  it("is quick outside a race, where nobody is waiting", () => { const r = make("monza", 1, { mode: "practice" }), c = r.cars[0]!; run(r, 1); turn(c); r.step(); expect(r.callRescue(0)).toBe(true); expect(r.held(0)).toBeCloseTo(BACK.free, 5); expect(r.st[0]!.valid).toBe(false); });
+  it("takes the same second outside a race", () => { const r = make("monza", 1, { mode: "practice" }), c = r.cars[0]!; run(r, 1); turn(c); r.step(); expect(r.callRescue(0)).toBe(true); expect(r.held(0)).toBeCloseTo(BACK.stand, 5); expect(r.st[0]!.valid).toBe(false); });
+  it.each([["fernhallow-park", "cup", 750], ["fernhallow-park", "gt", 750], ["monza", "gt", 630], ["copperbeck-ridge", "stock", 2900]])("is no way round a slow bend: %s in the %s", (track, car, bend) => {
+    /* From 400 m before the bend to 500 m after it. `flat`: metres before it at which the driver stops braking, 0 for somebody who drives properly. */
+    const time = (flat: number): number => { const r = go(make(track, 1, { car })), t = r.track, h = hands(r), s = bend - 400; r.put(0, s, sample(t, r.line.d, s), sample(t, r.line.v, s)); const from = r.st[0]!.prog; let n = 0, back = false; for (; n < 40 / DT && r.st[0]!.prog < from + 900; n++) { h(); if (flat && !back) { if (r.st[0]!.prog > from + 400 - flat) Object.assign(r.ctl[0]!, { brake: 0, throttle: 1 }); back = r.callRescue(0); } r.step(); } expect(back || !flat).toBe(true); return n * DT; };
+    const own = time(0); for (const flat of [240, 180, 120, 60]) expect(time(flat) - own, `flat out from ${flat} m`).toBeGreaterThan(1);
+  }, 30000);
 });
 
 /** Drives up to the second chicane of Monza and then straight across it: `v` m/s, towards `d` metres beside the middle of its far end. 0 stays on the road. */
