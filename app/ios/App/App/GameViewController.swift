@@ -4,32 +4,24 @@ import Capacitor
 
 /// The web view with the game in it. All files lie in the app (folder public), nothing is loaded from anywhere.
 class GameViewController: CAPBridgeViewController {
-    override func webViewConfiguration(for instance: InstanceConfiguration) -> WKWebViewConfiguration {
-        let configuration = super.webViewConfiguration(for: instance)
+    /// Called when the web view stands and before it loads anything.
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(Shell())
         // Before the first line of the game runs: if the web view has lost its copy of the save, it gets the one from the file.
         if let save = Keeper.shared.read(), let text = Self.quoted(save) {
-            add("try { if (localStorage.getItem('srl.save') === null) localStorage.setItem('srl.save', \(text)); } catch (e) {}", to: configuration)
+            // Once for each start of the app: whoever erases everything loads the page anew, and wants it to stay erased.
+            add("try { if (!sessionStorage.getItem('srl.back')) { sessionStorage.setItem('srl.back', '1'); if (localStorage.getItem('srl.save') === null) localStorage.setItem('srl.save', \(text)); } } catch (e) {}", .atDocumentStart)
         }
         #if DEBUG
         // For the test build: what to put behind the address, and a script that plays. See .github/workflows/ios.yml.
         let environment = ProcessInfo.processInfo.environment
-        if let query = environment["SRL_QUERY"], let text = Self.quoted(query) { add("history.replaceState(null, '', \(text));", to: configuration) }
-        if let play = environment["SRL_PLAY"], let script = try? String(contentsOfFile: play, encoding: .utf8) {
-            configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        }
+        if let query = environment["SRL_QUERY"], let text = Self.quoted(query) { add("history.replaceState(null, '', \(text));", .atDocumentStart) }
+        if let play = environment["SRL_PLAY"], let script = try? String(contentsOfFile: play, encoding: .utf8) { add(script, .atDocumentEnd) }
         #endif
-        return configuration
     }
 
-    override func capacitorDidLoad() {
-        bridge?.registerPluginInstance(Shell())
-        webView?.isOpaque = false
-        webView?.scrollView.bounces = false
-        webView?.scrollView.contentInsetAdjustmentBehavior = .never
-    }
-
-    private func add(_ script: String, to configuration: WKWebViewConfiguration) {
-        configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    private func add(_ script: String, _ when: WKUserScriptInjectionTime) {
+        webView?.configuration.userContentController.addUserScript(WKUserScript(source: script, injectionTime: when, forMainFrameOnly: true))
     }
 
     /// A text as JavaScript writes it.
