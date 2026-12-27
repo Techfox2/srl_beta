@@ -21,7 +21,8 @@ def together(P, W, S):
             for (mat, g), (p, n) in W[k].items():
                 if g == 2: continue
                 q, m = p.copy(), n.copy()
-                if s < 0: q[..., 0] *= -1; m[..., 0] *= -1; q, m = q[:, ::-1], m[:, ::-1]
+                if s < 0 and mat == "letter": q[..., ::2] *= -1; m[..., ::2] *= -1  # turned round, or the tyre's name would be mirrored
+                elif s < 0: q[..., 0] *= -1; m[..., 0] *= -1; q, m = q[:, ::-1], m[:, ::-1]
                 out.setdefault(mat, []).append((q + [s * t, r, z], m))
     return {k: (np.concatenate([a for a, _ in v]), np.concatenate([b for _, b in v])) for k, v in out.items()}
 
