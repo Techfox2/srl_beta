@@ -30,7 +30,7 @@ Then nine short lessons, each on its own piece of the track. Every lesson has on
 
 Then it is September, the last Sunday of the season: six karts, four laps, and the others are as fast as you were in June. Afterwards Arno asks how old you are. If you had come at seven, he would have made some calls. You are not late for driving, only for a career. In October the kart track becomes a car park, and the rest of the story starts from there.
 
-Later the kart track is always open under Single player: any lesson, the board with the times, the Sunday race.
+Later the kart track is always open under Single player (on a phone under Practice): any lesson, the board with the times, the Sunday race.
 
 ## The night
 
@@ -286,7 +286,7 @@ What is not quite like the original: slopes, see above; Sebring is 150 metres sh
 
 ## Turning professional
 
-After the last race Ida Halden calls. From then on "Professional season" stands in the menu: real cars, real circuits, no simulation around them. The career ends there and every series is open. Until the call the menu does not mention it. Whoever wants to skip the league finds "Skip the career" under Settings, Data.
+After the last race Ida Halden calls. From then on "Professional season" stands in the menu, on a phone under Career: real cars, real circuits, no simulation around them. The career ends there and every series is open. Until the call the menu does not mention it. Whoever wants to skip the league finds "Skip the career" under Settings, Data.
 
 - **A season** is one of six series, with six weekends. A weekend is a qualifying session against the others' times and one race. After the last one you choose again.
 - **Reality looks different.** No beams, no hologram, no Steward. A garage instead of the light stage, circuits sign their own walls, race control speaks over loudspeakers. A lost wheel stays lost until you are in the pits.
@@ -296,7 +296,7 @@ After the last race Ida Halden calls. From then on "Professional season" stands 
 
 ## The racing licence
 
-A plastic card with your face on it, issued by the Steward. It is the one record of how you drive, and ranked is built on it. "Racing licence" stands on the first page of the menu.
+A plastic card with your face on it, issued by the Steward. It is the one record of how you drive, and ranked is built on it. "Racing licence" stands on the first page of the menu, on a phone in the corner below the driver.
 
 **Three tests for every class of car,** on circuits of the league. (The seventh class has its three as well, but the card doesn't mention it before you know, and no letter needs it.) A pass is for anybody who drives with care, distinction is for the quick ones, and the marks stand on a line in front of you while you drive. A phone that loses its line spoils nothing: the test waits up to half a minute and goes on from the same place.
 
@@ -393,9 +393,22 @@ The first night fits a phone better than any other device: you hold it upright a
 
 Every screen has a layout for both ways of holding the phone. Split screen is hidden on phones unless two controllers are connected.
 
+**The menus show few things at a time.** The first page has Single player and Multiplayer, two small buttons for the track builder and the settings, and in the corner the driver with the racing licence below. Everything a PC has is there too, one step further in:
+
+| Page | What it holds |
+| --- | --- |
+| Single player | Career, Race, Practice |
+| Career | Every career in the house, another one, the professional season, the old room, the first night again. Whoever has none yet starts at once |
+| Practice | The empty track, and karting once you know Birch Lane |
+| Multiplayer | Online, Ranked, and split screen with two controllers |
+| Settings, Driving | Level, Driving aids, Car and view |
+
 ## Controllers
 
-Everything can be done with a controller, from the title to the track builder, and the game says so when one is plugged in. The hints show the letters of the pad in your hand. Settings, Controls has a page with a live picture of every button and stick, its own assignment, dead zone, steering curve, trigger range and a test for the vibration. Up to four people can share one screen.
+**Settings, Controls** has a bar with every way to drive, on every device: Touch (where there is a touchscreen), Controller, Keyboard, Wheel and pedals. Below each name stands whether it is in use, ready or not connected, and below the bar only what belongs to the chosen one. It opens on the one in your hands. The bar chooses a page and not a device: you drive with whatever you touch last.
+
+
+Everything can be done with a controller, from the title to the track builder, and the game says so when one is plugged in. The hints show the letters of the pad in your hand. The page for the controller has a live picture of every button and stick, its own assignment, dead zone, steering curve, trigger range and a test for the vibration. Up to four people can share one screen.
 
 ## The look
 
