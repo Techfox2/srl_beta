@@ -24,6 +24,8 @@ export const known = (): Licence | null => (save.account ? (save.card ?? newLice
 const done3 = (l: Licence): number => Math.max(...CLASSES.map((c) => testsFor(c).filter((t) => l.tests[t.id]).length));
 /** For the menu, in a few words. */
 export function licenceLine(): string { const l = known(); if (!l) return "Not created yet"; const k = letterOf(l), n = CLASSES.filter((c) => covers(l, c)).length; return l.held ? "Suspended. One test in traffic brings it back" : k ? `Class ${LETTERS[k]}, ${n} of ${Math.max(n, listed().length)} cars` : `Not initialized, ${done3(l)} of 3 tests`; }
+/** The licence as a small card for the corner of the menu, below the driver. */
+export const licenceBox = (open: () => void): HTMLElement => { const l = known(), k = l ? letterOf(l) : 0; return el("button", { type: "button", class: `li-box${l?.held ? " held" : ""}`, onclick: open }, el("i", { "aria-hidden": "true" }, LETTERS[k] || "–"), el("span", {}, "Racing licence", el("small", {}, licenceLine()))); };
 /** What the next letter wants. */
 function nextLine(l: Licence): string {
   if (l.held) return `${MOST} penalty points. Pass a test in traffic, in any car, and you get the licence back.`; const w = wanted(l); if (!w) return "The highest there is. The Steward knows you by name.";

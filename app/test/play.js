@@ -11,7 +11,7 @@
     /** Until the picture runs. The first time ever, the graphics chip has to learn everything first, and on a simulated phone that takes its time. */
     const smooth = async (what) => { const t0 = performance.now(); let good = 0, last = t0; while (good < 40 && performance.now() - t0 < 150000) { await new Promise(requestAnimationFrame); const t = performance.now(); good = t - last < 250 ? good + 1 : 0; last = t; } say(what, "runs after", ((performance.now() - t0) / 1000).toFixed(1), "s"); };
     const race = async (n) => {
-      await press("Single player"); await press("Quick race"); await wait(1500); say(`SHOT choose${n}`); await wait(2500); await press("Drive"); await until(() => document.querySelector(".hud"), "the race"); await smooth(`race ${n}`); await wait(6000);
+      await press("Single player"); await press("Race"); await wait(1500); say(`SHOT choose${n}`); await wait(2500); await press("Drive"); await until(() => document.querySelector(".hud"), "the race"); await smooth(`race ${n}`); await wait(6000);
       say("race", `${innerWidth}x${innerHeight}`, document.documentElement.className, "|", await rate(5), "| display", !!document.querySelector(".hud"), "canvas", document.getElementById("view").width, "x", document.getElementById("view").height); say(`SHOT race${n}`); await wait(4000);
     };
     if (was?.driver?.name === "Robin") { say("the save came back"); await race(2); say("DONE again"); return; }
