@@ -8,7 +8,7 @@ import type { Entrant } from "../../sim/race.ts";
 import { aids, BOX, GATES, LAPS, LESSONS, Pupil, teach, type Task, type Word } from "../../sim/school.ts";
 import { DT } from "../../sim/vehicle.ts";
 import { audio, line, type Line } from "../audio/audio.ts";
-import { touchy } from "../device.ts";
+import { small, touchy } from "../device.ts";
 import { engine } from "../engine.ts";
 import { loadCar } from "../gfx/carfile.ts";
 import { Course } from "../gfx/course.ts";
@@ -22,7 +22,7 @@ import { openSession, type Session } from "../session.ts";
 import { seats } from "./seat.ts";
 import { persist, save } from "../store.ts";
 import { clear, el, ordinal, signed, text, time } from "../ui/dom.ts";
-import { ask, button, layer, type Layer } from "../ui/kit.ts";
+import { ask, backButton, button, layer, type Layer } from "../ui/kit.ts";
 import { onPadLost } from "../ui/pad.ts";
 import { feel, sketch } from "../ui/sketch.ts";
 import { clearLens, cover, dev, fetched, leaveRooms, nameOf, narrate, seconds, tween } from "./app.ts";
@@ -132,7 +132,7 @@ async function lessons(again: boolean): Promise<"done" | "skipped"> {
       (touchy ? finger! : keys).b.dataset.first = ""; if (list) l.back = () => end("skip"); l.nav = (n) => { if (n === "ok" && lastDevice === "pad" && document.activeElement?.classList.contains("k-way")) { void go(); return true; } return false; }; void audio.speak("k_hello"); return l;
     });
   }
-  function pickLesson(): Promise<number | null> { return ask<number | null>((fin) => { const l = layer("sheet left k-list", el("header", {}, el("h1", {}, "Karting"), el("p", { class: "dim" }, save.stats.kart ? `Your best lap: ${time(save.stats.kart)}` : "Any lesson, in any order")), el("nav", { class: "list" }, ...LESSONS.map((L, i) => button(PLAN[L.id].title, () => fin(i), { class: "item", first: i === LESSONS.length - 1, note: L.id === "laps" ? "Against the board in the hut" : "" })), button("Sunday race", async () => { fin(null); }, { class: "item", note: "Four laps, six karts" }), button("Back to the menu", () => fin(null), { class: "item" }))); l.back = () => fin(null); return l; }); }
+  function pickLesson(): Promise<number | null> { return ask<number | null>((fin) => { const l = layer("sheet left k-list", el("header", {}, el("h1", {}, "Karting"), el("p", { class: "dim" }, save.stats.kart ? `Your best lap: ${time(save.stats.kart)}` : "Any lesson, in any order"), /* A small screen would only show the way back at the end of the list. */ small() ? backButton(() => fin(null)) : null), el("nav", { class: "list" }, ...LESSONS.map((L, i) => button(PLAN[L.id].title, () => fin(i), { class: "item", first: i === LESSONS.length - 1, note: L.id === "laps" ? "Against the board in the hut" : "" })), button("Sunday race", async () => { fin(null); }, { class: "item", note: "Four laps, six karts" }), small() ? null : button("Back to the menu", () => fin(null), { class: "item" }))); l.back = () => fin(null); return l; }); }
   /** What comes next, with a picture that moves. */
   function card(i: number, one: boolean): Promise<"go" | "show" | "next" | "leave"> {
     const L = LESSONS[i]!, p = PLAN[L.id], c = el("canvas", { width: 800, height: 800, "aria-hidden": "true" }), x = c.getContext("2d")!; x.scale(2, 2); let T = 0; const step = (dt: number) => { T += dt * dev.speed; sketch(x, L.id, T, { xs: t.px, zs: t.pz }); }; step(0.001); engine.each.add(step); const keys = el("div", { class: "k-keys" }); let had = ""; const label = () => { const d = bestDevice(); if (d === had) return; had = d; clear(keys); keys.append(...keyRow(L.id, d)); }; label(); const poll = window.setInterval(label, 300);
