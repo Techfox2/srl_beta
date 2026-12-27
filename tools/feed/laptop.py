@@ -19,11 +19,31 @@ def font(size, italic=True, weight=900, width=125):
     f = ImageFont.truetype(p, size); f.set_variation_by_axes([weight, width] if f.get_variation_axes()[0]["name"] in (b"Weight", "Weight") else [width, weight]); return f
 
 
+def logo(im, x, y, wide):
+    """src/client/assets/logo.svg, painted onto a picture: four times as large, then made smaller."""
+    import re; from fontTools.pens.recordingPen import RecordingPen; from fontTools.svgLib.path import parse_path; from shapely.geometry import LineString, Polygon
+    s = open(os.path.join(HERE, "../../src/client/assets/logo.svg")).read(); L, T, w, h = map(float, re.search(r'viewBox="([^"]+)"', s)[1].split()); k = wide * 4 / w; top = Image.new("RGBA", (wide * 4, round(h * k))); g = ImageDraw.Draw(top)
+    def runs(d):
+        pen = RecordingPen(); parse_path(d, pen); out = []
+        for op, a in pen.value:
+            if op == "moveTo": out.append([a[0]])
+            elif op == "lineTo": out[-1].append(a[0])
+            elif op in ("curveTo", "qCurveTo"): p = [out[-1][-1], *a]; n = len(p) - 1; out[-1] += [tuple(sum((1, n, n * (n - 1) // 2, 1)[j if j < n else 0] * (1 - u) ** (n - j) * u ** j * q[c] for j, q in enumerate(p)) for c in (0, 1)) for u in np.linspace(.1, 1, 10)]
+        return out
+    def fill(shape, c):
+        for q in getattr(shape, "geoms", [shape]):
+            m = Image.new("L", top.size); f = ImageDraw.Draw(m); f.polygon([((a - L) * k, (b - T) * k) for a, b in q.exterior.coords], fill=255); [f.polygon([((a - L) * k, (b - T) * k) for a, b in r.coords], fill=0) for r in q.interiors]; top.paste(c, (0, 0), m)
+    cut = Polygon(runs(re.search(r'<clipPath.*?<path d="([^"]+)"', s)[1])[0]); width = float(re.search(r'<g [^>]*stroke-width="([\d.]+)"', s)[1])
+    for c, d in re.findall(r'<path stroke="(#\w+)" d="([^"]+)"', s): fill(LineString(runs(d)[0]).buffer(width / 2, cap_style="flat").intersection(cut), c)
+    ink = re.search(r'<path fill="(#\w+)" stroke="(#\w+)" stroke-width="([\d.]+)"[^>]* d="([^"]+)"', s); text = Polygon()
+    for r in runs(ink[4]): text = text.symmetric_difference(Polygon(r))
+    fill(text.buffer(float(ink[3]) / 2, join_style="mitre"), ink[2]); fill(text, ink[1]); top = top.resize((wide, round(h * k / 4)), Image.LANCZOS); im.paste(top, (x, y), top)
+
+
 def screen(path):
     """The league's page as the laptop shows it."""
     im = Image.open(path).convert("RGB").resize((1536, 960), Image.LANCZOS); a = np.asarray(im).astype(np.float32); x, y = np.meshgrid(np.linspace(0, 1, 1536), np.linspace(0, 1, 960)); k = np.clip(1.0 - 1.02 * np.exp(-(x / .66) ** 4) * (1 - .30 * np.abs(y - .5)), .07, 1); a = a * 1.15 * k[..., None]; im = Image.fromarray(a.clip(0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
-    for i, c in enumerate((YEL, CYA, PNK)): d.polygon([(84 - i * 9, 66 + i * 15), (164 - i * 9, 66 + i * 15), (158 - i * 9, 77 + i * 15), (78 - i * 9, 77 + i * 15)], fill=c)
-    d.text((180, 54), "SRL", font=font(62), fill=(243, 240, 234)); d.text((76, 270), "You're in,", font=font(150), fill=(243, 240, 234)); d.text((70, 414), "Wren.", font=font(150), fill=(243, 240, 234)); d.text((84, 606), "Seat 20 of 21. First race tonight.", font=font(50, False, 560, 100), fill=(214, 214, 224))
+    logo(im, 74, 40, 250); d.text((76, 270), "You're in,", font=font(150), fill=(243, 240, 234)); d.text((70, 414), "Wren.", font=font(150), fill=(243, 240, 234)); d.text((84, 606), "Seat 20 of 21. First race tonight.", font=font(50, False, 560, 100), fill=(214, 214, 224))
     for i in range(21):
         q = 84 + i * 40; s = [(q + 11, 704), (q + 35, 704), (q + 24, 778), (q, 778)]
         if i < 20: d.polygon(s, fill=(YEL, CYA, PNK)[i % 3] if i != 19 else (255, 255, 255))

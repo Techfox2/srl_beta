@@ -1,6 +1,6 @@
 #!/bin/sh
 # Rebuilds the league's advert in the phone feed: four shots of the game's own cars and helmet, rendered with Blender and cut to the speaker's words.
-# PY: a Python with bpy and numpy. CARS: a folder with the car pickles that tools/cars/all.sh leaves behind. Takes about an hour and a half on four cores.
+# PY: a Python with bpy, numpy, pillow, scipy, embreex, manifold3d and fonttools. CARS: a folder with stock.pkl, gt.pkl and formula.pkl from tools/cars/build.py; next to it a folder ppl with suit_medium_sit.npz from tools/people/suit.py. MH: see tools/people/all.sh. Takes about an hour and a half on four cores.
 set -e; cd "$(dirname "$0")"; : "${CARS:?folder with the car pickles}"; PY="${PY:-python3}"; W="${WORK:-$(mktemp -d)}"; OUT="$(pwd)/../../src/client/assets/feed"; mkdir -p "$W/cut"
 if [ -z "$SKIP_RENDER" ]; then for s in a b d c; do "$PY" advert.py "$CARS" "$W" "$s"; done; fi
 # Shot, frames kept: the cuts fall on the words at 1.35, 2.6 and 4.55 seconds.

@@ -65,6 +65,7 @@ def material(k, cols, paint=None, lamps=1.0):
         sv = N.add("ShaderNodeCombineXYZ", [u, N.math("DIVIDE", p[2], 1.6), 0.0]).outputs[0]; tv = N.add("ShaderNodeCombineXYZ", [N.math("ADD", N.math("DIVIDE", p[0], 2 * hw), .5), u, 0.0]).outputs[0]; pic = lambda v, im: N.add("ShaderNodeTexImage", [v], image=image(im, "paint"), extension="EXTEND").outputs[0]
         sides = N.mix(N.math("GREATER_THAN", nz[0], 0.0), pic(sv, left), pic(sv, side)); N.t.links.new(N.mix(N.math("GREATER_THAN", nz[2], .62), sides, pic(tv, top)), I["Base Color"])
     if gl in (1, 2, 3, 4, 6): I["Emission Color"].default_value = (*((1, .02, .01) if gl in (1, 3) else (1, .97, .92) if gl != 4 else c), 1); I["Emission Strength"].default_value = {1: 5, 2: 40, 3: 3, 4: 2, 6: 26}[gl] * lamps
+    if k in ("redglass", "amberglass"): I["Transmission Weight"].default_value = .9; I["IOR"].default_value = 1.05; I["Coat Weight"].default_value = 1; I["Coat Roughness"].default_value = 0; I["Emission Strength"].default_value *= .15
     if k in ("glass", "lens"): I["Transmission Weight"].default_value = 1; I["IOR"].default_value = 1.02 if k == "lens" else 1.05; I["Base Color"].default_value = (*((.95,) * 3 if k == "lens" else (.30, .33, .36)), 1); I["Specular IOR Level"].default_value = 1; I["Coat Weight"].default_value = 1; I["Coat Roughness"].default_value = 0
     return m
 
@@ -83,7 +84,7 @@ def car(name, at=(0, 0), yaw=0.0, cols=(INK, CYA, PNK), num=21, lamps=1.0, skip=
     for k, (P, N) in _parts[name].items():
         if k in skip: continue
         mats[k] = material(k, cols, pic, lamps); use = np.ones(len(P) // 3, bool)
-        if wheels and k in ("rubber", "letter", "band", "rim", "rimlight", "rimgold", "nut", "dark", "metal"):
+        if wheels and k in ("rubber", "tread", "letter", "band", "rim", "rimlight", "rimgold", "forged", "silver", "bronze", "nut", "bluenut", "dark", "metal"):
             C = P.reshape(-1, 3, 3).mean(1)
             for h, (x, y, z, r) in zip(hubs, ax):
                 w = (np.hypot(C[:, 1] - y, C[:, 2] - z) < r * 1.015) & (np.abs(C[:, 0] - x) < .24)
