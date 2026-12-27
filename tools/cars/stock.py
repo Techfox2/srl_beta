@@ -31,7 +31,7 @@ def glass():
 
 def shell(c, b, g, top, ws=(-0.795, -0.16), rw=(0.87, 1.50), sun=1.125, doors=(-0.92, 1.42), quarter=True, sill=((-1, 0.872), (0.0, 0.896), (0.7, 0.912), (1.5, 0.950)), deck=(1.62, 0.72), stay=0.62):
     """Everything the bodies share between bonnet and boot: glass, net, shut lines, roof rails and flaps, pipes, sills, floor, mirrors, the inside."""
-    c.cut(top(0.028, "cabin") ^ prism(sg.box(-0.86, 0.72, 1.38 if rw else 0.80, 1.4), -1, 1, "x", "cabin")); c.cut(b(0.035, "cabin") ^ prism(sg.box(-0.74, 0.16, 1.0, 1.2), -1, 1, "x", "cabin")); arch(c, b, ZF, 0.358, 0.398); arch(c, b, ZR, 0.356, 0.386)
+    c.cut(top(0.028, "cabin") ^ prism(sg.box(-0.86, 0.72, 1.38 if rw else 0.80, 1.4), -1, 1, "x", "cabin")); c.cut(b(0.035, "cabin") ^ prism(sg.box(-0.74, 0.16, 1.0, 1.2), -1, 1, "x", "cabin")); arch(c, b, ZF, 0.358, 0.398); swing(c, ZF, 0.80, R, 0.31, 20.0, 0.006); arch(c, b, ZR, 0.356, 0.386)
     w = g.front(*ws, 0.028, 0.045); pane(c, top, w, "z", -1.2, 0.3, 0.028); strip_on(c, top, w, sun, 1.4, a=-1.2, b=0.3)
     if rw: pane(c, top, g.above(*rw, 0.050, 0.07), "y", 0.85, 1.5, 0.026)
     q = g.side(*doors, sill, 0.030); d = shape(q.intersection(sg.box(-2, 0, 0.600, 2)), 0.028); pane(c, top, d, "x", 0.4, 1.0, 0.014)
@@ -44,7 +44,7 @@ def shell(c, b, g, top, ws=(-0.795, -0.16), rw=(0.87, 1.50), sun=1.125, doors=(-
     # Shut lines of doors, lid and boot.
     s0 = float(np.interp(-0.55, *np.array(sill).T)) - 0.02; c.recess(both(prism(strip([(-0.555, s0), (-0.585, 0.62), (-0.565, 0.23), (0.615, 0.23), (0.680, 0.45), (0.690, 0.70), (0.628, 0.900)], 0.0045), 0.6, 1.2, "x", "gap")), 0.012, "gap")
     c.seam([(-0.76, -0.78), (-0.765, -1.25), (-0.72, -1.95), (-0.58, -2.12), (0.58, -2.12), (0.72, -1.95), (0.765, -1.25), (0.76, -0.78)], "y", 0.55, 1.05); z, x = deck; c.seam([(-x, z), (-x, 2.25), (-x + 0.05, 2.30), (x - 0.05, 2.30), (x, 2.25), (x, z), (-x, z)], "y", 0.8, 1.15)
-    c.recess(both(prism(strip([(-1.755, 0.10), (-1.79, 0.38), (-1.90, 0.66)], 0.0045), 0.55, 1.2, "x", "gap")), 0.012, "gap"); c.recess(both(prism(strip([(1.830, 0.13), (1.865, 0.42), (2.02, 0.66), (2.9, 0.668)], 0.0045), 0.3, 1.2, "x", "gap")), 0.012, "gap")
+    c.recess(both(prism(strip([(-1.755, 0.10), (-1.79, 0.38), (-1.90, 0.66)], 0.0045), 0.55, 1.2, "x", "gap")), 0.012, "gap"); c.recess(both(prism(strip([(1.830, 0.13), (1.865, 0.42), (2.02, 0.66)] + ([(2.9, 0.668)] if rw else [(2.10, 0.70)]), 0.0045), -0.01, 1.2, "x", "gap")), 0.012, "gap")
     # Bonnet: two fields of louvres, pins; a duct in each wing for the brakes.
     for s in (1, -1): slats(c, b, shape([(s * 0.145, -1.60), (s * 0.400, -1.57), (s * 0.420, -1.12), (s * 0.145, -1.12)], 0.028), 7, y=(0.55, 1.1), depth=0.06, tilt=0.45)
     pins(c, b, [(0.56, -2.03), (-0.56, -2.03), (0.66, -0.86), (-0.66, -0.86)], 0.016); c.recess(both(prism(shape([(-0.80, 0.560), (-0.665, 0.620), (-0.665, 0.500)], 0.012), 0.6, 1.2, "x", "black")), 0.040, "black")
@@ -85,7 +85,7 @@ def build():
     for s in (1, -1):
         L = shape([(s * 0.400, 0.740), (s * 0.868, 0.740), (s * 0.864, 0.844), (s * 0.430, 0.844)], 0.012); lamp(c, b, L, 1.9, 2.9, 0.055, "redglass"); inlay(c, b, L.buffer(-0.004), 1.9, 2.9, 0.036, 0.046, "optic")
         for y0 in (0.758, 0.806): inlay(c, b, shape([(s * 0.440, y0), (s * 0.850, y0), (s * 0.850, y0 + 0.022), (s * 0.446, y0 + 0.022)], 0.006), 1.9, 2.9, 0.010, 0.024, "tail")
-    c.recess(prism(shape([(-0.27, 0.490), (0.27, 0.490), (0.25, 0.625), (-0.25, 0.625)], 0.018), 1.9, 2.9, "z", "paint"), 0.014, "paint")
+    c.recess(prism(shape([(-0.27, 0.490), (0.27, 0.490), (0.25, 0.625), (-0.25, 0.625)], 0.018), 1.9, 2.9, "z", "paint"), 0.0045, "paint")
     for s in (1, -1): mouth(c, b, shape([(s * 0.700, 0.385), (s * 0.855, 0.385), (s * 0.850, 0.450), (s * 0.720, 0.450)], 0.015), 1.8, 2.9, 0.07, inset=0.020)
     under(c, b); blade(c, b, 0.780, 0.955, 2.365)
     ground(c, b, -1.76, 0.062, 0.013, 0.058, 0.965)

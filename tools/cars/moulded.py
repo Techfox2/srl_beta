@@ -36,7 +36,7 @@ class Dash:
         D, B, w = self.D, self.B, self.w(x); a, b = np.array([D - 0.004, B - 0.058]), np.array([D - self.lean, B - 0.262]); k = 0.0 if self.con is None else self.con[2] * float(np.clip(x - self.con[0], -self.con[1] - 0.075, self.con[1] + 0.075)) * (1 if self.xd < self.con[0] else -1)
         return a + (np.array([D + self.reach[0] + k, B - 0.052]) - a) * w, b + (np.array([D + self.reach[1] + k, B - self.low]) - b) * w
     def build(self, c, top="flock", front="carbon", seam="stitch"):
-        D, B, xs = self.D, self.B, np.linspace(-self.hw + 0.015, self.hw - 0.015, 88); T, F, S = [], [], []
+        D, B, xs = self.D, self.B, np.linspace(-self.hw + 0.015, self.hw - 0.015, 58); T, F, S = [], [], []
         for x in xs:
             h, w = self.h(x), self.w(x); u, l = self.face(x); e = D + self.lip + self.brow * h + max(0.0, u[0] - D - 0.004) * 0.70; y = B + self.hood * h; end = 0.020 * step(self.hw - 0.10, self.hw - 0.015, abs(x))
             r = ring([(D - self.deep, B - 0.075), (D - self.deep, B - 0.022), (D - 0.13, B + 0.008 + h * self.hood * 0.55), (D - 0.03, y + 0.010 - end), (e, y - 0.004 - end), (e - 0.004, y - 0.030 - end), (e - 0.035, B - 0.052), (D - 0.06, B - 0.070)], [0.004, 0.02, 0.09, 0.05, 0.013, 0.010, 0.010, 0.01]); T.append(np.c_[np.full(len(r), x), r[:, 1], r[:, 0]]); S.append((x, y - 0.018 - end, e + 0.0008))
@@ -50,14 +50,14 @@ class Dash:
 
 def door(c, s, X, y, B, z0, z1, elbow, mat="carbon", soft="suede2"):
     """A door from the inside: a carbon skin with a rounded upper edge, an arm rest with a cushion, a hollow for the handle. s: which side, X: where it is."""
-    zs = np.linspace(z0, z1, 46); R, P = [], []; m = y + (B - y) * 0.60
+    zs = np.linspace(z0, z1, 28); R, P = [], []; m = y + (B - y) * 0.60
     for z in zs:
         a = float(np.exp(-(abs(z - elbow) / 0.21) ** 4)); k = 0.6 + 0.4 * step(z0, z0 + 0.10, z); r = ring([(X, B - 0.040), (X - 0.034 * k, B - 0.046), (X - 0.030 * k, B - 0.095), (X - 0.022 * k, m + 0.055), (X - (0.026 + 0.058 * a) * k, m + 0.020), (X - (0.028 + 0.058 * a) * k, m - 0.022), (X - 0.024 * k, m - 0.080), (X - 0.050 * k, y + 0.20), (X - 0.040 * k, y + 0.06), (X, y + 0.06)], [0.004, 0.012, 0.02, 0.03, 0.016, 0.016, 0.03, 0.04, 0.02, 0.004], 5); R.append(np.c_[r[:, 0] * s, r[:, 1], np.full(len(r), z)])
         if a > 0.35: r = ring([(X - (0.018 + 0.058 * a) * k, m + 0.0200), (X - (0.024 + 0.058 * a) * k, m + 0.0290), (X - 0.030 * k, m + 0.0330), (X - 0.026 * k, m + 0.0200)], [0.004, 0.008, 0.006, 0.004], 4); P.append(np.c_[r[:, 0] * s, r[:, 1], np.full(len(r), z)])
     fl = lambda q: q[:, [0, 1]]; c.add(hide(R, mat, fl)); c.add(hide(P, soft, fl)); c.add(tube([(s * (X - 0.035), B - 0.0445, z) for z in np.linspace(z0 + 0.03, z1 - 0.02, 12)], 0.0014, "stitch", 5, 60)); return m
 
 
-def pillar(c, house, eye, za, zb, w=0.040, deep=0.060, mat="flock", inset=0.030, n=26, sides=(1, -1)):
+def pillar(c, house, eye, za, zb, w=0.040, deep=0.060, mat="flock", inset=0.030, n=16, sides=(1, -1)):
     """Trim along the pillars of the windscreen. It follows the real edge of the roof and turns its narrow side to the driver's eye, so that it hides as little of the road as it can."""
     for s in sides:
         p = []

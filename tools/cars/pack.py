@@ -38,7 +38,7 @@ def shade(V, N, occ, rays=112, far=1.1):
     r = np.random.default_rng(7); u = (np.arange(rays) + 0.5) / rays; ph = np.arange(rays) * 2.399963; z = np.sqrt(1 - u * 0.985); rad = np.sqrt(1 - z * z); D = np.stack([rad * np.cos(ph), rad * np.sin(ph), z], 1)
     a = np.where(np.abs(N[:, :1]) < 0.8, [[1.0, 0, 0]], [[0, 1.0, 0]]); t = np.cross(a, N); t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9; b = np.cross(N, t); out = np.zeros(len(V))
     from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
-    sc = rs.EmbreeScene(); TriangleMesh(sc, occ.astype(np.float32)); O = (V + N * 0.0025).astype(np.float32)
+    sc = rs.EmbreeScene(); TriangleMesh(sc, occ.astype(np.float32)); O = (V + N * 0.0058).astype(np.float32)
     for d in D:
         w = (t * d[0] + b * d[1] + N * d[2]).astype(np.float32); hit = sc.run(O, w, query="DISTANCE"); out += np.clip(hit / far, 0, 1) ** 0.7
     return out / rays

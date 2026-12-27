@@ -59,7 +59,7 @@ def build(style="a"):
         for z, y in ((-0.35, 0.34), (-0.13, 0.625), (0.13, 0.625), (0.35, 0.34)): c.add((b(-0.0025, "metal") - b(0.004, "metal")) ^ both(prism(sg.Point(ZR + z, y).buffer(0.012, quad_segs=5), 0.8, 1.2, "x", "metal")))
     else: arch(c, b, ZR, 0.366, 0.392, x=0.640, lip=0.012, out=0.002)
     # Glass: the screen, the doors, a small pane behind them. Black print runs all the way round, as wide as the frame behind it.
-    ws = g.above(-1.255, -0.375, 0.030, 0.10); pane(c, top, ws, "y", 0.45, 1.3, 0.040)
+    ws = g.above(-1.255, -0.375, 0.030, 0.10); pane(c, top, ws, "y", 0.45, 1.3, 0.040); strip_on(c, top, ws, -0.545, 0.2, "y", 0.45, 1.3, "frit")
     q = g.side(-1.02, 0.62, [(-1.1, 0.590), (-0.6, 0.632), (0.0, 0.655), (0.4, 0.672), (0.8, 0.70)], 0.028); pane(c, top, shape(q.intersection(sg.box(-2, 0, 0.175, 2)), 0.035), "x", 0.2, 0.9, 0.018)
     # Joins: nose box, wing tops, doors, tail.
     c.recess(both(prism(strip([(-0.55, 0.62), (-0.58, 0.40), (-0.50, 0.17), (0.34, 0.17), (0.40, 0.42), (0.34, 0.60), (0.200, 0.70), (0.195, 0.93)], 0.0045), 0.2, 1.2, "x", "gap")), 0.010, "gap")

@@ -62,17 +62,17 @@ They steer and brake a car with the same physics as yours and see the same state
 
 ## Car models (`tools/cars/`)
 
-Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on) on top of a small kit: lofted body skins, real cut-outs for windows, grilles and wheel wells, panel gaps, cabin, wings, wheels with lettering in the tyre wall. `tools/cars/all.sh` rebuilds all of them in about half a minute and writes one compact file per car to `src/client/assets/cars/`. The browser unpacks it in `gfx/carfile.ts`.
+Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on) on top of a small kit: lofted body skins, real cut-outs for windows, grilles and wheel wells, panel gaps, cabin, wings, wheels with lettering in the tyre wall. `tools/cars/all.sh` rebuilds all of them in about three minutes and writes one compact file per car to `src/client/assets/cars/`. The browser unpacks it in `gfx/carfile.ts`.
 
 - **Closed cars** are built with `coach.py`: `hull()` lofts a body whose lines have no kink anywhere (`flow()`), `House` lofts windscreen, roof and rear window along the car and knows where the pillars are, so every pane keeps the same distance from them. Splitters, sills and dive planes are cut from the outline of the body they are bolted to (`ground()`, `skirt()`, `canard()`), and `zone()` gives a part of the skin another material.
 - **Wheels** (`wheels.py`) are forged ones: forked, straight, paired or leaning spokes, a stepped rim, a drilled disc, one nut. A car that names `spokes` in `WHEELS` gets one, the others keep the wheel in `parts.py`.
-- **Nothing may touch a tyre.** `python tools/cars/clear.py gt proto …` puts every car on its wheels, turns the front ones to 18 degrees and says how much of the car lies inside a tyre, and which part. `swing()` makes the room where a body needs it.
+- **Nothing may touch a tyre.** `python tools/cars/clear.py gt proto …` puts every car on its wheels, turns the front ones to 20 degrees and says how much of the car lies inside a tyre, and which part. `swing()` makes the room where a body needs it.
 - **Lamps** have a tub, something that shines, and glass over it: `lamp()`, `inlay()`, `projector()`. Red and amber glass (`redglass`, `amberglass`) let the light behind them through and glow with the brakes. Honeycomb (`comb`) and the prisms in the bottom of a lamp (`optic`) are drawn by the shader (`FINE` in `gfx/carmat.ts`): they cost no triangles and turn into their own average far away instead of flickering.
 - Wheel positions and sizes come from `src/sim/cars.ts`, so the model always fits the physics.
 - Each car has three levels of detail: about 62,000 triangles up close, 17,000 at racing distance, 4,600 far away.
-- Soft shading in corners and gaps is baked into the model.
+- Soft shading in corners and gaps is baked into the model. Steps of less than half a centimetre are left out of it: on big triangles they turned into dark stars.
 - Numbers and brands are stored as distances to their outline, so they stay sharp at any size.
-- `preview.py` renders a car without the game.
+- `preview.py` renders a car without the game. After a new shape, take the pictures behind "Tonight" again (`tools/postcards.mjs`).
 - Everyone else's screens show the league's name.
 
 Numbers and sponsor names are drawn by the paint shader from the lists in `src/client/gfx/carfile.ts`. On closed cars the marks for the flanks only land on surfaces at least 0.55 m out from the middle, so that fins and wing mounts don't pick up slices of a number.
@@ -108,15 +108,16 @@ Cars outside the classes live in `GUESTS` in `src/sim/cars.ts`. The server lets 
 
 ## The view from the seat (`tools/cars/inside.py`)
 
-What other people see through the glass is a rough cabin. Whoever sits in it gets another model, about 100 to 290 KB per series: wheel, switches, gauges, cage, cables. `/?dev=race&car=gt&cam=cockpit&skip=24` shows it.
+What other people see through the glass is a rough cabin. Whoever sits in it gets another model, about 140 to 360 KB per series: wheel, switches, gauges, cage, cables. `/?dev=race&car=gt&cam=cockpit&skip=24` shows it.
 
+- **One mould instead of many boxes** (`tools/cars/moulded.py`): `Dash` is a dashboard in one piece from door to door. The hood over the display and the console that turns to the driver grow out of it, and `on(x, v)` gives the place on it where a field of keys is let in. `door()` has an arm rest, `tunnel()` runs back between the seats, `pillar()` follows the real windscreen of the car (`glass()` in its model) and turns its narrow side to the eye. `frame_of()` in `inside.py` lays the cage against the same line. Nothing may hide the lights over the display: it stands at the front edge of its hood.
 - `gfx/inside.ts` puts it together. Carbon, suede, rubber and brushed metal are drawn by the shader from where a point lies on the part, so no pictures are needed. Labels are printed onto one sheet when the car is loaded.
 - **Light** (`gfx/cabin.ts`): the file knows how much open sky every point sees through the windows, plus what the lit parts around it throw back. The sun gets a small shadow picture of its own that covers only the car, so patches of light move across the dashboard and the hands in a bend.
 - **Hands** (`tools/people/grip.py`, `gfx/hands.ts`): the MakeHuman hand closes round the grip joint by joint until it touches. The cuff bends after the arm, and shoulder and elbow are solved every frame.
 - **Display** (`gfx/dash.ts`): a page of its own for every series, a dozen times a second: revs, speed, gear, lap times, the gap to the best lap at a hundred points of the circuit, tyre temperatures, and what the series needs, from boost to battery. While it is on, the race display hides its own speed and gear.
 - **Mirrors** (`gfx/rear.ts`): the scene behind the car is drawn small, one mirror per frame, and only those whose glass is on the screen. Grass and other small things stay out of them (`World.small`), and cars behind the camera are drawn in their simplest version (`Fleet.look`).
 - **No waiting for the first look.** A shader is built when something is drawn with it for the first time, and with the cockpit that stopped the picture. So `Session.prime()` shows everything once while the curtain is still closed: the seat with its mirrors, the pit crew, the safety car. Sessions are opened with `openSession()`, which waits for it.
-- **The seat costs more than the view from behind**, about 1.4 times as much (it was 1.9). The resolution that holds the frame rate is remembered for each of the two (`engine.view`), so changing places doesn't mean finding it again. `node tools/frames.mjs` measures every view: the first picture after changing, new shaders, draw calls and time.
+- **The seat costs more than the view from behind**, about 1.4 times as much (it was 1.9). The resolution that holds the frame rate is remembered for each of the two (`engine.view`), so changing places doesn't mean finding it again. The menu with one car in the light has a third one and draws finer than a race (`engine.fine`). `node tools/frames.mjs` measures every view: the first picture after changing, new shaders, draw calls and time.
 
 - **What is left out from the seat:** the roof and everything over the belt line of a closed car (`ROOFLESS` in `gfx/carmat.ts`), because the eye of a game sits further back than a head and would look at the ceiling. The cockpit brings a dark edge of its own instead (`brow`). Paint inside `box` counts as the inside of the car and is dark, and the skin is drawn from both sides, so that nobody sees through the floor.
 - **The helmet** is another file from the same workshop (`python tools/cars/inside.py helmet …`), seen from the eyes at the origin. Only what those eyes can ever see is stored. `gfx/helm.ts` moves it and draws the visor.

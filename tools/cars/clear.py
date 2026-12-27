@@ -4,7 +4,7 @@ import numpy as np
 from kit import *
 from kit import REG
 
-LOCK = np.radians(18)  # more than any of them turns above walking pace
+LOCK = np.radians(20)  # as far as they stand turned in the menu, and more than any of them turns above walking pace
 
 
 def tyre(r, w, x, y, z, turn, rim=0.66): h, i = w / 2, r * rim; return lathe([(-h, i), (-h, r - 0.035), (-h * 0.86, r), (h * 0.86, r), (h, r - 0.035), (h, i)], "rubber", 48).rotate([0, np.degrees(turn), 0]).translate([x, y, z])
