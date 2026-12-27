@@ -69,7 +69,7 @@ Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on)
 - **Nothing may touch a tyre.** `python tools/cars/clear.py gt proto …` puts every car on its wheels, turns the front ones to 20 degrees and says how much of the car lies inside a tyre, and which part. `swing()` makes the room where a body needs it.
 - **Lamps** have a tub, something that shines, and glass over it: `lamp()`, `inlay()`, `projector()`. Red and amber glass (`redglass`, `amberglass`) let the light behind them through and glow with the brakes. Honeycomb (`comb`) and the prisms in the bottom of a lamp (`optic`) are drawn by the shader (`FINE` in `gfx/carmat.ts`): they cost no triangles and turn into their own average far away instead of flickering.
 - Wheel positions and sizes come from `src/sim/cars.ts`, so the model always fits the physics.
-- Each car has three levels of detail: about 62,000 triangles up close, 17,000 at racing distance, 4,600 far away.
+- Each car has three levels of detail: about 62,000 triangles up close, 17,000 at racing distance, 4,600 far away. After thinning, `pure()` gives every triangle one material again: a mixed one would run through all the glowing kinds between its corners and flicker.
 - Soft shading in corners and gaps is baked into the model. Steps of less than half a centimetre are left out of it: on big triangles they turned into dark stars.
 - Numbers and brands are stored as distances to their outline, so they stay sharp at any size.
 - `preview.py` renders a car without the game. After a new shape, take the pictures behind "Tonight" again (`tools/postcards.mjs`).

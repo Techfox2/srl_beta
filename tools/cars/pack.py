@@ -53,6 +53,17 @@ def pack(V, N, mid, ao, I):
     s = b"".join([planes(z(d[:, k])) for k in range(3)] + [planes(z(do[:, k])) for k in range(2)] + [by(mid[order]), by(np.round(ao[order] * 63).astype(np.int64)), planes(code)]); return s, n, len(I)
 
 
+def pure(V, N, mid, ao, lists, kind, weak):
+    """Thinning a mesh may join corners of two materials. What lies between them would be drawn as everything whose number lies between theirs, a red lamp in a black grille. So each triangle gets one material, the one most of its corners have,
+    and corners of its own where it needs them. weak: a panel gap never wins, or it would spread over the panel. Gives back the corners and the triangles of paint, trim and glass."""
+    T = np.concatenate(lists).reshape(-1, 3).astype(np.int64); m = mid[T].astype(np.int64); a, b, c = m.T; pick = np.where(b == c, b, a)
+    for x in (a, b, c): pick = np.where(weak[pick] & ~weak[x], x, pick)
+    wrong = m != pick[:, None]
+    if wrong.any():
+        key, inv = np.unique(np.stack([T[wrong], np.broadcast_to(pick[:, None], T.shape)[wrong]], 1), axis=0, return_inverse=True); T[wrong] = len(V) + inv.ravel(); o = key[:, 0]; V, N, mid, ao = np.concatenate([V, V[o]]), np.concatenate([N, N[o]]), np.concatenate([mid, key[:, 1].astype(mid.dtype)]), np.concatenate([ao, ao[o]])
+    return V, N, mid, ao, [T[kind[pick] == q].reshape(-1) for q in range(3)]
+
+
 LODS = [dict(target=62000, err=0.0009, nw=0.05, prune=False, loose=False), dict(target=17000, err=0.0045, nw=0.03, prune=True, loose=False), dict(target=4600, err=0.022, nw=0.02, prune=True, loose=True)]
 WHEEL = [dict(target=6800, err=0.0018, nw=0.02, prune=False, loose=False), dict(target=900, err=0.012, nw=0.01, prune=True, loose=True)]
 
@@ -79,9 +90,11 @@ def main(name, out):
             V, N, mid = data[id_]; got = [[np.fromfile(f"{d}/{id_}.{k}.{q}.o", np.uint32) for q in range(3)] for k in range(len(lods))]; used = np.unique(np.concatenate([x for g_ in got for x in g_])); ao = np.ones(len(V))
             if id_[0] == "w": off = [S["tf"], S["rf"], -S["a"]] if id_ == "wf" else [S["tr"], S["rr"], S["b"]]; ao[used] = np.maximum(shade(V[used] + off, N[used], occ, 80), 0.10)
             else: ao[used] = shade(V[used], N[used], occ)
+            kind = np.array([2 if a in GLASS else 0 if M[a][1] and b == 0 and id_[0] != "w" else 1 for a, b in nm]); weak = np.array([a == "gap" for a, _ in nm])
             for k, g_ in enumerate(got):
-                for q, x in enumerate(g_):
-                    if len(x): s, nv, ni = pack(V, N, mid, ao, x); recs.append([id_, k, q, nv, ni]); blobs.append(s)
+                V1, N1, m1, a1, g1 = pure(V, N, mid, ao, g_, kind, weak)
+                for q, x in enumerate(g1):
+                    if len(x): s, nv, ni = pack(V1, N1, m1, a1, x); recs.append([id_, k, q, nv, ni]); blobs.append(s)
     head.update(mats=lib(names), wheel=lib(wnames), meshes=recs, wheelAt=list(getattr(c, "wheel", (0, 0, 0, 0))), driver=list(c.driver)); z = zlib.compressobj(9, zlib.DEFLATED, -15, 9); body = z.compress(b"".join(blobs)) + z.flush(); h = json.dumps(head, separators=(",", ":")).encode()
     open(f"{out}/{name.replace('_', '-')}.bin", "wb").write(b"SRL1" + struct.pack("<I", len(h)) + h + body); print(name, len(h) + len(body) + 8, "bytes", [(r[0], r[1], r[2], r[3], r[4] // 3) for r in recs], round(time.time() - t0, 1), "s")
 
