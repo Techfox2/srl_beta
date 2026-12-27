@@ -3,7 +3,7 @@ import sys, importlib, pickle, time
 import numpy as np
 
 def assemble(name, flat=False):
-    from parts import wheel, tris, flip, move; import json
+    from parts import tris; from wheels import wheel; import json
     m = importlib.import_module(name); c = m.build(); P = c.finish(); A = json.load(open(__file__.replace("build.py", "specs.json"))); S = A.get(name.replace("_", "-")) or A[name.split("_")[0]]; W = {}
     for k, a in m.WHEELS.items():
         out = {}

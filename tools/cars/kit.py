@@ -16,6 +16,8 @@ REG = {}  # original id -> (material, keep exact normals)
 
 def curve(rows):
     """Rows of (t, v0, v1, ...) -> a function of t. Monotone between rows, so it never overshoots."""
+    if callable(rows):
+        return rows
     a = np.asarray(rows, float)
     a = a[np.argsort(a[:, 0], kind="stable")]
     if len(a) == 1:

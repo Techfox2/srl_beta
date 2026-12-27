@@ -9,7 +9,7 @@ from mats import M
 
 STEP = 1e-4  # positions are stored in tenths of a millimetre
 INSIDE = {"cabin", "seat", "cage", "belt", "screen"}
-GLASS = {"glass", "lens"}
+GLASS = {"glass", "lens", "redglass", "amberglass"}
 
 
 def lib(names):
@@ -53,16 +53,16 @@ def pack(V, N, mid, ao, I):
     s = b"".join([planes(z(d[:, k])) for k in range(3)] + [planes(z(do[:, k])) for k in range(2)] + [by(mid[order]), by(np.round(ao[order] * 63).astype(np.int64)), planes(code)]); return s, n, len(I)
 
 
-LODS = [dict(target=62000, err=0.0005, nw=0.05, prune=False, loose=False), dict(target=17000, err=0.0045, nw=0.03, prune=True, loose=False), dict(target=4600, err=0.022, nw=0.02, prune=True, loose=True)]
-WHEEL = [dict(target=6200, err=0.0012, nw=0.02, prune=False, loose=False), dict(target=900, err=0.012, nw=0.01, prune=True, loose=True)]
+LODS = [dict(target=62000, err=0.0009, nw=0.05, prune=False, loose=False), dict(target=17000, err=0.0045, nw=0.03, prune=True, loose=False), dict(target=4600, err=0.022, nw=0.02, prune=True, loose=True)]
+WHEEL = [dict(target=6800, err=0.0018, nw=0.02, prune=False, loose=False), dict(target=900, err=0.012, nw=0.01, prune=True, loose=True)]
 
 
 def main(name, out):
     t0 = time.time(); c, P, W, S = assemble(name); names, wnames, jobs, blobs, head = [], [], [], [], {"car": name.replace("_", "-")}
     far = {}
     for (m, p), v in P.items():
-        if m in ("mesh", "lens", "drop") or p in (5, 6) and not getattr(c, "open", False) or (m in INSIDE and hasattr(c, "closed")): continue
-        k = ("farglass", 0) if m == "glass" else (m, p); far[k] = tuple(np.concatenate([a, b]) for a, b in zip(far[k], v)) if k in far else v
+        if m in ("mesh", "lens", "drop", "amberglass", "optic") or p in (5, 6) and not getattr(c, "open", False) or (m in INSIDE and hasattr(c, "closed")): continue
+        k = ("farglass", 0) if m == "glass" else ("redlens", p) if m == "redglass" else (m, p); far[k] = tuple(np.concatenate([a, b]) for a, b in zip(far[k], v)) if k in far else v
     import importlib; only = hasattr(importlib.import_module(name), "BODY")  # another body for a car that already has wheels
     meshes = [("body", P, names, LODS[:1]), ("far", far, names, LODS[1:])] + ([] if only else [("w" + k, {(m, g): v for (m, g), v in w.items()}, wnames, WHEEL) for k, w in W.items()]); data = {}
     occ = [p for (m, q), (p, _) in P.items() if m not in GLASS]; 

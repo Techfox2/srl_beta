@@ -9,14 +9,15 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, "..", "people")]
 from kit import *
 from bag import Bag
+from moulded import Dash, door as doorcard, pillar, tunnel, step
 
 #          colour, slot, roughness, metalness, look: 0 plastic 1 carbon 2 suede 3 rubber 4 brushed metal 5 webbing 6 foam 7 paint 8 gloss, light: 0 none 1 always 2 warning
 MATS = {
-    "plastic": (0x26282D, 0, .62, 0, 0, 0), "grey": (0x3A3D44, 0, .55, 0, 0, 0), "carbon": (0x25282D, 0, .32, .1, 1, 0), "suede": (0x2A2B30, 0, .96, 0, 2, 0), "suede2": (0x35373D, 0, .96, 0, 2, 0), "rubber": (0x1F2022, 0, .80, 0, 3, 0),
+    "plastic": (0x26282D, 0, .62, 0, 0, 0), "grey": (0x3A3D44, 0, .55, 0, 0, 0), "carbon": (0x2C2F35, 0, .32, .1, 1, 0), "suede": (0x2A2B30, 0, .96, 0, 2, 0), "suede2": (0x35373D, 0, .96, 0, 2, 0), "rubber": (0x1F2022, 0, .80, 0, 3, 0),
     "alu": (0xA9ACB2, 0, .38, 1, 4, 0), "dark": (0x3A3D44, 0, .42, .85, 4, 0), "steel": (0xC9CBD0, 0, .22, 1, 4, 0), "gold": (0xB08A3C, 0, .35, 1, 4, 0), "blueano": (0x2456B8, 0, .34, .9, 4, 0), "redano": (0xB3261C, 0, .34, .85, 4, 0),
     "cage": (0xFFFFFF, 4, .42, .1, 7, 0), "accent": (0xFFFFFF, 2, .42, .05, 7, 0), "accent2": (0xFFFFFF, 3, .42, .05, 7, 0), "stitch": (0xFFFFFF, 2, .8, 0, 5, 0), "web": (0xFFFFFF, 2, .85, 0, 5, 0), "webdark": (0x2C2E34, 0, .9, 0, 5, 0), "foam": (0x2E3035, 0, .95, 0, 6, 0),
     "red": (0xC4221A, 0, .42, 0, 0, 0), "yellow": (0xF0C020, 0, .42, 0, 0, 0), "green": (0x2FA04A, 0, .42, 0, 0, 0), "blue": (0x2B6FD6, 0, .42, 0, 0, 0), "white": (0xE4E2DC, 0, .45, 0, 0, 0), "orange": (0xE2701C, 0, .42, 0, 0, 0), "black": (0x131417, 0, .5, 0, 0, 0), "gloss": (0x050608, 0, .10, 0, 8, 0), "pink": (0xD35FAA, 0, .42, 0, 0, 0), "cyan": (0x4FC3D0, 0, .42, 0, 0, 0),
-    "flock": (0x212328, 0, 1, 0, 2, 0), "panel": (0x2E3137, 0, .5, .3, 7, 0), "sheet": (0x6A6E76, 0, .5, .55, 7, 0), "glow": (0xBFEFFF, 0, .4, 0, 0, 1), "warn": (0xFF3020, 0, .4, 0, 0, 2), "beam": (0x9FE8FF, 0, .12, 0, 0, 2), "film": (0x9A5A1E, 0, .3, .1, 8, 0), "webred": (0xA8211B, 0, .85, 0, 5, 0), "gum": (0x1C1D20, 0, .66, 0, 0, 0),
+    "flock": (0x2A2C32, 0, 1, 0, 2, 0), "panel": (0x2E3137, 0, .5, .3, 7, 0), "sheet": (0x6A6E76, 0, .5, .55, 7, 0), "glow": (0xBFEFFF, 0, .4, 0, 0, 1), "warn": (0xFF3020, 0, .4, 0, 0, 2), "beam": (0x9FE8FF, 0, .12, 0, 0, 2), "film": (0x9A5A1E, 0, .3, .1, 8, 0), "webred": (0xA8211B, 0, .85, 0, 5, 0), "gum": (0x1C1D20, 0, .66, 0, 0, 0),
 }
 
 
@@ -144,16 +145,22 @@ def handle(c, s, top, bottom, x, mat="rubber", out=.010):
     y = np.linspace(top, bottom, 26); u = np.linspace(-1, 1, 26); P = np.stack([s * (x + out * (1 - u * u) - out * .6), y], 1); m = rim(P, .0150, .0190, mat, 22, 40, scale=[.45, .80, .95, 1, 1, 1, 1, 1, .95, .80, .45]); c.add(m, "turn"); return P
 
 
+def u_rim(c, hx, top, bot, mat="suede", r=.042, lean=.013, a=.0150, b=.0185):
+    """A rim that is open at the top: two grips and the flat bar that joins them below, in one piece."""
+    P = np.array([(-hx + lean, top), (-hx - .003, .0), (-hx + .010, bot), (hx - .010, bot), (hx + .003, .0), (hx - lean, top)]); R = [0, .16, r, r, .16, 0]; out = [P[0]]
+    for i in range(1, 5): u, v = P[i - 1] - P[i], P[i + 1] - P[i]; lu, lv = np.linalg.norm(u), np.linalg.norm(v); h = np.arccos(np.clip(u @ v / lu / lv, -1, 1)) / 2; t = min(R[i] / np.tan(h), .47 * min(lu, lv)); A, B = P[i] + u / lu * t, P[i] + v / lv * t; out += [(1 - k) ** 2 * A + 2 * k * (1 - k) * P[i] + k * k * B for k in np.linspace(0, 1, 9)]
+    out = np.array(out + [P[5]]); c.add(rim(out, a, b, mat, 22, 120, scale=[.40, .84, .98, 1, 1, 1, .90, .72, .68, .68, .72, .90, 1, 1, 1, .98, .84, .40]), "turn"); q = resample(np.c_[out, np.zeros(len(out))], 160, False)[:, :2]; c.add(seam(q[8:46], -a * .97, .004), "turn"); c.add(seam(q[114:152], -a * .97, .004), "turn"); return out
+def island(c, s, pts, z=.006, mat="plastic"): c.add(prism(shape([(s * x, y) for x, y in pts], .010), 0, z, "z", mat, .0020), "turn")
+
+
 def gt_wheel(c):
-    """Open at the top, two grips, a plate full of switches."""
-    for s in (1, -1): P = handle(c, s, .088, -.086, .136, "suede"); c.add(seam(P[3:-3] if s > 0 else P[3:-3][::-1], -.0146, .005), "turn")
-    pl = shape([(-.132, .074), (-.108, .080), (-.070, .058), (.070, .058), (.108, .080), (.132, .074), (.140, 0), (.130, -.072), (.086, -.088), (-.086, -.088), (-.130, -.072), (-.140, 0)], .010); c.add(prism(pl, -.0075, 0, "z", "carbon", .0016), "turn"); p = Panel(c, frame((0, 0, 0)), "turn")
-    p.add(prism(shape([(-.034, -.022), (.034, -.022), (.034, .022), (-.034, .022)], .008), 0, .0055, "z", "plastic", .0016), 0, .002); c.flat("text", "SRL GT", at(p.F, 0, .002, .0059), .052, .013, "turn", col="#f2efe8", b=1)
-    L = [(-.100, .056, "RADIO", "green"), (-.074, .040, "PIT", "orange"), (-.102, .024, "FLASH", "yellow"), (.100, .056, "N", "white"), (.074, .040, "DRINK", "cyan"), (.102, .024, "RED", "red"), (-.052, .020, "-", "blue"), (.052, .020, "+", "blue"), (-.050, .042, "WIPE", "white"), (.050, .042, "ACK", "pink")]
-    for x, y, t, m in L: p.key(x, y, t, m, .0062, h=.0030)
-    p.knob(-.094, -.026, "ABS", 12, .0105, "blueano", 60).knob(-.050, -.050, "BRAKE", 12, .0105, "gold", 0).knob(.050, -.050, "MAP", 10, .0105, "dark", -45).knob(.094, -.026, "TC", 12, .0105, "redano", 30)
-    for x in (-.118, .118): p.add(screw(), x, .062 if x < 0 else .062).add(screw(), x, -.064)
-    c.add(rbox((0, -.0775, .0035), (.060, .010, .007), .003, "accent"), "turn"); paddles(c, .070, .012, w=.062, h=.060); column(c); c.grip = (.140, 0.004)
+    """Open at the top, flat at the bottom, a carbon spider between the grips and a raised field for each thumb."""
+    u_rim(c, .140, .092, -.098); pl = shape([(-.130, .060), (-.100, .076), (-.060, .054), (.060, .054), (.100, .076), (.130, .060), (.136, 0), (.124, -.060), (.070, -.072), (.046, -.094), (-.046, -.094), (-.070, -.072), (-.124, -.060), (-.136, 0)], .014).difference(shape([(-.034, -.066), (.034, -.066), (.026, -.086), (-.026, -.086)], .007)); c.add(prism(pl, -.013, 0, "z", "carbon", .0032), "turn")
+    for s in (1, -1): island(c, s, [(.044, .012), (.050, .050), (.096, .070), (.119, .058), (.121, .010), (.082, .002)]); island(c, s, [(.030, -.012), (.110, -.010), (.106, -.050), (.062, -.064), (.034, -.050)], .0035)
+    p = Panel(c, frame((0, 0, .006)), "turn"); q = Panel(c, frame((0, 0, .0035)), "turn"); c.add(turnpart([(0, 0), (0, .036), (.005, .036), (.0085, .031), (.0085, 0)], "plastic", 48), "turn"); c.add(turnpart([(.0050, .0362), (.0060, .0372), (.0070, .0350), (.0060, .0342)], "accent", 48), "turn"); c.flat("text", "SRL GT", frame((0, .001, .0088)), .050, .012, "turn", col="#f2efe8", b=1)
+    for x, y, t, m in [(-.104, .054, "RADIO", "green"), (-.078, .043, "PIT", "orange"), (-.105, .027, "FLASH", "yellow"), (.104, .054, "N", "white"), (.078, .043, "DRINK", "cyan"), (.105, .027, "RED", "red"), (-.066, .021, "-", "blue"), (.066, .021, "+", "blue")]: p.key(x, y, t, m, .0062, h=.0028)
+    q.knob(-.086, -.031, "ABS", 12, .0110, "blueano", 60).knob(-.050, -.032, "MAP", 10, .0095, "dark", 0).knob(.050, -.032, "FUEL", 10, .0095, "dark", -45).knob(.086, -.031, "TC", 12, .0110, "redano", 30)
+    r = Panel(c, frame((0, 0, 0)), "turn"); [r.add(screw(), x, y) for x, y in ((-.124, .054), (.124, .054), (-.112, -.056), (.112, -.056), (-.030, .046), (.030, .046))]; paddles(c, .070, .014, w=.062, h=.062); column(c); c.grip = (.142, 0.004)
 
 
 def face(c, w, h, y=.012, bez=.008):
@@ -292,18 +299,34 @@ def door(c, x, z, y, dash, belt, hw, mat="carbon"):
     s = 1 if x > 0 else -1; c.add(prism(shape([(dash + .00, y + .08), (dash + .03, belt - .06), (z + .30, belt - .045), (z + .30, y + .08)], .04), *sorted((s * (hw - .020), s * (hw - .012))), "x", mat, .002)); strap(c, (s * (hw - .035), belt - .11, dash + .16), (s * (hw - .035), belt - .12, z + .02)); c.add(rbox((s * (hw - .055), belt - .19, z + .10), (.060, .17, .34), .025, "foam")); P = Panel(c, frame((s * (hw - .024), belt - .20, dash + .20), (-s, 0, 0))); P.add(turnpart([(0, 0), (0, .020), (.006, .020), (.010, .016), (.010, 0)], "redano", 24)).text("PULL", 0, .030, .0060, col="#ff8070")
 
 
+def rubber_keys(m, x, v, cols, rows, labels, w=.215, h=.150, dx=.041, dy=.030):
+    """The field of soft keys that all of them have by now, let into the console: a frame, a dark plate, keys that glow."""
+    F = m.on(x, v, .001); c = m.c; c.add(put(plate(w + .014, h + .014, .006, "dark", .017), at(F, 0, 0, .002))); c.add(put(plate(w, h, .006, "black", .013), at(F, 0, 0, .0042))); p = Panel(c, at(F, 0, 0, .0042)); keypad(p, 0, h / 2 - .014 - rows * dy / 2, cols, rows, dx, dy, labels, dx * .84, dy * .78); return p
+def pull(p, x, y, t="FIRE", h=.0046, col="#ff8070"): p.add(turnpart([(0, 0), (0, .017), (.004, .017), (.012, .012), (.018, .006), (.018, 0)], "red", 24), x, y).text(t, x, y - .0260, h, col=col)
+
+
+def frame_of(c, H, x, y, dash, belt, hw, hz, za, zb, bars=True, r=.0165, low=None):
+    """The cage as it is welded in: legs that lie against the pillars, along the edge of the roof to the hoop behind the seat, a cross in it, bars at the height of the hip."""
+    rail = lambda z, k: (lambda q: (q[0] - k, q[1] - k * .55, z + float(np.ravel(H.wrap(z))[0]) * (q[0] / .70) ** 2))(np.ravel(H.rail(z)))
+    for s in (1, -1):
+        P = [np.array(rail(z, .060)) for z in np.linspace(za, zb, 7)] + [np.array(rail(z, .055)) for z in np.linspace(zb + .15, hz - .02, 3)]; f = P[0]; P = [np.array([hw - .045, y, dash - .02]), np.array([hw - .040, belt - .10, max(f[2] + .05, dash - .20)])] + P; pipe(c, [p * [s, 1, 1] for p in P], r)
+        if bars: pipe(c, [(s * (hw - .055), y + .30, dash + .02), (s * (hw - .060), y + .36, (dash + hz) / 2), (s * (hw - .055), y + .42, hz)], .017); pipe(c, [(s * (hw - .055), y + .14, dash + .02), (s * (hw - .060), y + .20, (dash + hz) / 2), (s * (hw - .055), y + .26, hz)], .017)
+        gusset(c, np.array(rail(zb, .062)) * [s, 1, 1], (0, -.45, -1), (0, -.1, 1), .06)
+    a = np.array(rail(hz - .02, .055)); pipe(c, [(-hw + .03, y, hz), (-hw + .03, belt, hz), a * [-1, 1, 0] + [0, 0, hz], (-a[0] + .10, a[1] + .030, hz), (a[0] - .10, a[1] + .030, hz), a * [1, 1, 0] + [0, 0, hz], (hw - .03, belt, hz), (hw - .03, y, hz)], r + .002); wrap(c, np.array(rail(hz - .32, .055)) * [np.sign(x), 1, 1], np.array(rail(hz - .08, .055)) * [np.sign(x), 1, 1])
+
+
 def gt():
-    """Everything the driver needs within one hand of the wheel, and a carbon wall for the rest."""
-    c = Inside(); x, z, y, roof, dash, belt, hw = -.33, .52, .155, 1.195, -.17, .855, .70; c.box = (hw, belt, dash - .60, z + 1.0); c.eye = eye = np.array([-.33, 1.070, .425]); c.at = (x, .728, .055, .33); gt_wheel(c); fascia(c, dash, belt, hw, "flock", .30, .03); cage(c, z, y, roof, dash, belt, hw, x)
-    hood(c, x, belt - .004, dash + .078, .262, .096, .18, "carbon"); screen(c, (x, belt + .016, dash + .056), eye, .184, .092, "main", 12)
-    F = frame((.005, belt - .115, dash + .105), (-.55, .34, 1)); c.add(put(plate(.262, .200, .006, "carbon", .014), F)); p = Panel(c, F).screws(.238, .176); keypad(p, -.034, .036, 4, 3, .043, .030, [("IGN", "#ffd24a"), ("PUMP", "#7fe08a"), ("LIGHT", "#dfe6ee"), ("RAIN", "#ff6a5e"), ("RADIO", "#7fe08a"), ("WIPER", "#dfe6ee"), ("DEFOG", "#ff9a3c"), ("FAN", "#7fc8ff"), ("ALT", "#ffd24a"), ("AIR", "#7fc8ff"), ("JACK", "#ff9a3c"), ("PAGE", "#dfe6ee")], .035, .023)
-    p.knob(.092, .052, "ABS", 12, .0115, "blueano", 50, .0040).knob(.092, .002, "TC", 12, .0115, "redano", -30, .0040); p.add(key(.0145, "green", "alu", .008), -.092, -.060).text("START", -.092, -.086, .0050); p.toggle(-.040, -.056, "MASTER", True, "red", "green", .0036).toggle(-.002, -.056, "CRASH", False, None, "off", .0036).toggle(.036, -.056, "LEVEL", False, None, "off", .0036); p.add(turnpart([(0, 0), (0, .017), (.004, .017), (.012, .012), (.018, .006), (.018, 0)], "red", 24), .092, -.058).text("FIRE", .092, -.086, .0050, col="#ff8070")
-    for s in (-1, 1): c.add(put(vent(.030), frame((x + s * .205, belt - .044, dash + .042), (0, .06, 1))))
-    c.add(prism(shape([(dash + .03, y), (dash + .08, belt - .24), (z - .20, y + .26), (z + .25, y + .22), (z + .25, y)], .03), -.10, .07, "x", "carbon", .006)); T = Panel(c, frame((-.015, y + .285, z - .14), (0, 1, .12), (0, 0, -1))); T.knob(0, .03, "BRAKE", 12, .0175, "gold", 20, .0050).toggle(-.045, .02, "PUMP 2", False, None, "off", .0036).toggle(.045, .02, "FOG", False, None, "off", .0036)
-    G = frame((.40, belt - .095, dash + .042), (-.1, .10, 1)); c.add(put(plate(.40, .110, .004, "carbon", .012), G)); q = Panel(c, G).screws(.376, .090); q.text("SRL GT", -.085, .012, .024, .16, b=1).text("SIMULATED RACING LEAGUE", -.085, -.022, .0062, col="#9aa0ad")
-    for i in range(8): q.add(rbox((0, 0, .004), (.014, .026, .008), .002, "black"), .055 + (i % 4) * .032, .018 - (i // 4) * .040).add(rbox((0, .003, .009), (.007, .009, .006), .001, "white"), .055 + (i % 4) * .032, .018 - (i // 4) * .040)
-    bottle(c, (.34, y + .09, dash + .14), .05, .28); [c.add(cable([(.18 + i * .012, belt - .17, dash + .07), (.22 + i * .01, belt - .30, dash + .12), (.26 + i * .012, y + .05, dash + .05)], .0032, ("black", "red", "black", "black", "blue")[i])) for i in range(5)]
-    brow(c, hw); door(c, x, z, y, dash, belt, hw); return c
+    """One piece of dark flock from door to door over one piece of carbon. The hood over the display grows out of it, and so does the console, whose keys look at the driver."""
+    import gt as car
+    c = Inside(); x, z, y, roof, dash, belt, hw = -.33, .52, .155, 1.200, -.17, .850, .70; c.box = (hw, belt, dash - .60, z + 1.0); c.eye = eye = np.array([-.33, 1.070, .425]); c.at = (x, .762, .045, .30); gt_wheel(c); H = car.glass(); frame_of(c, H, x, y, dash, belt, hw, z + .36, -.46, .20, False)
+    m = Dash(x, dash, belt, hw, hood=.094, wide=.152, con=(.045, .112, .46), brow=.052); m.c = c; m.build(c); pillar(c, H, eye, -.50, .22); screen(c, (x, belt - .012, dash + .064), eye, .188, .094, "main", 12, .007)
+    p = rubber_keys(m, .045, .44, 5, 3, [("IGN", "#ffd24a"), ("PUMP", "#7fe08a"), ("LIGHT", "#dfe6ee"), ("RAIN", "#ff6a5e"), ("WIPER", "#dfe6ee"), ("RADIO", "#7fe08a"), ("HEAT", "#ff9a3c"), ("FAN", "#7fc8ff"), ("AIR", "#7fc8ff"), ("ALT", "#ffd24a"), ("ABS", "#ffd24a"), ("TC", "#ffd24a"), ("JACK", "#ff9a3c"), ("DIM", "#dfe6ee"), ("PAGE", "#dfe6ee")])
+    p.add(key(.0145, "green", "alu", .008), -.078, -.050).text("START", -.078, -.0690, .0044); p.toggle(-.026, -.046, "MASTER", True, "red", "green", .0032).toggle(.022, -.046, "PUMP 2", False, None, "off", .0032); pull(p, .078, -.044, h=.0044)
+    for q in (x - .215, x + .200): c.add(put(vent(.029), m.on(q, .20, .004)))
+    F = m.on(.44, .40, .0006); c.flat("text", "SRL GT", at(F, 0, .012, 0), .150, .040, col="#f2efe8", b=1); c.flat("text", "SIMULATED RACING LEAGUE", at(F, 0, -.022, 0), .150, .0105, col="#9aa0ad"); c.add(put(plate(.300, .0030, .0010, "accent", .0010), at(F, 0, -.036, .0006)))
+    t = tunnel(c, -.085, .105, y, dash + .10, z + .30, .440, .250); T = Panel(c, frame((.010, t(z - .12) + .0010, z - .12), (0, 1, .10), (0, 0, -1))); T.add(plate(.130, .110, .003, "dark", .012), 0, 0, .003); T = Panel(c, at(T.F, 0, 0, .003)); T.knob(-.030, .012, "BRAKE", 12, .0170, "gold", 20, .0048).toggle(.030, .014, "FOG", False, None, "off", .0036)
+    for s in (1, -1): doorcard(c, s, hw - .012, y, belt, dash + .01, z + .32, z - .02)
+    bottle(c, (.36, y + .09, dash + .16), .05, .28); brow(c, hw); return c
 
 
 def proto():

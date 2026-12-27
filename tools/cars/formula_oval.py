@@ -1,3 +1,4 @@
-from openwheel import formula as _f
-from formula import WHEELS
-build = lambda: _f(True)
+"""The single-seater trimmed for ovals: small flat wings, closed wheels."""
+import formula
+WHEELS = dict(f=formula.wheel_(0.30, True), r=formula.wheel_(0.37, True))
+build = lambda: formula.build(True)

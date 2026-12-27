@@ -12,6 +12,7 @@ def material(k, cols):
     if k in ("paint", "acc_a", "acc_b"): b.inputs["Coat Weight"].default_value = 1; b.inputs["Coat Roughness"].default_value = 0.02; b.inputs["Roughness"].default_value = 0.35
     if gl in (1, 2, 3, 4, 6): b.inputs["Emission Color"].default_value = (*((1, .02, .01) if gl in (1, 3) else (1, .97, .9) if gl != 4 else c), 1); b.inputs["Emission Strength"].default_value = {1: 1.5, 2: 12, 3: 1, 4: 2, 6: 9}[gl]
     if k in ("glass", "lens"): b.inputs["Transmission Weight"].default_value = 1; b.inputs["IOR"].default_value = 1.02 if k == "lens" else 1.05; b.inputs["Base Color"].default_value = (*((.95,) * 3 if k == "lens" else (.42, .46, .5)), 1); b.inputs["Specular IOR Level"].default_value = 1; b.inputs["Coat Weight"].default_value = 1; b.inputs["Coat Roughness"].default_value = 0.0
+    if k in ("redglass", "amberglass"): b.inputs["Transmission Weight"].default_value = 0.85; b.inputs["IOR"].default_value = 1.1; b.inputs["Base Color"].default_value = (*((.75, .02, .015) if k == "redglass" else (.9, .30, .02)), 1); b.inputs["Coat Weight"].default_value = 1; b.inputs["Coat Roughness"].default_value = 0.0; b.inputs["Emission Strength"].default_value = 0
     return m
 
 def scene(parts, cols):

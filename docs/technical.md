@@ -64,6 +64,10 @@ They steer and brake a car with the same physics as yours and see the same state
 
 Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on) on top of a small kit: lofted body skins, real cut-outs for windows, grilles and wheel wells, panel gaps, cabin, wings, wheels with lettering in the tyre wall. `tools/cars/all.sh` rebuilds all of them in about half a minute and writes one compact file per car to `src/client/assets/cars/`. The browser unpacks it in `gfx/carfile.ts`.
 
+- **Closed cars** are built with `coach.py`: `hull()` lofts a body whose lines have no kink anywhere (`flow()`), `House` lofts windscreen, roof and rear window along the car and knows where the pillars are, so every pane keeps the same distance from them. Splitters, sills and dive planes are cut from the outline of the body they are bolted to (`ground()`, `skirt()`, `canard()`), and `zone()` gives a part of the skin another material.
+- **Wheels** (`wheels.py`) are forged ones: forked, straight, paired or leaning spokes, a stepped rim, a drilled disc, one nut. A car that names `spokes` in `WHEELS` gets one, the others keep the wheel in `parts.py`.
+- **Nothing may touch a tyre.** `python tools/cars/clear.py gt proto …` puts every car on its wheels, turns the front ones to 18 degrees and says how much of the car lies inside a tyre, and which part. `swing()` makes the room where a body needs it.
+- **Lamps** have a tub, something that shines, and glass over it: `lamp()`, `inlay()`, `projector()`. Red and amber glass (`redglass`, `amberglass`) let the light behind them through and glow with the brakes. Honeycomb (`comb`) and the prisms in the bottom of a lamp (`optic`) are drawn by the shader (`FINE` in `gfx/carmat.ts`): they cost no triangles and turn into their own average far away instead of flickering.
 - Wheel positions and sizes come from `src/sim/cars.ts`, so the model always fits the physics.
 - Each car has three levels of detail: about 62,000 triangles up close, 17,000 at racing distance, 4,600 far away.
 - Soft shading in corners and gaps is baked into the model.
@@ -73,7 +77,7 @@ Every car is modelled in Python, one file per car (`gt.py`, `volt.py` and so on)
 
 Numbers and sponsor names are drawn by the paint shader from the lists in `src/client/gfx/carfile.ts`. On closed cars the marks for the flanks only land on surfaces at least 0.55 m out from the middle, so that fins and wing mounts don't pick up slices of a number.
 
-**Other bodies** (`proto_b.py`, `gt_c.py`, `stock_b.py` and so on) say `BODY = True`: they bring no wheels, those come from the first body of the class. `BODIES` in `src/sim/cars.ts` names them, `bodyOf` turns a choice into a file, `loadBodies` fetches what a grid needs, and `Fleet` gives every car its own. If a body has not arrived yet, the car wears the first one. A body may put the driver somewhere else (the mid-engined GT sits 42 cm further forward), then the whole cockpit moves along. The prototypes' windscreen is one egg without a corner (`dome.py`). `/dev.html?car=gt-b&az=0.7` shows a body by itself.
+**Other bodies** (`proto_b.py`, `gt_c.py`, `stock_b.py` and so on) say `BODY = True`: they bring no wheels, those come from the first body of the class. `BODIES` in `src/sim/cars.ts` names them, `bodyOf` turns a choice into a file, `loadBodies` fetches what a grid needs, and `Fleet` gives every car its own. If a body has not arrived yet, the car wears the first one. A body may put the driver somewhere else (the mid-engined GT sits 42 cm further forward), then the whole cockpit moves along. The prototypes' windscreen lies as flat as the nose in front of it and runs round to the doors. `/dev.html?car=gt-b&az=0.7` shows a body by itself.
 
 The wet road reflects the same surroundings as the cars, with the bright lamps turned down. Lamps have a small glow but no light cone: over a road a cone reads as a stray beam.
 
