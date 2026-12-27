@@ -8,6 +8,7 @@ import { awayFrom, BOX, CrushTexture, glassMaterial, LN, LX, LY, LZ, paintMateri
 import { makeDriver, poseOf, type Driver } from "./driver3d.ts";
 import type { Look } from "./looks.ts";
 import type { Step } from "./stop.ts";
+import { touchy } from "../device.ts";
 import { lean } from "../path.ts";
 import { dozes, drum, Flat, type Floor } from "./spare.ts";
 
@@ -80,7 +81,7 @@ export class Fleet {
       const b = v.body, L = b.levels; if (!from) { v.back = false; v.at = -1; v.far = 0; b.autoUpdate = true; for (const l of L) l.object.updateMatrixWorld = THREE.Object3D.prototype.updateMatrixWorld; continue; }
       // Which model shows is decided here and not while the picture is drawn, so that the others can stay asleep. A car on the border between two doesn't flicker: it changes back a little later than it changed.
       if (b.autoUpdate) { b.autoUpdate = false; for (const l of L) dozes(l.object); } const d = V1.copy(v.group.position).sub(from), far = (v.far = d.length()), past = (k: number, m: number): boolean => far > m * (v.at >= k ? 0.92 : 1); v.back = d.dot(ahead) < -3;
-      const k = Math.min(L.length - 1, v.back ? (far < 9.5 ? 1 : 2) : past(2, this.farther) ? 2 : lean || past(1, this.near) ? 1 : 0); v.at = k; for (let i = 0; i < L.length; i++) L[i]!.object.visible = i === k;
+      const k = Math.min(L.length - 1, v.back ? (far < 9.5 ? 1 : 2) : past(2, this.farther) ? 2 : (lean && (touchy || this.near < 9)) || past(1, this.near) ? 1 : 0); v.at = k; for (let i = 0; i < L.length; i++) L[i]!.object.visible = i === k;
     }
   }
   update(i: number, o: Pose, time: number): void {

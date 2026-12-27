@@ -344,7 +344,7 @@ A few things only show above 400 km/h, where a car moves 1.9 metres from one pic
 
 ## Two ways to draw
 
-The game has two graphics paths and one set of places, cars and people. `src/client/path.ts` decides once, while the page opens: the full path for PCs and laptops, the lean one for phones, tablets and PCs that run on "Low". Settings, Picture can force either, `?gfx=lean` and `?gfx=full` do it for one visit.
+The game has two graphics paths and one set of places, cars and people. `src/client/path.ts` decides once, while the page opens: the full path for PCs and laptops on "High" and "Ultra", the lean one for phones, tablets and PCs on "Low" and "Medium". There it has more dots than on a phone (`DESK` in `engine.ts`: all of a Full HD screen from "Medium" on), and the car right in front of you keeps its best shape. In the settings the two are called "Full" and "Light". Settings, Picture can force either, `?gfx=lean` and `?gfx=full` do it for one visit.
 
 Both are WebGL 2. A phone's time doesn't go into the driver but into dots, corners and work that nobody sees, so that is where the lean path saves:
 
@@ -368,6 +368,10 @@ Only the relation means something, the numbers themselves don't. A processor tha
 **What is fetched, and when.** The title needs three cars. A PC then fetches the others while somebody watches it, a phone only when one is chosen, because that is two and a half megabytes. If something is missing on the way into a race, `fetched()` in `game/app.ts` says so and tries again. Another body, scenery or the cockpit stops nobody: then the race goes on with what is there.
 
 **Before a race** most of the waiting is work that can be avoided or done side by side. `Session` puts everything in its place without drawing it, `prime()` then lets the graphics driver build all shaders at the same time, and only after that comes the first picture. Finished builds don't ask the driver whether each shader is all right, because every such question makes the page wait. The voices of the crowd are a recording that `node tools/crowd.ts` makes from vowels. Text on signs is measured once and then scaled (`fit` in `gfx/bits.ts`).
+
+**Less at speed, on both paths.** `rush` in `gfx/tiles.ts` is the speed (1 at 324 km/h). From about 50 km/h on grass gets fewer and wider blades (`HURRY` in `gfx/turf.ts`), and cracks and crumbs of rubber fade out. Single stones and blades in the photos of the ground fade too and are not looked up any more from 200 km/h on, only their streaks (`slowTwice`, `slowOf`). Cars, kerbs, lines and boards stay as they are: that is where a driver looks. Rough surfaces on the full path ask the surroundings for light once for every dot, not twice (`matteMaps` in `gfx/shade.ts`). In the software renderer, high quality at 230 km/h went from 1671 to 1386 ms a picture, at 188 km/h from 1416 to 1307, and standing still it is the same.
+
+**Sharpness.** The closing pass sharpens the picture (`Film.sharp`), more the fewer dots there are, never beyond the brightest and darkest neighbour, and not where the camera's movement smears it.
 
 `npm test` checks that the lean shaders still fit the version of three.js (`tests/lean.test.ts`). To compare the two, open the same address with both values of `gfx`.
 
@@ -408,7 +412,8 @@ Only the relation means something, the numbers themselves don't. A processor tha
 - **One tap** (`Latch` in `ui/thumb.ts`) keeps a power on that works for as long as a button is held. The race only ever sees a held button, on both ends of the line.
 - Alone at the wheel, the device you touched last drives. Connecting a controller to a phone swaps the display at once.
 - `device.ts` asks for full screen, a sideways picture and a screen that stays on. Each is refused somewhere, and nothing depends on it. iPhones ask before giving tilt data, and only after a tap.
-- Quality (`engine.ts`) starts at low or medium on touch devices, on the lean path (see "Two ways to draw"). If the frame rate stays low at the smallest resolution for 8 seconds, quality drops a step.
+- Quality (`engine.ts`) starts at low or medium on touch devices, on the lean path (see "Two ways to draw"). If the frame rate stays low at the smallest resolution for 8 seconds, quality drops a step. The rules are in `steady.ts` and are tested without a browser. Resolution is only given up below 60 pictures a second: before, a PC with a screen for 144 lost resolution and then quality during a race because it did not reach 144. A size that has failed is tried again less and less often, because every change of size is a jolt.
+- What grows with a race: the replay is kept in pieces of one minute, so the browser has less to go through when it tidies up, and only new tyre marks are sent to the graphics chip.
 - **A layout of its own.** `device.ts` gives the page the class `small` when the shorter side has less than 520 units, and `upright` when it is held upright; `tiny` is the smallest phone held sideways, 620 units wide or less. `ui/phone.css` has the layouts for both, and `ui/style.css` stays what it is for a desk. Where a page needs other content and not only another shape, the code asks `small()`: the laptop (`desk.ts`), the main menu (`few()` in `menu.ts`), the page of careers with what else belongs to them (`More` in `careers.ts`), and the choice of a race (`menu.ts`).
 - **The race display** writes to the page thirty times a second instead of sixty, and only what has changed. The board and the map of the whole lap are filled in while they are open. `ui/map.ts` draws both maps, `ui/ahead.ts` knows the corners of a lap and which one is next (tested in `tests/ahead.test.ts`). The road ahead is drawn 18 times a second on a phone and 30 times elsewhere, at about a tenth of a millisecond each. Tap your position to open them. Looking back and the camera have buttons of their own.
 - The back gesture means "back" in a menu and "pause" in a race.

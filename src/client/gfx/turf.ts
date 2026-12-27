@@ -4,7 +4,7 @@
  * The blades take their colour from the same formula as the ground below them, or they would look like hair on a carpet.
  */
 import * as THREE from "three";
-import { mod, rng } from "../../sim/math.ts";
+import { mod, rng, smooth } from "../../sim/math.ts";
 import { at, soilAt, type Track } from "../../sim/track.ts";
 import { lean } from "../path.ts";
 import { DULL, NOISE, std, type Stage } from "./shade.ts";
@@ -18,6 +18,8 @@ export const verge = (dry: number): string => /* glsl */ `vec3 verge(vec3 base,f
  g=mix(g,vec3(1.12,.92,.50)*dot(base,vec3(.45,.75,.2)),smoothstep(.50,.82,big+.25*(gn-.5))*${dry.toFixed(2)}); g=mix(g,vec3(.085,.074,.050),.42*smoothstep(.7,.0,ed+(gn-.5)*.7)); return mix(g,g*vec3(1.22,1.04,.70),smoothstep(room-1.7,room-.6,ed)); }`;
 /** What share of the blades still stands at that distance. */
 export const THIN = lean ? 5.5 : 7.5;
+/** At speed nobody sees single blades. Then fewer and wider ones stand, by up to this much, and they hide the ground just as well. */
+export const HURRY = 0.8; const hurry = (r: number): number => 1 + HURRY * smooth(0.15, 0.7, r);
 export interface Turf { root: THREE.Group; /** How far there are blades, m. */ reach: number; update(cam: THREE.Vector3): void }
 export interface TurfOptions extends Stage {
   detail: number; /** How dry it is, as in `verge`. */ dry: number; /** The plain colour of the grass. */ colour: THREE.Color; /** Where the sun is. */ sun: THREE.Vector3; /** Shader code for the light of the lamps, and its colour. */ pools: string; uLampCol: { value: THREE.Color };
@@ -32,14 +34,14 @@ function clump(fine: boolean): { pos: number[]; way: number[]; idx: number[] } {
 }
 export function buildTurf(t: Track, o: TurfOptions): Turf {
   /** Clumps to the square metre right in front of the camera. */ const dense = lean ? (o.detail < 0.4 ? 5 : o.detail < 0.55 ? 9 : o.detail < 0.8 ? 14 : 20) : o.detail < 0.5 ? 8 : o.detail < 0.8 ? 15 : o.detail < 1 ? 25 : 40, reach = lean ? (o.detail < 0.4 ? 26 : 38) : o.detail < 0.5 ? 34 : o.detail < 0.8 ? 48 : o.detail < 1 ? 66 : 84;
-  const LONG = lean ? 6 : 5, n = Math.max(1, Math.floor(t.length / LONG)), len = t.length / n, span = Math.ceil(reach / LONG), wide = (lean ? 0.0060 : 0.0048) * Math.sqrt(25 / dense), stand = (d: number): number => 1 / (1 + (d / THIN) ** 2);
+  const LONG = lean ? 6 : 5, n = Math.max(1, Math.floor(t.length / LONG)), len = t.length / n, span = Math.ceil(reach / LONG), wide = (lean ? 0.0060 : 0.0048) * Math.sqrt(25 / dense), stand = (d: number): number => 1 / ((1 + (d / THIN) ** 2) * hurry(rush.value));
   /** Tickets: the lower the number, the longer a clump stays when the grass thins out. They are dealt in order, so the first so many of a tile are the ones to draw. */ const DEAL = Math.ceil(dense * len * 13), MOST = DEAL + 32;
   const m = o.keep(std({ roughness: 0.95, envMapIntensity: 0.4 }, false));
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: o.uTime, uCol: { value: o.colour }, uReach: { value: reach }, uSunAt: { value: o.sun }, uLampCol: o.uLampCol, uRush: rush });
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 iA,iB,aB; attribute vec3 iS; uniform float uTime,uReach,uRush; uniform vec3 uCol,uSunAt; varying vec3 vT,vLamp; varying float vBack;\n${NOISE}\n${verge(o.dry)}\n${o.pools}`)
       .replace("#include <beginnormal_vertex>", "float yaw_=aB.z+iB.x*6.2832; vec2 lean_=vec2(cos(yaw_),sin(yaw_)); vec3 objectNormal=normalize(vec3(lean_.x*.32,1.,lean_.y*.32));")
-      .replace("#include <begin_vertex>", /* glsl */ `vec3 to_=cameraPosition-iA.xyz; float far_=length(to_), thin_=1.+far_*far_/${(THIN * THIN).toFixed(1)}, grow_=clamp((1./thin_-iB.w)*thin_*4.,0.,1.)*(1.-smoothstep(uReach*.72,uReach,far_)), h_=iA.w*position.z*grow_, v_=position.y;
+      .replace("#include <begin_vertex>", /* glsl */ `vec3 to_=cameraPosition-iA.xyz; float far_=length(to_), thin_=(1.+far_*far_/${(THIN * THIN).toFixed(1)})*(1.+${HURRY.toFixed(2)}*smoothstep(.15,.7,uRush)), grow_=clamp((1./thin_-iB.w)*thin_*4.,0.,1.)*(1.-smoothstep(uReach*.72,uReach,far_)), h_=iA.w*position.z*grow_, v_=position.y;
 vec2 gust_=vec2(sin(uTime*1.6+iA.x*.31+iA.z*.2),cos(uTime*1.3+iA.z*.33))*.16+vec2(sin(uTime*5.1+iA.x*2.),0.)*.06, c_=normalize(to_.xz+1e-4), r_=normalize(vec2(c_.y,-c_.x)+c_*(fract(aB.z*7.3+iB.x*5.)-.5)*1.1);
 vec2 q_=aB.xy*(.11+.10*iB.y)*(1.+far_*.07)+lean_*(aB.w*h_*v_*v_)+r_*(position.x*${wide.toFixed(5)}*sqrt(thin_)*(.75+.5*iB.y))+gust_*h_*v_*v_; vec3 transformed=iA.xyz+vec3(q_.x,h_*v_*(1.-.28*aB.w*v_)-.012,q_.y); if(grow_<=0.) transformed=iA.xyz;
 vec2 at_=iA.xz; float gn_=textureLod(uLayers,at_*.00547,1.).r, big_=textureLod(uLayers,at_*.000703,0.).r; vec3 tone_=verge(uCol,iS.y,iS.z,gn_,big_); tone_=mix(tone_,vec3(1.30,1.06,.52)*dot(tone_,vec3(.45,.75,.2)),iB.z);

@@ -20,3 +20,4 @@ describe("leaving out what nobody sees", () => {
   it("wakes what was hidden, in the right place", () => { const p = new THREE.Group(), c = dozes(new THREE.Group()), leaf = new THREE.Object3D(); p.add(c); c.add(leaf); c.visible = false; p.position.x = 5; p.updateMatrixWorld(); expect(leaf.matrixWorld.elements[12]).toBe(0); c.visible = true; p.position.x = 9; p.updateMatrixWorld(); expect(leaf.matrixWorld.elements[12]).toBe(9); });
   it("leaves alone what never moves again", () => { const p = new THREE.Group(), c = new THREE.Object3D(); p.add(c); c.position.y = 3; settle(p); expect(c.matrixWorld.elements[13]).toBe(3); c.position.y = 7; p.updateMatrixWorld(); expect(c.matrixWorld.elements[13]).toBe(3); });
 });
+it("the full path finds the light of the surroundings where this version of three.js has it", async () => { const { matteMaps } = await import("../src/client/gfx/shade.ts"); expect(matteMaps()).toContain("soaked_*RECIPROCAL_PI"); });

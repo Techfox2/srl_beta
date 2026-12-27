@@ -58,10 +58,14 @@ export function glowTexture(): THREE.CanvasTexture {
 const whence = (): string => /\/(\w+)\.ts\S*?:(\d+):\d+\)?$/m.exec((new Error().stack ?? "").split("\n").slice(3).join("\n"))?.slice(1, 3).join(":") ?? "";
 /** Shaders here are assembled per circuit, so no two materials may share a compiled program by accident. */
 let serial = 0;
+/** What is rough mirrors the surroundings so blurred that it is the same light it gets from them anyway. So they are asked once for every dot instead of twice. */
+const SOAKED = "irradiance += getIBLIrradiance( geometryNormal );", MIRRORED = "vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );";
+export const matteMaps = (): string => { const c = THREE.ShaderChunk.lights_fragment_maps; if (!c.includes(SOAKED) || !c.includes(MIRRORED)) throw new Error("three.js has changed the light of the surroundings"); return `vec3 soaked_=vec3(0.);\n${c.replace(SOAKED, "soaked_=getIBLIrradiance( geometryNormal ); irradiance+=soaked_;").replace(MIRRORED, "vec3 iblRadiance; if(material.roughness>.8) iblRadiance=soaked_*RECIPROCAL_PI; else iblRadiance=getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );")}`; };
+const matte = (s: THREE.WebGLProgramParametersWithUniforms): void => { s.fragmentShader = s.fragmentShader.replace("#include <lights_fragment_maps>", matteMaps()); };
 /** `shiny`: it has to be lit dot by dot even on a phone. Left out, that goes by how smooth it is. */
 export const std = (o: THREE.MeshStandardMaterialParameters, shiny = (o.roughness ?? 1) < 0.5 || (o.metalness ?? 0) > 0.35 || !!o.flatShading): THREE.MeshStandardMaterial => {
   const m = new THREE.MeshStandardMaterial(o), id = `srl-world-${serial++}`; let own: THREE.Material["onBeforeCompile"] = () => undefined; m.customProgramCacheKey = () => id;
-  Object.defineProperty(m, "onBeforeCompile", { configurable: true, get: () => (s: THREE.WebGLProgramParametersWithUniforms, r: THREE.WebGLRenderer) => { Object.assign(s.uniforms, chance()); if (lean && !shiny) simple(s); own.call(m, s, r); }, set: (f) => { own = f; } });
+  Object.defineProperty(m, "onBeforeCompile", { configurable: true, get: () => (s: THREE.WebGLProgramParametersWithUniforms, r: THREE.WebGLRenderer) => { Object.assign(s.uniforms, chance()); if (lean && !shiny) simple(s); else if (!lean && !shiny) matte(s); own.call(m, s, r); }, set: (f) => { own = f; } });
   if (import.meta.env?.DEV) m.name = whence(); return m; };
 /** Adds a mesh to the circuit and remembers to throw it away with it. */
 export interface Stage { add(g: THREE.BufferGeometry, m: THREE.Material, cast?: boolean, recv?: boolean): THREE.Mesh; keep<T extends { dispose(): void }>(x: T): T; /** Adds something that is ready as it is. */ put(x: THREE.Object3D): void; uTime: { value: number } }

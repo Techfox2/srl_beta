@@ -83,10 +83,10 @@ export class Fx {
   skid(key: number, x: number, y: number, z: number, rx: number, ry: number, rz: number, half: number, a: number): void {
     if (a < 0.03) { this.last.delete(key); return; }
     const p = this.last.get(key), cur: [number, number, number, number, number, number] = [x - rx * half, y - ry * half + 0.012, z - rz * half, x + rx * half, y + ry * half + 0.012, z + rz * half];
-    if (p) { const d = Math.hypot(cur[0] - p[0], cur[2] - p[2]); if (d < 0.25) return; if (d < 6) { const i = this.skidAt; this.skidAt = (i + 1) % this.skidN; this.skidPos.set([...p, ...cur], i * 12); this.skidA.fill(Math.min(0.75, a), i * 4, i * 4 + 4); this.dirty = true; } }
+    if (p) { const d = Math.hypot(cur[0] - p[0], cur[2] - p[2]); if (d < 0.25) return; if (d < 6) { const i = this.skidAt; this.skidAt = (i + 1) % this.skidN; this.skidPos.set([...p, ...cur], i * 12); this.skidA.fill(Math.min(0.75, a), i * 4, i * 4 + 4); this.fresh++; } }
     this.last.set(key, cur);
   }
-  private dirty = false;
+  private dirty = false; /** Pieces of rubber since the last picture. */ private fresh = 0;
   tyreSmoke(x: number, y: number, z: number, vx: number, vy: number, vz: number, k: number): void { const a = this.air; this.smoke.put(x, y + 0.15, z, vx * 0.25 + (Math.random() - 0.5) * 1.5, vy * 0.2 + 0.7 + Math.random(), vz * 0.25 + (Math.random() - 0.5) * 1.5, 0.28, 1.1 + k * 1.5, 0.45 + k * 0.8, 0.07 + k * 0.2, [a[0] * 1.9, a[1] * 1.9, a[2] * 1.95], 1.6); }
   dust(x: number, y: number, z: number, vx: number, vz: number, c: readonly number[], k = 1): void { this.smoke.put(x, y + 0.1, z, vx * 0.35 + (Math.random() - 0.5) * 3, 1 + Math.random() * 2.2, vz * 0.35 + (Math.random() - 0.5) * 3, 0.4, 2.3, 0.6 + Math.random() * 0.5, 0.3 * k, c, 1.4); }
   spray(x: number, y: number, z: number, vx: number, vz: number, k: number): void { const a = this.air; this.smoke.put(x, y + 0.2, z, vx * 0.62 + (Math.random() - 0.5) * 3, 1.6 + Math.random() * 2.4, vz * 0.62 + (Math.random() - 0.5) * 3, 0.6, 5.5, 0.55 + Math.random() * 0.4, 0.2 * k, [a[0] * 1.3, a[1] * 1.45, a[2] * 1.6], 2.2); }
@@ -95,7 +95,11 @@ export class Fx {
   splash(x: number, y: number, z: number, n: number, speed: number, vx = 0, vz = 0): void { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, e = Math.random() * 1.2, s = speed * (0.3 + Math.random()); this.glow.put(x, y, z, vx + Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s, vz + Math.sin(a) * Math.cos(e) * s, 0.06 + Math.random() * 0.1, 0, 0.4 + Math.random() * 0.9, 1, SPLASHES[i % 6]!, 1.5, 2); } }
   step(dt: number, time: number, cam: THREE.Vector3, vel: THREE.Vector3, moteLevel: number): void {
     this.smoke.step(dt, this.floor); this.glow.step(dt, this.floor); this.rainU.uT.value = time % 500; this.rainU.uC.value.copy(cam); this.rainU.uV.value.copy(vel); this.moteU.uC.value.copy(cam); this.moteU.uA.value = moteLevel; this.motes.visible = moteLevel > 0.01;
-    if (this.dirty) { this.skidGeo.attributes.position!.needsUpdate = true; this.skidGeo.attributes.aA!.needsUpdate = true; this.dirty = false; }
+    if (this.dirty || this.fresh) { /* Only the new pieces go to the graphics chip, not the whole road. */
+      const P = this.skidGeo.attributes.position as THREE.BufferAttribute, A = this.skidGeo.attributes.aA as THREE.BufferAttribute, n = Math.min(this.fresh, this.skidN), from = this.skidAt - n, all = this.dirty || n === this.skidN;
+      if (all) { P.clearUpdateRanges(); A.clearUpdateRanges(); } for (const [a, b] of all ? [[0, this.skidN]] as const : from < 0 ? [[0, this.skidAt], [this.skidN + from, this.skidN]] as const : [[from, this.skidAt]] as const) if (b > a) { P.addUpdateRange(a * 12, (b - a) * 12); A.addUpdateRange(a * 4, (b - a) * 4); }
+      P.needsUpdate = A.needsUpdate = true; this.dirty = false; this.fresh = 0;
+    }
   }
   clear(): void { this.smoke.clear(); this.glow.clear(); this.skidA.fill(0); this.last.clear(); this.dirty = true; }
   dispose(): void { this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); }
