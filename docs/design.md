@@ -399,7 +399,7 @@ Everything can be done with a controller, from the title to the track builder, a
 
 ## The look
 
-Photoreal circuits that fall apart into a holographic grid. Three stripes (yellow, cyan, pink) are the logo, the cursor, the loading screen and the first thing you see. The palette comes from CFT Academy. Headlines are Archivo, wide and italic. Every flash and beam gets softer with "Calm the light" in settings.
+Photoreal circuits that fall apart into a holographic grid. Three stripes (yellow, cyan, pink) are the cursor, the loading screen and the first thing you see. The logo is the sign the opening ends on: SRL in wide white letters with a dark edge, lying on the three stripes as they sweep past. It is the same everywhere, from the menu to the home screen. The palette comes from CFT Academy. Headlines are Archivo, wide and italic. Every flash and beam gets softer with "Calm the light" in settings.
 
 **The first minute.** Three cars stand in the dark. Browsers keep a page silent until somebody touches it, so the first press is the key: three starter motors, three engines that catch one after another, a lamp over each, and then they leave, up through the gears, and paint the three stripes behind them. The music waits for the name on the floor. A second press skips it.
 

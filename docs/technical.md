@@ -132,7 +132,7 @@ What other people see through the glass is a rough cabin. Whoever sits in it get
 
 ## The opening
 
-`src/client/gfx/showroom.ts` is the title and the floor of the menus. `restart()` puts three cars into the dark, `fire()` turns the key, `act(i)` says what each engine does from then on, and `audio.perform()` plays it, with every loop an engine has, a place in space and the Doppler shift. In development: `/?dev=title&key=1.2` shows the picture 1.2 seconds after the key, `/?dev=title&t=3` three seconds after the start.
+`src/client/gfx/showroom.ts` is the title and the floor of the menus. `restart()` puts three cars into the dark, `fire()` turns the key, `act(i)` says what each engine does from then on, and `audio.perform()` plays it, with every loop an engine has, a place in space and the Doppler shift. The sign it ends on is also the logo: `tools/logo.py` draws `src/client/assets/logo.svg` from the same curve, lanes and letters, and the class `mini-logo` puts it on the page. In development: `/?dev=title&key=1.2` shows the picture 1.2 seconds after the key, `/?dev=title&t=3` three seconds after the start.
 
 ## The kart track (`src/sim/school.ts`, `src/client/game/school.ts`)
 
@@ -214,7 +214,7 @@ People are built once, in Python, and stored as small files in `src/client/asset
 ## The feed (`src/client/game/feed.ts`)
 
 - The photos are real, with a free licence, and named in `CREDITS.md` and in the game (Settings, Credits). `tests/credits.test.ts` fails if a picture has no entry.
-- The advert is a film of the game's own cars and helmet, ray-traced with Blender: `tools/feed/advert.py`, cut to the speaker's words by `tools/feed/all.sh`. If a browser won't play it, the last picture stays.
+- The advert is a film of the game's own cars and helmet, ray-traced with Blender: `tools/feed/advert.py`, cut to the speaker's words by `tools/feed/all.sh`. If a browser won't play it, the last picture stays. After new car models it has to be rendered again: `tools/cars/build.py` makes the car files it reads, `tools/people/suit.py medium sit` the driver's suit.
 - Wren's laptop comes from `tools/feed/laptop.py`.
 
 ## Crashes
@@ -417,7 +417,7 @@ Only the relation means something, the numbers themselves don't. A processor tha
 - **A layout of its own.** `device.ts` gives the page the class `small` when the shorter side has less than 520 units, and `upright` when it is held upright; `tiny` is the smallest phone held sideways, 620 units wide or less. `ui/phone.css` has the layouts for both, and `ui/style.css` stays what it is for a desk. Where a page needs other content and not only another shape, the code asks `small()`: the laptop (`desk.ts`) and the choice of a race (`menu.ts`).
 - **The race display** writes to the page thirty times a second instead of sixty, and only what has changed. The board and the map of the whole lap are filled in while they are open. `ui/map.ts` draws both maps, `ui/ahead.ts` knows the corners of a lap and which one is next (tested in `tests/ahead.test.ts`). The road ahead is drawn 18 times a second on a phone and 30 times elsewhere, at about a tenth of a millisecond each. Tap your position to open them. Looking back and the camera have buttons of their own.
 - The back gesture means "back" in a menu and "pause" in a race.
-- `public/manifest.webmanifest` and `public/sw.js` let the built game go on the home screen and start without a connection. The page is asked for first, files with a hash in the name come from the copy, and copies of older builds are deleted. `node tools/icons.mjs` draws the icons. The single-file build has none of this.
+- `public/manifest.webmanifest` and `public/sw.js` let the built game go on the home screen and start without a connection. The page is asked for first, files with a hash in the name come from the copy, and copies of older builds are deleted. `node tools/icons.mjs` draws the icons from the logo, also the one of the iPhone app. The single-file build has none of this.
 
 ## Working on it
 
