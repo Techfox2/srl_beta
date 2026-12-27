@@ -59,6 +59,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 
 - [docs/design.md](docs/design.md): the story, the look, the rules of the career
 - [docs/technical.md](docs/technical.md): how the code is laid out, physics, crashes, online play
+- [docs/working-together.md](docs/working-together.md): the rules for two people and two Claudes
 - [docs/hosting.md](docs/hosting.md): putting the game on Cloudflare or on your own server, and running an event
 - [docs/roadmap.md](docs/roadmap.md): what is missing and what comes next
 - [docs/apps.md](docs/apps.md): how the game could become an iPhone app and a Windows program, and what comes first
