@@ -393,7 +393,7 @@ The first night fits a phone better than any other device: you hold it upright a
 
 Every screen has a layout for both ways of holding the phone. Split screen is hidden on phones unless two controllers are connected.
 
-**The menus show few things at a time.** The first page has Single player and Multiplayer, two small buttons for the track builder and the settings, and in the corner the driver with the racing licence below. Everything a PC has is there too, one step further in:
+**The menus show few things at a time.** The first page has Single player, Multiplayer, Track builder and Settings, and in the corner the driver with the racing licence below. Everything a PC has is there too, one step further in:
 
 | Page | What it holds |
 | --- | --- |
@@ -401,11 +401,10 @@ Every screen has a layout for both ways of holding the phone. Split screen is hi
 | Career | Every career in the house, another one, the professional season, the old room, the first night again. Whoever has none yet starts at once |
 | Practice | The empty track, and karting once you know Birch Lane |
 | Multiplayer | Online, Ranked, and split screen with two controllers |
-| Settings, Driving | Level, Driving aids, Car and view |
 
 ## Controllers
 
-**Settings, Controls** has a bar with every way to drive, on every device: Touch (where there is a touchscreen), Controller, Keyboard, Wheel and pedals. Below each name stands whether it is in use, ready or not connected, and below the bar only what belongs to the chosen one. It opens on the one in your hands. The bar chooses a page and not a device: you drive with whatever you touch last.
+**Settings, Controls** has a row of cards with every way to drive, on every device: Touch (where there is a touchscreen), Controller, Keyboard, Wheel and pedals. Below each name stands whether it is in use, ready or not connected, and below the cards only what belongs to the chosen one. It opens on the one in your hands. A card chooses a page and not a device: you drive with whatever you touch last.
 
 
 Everything can be done with a controller, from the title to the track builder, and the game says so when one is plugged in. The hints show the letters of the pad in your hand. The page for the controller has a live picture of every button and stick, its own assignment, dead zone, steering curve, trigger range and a test for the vibration. Up to four people can share one screen.
