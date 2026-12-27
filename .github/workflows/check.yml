@@ -1,0 +1,54 @@
+# Every push is checked: types, all builds and all tests. docs/working-together.md says what the mark means.
+name: Checks
+on:
+  push: { branches: ["**"] }
+  pull_request:
+  workflow_dispatch:
+concurrency: { group: "checks-${{ github.ref }}", cancel-in-progress: "${{ github.ref != 'refs/heads/main' }}" }
+permissions: { contents: read }
+jobs:
+  builds:
+    # A pull request from this repository was already checked when its branch was pushed.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: npm, cache-dependency-path: "package-lock.json\ncloudflare/package-lock.json" }
+      - run: npm ci
+      - name: Types and the game
+        run: npm run build
+      - run: npm run build:server
+      - run: npm run build:page
+      - run: npm run build:app
+      - name: The Worker
+        working-directory: cloudflare
+        run: npm ci && npm run typecheck
+  tests:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/3", "2/3", "3/3", "real time"]
+    name: "tests (${{ matrix.part }})"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      # Two files race against the real clock. They get a machine of their own, or others would take their time away.
+      - if: matrix.part == 'real time'
+        run: npx vitest run tests/online.test.ts tests/line.test.ts --no-file-parallelism
+      - if: matrix.part != 'real time'
+        run: npx vitest run --exclude tests/online.test.ts --exclude tests/line.test.ts --shard=${{ matrix.part }}
+  # One mark for all of it.
+  all:
+    name: All checks
+    needs: [builds, tests]
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork)
+    runs-on: ubuntu-latest
+    steps:
+      - run: '[ "${{ needs.builds.result }}" = success ] && [ "${{ needs.tests.result }}" = success ]'

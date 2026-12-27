@@ -51,8 +51,9 @@ In this order, every time:
 2. Solve conflicts by understanding both sides. Look up in the log what the other change was for, and keep both. Never take "ours" or "theirs" for a whole file, apart from files written by a program. If two changes contradict each other, ask your person.
 3. Check the merged result, not only your own part: `npm run typecheck`, `npm test`, `npm run build`. For the interface also play it, on the phone and the PC layout, and look at the pictures.
 4. Never skip, weaken or delete a test to get through. If a test of the other side fails, your change broke something they need.
-5. Bring it into `main`, by a pull request or directly, as your person has decided. If `main` has moved in the meantime, begin again at 1.
-6. Tell your person in a few sentences what is new, what is not finished, and what somebody should try out. The same goes into the commit message, because the other side reads it there.
+5. Push your branch and wait for the green mark "All checks" on that very commit. GitHub runs types, all builds and all tests (`.github/workflows/check.yml`), in a few minutes. Red means no, also when it is the other side's test. If a run never started because GitHub had no machine, start it again.
+6. Bring it into `main`, by a pull request or directly, as your person has decided. If `main` has moved in the meantime, begin again at 1.
+7. Tell your person in a few sentences what is new, what is not finished, and what somebody should try out. The same goes into the commit message, because the other side reads it there.
 
 Nothing half finished goes into `main`. It is published from there without another look.
 
