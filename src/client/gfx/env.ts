@@ -2,6 +2,8 @@
 import * as THREE from "three";
 import type { TimeOfDay } from "../../sim/track.ts";
 import { again } from "./photo.ts";
+/** Ultra on a PC: the surroundings are kept four times as finely, so that paint and glass mirror shapes and not only colours. */
+export const fine = { on: false };
 import { picture } from "./pictures.ts";
 
 export interface Mood {
@@ -69,7 +71,7 @@ vec3 hazeAt(vec3 w){ vec3 d=normalize(w); float az=atan(d.x,-d.z), da=abs(mod(az
 export const hazeOf = (m: Mood): Record<string, THREE.IUniform> => ({ uHH: { value: new THREE.Color(m.horizon) }, uHG: { value: new THREE.Color(m.glow) }, uHK: { value: new THREE.Vector3(Math.sin(m.keyAz) * Math.cos(m.keyEl), Math.sin(m.keyEl), -Math.cos(m.keyAz) * Math.cos(m.keyEl)) }, uHS: { value: new THREE.Vector4(m.glowAt, m.glowSize, m.stars, liftOf(m)) } });
 /** The surroundings as reflections need them. The texture belongs to a render target with three dozen parts, and three.js only lets go of all that with the target itself. So the two go together. `set` puts up the scene, `after` clears it away. */
 export function blurred(r: THREE.WebGLRenderer, set: () => THREE.Scene, sigma: number, near: number, far: number, after: () => void = () => undefined): THREE.Texture {
-  const once = (): THREE.WebGLRenderTarget => { const gen = new THREE.PMREMGenerator(r), to = gen.fromScene(set(), sigma, near, far); gen.dispose(); after(); return to; }, to = once();
+  const once = (): THREE.WebGLRenderTarget => { const gen = new THREE.PMREMGenerator(r), to = gen.fromScene(set(), sigma, near, far, fine.on ? { size: 512 } : {}); gen.dispose(); after(); return to; }, to = once();
   to.texture.addEventListener("dispose", () => to.dispose()); again(to, () => { const n = once(), gen = new THREE.PMREMGenerator(r); gen.fromCubemap(n.texture as THREE.CubeTexture, to as THREE.WebGLCubeRenderTarget); gen.dispose(); n.dispose(); }); return to.texture;
 }
 /** The light in a room where everything stands, caught for its own reflections. */

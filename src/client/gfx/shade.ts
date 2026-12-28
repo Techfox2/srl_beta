@@ -4,6 +4,7 @@ import { clamp, mod, rng } from "../../sim/math.ts";
 import { lean } from "../path.ts";
 import { simple } from "./lean.ts";
 import { again } from "./photo.ts";
+import { cut } from "./tiles.ts";
 
 /**
  * `vn` is soft noise, `fb` four layers of it. Both read a picture of chance instead of rolling dice for every dot: between two of its dots the graphics chip mixes for free, and a curve on the way there makes it soft.
@@ -65,7 +66,7 @@ const matte = (s: THREE.WebGLProgramParametersWithUniforms): void => { s.fragmen
 /** `shiny`: it has to be lit dot by dot even on a phone. Left out, that goes by how smooth it is. */
 export const std = (o: THREE.MeshStandardMaterialParameters, shiny = (o.roughness ?? 1) < 0.5 || (o.metalness ?? 0) > 0.35 || !!o.flatShading): THREE.MeshStandardMaterial => {
   const m = new THREE.MeshStandardMaterial(o), id = `srl-world-${serial++}`; let own: THREE.Material["onBeforeCompile"] = () => undefined; m.customProgramCacheKey = () => id;
-  Object.defineProperty(m, "onBeforeCompile", { configurable: true, get: () => (s: THREE.WebGLProgramParametersWithUniforms, r: THREE.WebGLRenderer) => { Object.assign(s.uniforms, chance()); if (lean && !shiny) simple(s); else if (!lean && !shiny) matte(s); own.call(m, s, r); }, set: (f) => { own = f; } });
+  Object.defineProperty(m, "onBeforeCompile", { configurable: true, get: () => (s: THREE.WebGLProgramParametersWithUniforms, r: THREE.WebGLRenderer) => { Object.assign(s.uniforms, chance()); if (lean && !shiny) simple(s); else if (!lean && !shiny && cut.value) matte(s); own.call(m, s, r); }, set: (f) => { own = f; } });
   if (import.meta.env?.DEV) m.name = whence(); return m; };
 /** Adds a mesh to the circuit and remembers to throw it away with it. */
 export interface Stage { add(g: THREE.BufferGeometry, m: THREE.Material, cast?: boolean, recv?: boolean): THREE.Mesh; keep<T extends { dispose(): void }>(x: T): T; /** Adds something that is ready as it is. */ put(x: THREE.Object3D): void; uTime: { value: number } }

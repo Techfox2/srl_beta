@@ -346,6 +346,8 @@ A few things only show above 400 km/h, where a car moves 1.9 metres from one pic
 
 The game has two graphics paths and one set of places, cars and people. `src/client/path.ts` decides once, while the page opens: the full path for PCs and laptops on "High" and "Ultra", the lean one for phones, tablets and PCs on "Low" and "Medium". There it has more dots than on a phone (`DESK` in `engine.ts`: all of a Full HD screen from "Medium" on), and the car right in front of you keeps its best shape. In the settings the two are called "Full" and "Light". Settings, Picture can force either, `?gfx=lean` and `?gfx=full` do it for one visit.
 
+**Ultra on a PC is the ceiling** and takes nothing away. The `cut` uniform in `gfx/tiles.ts` is 0, so grass, ground and road keep all their detail at any speed, and rough surfaces ask the environment twice. It works out up to 1.5 times the screen's dots each way (at most 14.8 million), has 8192 shadows, keeps cars in their best shape 2.5 times as far keeps reflections at 512 instead of 256 and lets paint and glass mirror them more strongly. A frame rate that drops costs it resolution, never the setting.
+
 Both are WebGL 2. A phone's time doesn't go into the driver but into dots, corners and work that nobody sees, so that is where the lean path saves:
 
 - **Light at the corners** (`gfx/lean.ts`). `simple()` swaps the shader of a standard material for a short one: sun, sky (six colours of the surroundings) and lamps are worked out where the corners are, and only shadow, picture and paint for each dot. What a surface adds of its own still finds its places in it. In rooms `dull()` does the same for everything that doesn't shine, except for large flat faces, whose corners are too far from the lamp.
