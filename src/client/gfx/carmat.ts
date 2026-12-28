@@ -111,6 +111,7 @@ const CRUMPLED = /* glsl */ `{ float k=clamp(vCrush*9.,0.,1.); if(k>0.){ vec3 fn
 const ROOFLESS = /* glsl */ `uniform float uSeat; uniform vec4 uBox; bool roofed(){ return uSeat>.5&&uBox.x>.3&&vObj.y>uBox.y+.11&&abs(vObj.x)<uBox.x+.12&&vObj.z>uBox.z-.1&&vObj.z<uBox.w; }`;
 export function paintMaterial(U: CarUniforms, decals: Decal[], look: Look, side = 0): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ /* Colour below, lacquer above. The colour itself hardly mirrors anything: when it did, a bright sky lay on every car like chalk. */ color: 0xffffff, metalness: 0, roughness: 0.55, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: fine.on ? 1.5 : 1.15 });
+  if (fine.on) m.userData.mirrors = m.envMapIntensity;
   const dk = Array.from({ length: MAX_DECALS }, (_, i) => { const d = decals[i]; return d ? new THREE.Vector4(d[0], d[1], d[2], d[3]) : new THREE.Vector4(-1, 0, 0, 1); }), dw = Array.from({ length: MAX_DECALS }, (_, i) => decals[i]?.[4] ?? -2);
   Object.assign(U, { uDecal: { value: decalAtlas().tex }, uDk: { value: dk }, uDw: { value: dw }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uPat: { value: 0 }, uNum: { value: 0 }, uBrand: { value: 0 }, uAds: { value: new THREE.Vector3(-1, -1, -1) }, uFinish: { value: 0 } });
   setLook(U, look);
@@ -210,6 +211,7 @@ ${instanced ? "if(kind==5) totalEmissiveRadiance+=vec3(1.,.18,.02)*vInst.y*vInst
 /** Windows and lamp covers: a dark tint that lets the cabin show, with full-strength reflections on top. */
 export function glassMaterial(U: CarUniforms): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0, transparent: true, depthWrite: false, envMapIntensity: fine.on ? 1.4 : 1.1 });
+  if (fine.on) m.userData.mirrors = m.envMapIntensity;
   m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);

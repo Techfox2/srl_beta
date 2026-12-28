@@ -19,6 +19,8 @@ import { loadCar } from "./gfx/carfile.ts";
 import { Rear } from "./gfx/rear.ts";
 import { sense } from "./gfx/lean.ts";
 import { layOut, rush } from "./gfx/tiles.ts";
+import { fine } from "./gfx/env.ts";
+import { Mirrored } from "./gfx/mirrored.ts";
 import { atRest, Fleet, newPose, poseFrom, type Pose } from "./gfx/fleet.ts";
 import { Rubber } from "./rubber.ts";
 import { look, planStop, type Step } from "./gfx/stop.ts";
@@ -62,6 +64,7 @@ export class Session {
   /** Time not yet stepped, s: the picture runs ahead by this much. */ acc = 0; private evAt = 0; private readonly direct: Direction; time = 0; paused = false; private env: THREE.Texture; private ghostT: Float64Array | null = null; private ghostAt = 0; private lost: { wF: boolean; wR: boolean; s: boolean[] }[]; private line: Guide | null = null;
   /** Arrival: 0 = not begun, 1 = done. */ arrive = 1; private arriveFor: number; slowmo = 1; private tv: Tv; watching = -1; private watchCut = 0; readonly errP: THREE.Vector3[]; readonly errQ: THREE.Quaternion[];
   private playing: { clips: Clip[]; i: number; t: number; done: () => void; cap: (c: Clip | null) => void; speed: number } | null = null; disposed = false; private rainSpray = 0; private readonly human = new Set<number>();
+  private mirrored: Mirrored | null = null;
   clock = 0; private waiting = false; /** Somebody has seen the arrival often enough. */ rush = 1;
   /** Speed limit for the car driving itself in, m/s, so the engineer can finish talking. */ autoCap = 99;
   /** Hands off: the car stands on its brakes, or somebody else drives it. */ hold: ((s: Session) => void) | boolean = false;
@@ -270,6 +273,7 @@ export class Session {
       if (i === 0) rush.value = p && this.watching < 0 && !this.film ? Math.max(0, c.speed) / 90 : 0;
       const st = engine.post.state, fast = p && this.watching < 0 ? clamp01((c.speed - 45) / 50) : 0; st.speed += (fast * (save.settings.calm ? 0.3 : 1) - st.speed) * Math.min(1, dt * 3);
       if (this.dark) { p?.hud.update(dt); continue; }
+      /* One car for the player in the first picture: two would cost twice as much for half the screen each. */ if (fine.on && i === 0 && p && views === 1) { const v = this.fleet.views[p.car]!; (this.mirrored ??= new Mirrored()).step(engine.renderer, this.scene, v.group, this.world.day); }
       if (views > 1) { const h = Math.floor(H / 2); engine.post.size(W * engine.scale, h * engine.scale); engine.post.swapHistory(p!.prevVP); engine.post.render(this.scene, cam, this.time, dt, { x: 0, y: i === 0 ? H - h : 0, w: W, h }); engine.post.swapHistory(p!.prevVP); }
       else { engine.post.size(W * engine.scale, H * engine.scale); engine.post.render(this.scene, cam, this.time, dt); }
       p?.hud.update(dt);
@@ -344,7 +348,7 @@ export class Session {
     if (p.i % 3 === 1) { this.rcam.mode = "chase"; this.rcam.front = true; this.rcam.cam.aspect = asp; V2.set(0, 0, -1).applyQuaternion(o.q).multiplyScalar(focus[0]); this.rcam.update({ p: o.p, q: o.q, v: V2, ax: 0, ay: 0, speed: focus[0], rough: 0 }, this.fleet.shape.eye, this.fleet.shape.hood, S, dt); cam = this.rcam.cam; } else { if (this.tv.update(o.p, focus[1], asp, dt)) engine.post.cut(); cam = this.tv.cam; }
     engine.eye.copy(cam.position); this.fx.step(d, p.t, cam.position, V2.set(0, 0, 0), 0.05); this.world.crowd.near.value[0]!.set(o.p.x, o.p.y, o.p.z, 1); this.world.update(cam.position, o.p, p.t); this.scene.environmentIntensity = this.world.day; engine.post.size(win.w * engine.scale, win.h * engine.scale); engine.post.render(this.scene, cam, p.t, dt); audio.replay(focus[0], o.p, dt);
   }
-  dispose(): void { if (this.disposed) return; this.disposed = true; engine.renderer.shadowMap.autoUpdate = true; for (const x of this.also) x.dispose(); waitForTurn(false); for (const p of this.players) { p.hud.dispose(); p.cockpit?.dispose(); p.rear?.dispose(); } audio.leave(); this.world.dispose(); this.fx.dispose(); for (const x of this.arrivals) x.dispose(); this.crews?.dispose(); this.pacecar?.dispose(); this.env.dispose(); this.fleet.dispose(); this.line?.dispose(); engine.post.cut(); Object.assign(engine.post.state, { speed: 0, glitch: 0 }); }
+  dispose(): void { if (this.disposed) return; this.disposed = true; engine.renderer.shadowMap.autoUpdate = true; this.mirrored?.dispose(); for (const x of this.also) x.dispose(); waitForTurn(false); for (const p of this.players) { p.hud.dispose(); p.cockpit?.dispose(); p.rear?.dispose(); } audio.leave(); this.world.dispose(); this.fx.dispose(); for (const x of this.arrivals) x.dispose(); this.crews?.dispose(); this.pacecar?.dispose(); this.env.dispose(); this.fleet.dispose(); this.line?.dispose(); engine.post.cut(); Object.assign(engine.post.state, { speed: 0, glitch: 0 }); }
 }
 const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1), IDENT = new THREE.Quaternion();
 const SPARE = { steer: 0, throttle: 0, brake: 0, hand: 0, boost: false, up: false, down: false, pit: 0 };
