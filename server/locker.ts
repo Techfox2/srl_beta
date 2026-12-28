@@ -22,5 +22,5 @@ export class Locker {
     const rev = this.store.keep(u.id, m.base as number, m.data); return rev ? say(200, { rev }) : say(409, { rev: this.store.kept(u.id)?.rev ?? 0 });
   }
   /** What a browser on another page of ours has to be told. */
-  static headers(origin: string | null | undefined): Record<string, string> { return { "Content-Type": "application/json", "Cache-Control": "no-store", ...(origin ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, PUT", "Access-Control-Max-Age": "86400", Vary: "Origin" } : {}) }; }
+  static headers(origin: string | null | undefined): Record<string, string> { return { "Content-Type": "application/json", "Cache-Control": "no-store", ...(origin ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, PUT, POST", "Access-Control-Max-Age": "86400", Vary: "Origin" } : {}) }; }
 }

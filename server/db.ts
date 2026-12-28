@@ -2,7 +2,7 @@
 import { Buffer } from "node:buffer";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { letterOf, topTier, type Licence } from "../src/sim/licence.ts";
-import { levelOf, tierOf, type Profile, type ResultRow } from "../src/sim/net.ts";
+import { levelOf, tierOf, type Profile, type ResultRow, type Word } from "../src/sim/net.ts";
 import { PLACEMENTS, shown, START, type Skill } from "../src/sim/rating.ts";
 
 export interface User { id: number; name: string; xp: number; strikes: number; ban_until: number; strike_at: number }
@@ -21,6 +21,7 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS exams(user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, test TEXT NOT NULL, grade INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(user, test))",
   "CREATE TABLE IF NOT EXISTS contacts(user INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, mail TEXT NOT NULL, rescue TEXT NOT NULL, code TEXT NOT NULL, until INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS saves(user INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, rev INTEGER NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, user INTEGER REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, about TEXT NOT NULL, machine TEXT NOT NULL, text TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS ratings_car ON ratings(car)", "CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user)",
 ];
 const DAY = 864e5, /** Nothing in here can be mistaken for something else. */ LETTERS32 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -50,10 +51,10 @@ export class Store {
   async forget(id: number, pass: string): Promise<void> {
     if (!(await this.checks(id, pass))) throw new Error("That is not the password of this account."); const me = `u${id}`;
     for (const q of this.sql.all<{ id: string; result: string }>("SELECT id,result FROM races WHERE result LIKE ?", `%"id":"${me}"%`)) this.sql.run("UPDATE races SET result=? WHERE id=?", JSON.stringify((JSON.parse(q.result) as ResultRow[]).map((x) => (x.id === me ? { ...x, id: "gone", name: "Former driver" } : x))), q.id);
-    this.sql.run("DELETE FROM reports WHERE by=? OR against=?", me, me); this.sql.run("DELETE FROM tokens WHERE user=?", id); for (const t of ["ratings", "licences", "exams", "saves", "contacts"]) this.sql.run(`DELETE FROM ${t} WHERE user=?`, id); this.sql.run("DELETE FROM users WHERE id=?", id);
+    this.sql.run("DELETE FROM reports WHERE by=? OR against=?", me, me); this.sql.run("DELETE FROM tokens WHERE user=?", id); for (const t of ["ratings", "licences", "exams", "saves", "contacts", "feedback"]) this.sql.run(`DELETE FROM ${t} WHERE user=?`, id); this.sql.run("DELETE FROM users WHERE id=?", id);
   }
-  /** Sign-ins nobody used for half a year, and results and reports older than a year. */
-  tidy(now = Date.now()): void { this.sql.run("DELETE FROM tokens WHERE seen<?", now - 180 * DAY); this.sql.run("DELETE FROM races WHERE at<?", now - 365 * DAY); this.sql.run("DELETE FROM reports WHERE at<?", now - 365 * DAY); }
+  /** Sign-ins nobody used for half a year, and results, reports and feedback older than a year. */
+  tidy(now = Date.now()): void { this.sql.run("DELETE FROM tokens WHERE seen<?", now - 180 * DAY); this.sql.run("DELETE FROM races WHERE at<?", now - 365 * DAY); this.sql.run("DELETE FROM reports WHERE at<?", now - 365 * DAY); this.sql.run("DELETE FROM feedback WHERE at<?", now - 365 * DAY); }
   issue(user: number): string { const t = randomBytes(24).toString("base64url"); this.sql.run("INSERT INTO tokens VALUES(?,?,?)", sha(t), user, Date.now()); return t; }
   byToken(t: string): User | null { const r = this.sql.get<{ user: number }>("SELECT user FROM tokens WHERE hash=?", sha(t)); if (!r) return null; this.sql.run("UPDATE tokens SET seen=? WHERE hash=?", Date.now(), sha(t)); return this.byId(r.user); }
   revoke(t: string): void { this.sql.run("DELETE FROM tokens WHERE hash=?", sha(t)); }
@@ -68,6 +69,8 @@ export class Store {
   /** A test that was passed. Only the best mark stays. */ passed(user: number, test: string, grade: number): void { this.sql.run("INSERT INTO exams VALUES(?,?,?,?) ON CONFLICT(user,test) DO UPDATE SET grade=MAX(grade,excluded.grade), at=excluded.at", user, test, grade, Date.now()); }
   /** The packed save of an account, with the number of its version. */ kept(user: number): { rev: number; at: number; data: string } | null { return this.sql.get<{ rev: number; at: number; data: string }>("SELECT rev,at,data FROM saves WHERE user=?", user) ?? null; }
   /** Replaces version `base` and gives the new number, or 0 if that is not the version here. */ keep(user: number, base: number, data: string): number { const now = this.sql.get<{ rev: number }>("SELECT rev FROM saves WHERE user=?", user)?.rev ?? 0; if (now !== base) return 0; this.sql.run("INSERT INTO saves VALUES(?,?,?,?) ON CONFLICT(user) DO UPDATE SET rev=excluded.rev, at=excluded.at, data=excluded.data", user, now + 1, Date.now(), data); return now + 1; }
+  /** Something for the makers of the game. The newest five thousand stay. */ tell(user: number | null, name: string, about: Word["about"], on: string, text: string): void { this.sql.run("INSERT INTO feedback(at,user,name,about,machine,text) VALUES(?,?,?,?,?,?)", Date.now(), user, name, about, on, text); this.sql.run("DELETE FROM feedback WHERE id<=(SELECT MAX(id) FROM feedback)-5000"); }
+  told(before: number): Word[] { return this.sql.all<Omit<Word, "guest"> & { user: number | null }>("SELECT id,at,user,name,about,machine AS \"on\",text FROM feedback WHERE id<? ORDER BY id DESC LIMIT 100", Math.min(before, 2 ** 52)).map(({ user, ...w }) => ({ ...w, guest: user === null })); }
   strike(user: number, until: number): void { this.sql.run("UPDATE users SET strikes=strikes+1, strike_at=?, ban_until=? WHERE id=?", Date.now(), until, user); }
   /** One strike is forgiven for every two weeks without a new one. */
   forgive(u: User): User { if (u.strikes > 0 && Date.now() - u.strike_at > 14 * DAY) { this.sql.run("UPDATE users SET strikes=strikes-1, strike_at=? WHERE id=?", Date.now(), u.id); return this.byId(u.id)!; } return u; }

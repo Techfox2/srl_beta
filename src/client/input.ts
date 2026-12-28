@@ -35,7 +35,7 @@ export const mode = { on: false, get driving(): boolean { return this.on; }, set
 const mine = (e: KeyboardEvent): boolean => mode.driving && !e.metaKey && Object.values(save.settings.keys).some((l) => l.some((k) => (e.ctrlKey && k.startsWith("Control")) || (e.altKey && k.startsWith("Alt"))));
 window.addEventListener("keydown", (e) => {
   if (listening) { e.preventDefault(); const f = listening; listening = null; f(e.code); return; }
-  if (typing()) { if (e.code === "Escape") (document.activeElement as HTMLElement).blur(); else if (e.code === "Enter") { e.preventDefault(); nav("ok", "keys"); } return; }
+  if (typing()) { const f = document.activeElement as HTMLTextAreaElement; if (e.code === "Escape") f.blur(); else if (e.code === "Enter" && !(f.tagName === "TEXTAREA" && f.maxLength > 0 /* a box for words, and those may take several lines */)) { e.preventDefault(); nav("ok", "keys"); } return; }
   if (e.metaKey || e.ctrlKey || e.altKey) { if (!mine(e)) return; e.preventDefault(); }
   down.add(e.code); lastDevice = "keys";
   if (mode.driving && ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "F3", "Slash", "Backspace"].includes(e.code)) e.preventDefault();

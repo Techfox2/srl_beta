@@ -400,8 +400,9 @@ The title is the loading screen: it asks for one tap, because a browser gives ne
 
 | Page | What it holds |
 | --- | --- |
-| Home | Play, Multiplayer, Track builder, Settings. In the corner your face, and how the save stands |
+| Home | Play, Multiplayer, Track builder, Settings. In the corner your face, and how the save stands. In the corner below it the fox of TFX Labs |
 | Your face | You: the licence as a card, and behind four buttons the racing licence, your profile, your career and your settings |
+| The fox | TFX Labs: who makes this game, what there is to show for it, and a box that asks what you think: an idea, something broken, something good. One sentence is enough, and nobody needs an account for it. The makers find on the same page what came in |
 | Play | Career, Time attack, Race |
 | Career | On with it, from wherever it stands: the next night, or after the call the professional season. Below that karting, the old room, the first night again, each from the day you know about it. Whoever has not begun yet starts at once |
 | Multiplayer | Online, Ranked, and split screen for two in front of one screen |

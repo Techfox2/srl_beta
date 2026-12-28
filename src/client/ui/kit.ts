@@ -27,8 +27,8 @@ function move(r: HTMLElement, n: "up" | "down" | "left" | "right"): boolean {
 let byHand = touchy; const light = (e: Element | null, on = true): void => { if (e instanceof HTMLElement && e !== document.body) e.classList.toggle("chosen", on); };
 document.addEventListener("focusin", (e) => { if (!byHand) light(e.target as Element); }); document.addEventListener("focusout", (e) => light(e.target as Element, false)); addEventListener("pointerdown", () => { byHand = true; light(document.activeElement, false); }, true); addEventListener("keydown", () => { if (byHand) { byHand = false; light(document.activeElement); } }, true);
 /** Text fields picked with a controller need letters on the screen; ui/pad.ts brings them. */
-let padType: ((f: HTMLInputElement) => void) | null = null; export const onPadType = (f: (i: HTMLInputElement) => void): void => { padType = f; };
-const typed = (e: Element | null): e is HTMLInputElement => e instanceof HTMLInputElement && ["text", "password", "number", "search"].includes(e.type);
+type Field = HTMLInputElement | HTMLTextAreaElement; let padType: ((f: Field) => void) | null = null; export const onPadType = (f: (i: Field) => void): void => { padType = f; };
+const typed = (e: Element | null): e is Field => (e instanceof HTMLInputElement && ["text", "password", "number", "search"].includes(e.type)) || /* A box for words ends somewhere. One for a code to paste doesn't, and nobody wants to type that. */ (e instanceof HTMLTextAreaElement && e.maxLength > 0);
 onNav((n, from) => {
   if (byHand) { byHand = false; light(document.activeElement); } const l = top(); if (!l) return; if (l.nav?.(n)) return; if (n === "back") { if (l.back) { audio.ui("back"); heading(true); l.back(); } return; }
   if (n === "ok") { const e = document.activeElement as HTMLElement | null; if (from === "pad" && e && l.root.contains(e)) { if (typed(e) && padType) padType(e); else e.click(); } else if (e?.tagName === "INPUT") move(l.root, "down"); return; } if (n === "up" || n === "down" || n === "left" || n === "right") { if (move(l.root, n)) audio.ui("move"); }

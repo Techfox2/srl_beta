@@ -291,7 +291,7 @@ His remarks travel as race events of the type `exam`, and `game/exam.ts` shows t
 
 ### Two homes for the server
 
-`server/hub.ts`, `room.ts`, `locker.ts` and `db.ts` know neither files nor sockets. All they take from Node is its crypto module, which Workers have too. For each player they get a wire (`send`, `close`, the address), and for the accounts a small `Sql` interface. Two thin shells bring those:
+`server/hub.ts`, `room.ts`, `locker.ts`, `mailbox.ts` and `db.ts` know neither files nor sockets. All they take from Node is its crypto module, which Workers have too. For each player they get a wire (`send`, `close`, the address), and for the accounts a small `Sql` interface. Two thin shells bring those:
 
 - **Node:** `server/main.ts` serves files, health and WebSockets, `sqlite.ts` opens the accounts file, `start.ts` reads the settings. `npm run build:server` packs all of it into one file that needs nothing but Node.
 - **Cloudflare:** `cloudflare/src/index.ts`. The Worker answers with files and passes `/ws` and `/api` on to one Durable Object, which holds the hub and its SQLite. The object runs only while someone is connected.
@@ -334,6 +334,16 @@ Creating a racing licence creates an account, and from then on driver, career, s
 - The corner of the menu always says how it stands.
 
 **Getting back in** (`Store.renew`): a new account asks for an e-mail address and gets a recovery code of sixteen letters. The code is shown once, only its fingerprint is stored, and it works once. With it, or with a code sent by e-mail that is good for half an hour, somebody sets a new password. All devices have to sign in again then, and a new recovery code is handed out. Letters go out only on a server that can send them (`Hub.post`). `lost` always gets the same answer, so that nobody learns who has an account. The profile holds the address with most of it hidden, and only your own.
+
+## Words for the makers
+
+The page behind the fox in the menu is `game/labs.ts`. The names on it come from the list `MAKERS` in there, which is empty until one of the makers wants to stand in it: this repository is public. The logo is `assets/tfxlabs.svg`, and the fox alone is the left end of the same file.
+
+- **Sending** is `POST /api/feedback` (`src/client/feedback.ts`, `server/mailbox.ts`), beside the game's connection like the save. Anybody can do it, with an account or without. With one, the name is the one on the licence, whatever the message says. What it was played on goes along, and the page says so before.
+- **Reading** is `GET /api/feedback`, a hundred at a time, and only for the accounts in `SRL_LABS` (`LABS` on Cloudflare). The game asks for it whenever somebody with an account opens the page, and shows what comes. Who may read is decided by the server alone.
+- **Limits:** 1500 letters, five at once and then one every three minutes, for each account or address. The newest five thousand stay, for a year at the most, and they go with the account.
+- What players write is put on the page as text. A file with a single page has no server, so there the button copies the words instead.
+- A text box with a `maxlength` can be written in with a controller, and Enter starts a new line in it. One without is for codes to paste and stays as it was.
 
 ## Fast cars
 
@@ -444,7 +454,7 @@ Only the relation means something, the numbers themselves don't. A processor tha
 
 Before a commit: `npm run typecheck`, `npm test`, `npm run build`. After changes to physics, cars or built-in circuits: `npm run reflaps`, then check `npm run bench`. After changes to physics or cars also `npm run figures`: the table in `src/sim/figures.ts` is what the data sheet in the game shows, and it is driven, not claimed.
 
-`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver school first race attack league retire pause pit builder copy split ending wet online smoke pad life desk room chores road you finished pro finale skip ranked licence rig chip`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright, `DEV=se` for the smallest screen there is), and lists buttons that are too small, stick out at the side or lie below the edge where no scrolling brings them up. Scripts: `menus race thumbs guest school first night builder circuits data you licence rig online pro`. `thumbs` tries every way of steering by touch on both sides and says which buttons cover each other. `URL=http://localhost:8787/` plays another address, for example a finished build; there nothing drives by itself, so `menus`, `smoke` and `finished` are the ones to use. Where there is no graphics chip the scripts paint 60 percent of the width and height (`DOTS=1` for all of it). In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
+`node tools/play.mjs <folder> <script>` plays the real game in a browser and saves pictures. Scripts: `menus circuits driver school first race attack league retire pause pit builder copy split ending wet online smoke pad life desk room chores road you labs finished pro finale skip ranked licence rig chip`. `node tools/phone.mjs <folder> <script>` does the same with real touch events on a pretend iPhone, Pixel or iPad (`DEV=pixel`, `UP=1` for upright, `DEV=se` for the smallest screen there is), and lists buttons that are too small, stick out at the side or lie below the edge where no scrolling brings them up. Scripts: `menus race thumbs guest school first night builder circuits data you labs licence rig online pro`. `thumbs` tries every way of steering by touch on both sides and says which buttons cover each other. `URL=http://localhost:8787/` plays another address, for example a finished build; there nothing drives by itself, so `menus`, `smoke` and `finished` are the ones to use. Where there is no graphics chip the scripts paint 60 percent of the width and height (`DOTS=1` for all of it). In development, `?menu` skips the title, `?bot` drives for you and `?speed=4` speeds up time.
 
 `node tools/leaks.mjs` drives several races in a row and says whether one of them left shapes or pictures on the graphics chip. What a scene builds has to be disposed of by name: a texture made by `PMREMGenerator` goes with its target (`blurred` in `gfx/env.ts`), a lamp with its shadow picture, a skeleton with its bones, and a room through `clearOut` in `gfx/bits.ts`.
 

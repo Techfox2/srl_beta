@@ -2,6 +2,7 @@
 import { phone, small, touchy } from "../device.ts";
 import { fieldSkill, leagueField, STAGES } from "../../sim/career.ts";
 import { getTrack } from "../../sim/catalog.ts";
+import { BUILT_IN } from "../../sim/tracks.data.ts";
 import { specOf } from "../../sim/cars.ts";
 import { letterOf } from "../../sim/licence.ts";
 import { TIERS } from "../../sim/net.ts";
@@ -24,6 +25,7 @@ import { bodyRow } from "./bodies.ts";
 import { allTracks, circuits, mapSvg, SKIES, specFor, under, where, type Sky } from "./circuits.ts";
 import { driver } from "./driver.ts";
 import { arrive } from "./keeping.ts";
+import { foxBox, labs } from "./labs.ts";
 import { levelRow } from "./level.ts";
 import { known, openLicence } from "./licence.ts";
 import { bestDevice, results, run, type RunOptions } from "./play.ts";
@@ -62,7 +64,7 @@ const sofa = (): boolean => !phone || pads().length > 1;
 /** The main menu, page by page: its name, and the page that Back leads to. */
 type Page = "" | "play" | "career" | "multi" | "online";
 const PAGES: Record<Page, readonly [name: string, up: Page | null]> = { "": ["", null], play: ["Play", ""], career: ["Career", "play"], multi: ["Multiplayer", ""], online: ["Online", "multi"] };
-type Go = "fresh" | "career" | "room" | "kart" | "story" | "attack" | "race" | "private" | "public" | "ranked" | "split" | "builder" | "settings" | "you";
+type Go = "fresh" | "career" | "room" | "kart" | "story" | "attack" | "race" | "private" | "public" | "ranked" | "split" | "builder" | "settings" | "you" | "labs";
 /** What somebody saves online may still move in while one of these is open. */
 const NEAR: readonly Go[] = ["fresh", "private", "public", "ranked"];
 /** Three cars in the dark, one press, three engines. The music waits for the name on the floor. A second press skips to the menu. */
@@ -89,12 +91,12 @@ export async function mainMenu(): Promise<void> {
         const back = PAGES[sub][1] === p; sub = p; const [name, up] = PAGES[p]; turn(list, back, () => { clear(list); head.textContent = name; pages[p](); if (up !== null) list.append(button("Back", () => paint(up), { class: "item" })); }); l.back = up === null ? null : () => paint(up);
         list.style.setProperty("--n", String(list.children.length)); const at = ([...list.children] as HTMLElement[]).find((b) => b.firstElementChild?.textContent === was[p]) ?? (list.firstElementChild as HTMLElement); requestAnimationFrame(() => at.focus({ preventScroll: true }));
       };
-      const l = layer("menu", el("div", { class: "menu-left" }, el("div", { class: "mini-logo" }, "SRL"), head, list), accountBox(() => done("you"))); paint(sub === "career" && around().length < 2 ? "play" : sub);
+      const l = layer("menu", el("div", { class: "menu-left" }, el("div", { class: "mini-logo" }, "SRL"), head, list), accountBox(() => done("you")), foxBox(() => done("labs"))); paint(sub === "career" && around().length < 2 ? "play" : sub);
       /* Once the menu can be seen, however long that took. */ requestAnimationFrame(() => requestAnimationFrame(() => { if (tellAids()) toast("Your Sim driver aids have new values. With the old ones the car would now spin. See Settings, Driving.", 9000); })); return l;
     });
     /* Somebody has played on in another window. From here it would be the old state that goes on. */ if (elsewhere()) { location.reload(); return; }
     fresh = () => undefined; if (!NEAR.includes(go)) cloud.home = false;
-    if (go === "career") await onward(); if (go === "room") { save.career.done = true; await career(); } if (go === "kart") await school(true); if (go === "story") await firstNight(true, true); if (go === "attack") { const c = await choose("attack"); if (c) await attack(c, races().find(([id]) => id === c.car)![1]); } if (go === "race") await race(); if (go === "split") await split(); if (go === "settings") await settings(); if (go === "you") await you();
+    if (go === "career") await onward(); if (go === "room") { save.career.done = true; await career(); } if (go === "kart") await school(true); if (go === "story") await firstNight(true, true); if (go === "attack") { const c = await choose("attack"); if (c) await attack(c, races().find(([id]) => id === c.car)![1]); } if (go === "race") await race(); if (go === "split") await split(); if (go === "settings") await settings(); if (go === "you") await you(); if (go === "labs") await labs([[BUILT_IN.filter((t) => !t.theme.realm || initiated()).length, "circuits"], [races().length, "cars"], [STAGES.length - (initiated() ? 0 : 1), "series"]]);
     if (go === "builder") await (await import("./builder.ts")).builder(); if (go === "private" || go === "public" || go === "ranked") await (await import("./online.ts")).online(go);
   }
 }

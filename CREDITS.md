@@ -69,6 +69,6 @@ In `src/client/assets/feed/`, found through Google's Open Images data set. All o
 
 The advert (`ad.mp4`, `ad.webp`) and Wren's laptop (`laptop.webp`) are our own pictures, rendered with Blender from the game's cars and screens (`tools/feed/`).
 
-The palette, the CFT Academy name and the idea of the SRL come from the owner of this project.
+The palette, the CFT Academy name and the idea of the SRL come from the owner of this project. The TFX Labs logo (`src/client/assets/tfxlabs.svg`) is the makers' own, drawn again as outlines from their picture.
 
 Every new model, texture, font, sound or piece of music gets a row here before it is committed.

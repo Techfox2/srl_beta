@@ -118,7 +118,7 @@ Do it while nobody plays: [the last few changes may be missing](https://develope
 
 ## Settings
 
-For your own server. On Cloudflare, `CARS`, `REGION` and `ORIGINS` are in `cloudflare.config.ts`.
+For your own server. On Cloudflare, `CARS`, `REGION`, `ORIGINS` and `LABS` are in `cloudflare.config.ts`.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -131,6 +131,7 @@ For your own server. On Cloudflare, `CARS`, `REGION` and `ORIGINS` are in `cloud
 | `SRL_PEOPLE` | `400` | Most people connected at once |
 | `SRL_PATIENCE` | `20` | Seconds before a public race starts with rivals in the empty seats |
 | `SRL_ORIGINS` | empty | Other pages that may connect, separated by commas |
+| `SRL_LABS` | empty | Who may read what players write under TFX Labs: names on racing licences, separated by commas. On Cloudflare it is `LABS`. Create those licences first, or somebody else could take the name |
 
 When all cars are taken, new races wait and the players are told why. They get in as soon as a race ends.
 
@@ -146,9 +147,10 @@ Anybody who runs the game for others should say on a page of their own what is s
 - A recovery code, as a fingerprint. The code itself is shown to the player once.
 - With it: level, licence, rank per car, races, and reports against other drivers.
 - The player's own save: driver, career, settings and tracks, packed, at most 900 kilobytes. The server keeps the last version and never looks inside. It is there for as long as the account.
-- Results and reports are deleted after a year, sign-ins that nobody used after half a year.
-- Players can delete their account in the game (Multiplayer, Ranked, Account), and the save goes with it. Results of others stay, without that player's name.
-- Whoever plays without an account leaves nothing of the career on the server.
+- What players write to the makers under TFX Labs: the words, the name on the licence or the driver's name, and the kind of device. At most 1500 letters each, the newest five thousand. Only the accounts in `SRL_LABS` can read them.
+- Results, reports and those words are deleted after a year, sign-ins that nobody used after half a year.
+- Players can delete their account in the game (Multiplayer, Ranked, Account), and the save and their words to the makers go with it. Results of others stay, without that player's name.
+- Whoever plays without an account leaves nothing of the career on the server, only what they send to the makers themselves.
 - The game writes down no addresses and sets no cookies. A web server in front may keep a log of its own.
 - On Cloudflare, records of single visits are switched off in `cloudflare.config.ts`, because they would hold each player's address and town. Errors are still recorded there.
 

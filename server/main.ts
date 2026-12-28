@@ -5,21 +5,28 @@ import { Store } from "./db.ts";
 import { files } from "./files.ts";
 import { Hub, welcome } from "./hub.ts";
 import { Locker, SAVE_MOST } from "./locker.ts";
+import { LETTER_MOST } from "./mailbox.ts";
 import { openFile } from "./sqlite.ts";
 
-export interface Options { port: number; /** Address to listen on: 127.0.0.1 behind a proxy. Left out, everybody who can reach the machine gets in. */ host?: string; db: string; dist: string; /** Browser origins allowed to connect, or empty for same-origin only. */ origins: string[]; trustProxy: boolean; patience?: number; /** Most cars driving at once, and most people connected. */ cars?: number; people?: number; /** Build the public circuits ahead of time. */ warm?: boolean }
+export interface Options { port: number; /** Address to listen on: 127.0.0.1 behind a proxy. Left out, everybody who can reach the machine gets in. */ host?: string; db: string; dist: string; /** Browser origins allowed to connect, or empty for same-origin only. */ origins: string[]; trustProxy: boolean; patience?: number; /** Most cars driving at once, and most people connected. */ cars?: number; people?: number; /** Names of the accounts that read what players write to the makers of the game, separated by commas. */ makers?: string; /** Build the public circuits ahead of time. */ warm?: boolean }
 /** Behind a proxy the last address in the list is the one the proxy saw itself. Everything before it, the visitor could have made up. */
 const visitor = (q: IncomingMessage, trust: boolean): string => (trust ? String(q.headers["x-forwarded-for"] ?? "").split(",").at(-1)!.trim() : "") || q.socket.remoteAddress || "?";
 export function serve(o: Options): Promise<{ hub: Hub; server: Server; port: number; stop: () => Promise<void> }> {
-  const store = new Store(openFile(o.db)), hub = new Hub(store), page = files(o.dist); hub.patience = o.patience ?? hub.patience; hub.cars = o.cars ?? hub.cars; hub.people = o.people ?? hub.people;
+  const store = new Store(openFile(o.db)), hub = new Hub(store), page = files(o.dist); hub.patience = o.patience ?? hub.patience; hub.cars = o.cars ?? hub.cars; hub.people = o.people ?? hub.people; hub.mailbox.makers = o.makers ?? "";
   const ours = (origin: string | undefined, q: IncomingMessage): boolean => welcome(origin, [q.headers.host, ...(o.trustProxy ? [q.headers["x-forwarded-host"]] : [])], o.origins);
   const locker = (q: IncomingMessage, r: ServerResponse): void => {
     const from = q.headers.origin, end = (a: { status: number; body: string }): void => { r.writeHead(a.status, Locker.headers(from)).end(a.body); }; if (!ours(from, q)) { r.writeHead(403).end(); return; } if (q.method === "OPTIONS") { end({ status: 204, body: "" }); return; }
     const u = hub.locker.who(q.headers.authorization); if (!u) { end({ status: 401, body: "{}" }); q.resume(); return; } if (q.method === "GET") { end(hub.locker.take(u, Number(new URL(q.url!, "http://x").searchParams.get("have")))); return; } if (q.method !== "PUT") { end({ status: 405, body: "{}" }); return; }
     const parts: Buffer[] = []; let n = 0; q.on("data", (b: Buffer) => { n += b.length; if (n <= SAVE_MOST + 200) parts.push(b); else parts.length = 0; }); q.on("end", () => { end(n > SAVE_MOST + 200 ? { status: 413, body: "{}" } : hub.locker.put(u, Buffer.concat(parts).toString("utf8"))); }); q.on("error", () => r.destroy());
   };
+  /** Words for the makers of the game. Whoever has an account may sign with it, and nobody needs one. */
+  const mailbox = (q: IncomingMessage, r: ServerResponse): void => {
+    const from = q.headers.origin, end = (a: { status: number; body: string }): void => { r.writeHead(a.status, Locker.headers(from)).end(a.body); }; if (!ours(from, q)) { r.writeHead(403).end(); return; } if (q.method === "OPTIONS") { end({ status: 204, body: "" }); return; }
+    const u = hub.locker.who(q.headers.authorization); if (q.method === "GET") { end(hub.mailbox.take(u, Number(new URL(q.url!, "http://x").searchParams.get("before")))); return; } if (q.method !== "POST") { end({ status: 405, body: "{}" }); return; }
+    const parts: Buffer[] = []; let n = 0; q.on("data", (b: Buffer) => { n += b.length; if (n <= LETTER_MOST) parts.push(b); else parts.length = 0; }); q.on("end", () => { end(n > LETTER_MOST ? { status: 413, body: "{}" } : hub.mailbox.put(u, visitor(q, o.trustProxy), Buffer.concat(parts).toString("utf8"))); }); q.on("error", () => r.destroy());
+  };
   const server = createServer((q, r) => {
-    let path: string; try { path = decodeURIComponent((q.url ?? "/").split("?")[0]!); } catch { r.writeHead(400).end(); return; } r.setHeader("X-Content-Type-Options", "nosniff"); r.setHeader("Referrer-Policy", "no-referrer"); if (path === "/api/health") { r.setHeader("Content-Type", "application/json"); r.setHeader("Cache-Control", "no-store"); r.end(JSON.stringify({ ok: true, ...hub.status() })); return; } if (path === "/api/save") { locker(q, r); return; } if (q.method !== "GET" && q.method !== "HEAD") { r.writeHead(405).end(); return; }
+    let path: string; try { path = decodeURIComponent((q.url ?? "/").split("?")[0]!); } catch { r.writeHead(400).end(); return; } r.setHeader("X-Content-Type-Options", "nosniff"); r.setHeader("Referrer-Policy", "no-referrer"); if (path === "/api/health") { r.setHeader("Content-Type", "application/json"); r.setHeader("Cache-Control", "no-store"); r.end(JSON.stringify({ ok: true, ...hub.status() })); return; } if (path === "/api/save") { locker(q, r); return; } if (path === "/api/feedback") { mailbox(q, r); return; } if (q.method !== "GET" && q.method !== "HEAD") { r.writeHead(405).end(); return; }
     page(q, r, path);
   });
   const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 64 * 1024, perMessageDeflate: false, verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }) => ours(origin, req) });
