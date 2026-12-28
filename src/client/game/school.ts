@@ -22,7 +22,7 @@ import { openSession, type Session } from "../session.ts";
 import { seats } from "./seat.ts";
 import { persist, save } from "../store.ts";
 import { clear, el, ordinal, signed, text, time } from "../ui/dom.ts";
-import { ask, button, layer, type Layer } from "../ui/kit.ts";
+import { ask, backButton, button, layer, type Layer } from "../ui/kit.ts";
 import { onPadLost } from "../ui/pad.ts";
 import { feel, sketch } from "../ui/sketch.ts";
 import { clearLens, cover, dev, fetched, leaveRooms, nameOf, narrate, seconds, tween } from "./app.ts";
@@ -58,10 +58,10 @@ const keyRow = (id: Task, d: Device): HTMLElement[] => NEED[id].map((k) => el("s
 type Way = "next" | "out" | "leave";
 /** How the first hour ended: driven to the end, or not wanted. */
 export async function school(again = false): Promise<"done" | "skipped"> {
-  const way = await lessons(again); if (way === "done" && !again) await sunday(); const c = save.career; if (!c.seen.includes("school")) c.seen.push("school"); persist(true); return way;
+  const way = await lessons(again); if (way === "race") await sunday(false); else if (way === "done" && !again) await sunday(); const c = save.career; if (!c.seen.includes("school")) c.seen.push("school"); persist(true); return way === "skipped" ? way : "done";
 }
 
-async function lessons(again: boolean): Promise<"done" | "skipped"> {
+async function lessons(again: boolean): Promise<"done" | "skipped" | "race"> {
   const t = getTrack(KART_TRACK); audio.score("off"); const queue: Word[] = [], times: number[] = []; let wake = (): void => {}, at = 0, pupil!: Pupil, over = false, quit: Way | null = null, menu: Layer | null = null, demo = false, robot: Hands | null = null, strip: Strip | null = null, driving = false, live = false; const send = (w: Word | null): void => { if (w) queue.push(w); wake(); };
   const session = await cover("Birch Lane Karting", async () => {
     await fetched(() => Promise.all([loadCar("kart"), loadInside("kart"), preloadDrivers()])); leaveRooms();
@@ -107,9 +107,9 @@ async function lessons(again: boolean): Promise<"done" | "skipped"> {
   let done = false;
   try {
     if (!again) await narrate({ who: "you", text: "June. Mika's birthday. Eight minutes in a kart each, and you have never sat in one.", sec: 4 });
-    const what = await choose(again); if (what === "skip") return "skipped"; if (typeof what === "number") at = what; else at = dev.lesson; await dip(() => { s.film = null; yard.stand(yard.mika, 11.4, t.hw[0]! + 6.3); });
+    const what = await choose(again); if (what === "skip") return "skipped"; if (what === "race") return "race"; if (typeof what === "number") at = what; else at = dev.lesson; await dip(() => { s.film = null; yard.stand(yard.mika, 11.4, t.hw[0]! + 6.3); });
     for (;; at++) {
-      if (at >= LESSONS.length) break; put(true, true); let w: Way = "next"; for (;;) { const a = await card(at, again); if (a === "show") { w = await drive(true); if (w === "leave") break; put(true, true); continue; } w = a === "go" ? await drive(false) : a === "leave" ? "leave" : "next"; break; } if (w === "leave") return "skipped"; if (again) { const n = await pickLesson(); if (n === null) return "done"; at = n - 1; }
+      if (at >= LESSONS.length) break; put(true, true); let w: Way = "next"; for (;;) { const a = await card(at, again); if (a === "show") { w = await drive(true); if (w === "leave") break; put(true, true); continue; } w = a === "go" ? await drive(false) : a === "leave" ? "leave" : "next"; break; } if (w === "leave") return "skipped"; if (again) { const n = await pickLesson(); if (n === null) return "done"; if (n === "race") return "race"; at = n - 1; }
     }
     done = true; if (!again) await goodbye(); return "done";
   } finally { over = true; void done; off(); lost(); seen(); mode.driving = false; audio.muffle(false); audio.hush(); const st = s.race.st[0]!; if (st.best < Infinity) save.stats.kart = save.stats.kart ? Math.min(save.stats.kart, st.best) : st.best; await tween(0.4, (k) => { engine.post.state.fade = k; }); engine.frame = null; yard.dispose(); course.dispose(); s.dispose(); }
@@ -120,9 +120,9 @@ async function lessons(again: boolean): Promise<"done" | "skipped"> {
     await narrate({ who: "you", text: best < BOARD[2]![1] ? "You beat Mika by a good second. Your hands won't stop shaking, and you can't stop grinning." : "Your hands won't stop shaking, and you can't stop grinning. You are already thinking about the hairpin.", sec: 4.2 }); await narrate("i_kart"); await narrate("k_back");
   }
   /** Nothing moves until you have said what you hold on to. */
-  function choose(list: boolean): Promise<"go" | "skip" | number> {
-    return ask<"go" | "skip" | number>((fin) => {
-      const row = el("div", { class: "k-hold" }), note = el("p", { class: "dim" }); let timer = 0; const end = (v: "go" | "skip" | number) => { clearInterval(timer); removeEventListener("keydown", key); fin(v); }, go = async () => { if (!list) { end("go"); return; } const n = await pickLesson(); if (n !== null) end(n); };
+  function choose(list: boolean): Promise<"go" | "skip" | "race" | number> {
+    return ask<"go" | "skip" | "race" | number>((fin) => {
+      const row = el("div", { class: "k-hold" }), note = el("p", { class: "dim" }); let timer = 0; const end = (v: "go" | "skip" | "race" | number) => { clearInterval(timer); removeEventListener("keydown", key); fin(v); }, go = async () => { if (!list) { end("go"); return; } const n = await pickLesson(); if (n !== null) end(n); };
       const cardOf = (id: string, name: string, icon: string, f: () => void) => { const small = el("small"), b = el("button", { type: "button", class: "k-way", "data-id": id, onclick: f }, art(icon), el("b", {}, name), small); row.append(b); return { b, small }; };
       const finger = touchy ? cardOf("touch", "Fingers", "touch", () => { clear(row); for (const [v, n, i] of [["slide", "A sliding thumb", "slide"], ["tilt", "Turning the phone", "tilt"], ["arrows", "Two arrows", "arrows"]] as const) cardOf(v, n, i, () => void touchSteer(v, () => void go())); text(head, "How do you want to steer?"); text(note, "You can change this under Settings, Controls."); (row.firstElementChild as HTMLElement).focus(); }) : null;
       const keys = cardOf("keys", "Keyboard", "keys", () => void go()), pad = cardOf("pad", "Controller", "pad", () => { if (activePad()) void go(); else text(note, "Plug it in or pair it, then press any button on it."); }), rig = cardOf("wheel", "Wheel and pedals", "wheel", async () => { if (rigReady() || (await wheelGuide())) void go(); });
@@ -132,7 +132,7 @@ async function lessons(again: boolean): Promise<"done" | "skipped"> {
       (touchy ? finger! : keys).b.dataset.first = ""; if (list) l.back = () => end("skip"); l.nav = (n) => { if (n === "ok" && lastDevice === "pad" && document.activeElement?.classList.contains("k-way")) { void go(); return true; } return false; }; void audio.speak("k_hello"); return l;
     });
   }
-  function pickLesson(): Promise<number | null> { return ask<number | null>((fin) => { const l = layer("sheet left k-list", el("header", {}, el("h1", {}, "Karting"), el("p", { class: "dim" }, save.stats.kart ? `Your best lap: ${time(save.stats.kart)}` : "Any lesson, in any order")), el("nav", { class: "list" }, ...LESSONS.map((L, i) => button(PLAN[L.id].title, () => fin(i), { class: "item", first: i === LESSONS.length - 1, note: L.id === "laps" ? "Against the board in the hut" : "" })), button("Sunday race", async () => { fin(null); }, { class: "item", note: "Four laps, six karts" }), button("Back to the menu", () => fin(null), { class: "item" }))); l.back = () => fin(null); return l; }); }
+  function pickLesson(): Promise<number | "race" | null> { return ask<number | "race" | null>((fin) => { const l = layer("sheet left k-list", el("header", {}, el("h1", {}, "Karting"), el("p", { class: "dim" }, save.stats.kart ? `Your best lap: ${time(save.stats.kart)}` : "Any lesson, in any order"), backButton(() => fin(null))), el("nav", { class: "list" }, ...LESSONS.map((L, i) => button(PLAN[L.id].title, () => fin(i), { class: "item", first: i === LESSONS.length - 1, note: L.id === "laps" ? "Against the board in the hut" : "" })), button("Sunday race", () => fin("race"), { class: "item", note: "Four laps, six karts" }))); l.back = () => fin(null); return l; }); }
   /** What comes next, with a picture that moves. */
   function card(i: number, one: boolean): Promise<"go" | "show" | "next" | "leave"> {
     const L = LESSONS[i]!, p = PLAN[L.id], c = el("canvas", { width: 800, height: 800, "aria-hidden": "true" }), x = c.getContext("2d")!; x.scale(2, 2); let T = 0; const step = (dt: number) => { T += dt * dev.speed; sketch(x, L.id, T, { xs: t.px, zs: t.pz }); }; step(0.001); engine.each.add(step); const keys = el("div", { class: "k-keys" }); let had = ""; const label = () => { const d = bestDevice(); if (d === had) return; had = d; clear(keys); keys.append(...keyRow(L.id, d)); }; label(); const poll = window.setInterval(label, 300);

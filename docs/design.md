@@ -251,7 +251,7 @@ On a lap of twenty kilometres a corner is a dot, so the map does not show the la
 - **How much road** you see follows your speed, and it always reaches the next corner if that is less than a kilometre away. As you come closer, the corner grows.
 - **The whole lap** stays as a small picture beside it, with you on it. Rivals, the safety car, the start line and the pit lane are on the large one.
 - By itself it comes on every circuit longer than three kilometres. Ovals and short circuits keep the whole lap, because there is nothing to gain. Settings, Picture has "Road ahead", "Whole lap" and "Off" for everybody who wants it otherwise.
-- On a phone there was no map while driving. Now the road ahead stands small under your place, and a tap on your place still brings the whole lap.
+- On a phone there was no map while driving. Now the road ahead stands small under your place, and a tap on your place still brings the whole lap. Alone against the clock your times stand there, and the road ahead moves to the right, below the buttons.
 
 ## Three bodies for a car
 
@@ -410,9 +410,9 @@ The first night fits a phone better than any other device: you hold it upright a
 - **Pedals.** Brake left, gas right, both with pressure: the higher the finger, the more. Sliding from one to the other works without lifting. Full gas starts in the middle of the pedal. "Swap sides" puts them on the left.
 - **The special power** is a round button for the thumb that isn't on the gas: beside the steering, or beside the brake if you turn the phone, or by the brake if the car accelerates by itself. One tap is enough. It stays on until you tap again, brake, or it is used up, so the thumb can go back to steering. The GT's Redline switches itself off before it hurts the engine. Only a finger that stays on the button may go further.
 - **Help.** The car can accelerate by itself, and the sides can be swapped.
-- **Reading.** The road comes first. At the top left are your place, the lap, the one ahead and the one behind, and below them the road ahead with the next corner. In the middle at the bottom are speed and gear. Tilda, race control and the pits take turns at the top. A tap on your place shows everybody and the whole lap for seven seconds.
+- **Reading.** The road comes first. At the top left are your place, the lap, the one ahead and the one behind, and below them the road ahead with the next corner. Against the clock it is the times, and the road ahead is on the right. In the middle at the bottom are speed and gear. Tilda, race control and the pits take turns at the top. The hint at the start waits there until nobody speaks, and the start lights stay free. Skip takes the voice and the words away. A tap on your place shows everybody and the whole lap for seven seconds.
 - **Buttons.** Looking back is a button right above the special power: hold it for as long as you want to look. The camera is at the top, next to the pause. The one for the pits comes when there is a reason, "Back on track" when you are stuck, a small picture of the car when it is bent. The names of the pedals go once you know them. The names of the other buttons go with them.
-- **Pages.** One thing at a time. The laptop has five entries at the thumb, and the button that starts the race is always in sight. A race of your own is one page with what you have chosen, and a page of its own for each choice. A lobby has the drivers on one side and the talk on the other, upright one below the other.
+- **Pages.** One thing at a time. The laptop has five entries at the thumb, and the button that starts the race is always in sight. A race of your own is one page with what you have chosen, and a page of its own for each choice. A lobby has the drivers on one side and the talk on the other, upright one below the other. Over a track in the builder there are only its name and the buttons, and what is to say about it stands in the panel beside or below.
 
 Every screen has a layout for both ways of holding the phone. Split screen is hidden on phones unless two controllers are connected.
 

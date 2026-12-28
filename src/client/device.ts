@@ -17,6 +17,8 @@ export const upright = (): boolean => win.h > win.w;
 export const small = (): boolean => Math.min(win.w, win.h) < 520;
 const shape = (): void => { const c = document.documentElement.classList; c.toggle("small", small()); c.toggle("upright", upright()); /* The smallest phones, sideways. */ c.toggle("tiny", touchy && !upright() && win.w <= 620); };
 if (W) { shape(); addEventListener("resize", shape); }
+/* On its home screen an iPhone may give the page more room later on, and not say so. The box that everything stands in knows. */
+if (W && apple && installed()) { const box = document.getElementById("ui"); if (box) new ResizeObserver(() => { if (innerWidth !== win.w || innerHeight !== win.h) dispatchEvent(new Event("resize")); }).observe(box); }
 
 let left = false, held: { release(): Promise<void> } | null = null;
 if (W) document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) left = true; });

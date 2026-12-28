@@ -72,6 +72,8 @@ export class Hud {
   /** Asked to be put back without a reason. */
   driveOn(): void { this.watch("Only cars that are stuck, off the road, facing the wrong way or wrecked are put back.", false, 4); }
   say(who: string, s: string, sec: number): void { if (!save.settings.captions) return; clear(this.radio); this.radio.append(el("b", {}, who), el("span", {}, s)); this.radio.className = "h-radio on"; this.rq = sec; }
+  /** Whoever skips what is being said doesn't want to read it either. */
+  hush(): void { this.rq = Math.min(this.rq, 1e-9); this.sq = Math.min(this.sq, 1e-9); }
 
   event(e: RaceEvent): void {
     if (e.type === "lights") { this.lights.hidden = false; [...this.lights.children].forEach((x, i) => x.classList.toggle("on", i < e.n)); }
