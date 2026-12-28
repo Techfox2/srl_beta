@@ -294,7 +294,7 @@ ${paint?.glow ?? ""}`);
   if (!kart) {
     const boards = signs(), fence = new Uint8Array(t.n * 2), step = Math.max(1, Math.round(4 / t.ds)), PART = 105;
     for (let i = 0; i < t.n; i++) for (const side of [0, 1] as const) fence[i * 2 + side] = !covered(i) && (street || bowl[i] === (side ? 1 : -1)) ? 1 : 0; for (const f of fronts) for (let q = -step * 2; q <= f.n + step * 2; q++) fence[mod(f.a + q, t.n) * 2 + (f.side > 0 ? 1 : 0)] = 1;
-    barrier = buildBarrier(t, { ...tools, high: wallH, accent, belt: kerbs, boards, uLampCol: lampCol, pools: poolGLSL, lit, plain: !!lone, detail: o.detail, hard: (i) => street || bowl[i] !== 0, names: (i) => (lone ? 0 : street || Math.min(i, t.n - i) * t.ds < 420 || bowl[i] ? 1 : Math.abs(t.k[i]!) > 0.004 ? 0.5 : 0), none: (i, side) => pit?.side === side && garaged(i), deep: (i) => (terrain?.on[i] ? 0.55 : ground.crossings.length && onBridge(t, ground.crossings, i) ? SLAB : 6) });
+    barrier = buildBarrier(t, { ...tools, high: wallH, accent, belt: kerbs, boards, uLampCol: lampCol, pools: poolGLSL, lit, plain: !!lone, detail: o.detail, hard: (i) => street || bowl[i] !== 0, names: (i) => (lone ? 0 : street || Math.min(i, t.n - i) * t.ds < 420 || bowl[i] ? 1 : Math.abs(t.k[i]!) > 0.004 ? 0.5 : 0), none: (i, side) => pit?.side === side && garaged(i), deep: (i, side) => (terrain?.on[i] ? 0.55 : ground.crossings.length && onBridge(t, ground.crossings, i) ? SLAB : Math.max(6, ground.foot?.(i, side) ?? 0)) });
     for (const side of [-1, 1] as const) {
       const W = side < 0 ? t.wallL : t.wallR, seg: number[] = [], S = side > 0 ? 1 : 0, nets: THREE.BufferGeometry[] = []; for (let i = 0; i < t.n; i += step) seg.push(i); seg.push(t.n);
       for (let part = 0; part + 1 < seg.length; part += PART) {

@@ -12,7 +12,7 @@ import { rush } from "./tiles.ts";
 export interface BarrierOptions extends Stage {
   /** Height, m. */ high: number; accent: string; /** Colours of the tyres. */ belt: readonly string[]; /** One picture with sixteen names, eight across. */ boards: THREE.Texture; uLampCol: { value: THREE.Color }; /** Shader code for the light of the lamps. */ pools: string; lit(at: string, d: string, k: number): string;
   /** No names, dull paint: a country road at night. */ plain: boolean; detail: number;
-  /** Concrete instead of steel there? */ hard(i: number, side: 1 | -1): boolean; /** How many boards: none, some, one after the other. */ names(i: number): number; /** Nothing to build: a garage stands there. */ none(i: number, side: 1 | -1): boolean; /** How far down the outside goes to meet the land. */ deep(i: number): number;
+  /** Concrete instead of steel there? */ hard(i: number, side: 1 | -1): boolean; /** How many boards: none, some, one after the other. */ names(i: number): number; /** Nothing to build: a garage stands there. */ none(i: number, side: 1 | -1): boolean; /** How far down the outside goes to meet the land. */ deep(i: number, side: 1 | -1): number;
 }
 const STEEL = 0, CONCRETE = 1, TYRE = 2, BOARD = 3, BACK = 4;
 /** Cross-section of one rail: outwards and up, m. A phone gets by with five corners. */
@@ -38,7 +38,7 @@ export function buildBarrier(t: Track, o: BarrierOptions): Barrier {
     const F = faces(); let was = "", rails: number[] = [], back = -1;
     for (let k = part; k < Math.min(seg.length - 1, part + PART); k++) {
       const i0 = seg[k]!, i1 = seg[k + 1]!, i = i0 % t.n, s0 = i0 * t.ds, s1 = i1 === t.n ? t.length : i1 * t.ds; if (o.none(i, side) && o.none(i1 % t.n, side)) { was = ""; continue; }
-      const soft = !o.plain && (side > 0 ? t.soilR : t.soilL)[i] === 3, kind = soft ? "tyre" : o.hard(i, side) ? "block" : "rail", A = spot(side, s0), B = spot(side, s1), down = -o.deep(i);
+      const soft = !o.plain && (side > 0 ? t.soilR : t.soilL)[i] === 3, kind = soft ? "tyre" : o.hard(i, side) ? "block" : "rail", A = spot(side, s0), B = spot(side, s1), down = -o.deep(i, side);
       if (kind === "rail") {
         const pitch = (H - 0.03) / 3, rail = (q: Spot): number[] => [0, 1, 2].map((e) => row(F, q, BEAM, STEEL, 1, 0.03 + e * pitch)), cover = (q: Spot): number => row(F, q, [[0.19, -0.3], [0.19, H - 0.09], [0.24, H - 0.07], [0.49, down]], BACK, 1); if (was !== kind) { rails = rail(A); back = cover(A); }
         const next = rail(B), behind = cover(B); rails.forEach((a, e) => join(F, a, next[e]!, BEAM.length, side)); join(F, back, behind, 4, side); rails = next; back = behind;

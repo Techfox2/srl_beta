@@ -17,6 +17,7 @@ export interface Ground {
   /** Is a building or water within `room` metres? */ taken(x: number, z: number, room: number): boolean;
   /** Rounded noise, the same at the same spot. */ noise(x: number, z: number): number;
   /** Height of the ground as it is drawn, for things that stand on it. */ drawn(x: number, z: number): number; /** What it is made of, for more land on top. Needs `aF`, metres behind the barrier. */ material: THREE.Material;
+  /** Where the land had to make way for a piece of road further down: how far below the edge of the road it lies behind the barrier there, over the next four metres. 0 everywhere else. */ foot?(i: number, side: 1 | -1): number;
 }
 /** Is a building or water of a real place within `room` metres? */
 export function occupied(p: Place | null, block = p ? built(p) : () => false): (x: number, z: number, room: number) => boolean { return (x, z, room) => { if (!p) return false; if (block(x, z, room)) return true; for (const [a, b] of [[0, 0], [room, 0], [-room, 0], [0, room], [0, -room]] as const) if (coverAt(p, x + a, z + b) >= WATER) return true; return false; }; }
@@ -37,7 +38,7 @@ export function buildGround(t: Track, p: Place | null, look: Look, o: GroundOpti
   /** Where a simulation runs out of world there is nothing. Everywhere else the land goes on. */ const endless = !p && setting !== "void", wide = p?.far ?? madeUp(t, setting, 5000, seed);
   const block = p ? built(p) : () => false, cc = p?.cover.cell ?? 16;
   const taken = occupied(p, block);
-  const land = (x: number, z: number): { y: number; far: number } => {
+  const lie = (x: number, z: number): { y: number; far: number } => {
     const [i, dist] = nearest(x, z); loc.i = i; locate(t, x, z, loc);
     const d = loc.d, R = t.wallR[loc.i]!, L = t.wallL[loc.i]!, w = d > 0 ? R : L, over = Math.abs(d) < dist * 0.7 ? dist - w : Math.abs(d) - w;
     // A scratch point of its own: callers are still holding theirs.
@@ -54,7 +55,15 @@ export function buildGround(t: Track, p: Place | null, look: Look, o: GroundOpti
   const cell = p ? (street ? 9 : 13) : o.detail > 0.6 ? 13 : 20, K = 4, Q = 8, side = cell * Q, x0 = B.minX - PAD, z0 = B.minZ - PAD, cx = Math.ceil((B.maxX - B.minX + PAD * 2) / side), cz = Math.ceil((B.maxZ - B.minZ + PAD * 2) / side), W = cx * Q + 1, H = cz * Q + 1, rect = new THREE.Vector4(x0, z0, x0 + cx * side, z0 + cz * side);
   const fine = new Uint8Array(cx * cz); for (let j = 0; j < cz; j++) for (let i = 0; i < cx; i++) fine[j * cx + i] = !p || nearest(x0 + (i + 0.5) * side, z0 + (j + 0.5) * side)[1] < 130 + side * 0.71 ? 1 : 0;
   const isFine = (i: number, j: number): boolean => i < 0 || j < 0 || i >= cx || j >= cz || fine[j * cx + i] === 1;
-  const hs = new Float32Array(W * H).fill(NaN), fs = new Float32Array(W * H), raw = (i: number, j: number): number => { i = clamp(i, 0, W - 1); j = clamp(j, 0, H - 1); const k = j * W + i; if (Number.isNaN(hs[k]!)) { const h = land(x0 + i * cell, z0 + j * cell); hs[k] = h.y; fs[k] = h.far; } return hs[k]!; };
+  const hs = new Float32Array(W * H).fill(NaN), fs = new Float32Array(W * H), raw = (i: number, j: number): number => { i = clamp(i, 0, W - 1); j = clamp(j, 0, H - 1); const k = j * W + i; if (Number.isNaN(hs[k]!)) { const h = lie(x0 + i * cell, z0 + j * cell); hs[k] = h.y; fs[k] = h.far; } return hs[k]!; };
+  /* One square is up to thirteen metres wide. Where the road runs along a slope above another piece of the lap, that is enough to carry the hill across the road below. So wherever a face comes up between the barriers, its corners go down until all of it lies under the tarmac. */
+  const cut = new Set<number>(), UNDER = 0.35; for (let again = true, turn = 0; again && turn < 20; turn++) { again = false; for (let i = 0; i < t.n; i++) {
+    const a = -t.wallL[i]! - 0.4, b = t.wallR[i]! + 0.4, n = Math.ceil((b - a) / 1.5); for (let q = 0; q <= n; q++) {
+      at(t, i * t.ds, lerp(a, b, q / n), G); const u = (G.x - x0) / cell, v = (G.z - z0) / cell, e = Math.floor(u), f = Math.floor(v), over = G.y - UNDER; if (turn && !cut.has(f * W + e)) continue; const p_ = u - e, q_ = v - f, up = p_ + q_ <= 1, C = up ? [[e, f, 1 - p_ - q_], [e + 1, f, p_], [e, f + 1, q_]] as const : [[e + 1, f + 1, p_ + q_ - 1], [e, f + 1, 1 - p_], [e + 1, f, 1 - q_]] as const;
+      let much = -over, w2 = 0; for (const [x, z, w] of C) { const h = raw(x, z); much += h * w; if (h > over) w2 += w * w; } if (much <= (turn ? 1e-3 : 0.2) || !w2) continue;
+      again = true; for (const [x, z, w] of C) { const k = z * W + x; if (hs[k]! <= over) continue; hs[k] = hs[k]! - (much * w) / w2; for (const s of [0, 1, W, W + 1]) cut.add(k - s); }
+    }
+  } }
   /** On the border to bigger squares the small ones follow their edges, so no gap opens. */
   const snap = (i: number, j: number): number => {
     if (i % Q === 0 && j % K && (!isFine(i / Q - 1, Math.floor(j / Q)) || !isFine(i / Q, Math.floor(j / Q)))) { const a = j - (j % K); return lerp(raw(i, a), raw(i, a + K), (j - a) / K); }
@@ -72,13 +81,15 @@ export function buildGround(t: Track, p: Place | null, look: Look, o: GroundOpti
     }
     if (F.count) add(F.done(), m, false, true);
   }
-  if (!p) { if (setting === "coast") { const s = add(new THREE.PlaneGeometry(80000, 80000).rotateX(-Math.PI / 2), waterMaterial("#06141c", uTime, mood), false, false); s.position.set(0, B.minY - 20, 0); s.frustumCulled = false; } if (endless) country(wide, -1e9, setting, look, rect, o); }
+  if (!p) { if (setting === "coast") { const s = add(new THREE.PlaneGeometry(80000, 80000, 40, 40).rotateX(-Math.PI / 2), waterMaterial("#06141c", uTime, mood), false, false); s.position.set(0, B.minY - 20, 0); s.frustumCulled = false; } if (endless) country(wide, -1e9, setting, look, rect, o); }
   else { country(p.far, p.sea >= 0 ? p.water[p.sea]! : -1e9, setting, look, rect, o); waters(p, look, rect, o, (x, z) => { const [i, d] = nearest(x, z); return d - Math.max(t.wallL[i]!, t.wallR[i]!); }); }
   const drawn = (x: number, z: number): number => {
     const u = clamp((x - x0) / cell, 0, W - 1.001), v = clamp((z - z0) / cell, 0, H - 1.001), s = isFine(Math.floor(u / Q), Math.floor(v / Q)) ? 1 : K, i = Math.floor(u / s) * s, j = Math.floor(v / s) * s, a = (u - i) / s, b = (v - j) / s, h = (e: number, f: number): number => snap(i + e * s, j + f * s);
     return a + b <= 1 ? h(0, 0) + (h(1, 0) - h(0, 0)) * a + (h(0, 1) - h(0, 0)) * b : h(1, 1) + (h(0, 1) - h(1, 1)) * (1 - a) + (h(1, 0) - h(1, 1)) * (1 - b);
   };
-  void keep; return { land, nearest, far: wide, inner: rect, crossings: cross, built: block, taken, noise, drawn, material: m };
+  const made = (x: number, z: number): boolean => cut.has(Math.floor((z - z0) / cell) * W + Math.floor((x - x0) / cell)), land = (x: number, z: number): { y: number; far: number } => { const g = lie(x, z); if (made(x, z)) g.y = Math.min(g.y, drawn(x, z)); return g; };
+  const foot = (i: number, side: 1 | -1): number => { let h = 0; if (cut.size) for (const s of [0, 2, 4]) for (const o of [0.2, 0.9]) { const q = (i + Math.round(s / t.ds)) % t.n; at(t, q * t.ds, side * ((side > 0 ? t.wallR : t.wallL)[q]! + o), G); if (made(G.x, G.z)) h = Math.max(h, G.y - drawn(G.x, G.z) + 0.3); } return h; };
+  void keep; return { land, foot, nearest, far: wide, inner: rect, crossings: cross, built: block, taken, noise, drawn, material: m };
 }
 
 /** What changes slowly over the land doesn't need working out for every dot: a phone does it at the corners of the squares. */
@@ -169,5 +180,6 @@ function waters(p: Place, look: Look, r: THREE.Vector4, o: GroundOptions, clear:
   const wet = (i: number, j: number): number => { const own = body(i, j); if (own >= 0) return own; for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) { const q = body(i + a, j + b); if (q >= 0) return clear(p.near.x0 + (i + 0.5) * c.cell, p.near.z0 + (j + 0.5) * c.cell) > 5 ? q : -1; } return -1; };
   for (let j = 0; j < c.nz; j++) { let from = 0, cur = -1; const z = p.near.z0 + j * c.cell; for (let i = 0; i <= c.nx; i++) { const v = i === c.nx ? -1 : wet(i, j); if (v === cur) continue; if (cur >= 0) { const y = p.water[cur]!, a = p.near.x0 + from * c.cell, b = p.near.x0 + i * c.cell, k = F.corner(a, y, z, 0, 1, 0); F.corner(a, y, z + c.cell, 0, 1, 0); F.corner(b, y, z + c.cell, 0, 1, 0); F.corner(b, y, z, 0, 1, 0); F.quad(k, k + 1, k + 2, k + 3); } cur = v; from = i; } }
   if (F.count) o.add(F.done(), waterMaterial(look.water, o.uTime, o.mood), false, true);
-  if (p.sea >= 0) { const s = o.add(new THREE.PlaneGeometry(80000, 80000).rotateX(-Math.PI / 2).translate((r.x + r.z) / 2, p.water[p.sea]!, (r.y + r.w) / 2), waterMaterial(look.water, o.uTime, o.mood, new THREE.Vector4(p.near.x0, p.near.z0, p.near.x0 + c.nx * c.cell, p.near.z0 + c.nz * c.cell)), false, false); s.frustumCulled = false; }
+  // In squares, not in one piece: with two triangles of 80 km the depth is so coarse that the sea came out in front of the road.
+  if (p.sea >= 0) { const s = o.add(new THREE.PlaneGeometry(80000, 80000, 40, 40).rotateX(-Math.PI / 2).translate((r.x + r.z) / 2, p.water[p.sea]!, (r.y + r.w) / 2), waterMaterial(look.water, o.uTime, o.mood, new THREE.Vector4(p.near.x0, p.near.z0, p.near.x0 + c.nx * c.cell, p.near.z0 + c.nz * c.cell)), false, false); s.frustumCulled = false; }
 }

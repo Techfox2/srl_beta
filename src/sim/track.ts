@@ -153,7 +153,7 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
   // Barriers: the margin, pulled in on the inside of tight bends and where two parts of the lap run close.
   const wallL = F(), wallR = F();
   const oval = spec.kind === "oval", far = depths(spec, len, n);
-  const cell = 24, grid = new Map<string, number[]>();
+  const cell = 24, grid = new Map<string, number[]>(), over: number[] = [];
   for (let i = 0; i < n; i += 2) {
     const key = `${Math.floor(px[i]! / cell)},${Math.floor(pz[i]! / cell)}`;
     (grid.get(key) ?? grid.set(key, []).get(key)!).push(i);
@@ -177,6 +177,7 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
       for (const j of grid.get(`${gx},${gz}`) ?? []) {
         if (Math.abs(loopDiff(i, j, n)) * ds < 70) continue;
         const dx = px[j]! - px[i]!, dz = pz[j]! - pz[i]!, d = -tz[i]! * dx + tx[i]! * dz;
+        if (o && py[i]! - py[j]! > 5 && len2(dx, dz) < 7) over.push(i);
         if (Math.abs(dx * tx[i]! + dz * tz[i]!) > 6 || Math.abs(py[j]! - py[i]!) > 5) continue;
         const room = Math.max(w + 1, (Math.abs(d) - 1.5) / 2);
         if (d > 0) r = Math.min(r, room); else l = Math.min(l, room);
@@ -184,6 +185,8 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
     }
     wallL[i] = l; wallR[i] = r;
   }
+  // A banking that passes over another piece of the lap ends at a wall there. Its apron would hang down to the roofs of the cars below.
+  for (const c of over) for (let q = -Math.round(90 / ds); q * ds <= 90; q++) { const i = mod(c + q, n), W = bowl[i]! < 0 ? wallR : wallL; if (bowl[i]) W[i] = Math.min(W[i]!, hw[i]! + 2 + Math.max(0, Math.abs(q) * ds - 42) * 0.6); }
   for (const wall of [wallL, wallR]) {
     // Spread narrow places, then smooth, never cutting into the road.
     const t = wall.slice();

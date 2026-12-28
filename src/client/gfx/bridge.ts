@@ -1,6 +1,6 @@
 /** Where the lap crosses itself or runs under a roof: the slab and pillars of a bridge, and a tunnel with its lamps. */
 import * as THREE from "three";
-import { mod } from "../../sim/math.ts";
+import { lerp, mod } from "../../sim/math.ts";
 import { at, locate, newLoc, type Track } from "../../sim/track.ts";
 import type { Crossing } from "./near.ts";
 import { Faces, grain, NOISE, std, type Stage } from "./shade.ts";
@@ -12,9 +12,10 @@ export function buildBridges(t: Track, list: Crossing[], o: Stage): void {
   const spot = (i: number, d: number, y: number): [number, number, number] => { at(t, mod(i, t.n) * t.ds, d, P); return [P.x, P.y + y, P.z]; }, flat = (a: number[], b: number[], c: number[], d: number[]): void => { const e = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!], f = [d[0]! - a[0]!, d[1]! - a[1]!, d[2]! - a[2]!], n = [e[1]! * f[2]! - e[2]! * f[1]!, e[2]! * f[0]! - e[0]! * f[2]!, e[0]! * f[1]! - e[1]! * f[0]!], l = 1 / (Math.hypot(n[0]!, n[1]!, n[2]!) || 1); for (const s of [1, -1]) { const v = [a, b, c, d].map((q) => F.corner(q[0]!, q[1]!, q[2]!, n[0]! * l * s, n[1]! * l * s, n[2]! * l * s)); if (s > 0) F.quad(v[0]!, v[1]!, v[2]!, v[3]!); else F.quad(v[3]!, v[2]!, v[1]!, v[0]!); } };
   for (const c of list) {
     const wide = (i: number): [number, number] => [-t.wallL[mod(i, t.n)]! - 0.5, t.wallR[mod(i, t.n)]! + 0.5], step = Math.max(1, Math.round(4 / t.ds));
-    for (let q = -step; q < c.n + step; q += step) { const i = c.a + q, j = i + step, [l, r] = wide(i), [l2, r2] = wide(j); flat(spot(i, l, -SLAB), spot(j, l2, -SLAB), spot(j, r2, -SLAB), spot(i, r, -SLAB)); }
+    /* A banked road is no plate but a bowl. One plate from edge to edge would come up through the middle of it. */ const C = Array.from({ length: c.n + 1 }, (_, q) => t.bowl[mod(c.a + q, t.n)]).some((b) => b) ? 12 : 1;
+    for (let q = -step; q < c.n + step; q += step) { const i = c.a + q, j = i + step, [l, r] = wide(i), [l2, r2] = wide(j); for (let e = 0; e < C; e++) flat(spot(i, lerp(l, r, e / C), -SLAB), spot(j, lerp(l2, r2, e / C), -SLAB), spot(j, lerp(l2, r2, (e + 1) / C), -SLAB), spot(i, lerp(l, r, (e + 1) / C), -SLAB)); }
     // Walls that hold the ground at both ends, and pillars beside the road below.
-    for (const i of [c.a, c.a + c.n]) { const [l, r] = wide(i); flat(spot(i, l, -SLAB), spot(i, r, -SLAB), spot(i, r, -9), spot(i, l, -9)); }
+    for (const i of [c.a, c.a + c.n]) { const [l, r] = wide(i); for (let e = 0; e < C; e++) flat(spot(i, lerp(l, r, e / C), -SLAB), spot(i, lerp(l, r, (e + 1) / C), -SLAB), spot(i, lerp(l, r, (e + 1) / C), -9), spot(i, lerp(l, r, e / C), -9)); }
     let was = 9; for (let q = 0; q <= c.n; q++) {
       const i = c.a + q, [l, r] = wide(i); spot(i, 0, 0); loc.i = c.low; locate(t, P.x, P.z, loc); const out = Math.abs(loc.d) - (loc.d > 0 ? t.wallR : t.wallL)[loc.i]! - 1.6, now = out > 0 ? 1 : 0;
       if (was !== 9 && now !== was) for (const f of [0.12, 0.5, 0.88]) { const d = l + (r - l) * f, [x, y, z] = spot(i, d, -SLAB), w = 0.55; for (let e = 0; e < 4; e++) { const a = (e * Math.PI) / 2 + Math.PI / 4, b = a + Math.PI / 2; flat([x + Math.cos(a) * w, y, z + Math.sin(a) * w], [x + Math.cos(b) * w, y, z + Math.sin(b) * w], [x + Math.cos(b) * w, y - 12, z + Math.sin(b) * w], [x + Math.cos(a) * w, y - 12, z + Math.sin(a) * w]); } } was = now;
