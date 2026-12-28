@@ -145,7 +145,7 @@ Anybody who runs the game for others should say on a page of their own what is s
 - An account is a name, an e-mail address and a password, kept as a salted scrypt hash. The address is there for lost passwords and nothing else, and no other player ever gets to see it. Accounts from before 26 December 2026 may have none.
 - A recovery code, as a fingerprint. The code itself is shown to the player once.
 - With it: level, licence, rank per car, races, and reports against other drivers.
-- The player's own save: driver, careers and tracks, packed, at most 900 kilobytes. The server keeps the last version and never looks inside. It is there for as long as the account.
+- The player's own save: driver, career, settings and tracks, packed, at most 900 kilobytes. The server keeps the last version and never looks inside. It is there for as long as the account.
 - Results and reports are deleted after a year, sign-ins that nobody used after half a year.
 - Players can delete their account in the game (Multiplayer, Ranked, Account), and the save goes with it. Results of others stay, without that player's name.
 - Whoever plays without an account leaves nothing of the career on the server.

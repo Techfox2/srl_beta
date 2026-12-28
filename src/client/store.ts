@@ -81,11 +81,11 @@ export interface Stats { firstSeen: number; lastSeen: number; sessions: number; 
 export const newStats = (): Stats => ({ firstSeen: Date.now(), lastSeen: 0, sessions: 0, seconds: 0, metres: 0, races: 0, wins: 0, crashes: 0, topSpeed: 0, warnings: 0, rescues: 0, bests: {}, kart: 0, laps: {} });
 /** What the server last said about your rank, for the menu. Never sent back. */
 export interface KnownRank { tier: number; rating: number; races: number; placed: boolean }
-/** A career that waits while another one is played, with its own driver and numbers. See slots.ts. */
+/** A career with its driver and numbers. A save from before there was only one may hold several of them: see `single`. */
 export interface Parked { driver: Driver; career: Career; stats: Stats; /** When it was last played. */ at: number }
 export interface Save { v: 1; ranks: Record<string, KnownRank>; /** The racing licence as the server last showed it, or null without an account. Like the ranks: for the menu, never sent back. */ card: Licence | null; settings: Settings; driver: Driver; career: Career; stats: Stats; parked: Parked[]; tracks: TrackSpec[]; /** Which wordings this browser has heard, the latest at the end, so that nobody says the same thing twice in a row. */ heard: string[]; token: string; account: string; server: string; /** What the account has online. See cloud.ts. */ cloud: Kept | null }
-/** Which version of the online save this device has seen, whose it is, and what the careers here looked like then. */
-export interface Kept { who: string; rev: number; key: string }
+/** Which version of the online save this device has seen, whose it is, and what the career and the settings here looked like then. */
+export interface Kept { who: string; rev: number; key: string; set?: string }
 
 const KEY = "srl.save";
 /** Older saves lack the newer actions. A new default never takes a key the driver already uses for something else. */
@@ -94,6 +94,15 @@ function keysFrom(old: Partial<Keys> = {}): Keys { const taken = new Set(Object.
 export const lineFrom = (x: unknown): Settings["line"] | undefined => (x === true ? "full" : x === false ? "off" : x === "off" || x === "brake" || x === "full" ? x : undefined);
 /** Older saves lack what is newer; every gap gets its default. */
 export function mend(p: { driver?: Partial<Driver> | undefined; career?: Partial<Career> | undefined; stats?: Partial<Stats> | undefined; at?: number | undefined }): Parked { const c = newCareer(); return { driver: driverFrom(p.driver), career: { ...c, ...p.career, pro: { ...c.pro, ...p.career?.pro }, social: { ...c.social, ...p.career?.social } }, stats: { ...newStats(), ...p.stats }, at: p.at ?? 0 }; }
+/** Worth keeping: somebody has a name, or has driven something. */
+export function started(p: { driver: Driver; career: Career; stats: Stats }): boolean { return p.career.begun || p.driver.name.trim() !== "" || p.stats.kart > 0 || p.stats.races > 0; }
+/** Which of two careers has come further: one that has begun, and then the one with more time at the wheel. */
+export function ahead(a: Parked, b: Parked): boolean { return a.career.begun === b.career.begun ? a.stats.seconds > b.stats.seconds : a.career.begun; }
+/** One player, one career. An older save may hold several: the one that was played last goes on, or, if no night was raced in it yet, the one that has come furthest. The others stay in the save and out of sight, so that nothing is lost, and the cars they opened stay open. */
+function single(own: Parked, rest: Parked[]): Pick<Save, "driver" | "career" | "stats" | "parked"> {
+  let me = own; if (!own.career.totalNights) for (const p of rest) if (ahead(p, me)) me = p;
+  return { driver: me.driver, career: me.career, stats: me.stats, parked: me === own ? rest : [own, ...rest].filter((p) => p !== me && started(p)) };
+}
 function read(): Save {
   const fresh: Save = { v: 1, ranks: {}, card: null, settings: defaults(), driver: newDriver(), career: newCareer(), stats: newStats(), parked: [], tracks: [], heard: [], token: "", account: "", server: "", cloud: null };
   try {
@@ -102,7 +111,7 @@ function read(): Save {
 }
 /** Fills every gap of a save that was stored or came from somewhere else. */
 export function whole(s: Partial<Save>, fresh: Save): Save {
-  return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, ...aidsFrom(s.settings), line: lineFrom(s.settings?.line) ?? fresh.settings.line, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, ...(({ driver, career, stats }) => ({ driver, career, stats }))(mend(s)), parked: (Array.isArray(s.parked) ? s.parked : []).map(mend), heard: (Array.isArray(s.heard) ? s.heard : []).filter((x) => typeof x === "string") };
+  return { ...fresh, ...s, settings: { ...fresh.settings, ...s.settings, ...aidsFrom(s.settings), line: lineFrom(s.settings?.line) ?? fresh.settings.line, keys: keysFrom(s.settings?.keys), rig: { ...fresh.settings.rig, ...s.settings?.rig } }, ...single(mend(s), (Array.isArray(s.parked) ? s.parked : []).map(mend)), heard: (Array.isArray(s.heard) ? s.heard : []).filter((x) => typeof x === "string") };
 }
 export const save = read();
 /** Has `aidsFrom` changed something the driver doesn't know about yet? Says so once. */

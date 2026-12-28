@@ -35,7 +35,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 ## What is in it
 
 - **Karting:** nine lessons at a small kart track, from the first metre to catching a slide, with a teacher who shows it first if you like. The game starts here, and it can be skipped.
-- **Career:** the first night, qualifying against a hologram, six series with eight leagues each, eight to ten nights a season, on the league's own circuits and on real ones that suit the cars. The top three of 21 go up, and seven more get a last race for it. It has an ending, and a family downstairs that knows nothing about any of it. Six careers fit side by side.
+- **Career:** the first night, qualifying against a hologram, six series with eight leagues each, eight to ten nights a season, on the league's own circuits and on real ones that suit the cars. The top three of 21 go up, and seven more get a last race for it. It has an ending, and a family downstairs that knows nothing about any of it. A player has one career, one licence, one profile and one set of settings, all on one page.
 - **The rig:** it comes in a box, you put it together by hand, and its helmet is the door into every race. Each series brings a new wheel, and parts for it can be bought with what you earn.
 - **A life around it:** a phone and a laptop that work, letters, a local paper, things for your room, chores while the race clock runs, a fair, a tennis ball, and a road that is on no map.
 - **After the ending:** professional seasons in real cars, with sponsors you choose, their names on the car and their wishes to meet.
@@ -46,7 +46,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 - **Pit stops** in which every broken part is taken off and replaced in front of your eyes.
 - **Track builder** with hills, kerbs, banking, width, checks, test drives and share codes.
 - **The SRL racing licence:** three tests for every class of car, a letter that grows with clean races, and points for hitting people. A card with your face on it.
-- **Careers online:** the licence is also an account. Driver, careers and tracks are saved with it, and every device you sign in on has them.
+- **Your career online:** the licence is also an account. Driver, career, settings and tracks are saved with it, and every device you sign in on has them.
 - **Time attack** against the best lap you have ever driven there, with a hologram that drives it.
 - **Ranked:** six tiers per series, five placement races. The licence opens it, and its letter says how high you can go.
 - **Online:** private lobbies with a code, public races, events with spectators and a results export.

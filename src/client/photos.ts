@@ -7,9 +7,7 @@ function read(): Photo[] { if (all) return all; try { const v: unknown = JSON.pa
 /** Full storage costs the oldest pictures, not the career. */
 function write(): void { while (all) { try { localStorage.setItem(KEY, JSON.stringify(all)); return; } catch { if (!all.length) return; all.shift(); } } }
 room.make = () => { if (!read().length) return false; all!.shift(); try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { return false; } return true; };
-/** The pictures of a career that is gone. */
-export function forget(seed: number): void { all = read().filter((p) => p.c !== seed); write(); }
-/** Keeps those of these careers and no others: the rest of the house has moved out. */
+/** Keeps those of these careers and no others. */
 export function only(seeds: number[]): void { all = read().filter((p) => seeds.includes(p.c)); if (all.length) write(); else try { localStorage.removeItem(KEY); } catch { /* nothing stored */ } }
 export const photos = (): Photo[] => read().filter((p) => p.c === save.career.seed).reverse();
 export const photo = (id: string): Photo | undefined => read().find((p) => p.id === id);

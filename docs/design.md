@@ -139,7 +139,9 @@ How this is told: the first time the laptop opens, the Steward explains the leag
 
 **Cars open with the career.** Whoever starts has the Stock car. Going up to a series opens its cars everywhere else too: races of your own, time attack, split screen, private lobbies and test drives in the track builder. Public and ranked races and the licence tests always worked that way. Locked cars stay in the list and can be looked at from all sides, with their figures and the series that opens them. The end of the career opens all of them, and so does "Skip the career" under Settings, Data. In a private lobby only the host needs to have the car, so friends can take each other along.
 
-**Several careers.** Up to six people can live in the same save, each with a face, a number, a phone, a room and a place in the league. "Career" under Play shows them, with the car and the driver of each standing in the light while you go through the list. A new career starts with the first night and leaves the others alone, with somebody new or with the same face again. A series that one of them has reached is open to all of them outside the career. The Steward notices: "We have met. Your name was Robin then."
+**One career.** A player is one person in this game, with one racing licence, one profile, one career and one set of settings. Nobody chooses who drives tonight. All four stand on one page behind your face in the corner of the menu, and with a licence they are one account, on every device you sign in on. How a device draws the picture and a wheel that is set up on it stay with the device. Whoever creates a licence is called what it says.
+
+Two careers can still meet: one was begun as a guest, and then somebody signs in whose licence has another. The game asks once which of them goes on, says how far each has come, and the other one ends there. Saves from the days when up to six careers lived side by side go on with the one that was played last, or, if that was only a look, with the one with the most time at the wheel. The others stay in the save, out of sight, and the cars they opened stay open.
 
 **Going up** is a scene of its own. Three names, then the old car dissolves into the light it was made of and the next one takes shape, wakes up and says what it can do.
 
@@ -328,7 +330,7 @@ Merit and distinction also want every cone standing and nobody touched. The cloc
 
 **Points** are for hitting people: one for a contact that earns a warning, three for one that costs seconds, six for being thrown out or for ramming, two for leaving a ranked race. Six is the most one race can cost. A clean race takes one away. At twelve the licence is suspended, and only a test in traffic brings it back, with six points still on it. Cutting a corner or speeding in the pits is paid for in seconds and never written on the card.
 
-**It is an account.** You create a licence with a name, an e-mail address and a password, and there is no other kind. A recovery code comes with it, for the day the password is gone. Its place shows three states: "Not created yet" without an account, "Not initialized" until all three tests of one class are passed, and then the letter. The league keeps it: its server drives along in every test, and only public and ranked races count for it. From the moment it is created, your driver, careers and tracks are saved online too, so that you find them on any device. Whoever doesn't want one plays the whole career without.
+**It is an account.** You create a licence with a name, an e-mail address and a password, and there is no other kind. A recovery code comes with it, for the day the password is gone. Its place shows three states: "Not created yet" without an account, "Not initialized" until all three tests of one class are passed, and then the letter. The league keeps it: its server drives along in every test, and only public and ranked races count for it. From the moment it is created, your driver, your career, your settings and your tracks are saved online too, so that you find them on any device. Whoever doesn't want one plays the whole career without.
 
 Points from open races decide who stands in front on a public grid, and from eight on you meet others like you.
 
@@ -398,9 +400,10 @@ The title is the loading screen: it asks for one tap, because a browser gives ne
 
 | Page | What it holds |
 | --- | --- |
-| Home | Play, Multiplayer, Track builder, Settings. In the corner the driver, and how the save stands |
+| Home | Play, Multiplayer, Track builder, Settings. In the corner your face, and how the save stands |
+| Your face | You: the licence as a card, and behind four buttons the racing licence, your profile, your career and your settings |
 | Play | Career, Time attack, Race |
-| Career | Every career in the house, and another one. Below them what belongs to a career: karting, the professional season, the old room, the first night again, each from the day you know about it. Whoever has none yet starts at once |
+| Career | On with it, from wherever it stands: the next night, or after the call the professional season. Below that karting, the old room, the first night again, each from the day you know about it. Whoever has not begun yet starts at once |
 | Multiplayer | Online, Ranked, and split screen for two in front of one screen |
 | Online | Private: your own lobby, or a friend's with a code. Public: a race against whoever is there, one button for every car |
 | Ranked | The racing licence, the six tiers, and every series |

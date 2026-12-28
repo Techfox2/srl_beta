@@ -25,17 +25,17 @@ import { allTracks, circuits, mapSvg, SKIES, specFor, under, where, type Sky } f
 import { driver } from "./driver.ts";
 import { arrive } from "./keeping.ts";
 import { levelRow } from "./level.ts";
-import { known } from "./licence.ts";
+import { known, openLicence } from "./licence.ts";
 import { bestDevice, results, run, type RunOptions } from "./play.ts";
 import { pro } from "./pro.ts";
 import { school } from "./school.ts";
 import { settings } from "./settings.ts";
 import { sheet } from "./sheet.ts";
 import { career, firstNight } from "./story.ts";
-import { careers, type More } from "./careers.ts";
+import { identity } from "./identity.ts";
 import { record } from "../laps.ts";
 import { attack } from "./attack.ts";
-import { called, initiated, lockedBy, openOr, reached, started, wake } from "../slots.ts";
+import { initiated, lockedBy, openOr, reached } from "../slots.ts";
 
 export const CLASSES: [string, string][] = [["stock", "Stock"], ["cup", "Cup"], ["gt", "GT"], ["formula-oval", "Formula oval"], ["formula", "Formula"], ["volt", "Volt"], ["proto", "Prototype"], ["zenith", "Zenith"]];
 /** Those that somebody here has heard of. */
@@ -49,22 +49,20 @@ export const unlocked = reached;
 /** Your best rank, as the server last told it. */
 const rankLine = (): string => { const all = Object.entries(save.ranks), best = all.filter(([, r]) => r.placed).sort((a, b) => b[1].rating - a[1].rating)[0], n = (c: string) => CLASSES.find((x) => x[0] === c)?.[1] ?? c; if (best) return `${n(best[0])}: ${TIERS[best[1].tier]}, ${best[1].rating}`; const some = all.sort((a, b) => b[1].races - a[1].races)[0]; return some ? `${n(some[0])}: placement race ${Math.min(PLACEMENTS, some[1].races + 1)} of ${PLACEMENTS}` : `${PLACEMENTS} placement races to your first rank`; };
 const proLine = (): string => { const p = save.career.pro; return p.signed && !seasonOver(p) ? `${SERIES[p.series]!.name}, weekend ${p.round + 1} of ${ROUNDS}` : "Real cars, real sponsors, six weekends"; };
-/** Who else drives here. */
-const house = (): string => { const n = save.parked.length, a = n ? called(save.parked[0]!.driver) : ""; return !n ? "Start another one beside this one" : n === 1 ? `${called(save.driver)} and ${a}` : `${called(save.driver)}, ${a} and ${n === 2 ? called(save.parked[1]!.driver) : `${n - 1} more`}`; };
-/** Where the open career stands, or what waits if there is none. */
-const careerLine = (): string => { const c = save.career, st = STAGES[c.stage]!; return c.ended ? proLine() : c.begun ? `${st.name}, league ${c.league}, night ${c.round + 1}` : started(save) || save.parked.length ? house() : "One night, one advert, one seat"; };
+/** Where the career stands, or what waits if there is none. */
+const careerLine = (): string => { const c = save.career, st = STAGES[c.stage]!; return c.ended ? proLine() : c.begun ? `${st.name}, league ${c.league}, night ${c.round + 1}` : "One night, one advert, one seat"; };
 const carLine = (): string => { const all = openCars(), mine = all.filter(([id]) => reached(id)).length; return mine === all.length ? "Any circuit, any car" : `Any circuit, ${mine} of ${all.length} cars. The career opens more`; };
 /** Ranked begins with the racing licence, so as long as that is missing, it is what the menu speaks of. */
 const rankedLine = (): string => { const l = known(); return !l ? "Racing licence first, then six tiers" : l.held ? "Your racing licence is suspended" : !letterOf(l) ? "Three tests make your racing licence valid" : rankLine(); };
-/** What goes with a career besides driving on. It stands below the list of those who drive here. */
-const around = (): More[] => { const c = save.career, m: More[] = []; if (c.ended) m.push({ id: "pro", name: "Professional season", note: proLine() }, { id: "room", name: "Your old room", note: c.stage < 6 ? "Something in there is lit" : "The league still runs at night" }); if (c.begun || c.seen.includes("school")) m.push({ id: "kart", name: "Karting", note: save.stats.kart ? `Lessons, and your best lap of ${time(save.stats.kart, 1)}` : "Lessons for every part of driving" }); if (c.begun) m.push({ id: "story", name: "The first night", note: "Once more, from the advert on" }); return m; };
+/** What there is to do in the career. Going on comes first, and what else there is depends on how far the story has come. */
+const around = (): { id: "career" | "room" | "kart" | "story"; name: string; note: string }[] => { const c = save.career, m: ReturnType<typeof around> = [{ id: "career", name: c.ended ? "Professional season" : c.begun ? "Continue" : "Start", note: careerLine() }]; if (c.ended) m.push({ id: "room", name: "Your old room", note: c.stage < 6 ? "Something in there is lit" : "The league still runs at night" }); if (c.begun || c.seen.includes("school")) m.push({ id: "kart", name: "Karting", note: save.stats.kart ? `Lessons, and your best lap of ${time(save.stats.kart, 1)}` : "Lessons for every part of driving" }); if (c.begun) m.push({ id: "story", name: "The first night", note: "Once more, from the advert on" }); return m; };
 /** Two people need two things to hold on to, and a phone offers only one. */
 const sofa = (): boolean => !phone || pads().length > 1;
 
 /** The main menu, page by page: its name, and the page that Back leads to. */
-type Page = "" | "play" | "multi" | "online";
-const PAGES: Record<Page, readonly [name: string, up: Page | null]> = { "": ["", null], play: ["Play", ""], multi: ["Multiplayer", ""], online: ["Online", "multi"] };
-type Go = "fresh" | "career" | "attack" | "race" | "private" | "public" | "ranked" | "split" | "builder" | "settings" | "driver";
+type Page = "" | "play" | "career" | "multi" | "online";
+const PAGES: Record<Page, readonly [name: string, up: Page | null]> = { "": ["", null], play: ["Play", ""], career: ["Career", "play"], multi: ["Multiplayer", ""], online: ["Online", "multi"] };
+type Go = "fresh" | "career" | "room" | "kart" | "story" | "attack" | "race" | "private" | "public" | "ranked" | "split" | "builder" | "settings" | "you";
 /** What somebody saves online may still move in while one of these is open. */
 const NEAR: readonly Go[] = ["fresh", "private", "public", "ranked"];
 /** Three cars in the dark, one press, three engines. The music waits for the name on the floor. A second press skips to the menu. */
@@ -82,7 +80,8 @@ export async function mainMenu(): Promise<void> {
       const list = el("nav", { class: "list big" }), head = el("h1", { class: "crumb" }), item = (n: string, f: () => void, note = ""): void => { list.append(button(n, () => { was[sub] = n; f(); }, { class: "item", note })); };
       const pages: Record<Page, () => void> = {
         "": () => { item("Play", () => paint("play"), save.career.begun ? careerLine() : "Career, time attack, race"); item("Multiplayer", () => paint("multi"), sofa() ? "Online, ranked, split screen" : "Online and ranked"); item("Track builder", () => done("builder")); item("Settings", () => done("settings")); },
-        play: () => { item("Career", () => done("career"), careerLine()); item("Time attack", () => done("attack"), "An empty track, and your best lap to beat"); item("Race", () => done("race"), carLine()); },
+        play: () => { item("Career", () => (around().length > 1 ? paint("career") : done("career")), careerLine()); item("Time attack", () => done("attack"), "An empty track, and your best lap to beat"); item("Race", () => done("race"), carLine()); },
+        career: () => { for (const x of around()) item(x.name, () => done(x.id), x.note); },
         multi: () => { item("Online", () => paint("online"), "With friends, or against whoever is there"); item("Ranked", () => done("ranked"), rankedLine()); if (sofa()) item("Split screen", () => done("split"), "Two drivers, one sofa"); },
         online: () => { item("Private", () => done("private"), "Your own lobby, or a friend's with its code"); item("Public", () => done("public"), "Races anybody can join"); },
       };
@@ -90,20 +89,23 @@ export async function mainMenu(): Promise<void> {
         const back = PAGES[sub][1] === p; sub = p; const [name, up] = PAGES[p]; turn(list, back, () => { clear(list); head.textContent = name; pages[p](); if (up !== null) list.append(button("Back", () => paint(up), { class: "item" })); }); l.back = up === null ? null : () => paint(up);
         list.style.setProperty("--n", String(list.children.length)); const at = ([...list.children] as HTMLElement[]).find((b) => b.firstElementChild?.textContent === was[p]) ?? (list.firstElementChild as HTMLElement); requestAnimationFrame(() => at.focus({ preventScroll: true }));
       };
-      const l = layer("menu", el("div", { class: "menu-left" }, el("div", { class: "mini-logo" }, "SRL"), head, list), accountBox(() => done("driver"))); paint(sub);
+      const l = layer("menu", el("div", { class: "menu-left" }, el("div", { class: "mini-logo" }, "SRL"), head, list), accountBox(() => done("you"))); paint(sub === "career" && around().length < 2 ? "play" : sub);
       /* Once the menu can be seen, however long that took. */ requestAnimationFrame(() => requestAnimationFrame(() => { if (tellAids()) toast("Your Sim driver aids have new values. With the old ones the car would now spin. See Settings, Driving.", 9000); })); return l;
     });
     /* Somebody has played on in another window. From here it would be the old state that goes on. */ if (elsewhere()) { location.reload(); return; }
     fresh = () => undefined; if (!NEAR.includes(go)) cloud.home = false;
-    if (go === "career") await drivers(); if (go === "attack") { const c = await choose("attack"); if (c) await attack(c, races().find(([id]) => id === c.car)![1]); } if (go === "race") await race(); if (go === "split") await split(); if (go === "settings") await settings(); if (go === "driver") await driver();
+    if (go === "career") await onward(); if (go === "room") { save.career.done = true; await career(); } if (go === "kart") await school(true); if (go === "story") await firstNight(true, true); if (go === "attack") { const c = await choose("attack"); if (c) await attack(c, races().find(([id]) => id === c.car)![1]); } if (go === "race") await race(); if (go === "split") await split(); if (go === "settings") await settings(); if (go === "you") await you();
     if (go === "builder") await (await import("./builder.ts")).builder(); if (go === "private" || go === "public" || go === "ranked") await (await import("./online.ts")).online(go);
   }
 }
-/** One entry for everything about careers: who drives tonight, somebody new, and what comes before and after. Whoever has none yet starts at once. */
-async function drivers(): Promise<void> {
-  const to = started(save) || save.parked.length ? await careers(around()) : "go"; if (to === "back") return;
-  if (to === "pro") await pro(); else if (to === "kart") await school(true); else if (to === "story") await firstNight(true, true); else if (to === "room") { save.career.done = true; await career(); }
-  else { if (save.career.ended) await pro(); else await career(); /* Somebody new who never sat down leaves no trace. */ if (!started(save) && save.parked.length) wake(0); }
+/** On with the career, wherever it stands. */
+const onward = (): Promise<void> => (save.career.ended ? pro() : career());
+/** Everything that is you, behind your face in the corner: licence, profile, career and settings. */
+async function you(): Promise<void> {
+  for (;;) {
+    const to = await identity(careerLine()); /* Whoever signs in on the way to the licence gets their career here, and nothing else is open then that could still hold the old one. */ cloud.home = to === "licence"; if (!to) return;
+    if (to === "licence") await openLicence(); else if (to === "driver") await driver(); else if (to === "settings") await settings(); else { await onward(); return; } cloud.home = false;
+  }
 }
 
 interface Choice { track: string; car: string; laps: number; rivals: number; sky: Sky; stops: number; safety: boolean }
