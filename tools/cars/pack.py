@@ -64,7 +64,8 @@ def pure(V, N, mid, ao, lists, kind, weak):
     return V, N, mid, ao, [T[kind[pick] == q].reshape(-1) for q in range(3)]
 
 
-LODS = [dict(target=62000, err=0.0009, nw=0.05, prune=False, loose=False), dict(target=17000, err=0.0045, nw=0.03, prune=True, loose=False), dict(target=4600, err=0.022, nw=0.02, prune=True, loose=True)]
+# nw: how much a bend in the light counts against one in the shape, in metres. shine: how much more it counts on painted panels. With too little of it a door reflects like crumpled foil.
+LODS = [dict(target=74000, err=0.0009, nw=0.05, shine=40, prune=False, loose=False), dict(target=17000, err=0.0045, nw=0.03, shine=10, prune=True, loose=False), dict(target=4600, err=0.022, nw=0.02, shine=6, prune=True, loose=True)]
 WHEEL = [dict(target=6800, err=0.0018, nw=0.02, prune=False, loose=False), dict(target=900, err=0.012, nw=0.01, prune=True, loose=True)]
 
 

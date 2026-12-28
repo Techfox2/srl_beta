@@ -26,7 +26,7 @@ def harness(x, y, z):
 
 def cabin(c, x, z, y, roof, dash, belt, hw, hood_top, back, central=False, stay=0.62):
     """x, z: where the driver sits. y: floor height. dash: z of the dash top. hw: half width at the belt."""
-    add = lambda m: c.add(m, 6); add(seat(x, y, z)); add(both(rbox((0.17, y - 0.012, z - 0.06), (0.03, 0.06, 0.34), 0.004, "metal")).translate([x, 0, 0])); c.add(steering(y + 0.56, z - 0.47, x, 0.30), 5); c.wheel = (x, y + 0.56, z - 0.47, 0.30)
+    add = lambda m: c.add(m, 6); add(seat(x, y, z)); y > 0.10 and add(both(rbox((0.17, y - 0.012, z - 0.06), (0.03, 0.06, 0.34), 0.004, "metal")).translate([x, 0, 0])); c.add(steering(y + 0.56, z - 0.47, x, 0.30), 5); c.wheel = (x, y + 0.56, z - 0.47, 0.30)
     d = shape([(dash - 0.42, belt - 0.02), (dash, belt - 0.01), (dash + 0.03, belt - 0.05), (dash + 0.02, belt - 0.16), (dash - 0.15, belt - 0.30), (dash - 0.42, belt - 0.30)], 0.02); add(prism(d, -hw + 0.03, hw - 0.03, "x", "cabin", 0.01))
     add(rbox((x, belt + 0.005, dash - 0.02), (0.20, 0.10, 0.02), 0.01, "gloss", (0.25, 0, 0))); add(rbox((x, belt + 0.005, dash - 0.008), (0.17, 0.075, 0.004), 0.004, "screen", (0.25, 0, 0)))
     add(rbox((x + 0.33 * (1 if x < 0 else -1), belt - 0.07, dash + 0.035), (0.20, 0.13, 0.02), 0.01, "gloss", (0.1, 0, 0)))

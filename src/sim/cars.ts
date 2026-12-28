@@ -157,10 +157,10 @@ export const GUESTS: Record<string, CarSpec> = {
 export const SAFETY: CarSpec = { ...CARS.gt!, id: "safety", series: "safety", special: "none", mass: 90000 };
 /** What a car looks like is up to its driver: some classes have three bodies for the same car. Nothing under them changes, not even the box that other cars hit. */
 export const BODIES: Record<string, readonly (readonly [name: string, about: string])[]> = {
-  stock: [["Coupe", "Two doors, slab sides, louvres on the bonnet."], ["Pickup", "The bed has never carried anything. The tailgate says so."], ["Fastback", "Four round lamps, a scoop, and hips."]],
-  gt: [["Long nose", "The engine in front of you, the cabin set far back."], ["Mid-engine", "The engine behind you, and glass over it."], ["Saloon", "Square, with box arches. Somebody's uncle had one."]],
+  stock: [["Coupe", "Two doors, slab sides, louvres on the bonnet."], ["Pickup", "The bed has never carried anything. The tailgate says so."], ["Fastback", "A long nose, three bars of light on each side, and hips."]],
+  gt: [["Long nose", "The engine in front of you, the cabin set far back."], ["Mid-engine", "The engine behind you, and glass over it."], ["Coupe", "Two tall grilles, square arches, and a boot that would hold a suitcase."]],
   zenith: [["Dart", "One edge from the tip of the nose to the tail, and a fin that stands on it."], ["Hammer", "Flat front, square shoulders, and a wing that grows out of the back."], ["Wave", "Not a single edge, a tail like a boat, and two rudders that lean outwards."]],
-  proto: [["Fin", "A fin down the back and a wing as wide as the car."], ["Blade", "No fin, sharp wings, one line of light at the tail."], ["Long tail", "Covered rear wheels, and a tail that takes its time."]],
+  proto: [["Fin", "A fin down the back and a wing as wide as the car."], ["Blade", "No fin, a wing on two floors, one line of light across the nose and one across the tail."], ["Edge", "Straight lines, sharp corners, and lamps that stand upright."]],
 };
 /** The model for a body, by the number a driver has chosen. */
 export const bodyOf = (car: string, n = 0): string => (n > 0 && n < (BODIES[car]?.length ?? 0) ? `${car}-${"abc"[n]}` : car);

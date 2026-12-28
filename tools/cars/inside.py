@@ -324,6 +324,8 @@ def frame_of(c, H, x, y, dash, belt, hw, hz, za, zb, bars=True, r=.0140):
         P = [np.array(rail(z, .046)) for z in np.linspace(za, zb, 7)] + [np.array(rail(z, .055)) for z in np.linspace(zb + .15, hz - .02, 3)]; f = P[0]; P = [np.array([hw - .045, y, dash - .02]), np.array([hw - .040, belt - .10, max(f[2] + .05, dash - .20)])] + P; pipe(c, [p * [s, 1, 1] for p in P], r)
         if bars: pipe(c, [(s * (hw - .055), y + .30, dash + .02), (s * (hw - .060), y + .36, (dash + hz) / 2), (s * (hw - .055), y + .42, hz)], .017); pipe(c, [(s * (hw - .055), y + .14, dash + .02), (s * (hw - .060), y + .20, (dash + hz) / 2), (s * (hw - .055), y + .26, hz)], .017)
         gusset(c, np.array(rail(zb, .062)) * [s, 1, 1], (0, -.45, -1), (0, -.1, 1), .06)
+    # Behind the doors a panel to the back of the car, and a shelf from there to the window. Over the shoulder you would otherwise look out through the arch of the rear wheel.
+    c.add(both(rbox((hw - .008, (y + belt - .034) / 2, hz + .56), (.008, belt - .034 - y, 1.18), .002, "flock"))); c.add(both(rbox((hw + .066, belt - .038, hz + .25), (.156, .008, 1.00), .002, "flock")))
     a = np.array(rail(hz - .02, .055)); pipe(c, [(-hw + .03, y, hz), (-hw + .03, belt, hz), a * [-1, 1, 0] + [0, 0, hz], (-a[0] + .10, a[1] + .030, hz), (a[0] - .10, a[1] + .030, hz), a * [1, 1, 0] + [0, 0, hz], (hw - .03, belt, hz), (hw - .03, y, hz)], r + .002); wrap(c, np.array(rail(hz - .32, .055)) * [np.sign(x), 1, 1], np.array(rail(hz - .08, .055)) * [np.sign(x), 1, 1])
 
 

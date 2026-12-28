@@ -45,15 +45,20 @@ def forged(r, w, rim=0.70, spokes="fork10", rimmat="forged", lipmat=None, nutmat
             L = [bar([(hub * 0.9, deep + 0.004, 0), (rr * 0.45, deep + (e - deep) * 0.14, 0), (rr * 0.75, deep + (e - deep) * 0.52, 0), (R1, e - 0.004, 0)], (0.044, 0.030, 0.027, 0.048), (0.038, 0.030, 0.022, 0.016), rimmat)]
         elif kind == "twin":  # pairs that run side by side
             L = [bar([(hub * 0.9, deep + 0.004, s * 0.011), (rr * 0.50, deep + (e - deep) * 0.18, s * 0.0165), (R1, e - 0.004, s * 0.023)], (0.018, 0.015, 0.021), (0.036, 0.026, 0.016), rimmat) for s in (-1, 1)]
+        elif kind == "cover": L = []
         else:  # "turbine": arms that lean into the way the wheel turns
             L = [bar([(hub * 0.9, deep + 0.004, 0), (rr * 0.45, deep + (e - deep) * 0.18, 0.012), (rr * 0.75, deep + (e - deep) * 0.55, 0.034), (R1, e - 0.004, 0.066)], (0.040, 0.027, 0.028, 0.050), (0.036, 0.028, 0.020, 0.013), rimmat)]
         arm_ += [m.rotate([360 * i / n, 0, 0]) for m in L]
-    s = union(*arm_) ^ lathe([(-h, 0), (h * 0.90, 0), (h * 0.90, rr * 0.985), (-h, rr * 0.985)], rimmat, 84); out.append((s, 1))
+    if kind == "cover":  # a closed lid of carbon, as single-seaters wear it, with slits through which the disc glows; at speed they run together
+        lid = lathe([(deep - 0.004, hub * 0.9), (deep + 0.005, rr * 0.36), (e - 0.014, rr * 0.80), (e - 0.003, R1), (e - 0.009, R1), (e - 0.021, rr * 0.79), (deep - 0.002, rr * 0.35), (deep - 0.011, hub * 0.9)], "carbon", 84)
+        s = lid - union(*[prism(shape([(-0.0035, rr * 0.50), (0.0035, rr * 0.50), (0.0230, rr * 0.83), (0.0110, rr * 0.83)], 0.003), -h, h * 1.1, "x", "carbon").rotate([360 * i / n, 0, 0]) for i in range(n)])
+    else: s = union(*arm_) ^ lathe([(-h, 0), (h * 0.90, 0), (h * 0.90, rr * 0.985), (-h, rr * 0.985)], rimmat, 84)
+    out.append((s, 1))
     # Hub, the ring that keeps the nut from turning, and the nut.
     out.append((lathe([(deep - 0.040, 0.0), (deep + 0.010, 0.0), (deep + 0.010, hub * 0.90), (deep + 0.004, hub * 1.10), (deep - 0.012, hub * 1.34), (deep - 0.040, hub * 1.36)], rimmat, 48), 0)); f = deep + 0.008
     nut = lathe([(f, 0.0), (f + 0.024, 0.0), (f + 0.024, 0.0265), (f + 0.021, 0.0300), (f + 0.007, 0.0325), (f + 0.005, 0.0390), (f, 0.0400)], nutmat, 48); cut = lathe([(f + 0.008, 0), (f + 0.05, 0), (f + 0.05, 0.0165), (f + 0.010, 0.0155)], "well", 24)
     for i in range(8): a = (i + 0.5) / 8 * TAU; cut += lathe([(f + 0.0065, 0), (f + 0.05, 0), (f + 0.05, 0.0062), (f + 0.0065, 0.0062)], nutmat, 10, "x", (0, np.cos(a) * 0.0355, np.sin(a) * 0.0355))
     out.append((nut - cut, 0)); out.append((lathe([(f, 0), (f + 0.016, 0), (f + 0.014, 0.0085), (f, 0.0090)], "metal", 20), 0))
-    out.append((lathe([(deep, hub), (deep + 0.004, hub), (e, R1), (e - 0.004, R1)], rimmat, 56), 2))
+    out.append((lathe([(deep, hub), (deep + 0.004, hub), (e, R1), (e - 0.004, R1)], rimmat, 56) if kind != "cover" else lid, 2))
     if vane: out.append((lathe([(h * 0.70, rr * 0.56), (h * 0.73, rr * 0.555), (h * 0.845, rr * 0.66), (h * 0.905, rr * 0.965), (h * 0.86, rr * 0.968), (h * 0.80, rr * 0.66)], vane, 84), 0))
     return out

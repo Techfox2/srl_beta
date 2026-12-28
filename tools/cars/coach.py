@@ -126,10 +126,10 @@ def inlay(c, skin, poly, a, b, d0, d1, mat, axis="z"):
     c.add((skin(d0, mat) - skin(d1, mat)) ^ prism(poly, a, b, axis, mat))
 
 
-def projector(c, skin, x, y, r, deep=0.030, n=36, core=0.62, bezel="chrome", long=0.055):
-    """One round light: a bright ring, a bowl, and a lens with the lamp in the middle of it."""
-    z = probe(skin(), abs(x), y) + deep; f = (lambda m: m) if x > 0 else flip; X = abs(x)
-    c.add(f(lathe([(z - 0.010, r * 1.00), (z - 0.012, r * 1.10), (z - 0.004, r * 1.17), (z + long, r * 1.17), (z + long, 0), (z + 0.030, 0), (z + 0.026, r * 0.45), (z + 0.010, r * 0.86)], bezel, n, "z", (X, y, 0)))); c.add(f(ball((X, y, z + 0.022), (r * core, r * core, 0.020), "head", 20)))
+def projector(c, skin, x, y, r, deep=0.030, n=36, core=0.62, bezel="chrome", long=0.055, flat=1.0):
+    """One round light: a bright ring, a bowl, and a lens with the lamp in the middle of it. `flat` below 1 makes all of it less deep, where a tyre stands close behind."""
+    k = flat; z = probe(skin(), abs(x), y) + deep * k; f = (lambda m: m) if x > 0 else flip; X = abs(x)
+    c.add(f(lathe([(z - 0.010 * k, r * 1.00), (z - 0.012 * k, r * 1.10), (z - 0.004 * k, r * 1.17), (z + long * k, r * 1.17), (z + long * k, 0), (z + 0.030 * k, 0), (z + 0.026 * k, r * 0.45), (z + 0.010 * k, r * 0.86)], bezel, n, "z", (X, y, 0)))); c.add(f(ball((X, y, z + 0.022 * k), (r * core, r * core, 0.020 * k), "head", 20)))
 
 
 # --- Aero ------------------------------------------------------------------------------------------------

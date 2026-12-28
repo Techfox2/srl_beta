@@ -1,5 +1,6 @@
 /** Car shaders: paint with liveries and decals, trim, crumpling, and the light-to-metal materialise effect. */
 import * as THREE from "three";
+import { lean } from "../path.ts";
 import type { Decal } from "./carfile.ts";
 import { idleScreen } from "./dash.ts";
 import { CELL_W, decalAtlas, numberCell, type Look } from "./looks.ts";
@@ -114,7 +115,7 @@ const CRUMPLED = /* glsl */ `{ float k=clamp(vCrush*9.,0.,1.); if(k>0.){ vec3 fn
 /** From the seat of a closed car the roof is left out: the eye of a game sits further back than a head does, and would look at the ceiling. The cockpit brings a brow of its own (tools/cars/inside.py). */
 const ROOFLESS = /* glsl */ `uniform float uSeat; uniform vec4 uBox; bool roofed(){ return uSeat>.5&&uBox.x>.3&&vObj.y>uBox.y+.11&&abs(vObj.x)<uBox.x+.12&&vObj.z>uBox.z-.1&&vObj.z<uBox.w; }`;
 export function paintMaterial(U: CarUniforms, decals: Decal[], look: Look, side = 0): THREE.MeshPhysicalMaterial {
-  const m = new THREE.MeshPhysicalMaterial({ /* Colour below, lacquer above. The colour itself hardly mirrors anything: when it did, a bright sky lay on every car like chalk. */ color: 0xffffff, metalness: 0, roughness: 0.55, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.15 });
+  const m = new THREE.MeshPhysicalMaterial({ /* Colour below, lacquer above. The colour itself hardly mirrors anything: when it did, a bright sky lay on every car like chalk. */ color: 0xffffff, metalness: 0, roughness: 0.55, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.045, envMapIntensity: 1.15 });
   const dk = Array.from({ length: MAX_DECALS }, (_, i) => { const d = decals[i]; return d ? new THREE.Vector4(d[0], d[1], d[2], d[3]) : new THREE.Vector4(-1, 0, 0, 1); }), dw = Array.from({ length: MAX_DECALS }, (_, i) => decals[i]?.[4] ?? -2);
   Object.assign(U, { uDecal: { value: decalAtlas().tex }, uDk: { value: dk }, uDw: { value: dw }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uC: { value: new THREE.Color() }, uPat: { value: 0 }, uNum: { value: 0 }, uBrand: { value: 0 }, uAds: { value: new THREE.Vector3(-1, -1, -1) }, uFinish: { value: 0 } });
   setLook(U, look);
@@ -123,7 +124,7 @@ export function paintMaterial(U: CarUniforms, decals: Decal[], look: Look, side 
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${VERT_IN}\n${VERT_HEAD}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERT_SET}\n${VERT_BODY}`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", /* glsl */ `#include <common>
 ${PASSING_HEAD}
-uniform sampler2D uDecal; uniform vec3 uA,uB,uC; uniform float uPat,uNum,uBrand,uFinish,uDirt; uniform vec3 uAds; uniform vec4 uDk[${MAX_DECALS}]; uniform float uDw[${MAX_DECALS}]; varying vec4 vCol; varying vec4 vMat; varying float vShade;
+uniform sampler2D uDecal; ${lean ? "" : "uniform mat3 normalMatrix;"} uniform vec3 uA,uB,uC; uniform float uPat,uNum,uBrand,uFinish,uDirt; uniform vec3 uAds; uniform vec4 uDk[${MAX_DECALS}]; uniform float uDw[${MAX_DECALS}]; varying vec4 vCol; varying vec4 vMat; varying float vShade;
 ${HOLO_HEAD}
 ${FIXING}
 ${ROOFLESS}
@@ -166,14 +167,18 @@ bool within=uSeat>.5&&(!gl_FrontFacing||(abs(vObj.x)<uBox.x&&/* the footwell rea
       .replace("#include <metalnessmap_fragment>", /* glsl */ `float metalnessFactor = within?0.:(uFinish>1.5?.78:metalness)*(1.-sticker);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${CRUMPLED}`)
       .replace("#include <clearcoat_normal_fragment_maps>", /* glsl */ `#include <clearcoat_normal_fragment_maps>
+${lean ? "" : `/* Lacquer is sprayed on panels laid by hand: over a door the reflection swings a little, and from close by it has the skin of an orange. */ { vec3 grain=vObj*230.; float near=1.-smoothstep(.12,.32,length(fwidth(grain))); normal=normalize(normal+normalMatrix*(sin(vObj.zxy*vec3(7.,5.,6.)+1.6*sin(vObj.yzx*vec3(4.,3.,5.)))*.0022+(vec3(vnoise(grain),vnoise(grain+19.),vnoise(grain+47.))-.5)*.012*near)); }`}
+/* The colour lies under the lacquer. Looked at from the side, light has a longer way through it: it gets darker and fuller there, so a curve looks round. */ if(!within){ float nv=saturate(dot(normal,normalize(vViewPosition))); float deep=pow(1.-nv,1.6)*(uFinish>.5&&uFinish<1.5?.35:1.); vec3 full=diffuseColor.rgb*diffuseColor.rgb/max(.02,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))); diffuseColor.rgb=mix(diffuseColor.rgb*1.03,full*.62,deep*.75); }
 clearcoatNormal = normal; if(flake>0.){ vec3 fc=floor(vObj*900.); vec3 fr=vec3(hash31(fc),hash31(fc+7.),hash31(fc+13.))-.5; normal=normalize(normal+fr*.22*flake); }`)
       .replace("#include <lights_physical_fragment>", /* glsl */ `#include <lights_physical_fragment>
-material.clearcoat *= within?0.:(uFinish>.5&&uFinish<1.5?.12:1.)*(1.-clamp(dirt*1.5+scr,0.,1.));`)
+material.clearcoatF0 = vec3(.07); /* Fresh lacquer, polished before every race: nearly twice what glass gives back. */ material.clearcoat *= within?0.:(uFinish>.5&&uFinish<1.5?.12:1.)*(1.-clamp(dirt*1.5+scr,0.,1.));`)
+      .replace("#include <lights_fragment_maps>", /* glsl */ `#include <lights_fragment_maps>
+/* What stands along the horizon, trees and stands and fences, is dark against the sky and mirrors as a line in every flank. Without it a door is one flat colour. */ { vec3 w=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); float top=.06+.045*vnoise(w*vec3(7.,0.,7.)+31.); clearcoatRadiance*=1.-.75*smoothstep(-.03,.0,w.y)*(1.-smoothstep(top,top+.05,w.y)); }`)
       .replace("#include <lights_fragment_end>", PASSING("paint"))
       .replace("#include <aomap_fragment>", SHADE)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${holo(false)}`);
   };
-  m.customProgramCacheKey = () => `srl-paint-12-${side}`;
+  m.customProgramCacheKey = () => `srl-paint-13-${side}`;
   return m;
 }
 const NO_ADS: [number, number, number] = [-1, -1, -1];

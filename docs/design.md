@@ -263,11 +263,11 @@ A wheel has the colour of its tyre's wear, here and in the small car next to the
 
 ## Three bodies for a car
 
-Stock, GT, Prototype and Zenith each have three bodies on the same car:
+The cars of the first six series look like the real ones of their class today, without names and badges. The Zenith is our own. Stock, GT, Prototype and Zenith each have three bodies on the same car:
 
 - **Stock:** a coupe, a pickup whose bed has never carried anything, a fastback with hips.
-- **GT:** a long nose, a mid-engined one with glass over the engine, a square saloon with box arches.
-- **Prototype:** one with a fin, one with sharp wings and a line of light at the tail, one with a long tail that covers the rear wheels.
+- **GT:** a long nose behind a tall grille of standing bars, a mid-engined wedge with glass over the engine, a coupe with two tall grilles and square arches.
+- **Prototype:** one with a fin and four round lamps on each side, one with a wing on two floors and a line of light across nose and tail, one with straight edges and lamps that stand upright.
 - **Zenith:** Dart, Hammer and Wave, see [The seventh series](#the-seventh-series).
 
 They differ only to the eye. Weight, grip, air and the box that others hit are the same, so nobody has to choose the quick one. You pick under Your driver, Suit and car, or where you set up a race. Rivals have their own taste, and online everybody sees yours.
@@ -452,6 +452,6 @@ The league and the real world look different. In the real world a helicopter fol
 
 ## Rules for new content
 
-- No names, logos, car shapes, layouts, sounds or texts from real series or other games. There are two exceptions: the layouts of real circuits, named after places, and the shape of the Volt, which follows the Gen4 car of electric racing without its names or logos.
+- No names, logos, car shapes, layouts, sounds or texts from real series or other games. There are two exceptions: the layouts of real circuits, named after places, and the shapes of the league's cars, which follow real ones of their class without their names or logos: the Volt the Gen4 car of electric racing, the others the cars that race today. Zenith, Shadow and kart are our own.
 - Level is time at the wheel, rank is skill. Neither ever feeds the other.
 - The Steward never claims to know something the game does not store.

@@ -1,5 +1,5 @@
-"""SRL Formula: the single-seater of the league, and its low-drag trim for ovals (formula_oval.py). A slim nose that droops onto a wing in layers, pods that fall away over a wide floor, a tail as narrow as the gearbox allows,
-a rear wing whose tips roll over into the end plates."""
+"""SRL Formula: the single-seater of the league, after the Grand Prix cars of these years (only the shape: no names, no badges), and its low-drag trim for ovals (formula_oval.py). A slim nose that droops onto a wing in layers,
+pods that fall away over a wide floor, a tail as narrow as the gearbox allows, a rear wing whose tips roll over into the end plates, closed lids on the wheels and a small wing over the inner half of each front tyre."""
 from coach import *
 from cabin import steering
 from openwheel import cockpit, halo, suspension
@@ -10,7 +10,7 @@ ZF, ZR, R = -1.78, 1.52, 0.36
 
 def monocoque():
     z = [-2.70, -2.48, -2.15, -1.78, -1.40, -1.00, -0.60, -0.20, 0.20, 0.62]; O = [0] * 10; top = np.array([0.205, 0.285, 0.392, 0.478, 0.548, 0.596, 0.625, 0.640, 0.650, 0.655]); low = np.array([0.155, 0.180, 0.232, 0.266, 0.250, 0.196, 0.138, 0.098, 0.080, 0.075]); w = np.array([0.062, 0.084, 0.112, 0.138, 0.172, 0.214, 0.262, 0.300, 0.315, 0.300]); h = top - low
-    return Skin([lines(z, O, low), lines(z, w * 0.66, low), lines(z, w, low + h * 0.34), lines(z, w * 0.97, top - h * 0.24), lines(z, w * 0.62, top - 0.006), lines(z, O, top)], [0.030, 0.055, 0.050, 0.045], (-2.70, 0.62), crown=[0, 0.002, 0.003, 0.002, 0.004], ends=(0.045, 0.03), ns=[5, 5, 5, 4, 7], nf=7)
+    return Skin([lines(z, O, low), lines(z, w * [0.66, 0.66, 0.66, 0.66, 0.70, 0.82, 0.70, 0.66, 0.66, 0.66], low), lines(z, w, low + h * 0.34), lines(z, w * 0.97, top - h * 0.24), lines(z, w * 0.62, top - 0.006), lines(z, O, top)], [0.030, 0.055, 0.050, 0.045], (-2.70, 0.62), crown=[0, 0.002, 0.003, 0.002, 0.004], ends=(0.045, 0.03), ns=[5, 5, 5, 4, 7], nf=7)
 
 
 def cover():
@@ -47,6 +47,9 @@ def build(oval=False):
     c.pair(prism(shape([(-0.20, 0.078), (0.66, 0.078), (0.86, 0.112), (0.86, 0.126), (0.64, 0.096), (-0.20, 0.090)], 0.004), 0.755, 0.795, "x", "carbon", 0.001)); [c.pair(rbox((0.775, 0.070, z), (0.004, 0.034, 0.040), 0.001, "carbon")) for z in (-0.12, 0.14, 0.40, 0.64)]; ramp(c, 1.34, 2.14, 0.49, 0.300, 6, 0.050)
     # Suspension; beside the rear wheels a ladder of small winglets on the brake ducts.
     suspension(c, ZF, 0.80, R, R, (0.13, 0.285, 0.445, 0.18)); suspension(c, ZR, 0.77, R, R, (0.10, 0.205, 0.360, 0.25), True)
+    # Over the front tyres: a blade that follows the tread, a fence along its inner edge, a stay down to the brake duct.
+    arc = lambda q, a, b, n=22: [(ZF + np.sin(t) * q, R + np.cos(t) * q) for t in np.linspace(a, b, n)]; c.pair(sweep([(-0.056, -0.0022), (0.056, -0.0022), (0.056, 0.0022), (-0.056, 0.0022)], [(0.704, y, z) for z, y in arc(0.424, -0.42, 0.86)], "carbon", scale=[(0.62 + 0.38 * np.sin(np.pi * min(1, u * 1.6 + 0.12)) if u < 0.55 else 1.0 - 0.30 * ((u - 0.55) / 0.45) ** 2, 1) for u in np.linspace(0, 1, 22)]))
+    c.pair(prism(sg.Polygon(arc(0.418, -0.40, 0.80) + arc(0.448, -0.20, 0.80)[::-1]).buffer(0.002), 0.6465, 0.6505, "x", "carbon", 0.001)); c.pair(tube([(0.585, R + 0.16, ZF + 0.03), (0.612, R + 0.32, ZF + 0.03), (0.648, R + 0.428, ZF + 0.03)], 0.0065, "carbon", 8, 14, ry=0.020))
     for i, y in enumerate((0.20, 0.27, 0.34, 0.41, 0.48)): c.pair(wing([(0.500, y + 0.012, ZR - 0.10 + i * 0.012, 0.15, 0.22), (0.565, y, ZR - 0.11 + i * 0.012, 0.17, 0.22)], "carbon", 0.10, 0.06, 8, False))
     front(c, oval); rear(c, oval)
     # Small things: mirrors, a camera on the hoop, an aerial, the pipe.
@@ -79,5 +82,5 @@ def rear(c, oval):
     c.pair(rbox((0.500 if not oval else 0.497, 0.640, 2.462), (0.008, 0.130, 0.010), 0.002, "rain"), 2)
 
 
-wheel_ = lambda w, vane: dict(r=R, w=w, rim=0.665, spokes="fork10", rimmat="forged", lipmat=None, nutmat="nut", bandmat="band", text="TARN", dish=0.10 if w < 0.34 else 0.26, face=0.70, **({"vane": "carbon"} if vane else {}))
+wheel_ = lambda w, vane: dict(r=R, w=w, rim=0.665, spokes="cover10", rimmat="forged", lipmat=None, nutmat="nut", bandmat="band", text="TARN", dish=0.10 if w < 0.34 else 0.26, face=0.70, **({"vane": "carbon"} if vane else {}))
 WHEELS = dict(f=wheel_(0.30, False), r=wheel_(0.37, False))
