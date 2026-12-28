@@ -31,6 +31,11 @@ go first
 echo "--- The web view loses everything it has stored ---"
 rm -rf "$(xcrun simctl get_app_container "$UDID" $ID data)/Library/WebKit"
 go second
-grep -q 'DONE played' "$OUT/first.log" && grep -q 'DONE again' "$OUT/second.log" && grep -q 'the save came back' "$OUT/second.log" && ! grep -q 'SRL|ERROR' "$OUT"/*.log
+# One by one: "set -e" doesn't stop at a line joined with "&&", so it would let every one of these through.
+bad() { echo "error: $1"; exit 1; }
+grep -q 'DONE played' "$OUT/first.log" || bad "the first start was not played to the end"
+grep -q 'DONE again' "$OUT/second.log" || bad "the second start was not played to the end"
+grep -q 'the save came back' "$OUT/second.log" || bad "the save did not come back"
+if grep -h 'SRL|ERROR' "$OUT"/*.log; then bad "the game reported an error"; fi
 # An empty screen is a small file: nothing in it but one colour.
 for f in "$OUT"/first-race1.png "$OUT"/first-end.png "$OUT"/second-race2.png; do size=$(stat -f %z "$f"); echo "$(basename "$f") $size bytes"; [ "$size" -gt 600000 ] || { echo "error: $(basename "$f") looks empty"; exit 1; }; done
