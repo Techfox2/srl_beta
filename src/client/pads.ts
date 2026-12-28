@@ -22,8 +22,8 @@ export const padName = (id: string): string => { const s = id.replace(/\s*\((?=[
 
 const WHEEL = /wheel|g25|g27|g29|g920|g923|pro racing|driving force|t150|t248|t300|t500|tmx|t-gt|ts-pc|ts-xw|thrustmaster|fanatec|csl|clubsport|podium|moza|simagic|simucube|cammus|asetek|pedal|heusinkveld|shifter|handbrake/i;
 const PAD = /xbox|x-box|xinput|dualshock|dualsense|wireless controller|joy-con|8bitdo|stadia|pro controller|gamepad|joypad|game ?pad|controller/i;
-/** Wheels, pedals, shifters and button boxes. Everything else counts as a controller. */
-export const isWheel = (g: RawPad): boolean => WHEEL.test(g.id) || (g.mapping !== "standard" && g.axes.length > 0 && !PAD.test(g.id) && !(g.axes.length >= 6 && g.buttons.length >= 10 && g.buttons.length <= 18));
+/** Wheels, pedals, shifters and button boxes. Everything else counts as a controller, also one without a name that has two sticks and about as many buttons as a hand can reach. */
+export const isWheel = (g: RawPad): boolean => WHEEL.test(g.id) || (g.mapping !== "standard" && g.axes.length > 0 && !PAD.test(g.id) && !(g.axes.length >= 4 && g.buttons.length >= 10 && g.buttons.length <= 20));
 
 /** Where a raw layout keeps things. `t`: trigger axes that rest at -1. `hat`: one axis that holds the whole D-pad. */
 interface Layout { axes: [number, number, number, number]; b: readonly number[]; t?: [number, number]; d?: [number, number]; hat?: number }
@@ -44,6 +44,9 @@ export function stateOf(g: RawPad): PadState {
   if (L.hat !== undefined && g.axes.length > L.hat) { const v = ax(L.hat), k = Math.round(((v + 1) * 7) / 2); if (v >= -1.01 && v <= 1.01 && !(v === 0 && !awake.has(`${g.id}/hat`))) { awake.add(`${g.id}/hat`); if (k === 7 || k <= 1) b[12] = 1; if (k >= 1 && k <= 3) b[15] = 1; if (k >= 3 && k <= 5) b[13] = 1; if (k >= 5 && k <= 7) b[14] = 1; } else if (v !== 0) awake.add(`${g.id}/hat`); }
   return { axes: L.axes.map(ax), b };
 }
+const rested = new Set<string>();
+/** A stick counts in menus once it has been seen at rest. On Windows other devices can pass for a controller and hold an axis at its end for ever, and a pedal rests there too: they would keep the menu to themselves. */
+export const atHome = (key: string, x: number, y: number): boolean => { if (Math.hypot(x, y) < 0.35) rested.add(key); return rested.has(key); };
 /** Stick travel to steering: a dead centre, then a curve that is gentle in the middle. */
 export function stick(x: number, dead: number, curve: number): number { const m = Math.min(1, Math.max(0, (Math.abs(x) - dead) / Math.max(0.05, 0.96 - dead))); return Math.sign(x) * m ** curve; }
 /** A trigger's first few percent are play. */

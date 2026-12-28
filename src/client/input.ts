@@ -7,7 +7,7 @@ import { clamp, clamp01 } from "../sim/math.ts";
 import type { Controls, Vehicle } from "../sim/vehicle.ts";
 import { awake, sideways, touchy } from "./device.ts";
 import { Hands, wheelRack } from "./hands.ts";
-import { buttonName, isWheel, padName, PB, stateOf, stick, trigger, type PadState } from "./pads.ts";
+import { atHome, buttonName, isWheel, padName, PB, stateOf, stick, trigger, type PadState } from "./pads.ts";
 import { tilt } from "./tilt.ts";
 import { KEYS_L, KEYS_R, save, type Action, type Keys, type Rig, type Source } from "./store.ts";
 
@@ -67,7 +67,7 @@ export function readSource(s: Source | null): number {
 /** Finds the control that has moved furthest from a snapshot: the calibration wizard's ear. */
 export type Snapshot = Map<string, { axes: number[]; buttons: number[] }>;
 /** A stick of any ordinary controller, for looking around in menus. */
-export const padAxis = (i: number): number => { for (const g of thumbPads()) { const v = stateOf(g).axes[i] ?? 0; if (Math.abs(v) > 0.16) return v; } return 0; };
+export const padAxis = (i: number): number => { for (const g of thumbPads()) { const q = stateOf(g).axes, v = q[i] ?? 0; if (Math.abs(v) > 0.16 && atHome(`${g.index}/${g.id}/${i >> 1}`, q[i & 2] ?? 0, q[(i & 2) + 1] ?? 0)) return v; } return 0; };
 export const snapshot = (): Snapshot => new Map(pads().map((g) => [g.id, { axes: [...g.axes], buttons: g.buttons.map((b) => b.value) }]));
 export function moved(a: Snapshot, least = 0.35): Source | null {
   let best: Source | null = null, bd = least;
@@ -138,7 +138,7 @@ const held = new Map<string, number>();
 let catcher: { f: (i: number) => void; free: boolean } | null = null; export const capturePad = (f: ((i: number) => void) | null): void => { catcher = f ? { f, free: false } : null; };
 export function pollMenus(now: number): void {
   for (const g of pads()) {
-    if (isWheel(g) && g.mapping !== "standard") continue; const q = stateOf(g), x = q.axes[0] ?? 0, y = q.axes[1] ?? 0, b = (i: number) => (q.b[i] ?? 0) > 0.5;
+    if (isWheel(g) && g.mapping !== "standard") continue; const q = stateOf(g), home = atHome(`${g.index}/${g.id}/0`, q.axes[0] ?? 0, q.axes[1] ?? 0), x = home ? q.axes[0] ?? 0 : 0, y = home ? q.axes[1] ?? 0 : 0, b = (i: number) => (q.b[i] ?? 0) > 0.5;
     // Whatever moves is what the driver is holding: a button, a trigger, a stick.
     const live = q.b.findIndex((z) => z > 0.5); if (live >= 0 || Math.hypot(x, y) > 0.5) { lastDevice = "pad"; padAt = g.index; }
     if (catcher) { if (live < 0) catcher.free = true; else if (catcher.free) { const f = catcher.f; catcher = null; for (const n of ["up", "down", "left", "right", "ok", "back", "menu", "alt", "prev", "next"]) held.set(`${g.index}${n}`, now + 600); f(live); } continue; }

@@ -23,7 +23,7 @@ export function watchPads(): void {
   addEventListener("gamepaddisconnected", (e) => { const g = (e as GamepadEvent).gamepad; toast(`${padName(g.id)} disconnected.`, 4000); if (lastDevice === "pad") for (const f of [...gone]) f(); }); setInterval(hints, 150);
 }
 /** Why a controller may stay unseen, in one line. Empty if nothing is wrong. */
-export const padTrouble = (): string => (padsBlocked() ? "The page this game sits in keeps controllers to itself. Open the game in its own tab or window and it will find yours." : pads().length ? "" : "No controller seen yet. Plug it in or pair it, click this window once, then press any button on the controller.");
+export const padTrouble = (): string => (padsBlocked() ? "The page this game sits in keeps controllers to itself. Open the game in its own tab or window and it will find yours." : pads().length ? "" : "No controller seen yet. Plug it in or pair it, click this window once, then press any button on the controller. Still nothing? Close Steam and other controller tools, they can keep it to themselves.");
 
 // --- A picture of it ---------------------------------------------------------------------------------
 const SPOT: [number, number, number, number][] = [[PB.south, 243, 96, 9], [PB.east, 262, 78, 9], [PB.west, 224, 78, 9], [PB.north, 243, 60, 9], [PB.view, 138, 66, 5], [PB.menu, 182, 66, 5]];
