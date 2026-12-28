@@ -16,8 +16,10 @@ go() {
   local log="$OUT/$1.log" done="" began; began=$(date +%s); : > "$log"
   SIMCTL_CHILD_SRL_QUERY="?menu" SIMCTL_CHILD_SRL_PLAY="$HERE/play.js" xcrun simctl launch --console --terminate-running-process "$UDID" $ID > "$log" 2>&1 & local pid=$!
   while (($(date +%s) - began < 480)); do
+    # Asked before the pictures are taken: on a slow Mac one takes so long that the game is through while others still wait for their turn.
+    local over=""; if grep -q 'SRL|DONE' "$log"; then over=1; fi
     while read -r shot; do case " $done " in *" $shot "*) ;; *) done="$done $shot"; xcrun simctl io "$UDID" screenshot "$OUT/$1-$shot.png" > /dev/null 2>&1; esac; done < <(grep -o 'SRL|SHOT [a-z0-9]*' "$log" | awk '{print $2}')
-    grep -q 'SRL|DONE' "$log" && break; sleep 0.5
+    [ -n "$over" ] && break; sleep 0.5
   done
   xcrun simctl io "$UDID" screenshot "$OUT/$1-end.png" > /dev/null 2>&1 || true
   xcrun simctl terminate "$UDID" $ID || true; kill $pid 2> /dev/null || true
