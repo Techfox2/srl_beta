@@ -1,4 +1,4 @@
-/** Runs inside the test build (SRL_PLAY) and plays: it says what the web view can do, starts a quick race and counts pictures. Everything it finds goes to the log as "SRL|...". */
+/** Runs inside the test build (SRL_PLAY) and plays: it says what the web view can do, starts a race and counts pictures. Everything it finds goes to the log as "SRL|...". */
 (() => {
   const say = (...a) => console.log("SRL|" + a.join(" ")), wait = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (f, what, ms = 90000) => { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) { say("FAILED waiting for", what); throw new Error(what); } await wait(150); } };
   const press = async (word, sel = "button") => { const b = await until(() => [...document.querySelectorAll(sel)].find((x) => x.textContent.trim().startsWith(word) && !x.disabled), `"${word}"`); b.click(); await wait(900); };
@@ -11,7 +11,7 @@
     /** Until the picture runs. The first time ever, the graphics chip has to learn everything first, and on a simulated phone that takes its time. */
     const smooth = async (what) => { const t0 = performance.now(); let good = 0, last = t0; while (good < 40 && performance.now() - t0 < 150000) { await new Promise(requestAnimationFrame); const t = performance.now(); good = t - last < 250 ? good + 1 : 0; last = t; } say(what, "runs after", ((performance.now() - t0) / 1000).toFixed(1), "s"); };
     const race = async (n) => {
-      await press("Single player"); await press("Quick race"); await wait(1500); say(`SHOT choose${n}`); await wait(2500); await press("Drive"); await until(() => document.querySelector(".hud"), "the race"); await smooth(`race ${n}`); await wait(6000);
+      await press("Play"); await press("Race"); await wait(1500); say(`SHOT choose${n}`); await wait(2500); await press("Drive"); await until(() => document.querySelector(".hud"), "the race"); await smooth(`race ${n}`); await wait(6000);
       say("race", `${innerWidth}x${innerHeight}`, document.documentElement.className, "|", await rate(5), "| display", !!document.querySelector(".hud"), "canvas", document.getElementById("view").width, "x", document.getElementById("view").height); say(`SHOT race${n}`); await wait(4000);
     };
     if (was?.driver?.name === "Robin") { say("the save came back"); await race(2); say("DONE again"); return; }

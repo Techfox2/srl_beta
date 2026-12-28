@@ -40,7 +40,7 @@ import { audio } from "./audio/audio.ts";
 export interface LocalPlayer { car: number; gear: number; slot: Slot; rig: Rig; hud: Hud; hit: number; lastV: THREE.Vector3; prevVP: THREE.Matrix4; auto: AiDriver | null; /** What this player sees from the seat, and the mirrors that go with it. */ cockpit: Inside | null; rear: Rear | null; /** Light on the way to the box. */ guide: number; /** How far the springs are pressed in when nothing shakes them, m. */ slow: number }
 export interface SessionOptions {
   track: Track; cfg: RaceConfig; entrants: Entrant[]; looks: Look[]; players: { car: number; device: Device }[]; time?: TimeOfDay;
-  /** Lap time the hologram drives, for qualifying. */ target?: number;
+  /** Lap time the hologram drives, for qualifying and time attack. */ target?: number; /** What the display calls a drive that is no race and has no end. */ call?: string;
   /** How long the arrival takes, seconds: the particles come apart, a beam of them builds the car, you get in. 0 = already there. */ arrive?: number;
   onEvent?: (e: RaceEvent, s: Session) => void; onFrame?: (s: Session, dt: number) => void; onPause?: () => void;
   /** A driver called the crew, or called it off (0). */ onCall?: (order: number, car: number) => void;
@@ -238,6 +238,8 @@ export class Session {
     const how = save.settings.line, on = how !== "off" && this.guide && !this.playing && this.arrive >= 1 && this.watching < 0 && this.players.length === 1; if (on && !this.line) this.scene.add((this.line = new Guide(this.race.track, this.race.line)).mesh);
     if (this.line) this.line.mesh.visible = on; if (on) this.line!.update(this.car(p.car), how === "full", dt);
   }
+  /** From now on the hologram drives this time. */
+  chase(time: number): void { const T = this.ghostT; if (!T) return; const k = time / this.o.target!; for (let i = 0; i < T.length; i++) T[i]! *= k; this.o.target = time; }
   private ghost(dt: number): void {
     const T = this.ghostT; if (!T) return; const i = this.poses.length - 1, t = this.race.track, U = this.fleet.views[i]!.U; this.ghostAt += dt; const st = this.race.st[this.me.car]!, lapT = st.lap > 0 ? this.race.time - st.lapStart : -1; const o = this.poses[i]!; U.uReveal!.value = lapT < 0 || lapT > this.o.target! + 1 ? 0 : 0.75 + 0.15 * Math.sin(this.time * 3);
     if (lapT < 0) { o.p.set(0, -900, 0); return; } const tt = mod(lapT, this.o.target!); let a = 0, b = t.n; while (b - a > 1) { const m = (a + b) >> 1; if (T[m]! <= tt) a = m; else b = m; } const s = (a + (tt - T[a]!) / Math.max(1e-6, T[b]! - T[a]!)) * t.ds; const G = this.spare ??= structuredCloneCar(this.car(0)); place(G, t, s, sample(t, this.race.line.d, s), 60); o.p.set(G.p.x, G.p.y, G.p.z); o.q.set(G.q.x, G.q.y, G.q.z, G.q.w); o.om.fill(160); for (let w = 0; w < 4; w++) o.spin[w] = (o.spin[w]! + 160 * dt) % 6.283;

@@ -1,5 +1,5 @@
 /** What is for sale on Attic, and what people give you. Where each thing stands is in gfx/things.ts. */
-export interface Thing { id: string; name: string; /** In vouchers from the league; 0 for presents. */ price: number; words: string; by: string }
+export interface Thing { id: string; name: string; /** In euros; 0 for presents. */ price: number; words: string; by: string }
 export const ATTIC: Thing[] = [
   { id: "cactus", name: "Cactus, answers to Grip", price: 20, words: "Needs nothing. Grows when nobody's looking, mostly on race nights.", by: "ilse.h, moving in with somebody who has a balloon" },
   { id: "duvet", name: "Duvet cover with dinosaurs", price: 25, words: "Washed. I'm forty-one now.", by: "marten_w" },

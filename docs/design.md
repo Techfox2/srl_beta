@@ -30,7 +30,7 @@ Then nine short lessons, each on its own piece of the track. Every lesson has on
 
 Then it is September, the last Sunday of the season: six karts, four laps, and the others are as fast as you were in June. Afterwards Arno asks how old you are. If you had come at seven, he would have made some calls. You are not late for driving, only for a career. In October the kart track becomes a car park, and the rest of the story starts from there.
 
-Later the kart track is always open under Single player: any lesson, the board with the times, the Sunday race.
+Later the kart track is always open under Play, Career: any lesson, the board with the times, the Sunday race.
 
 ## The night
 
@@ -50,7 +50,7 @@ It stands between the bed and the door for the whole career, and it grows with y
 
 - **Built by hand.** A drum with three rings, a seat, something like a neck, pedals, eight vertebrae, a wheel, a helmet in your colours. You take a part and choose where it goes. Wrong places don't click, and some parts need others first. Whoever began before the rig existed gets it late, with an apology.
 - **A wheel for every series.** When you go up, the league sends the wheel of the new car. It's the same one you will hold in the cockpit. The old ones hang over your bed.
-- **Gus' shelf.** The tyre man builds parts at night and sells them on Attic for vouchers, some only from a later series on. You feel them in the views from inside:
+- **Gus' shelf.** The tyre man builds parts at night and sells them on Attic, some only from a later series on. You feel them in the views from inside:
 
 | Part | What you notice |
 | --- | --- |
@@ -86,7 +86,7 @@ The career happens in a house with other people in it. **Mika** is the best frie
   - *The Apex.* A small paper that writes about each of your nights, with one of your photographs, and calls you what you chose on the driver page. It asks for an interview once and prints your answers word for word.
   - *Mail.* The application that Mum keeps asking about, which you can really fill in. A boy of nine with a question. A neighbour with a complaint, who later moves the chair closer to the wall. A formula car that you have won, and the ten windows that come with it.
   - *Live.* Another league is always racing. The cameras go where something is about to happen, and two people who have been awake for too long say something about it.
-  - *Attic.* Parts for the rig, and other people's things, for vouchers that the league pays after each race. They stand in your room from then on: a goldfish that does laps, a cactus that grows with your race nights, a neon number, a frame for one of your own photographs. Presents from friends stand there too. Nothing on Attic makes the car faster, and vouchers cannot be bought.
+  - *Attic.* Parts for the rig, and other people's things, for the money that the league pays after each race. They stand in your room from then on: a goldfish that does laps, a cactus that grows with your race nights, a neon number, a frame for one of your own photographs. Presents from friends stand there too. Nothing on Attic makes the car faster, and real money buys nothing there.
 - **The door.** Before some races somebody knocks, and what they want has to be done by hand while the race clock runs. Whoever is not back in time starts last.
   - *The microwave.* Chicken, lasagne, soup. You set the time yourself. Dad comes in for a glass of water and has six different things to say about it.
   - *The drawers.* Six of them, full of things that nobody will ever throw away. In one lies a small screwdriver with a yellow handle.
@@ -137,15 +137,15 @@ Tilda and the Steward notice too. The Steward finds your father's way with route
 
 How this is told: the first time the laptop opens, the Steward explains the league with eight boards of lights and the next series above them. "How it works" keeps the same picture. After every night the table shows the points coming in and everybody moving to a new place, with what each place is worth beside it. Whoever can't be caught any more may go up at once.
 
-**Cars open with the career.** Whoever starts has the Stock car. Going up to a series opens its cars everywhere else too: quick race, practice, split screen, private lobbies and test drives in the track builder. Public and ranked races and the licence tests always worked that way. Locked cars stay in the list and can be looked at from all sides, with their figures and the series that opens them. The end of the career opens all of them, and so does "Skip the career" under Settings, Data. In a private lobby only the host needs to have the car, so friends can take each other along.
+**Cars open with the career.** Whoever starts has the Stock car. Going up to a series opens its cars everywhere else too: races of your own, time attack, split screen, private lobbies and test drives in the track builder. Public and ranked races and the licence tests always worked that way. Locked cars stay in the list and can be looked at from all sides, with their figures and the series that opens them. The end of the career opens all of them, and so does "Skip the career" under Settings, Data. In a private lobby only the host needs to have the car, so friends can take each other along.
 
-**Several careers.** Up to six people can live in the same save, each with a face, a number, a phone, a room and a place in the league. "Careers" in the single player menu shows them, with the car and the driver of each standing in the light while you go through the list. A new career starts with the first night and leaves the others alone, with somebody new or with the same face again. A series that one of them has reached is open to all of them outside the career. The Steward notices: "We have met. Your name was Robin then."
+**Several careers.** Up to six people can live in the same save, each with a face, a number, a phone, a room and a place in the league. "Career" under Play shows them, with the car and the driver of each standing in the light while you go through the list. A new career starts with the first night and leaves the others alone, with somebody new or with the same face again. A series that one of them has reached is open to all of them outside the career. The Steward notices: "We have met. Your name was Robin then."
 
 **Going up** is a scene of its own. Three names, then the old car dissolves into the light it was made of and the next one takes shape, wakes up and says what it can do.
 
 ## How hard it is
 
-Five levels, the same in the career, quick races, split screen, private lobbies and the professional season: Rookie, Club, Pro, Elite, Legend. One step is a little under three per cent of a lap, for everybody in the field.
+Five levels, the same in the career, in races of your own, split screen, private lobbies and the professional season: Rookie, Club, Pro, Elite, Legend. One step is a little under three per cent of a lap, for everybody in the field.
 
 After a race that was none, the game asks. Win by far and it offers faster rivals; finish near the back, far behind, and it offers slower ones. The answer is one button, and the question can be switched off.
 
@@ -159,14 +159,14 @@ A wreck on the road or a pile-up brings it out. It takes the lead, everybody clo
 - **A cheap stop.** Pits stay open. The engineer says so when a stop is owed or the car is hurt, and rivals think of it as well.
 - **When:** at most twice in a race, three times in a long one, and never when less than six kilometres are left. In about one race out of three a rival's engine or wheel gives up. That never happens to a person.
 - In the league light draws it onto the road, yellow and black, and takes it away again. Out in the world it is white and orange and simply there.
-- Quick races, split screen and private lobbies can switch it off. Public and ranked races have it.
+- Races of your own, split screen and private lobbies can switch it off. Public and ranked races have it.
 
 ## The Volt
 
 The electric car follows the fourth generation of the real ones: its photographs for the shape, its data sheet for the numbers. 450 kW in a race, 600 with a surge and in every other session, up to 700 back under braking, four driven wheels whose split follows the weight on them, 954 kg without a driver, 5.54 by 1.79 metres on a wheelbase of 3.08. With the 600 kW it needs 1.8 seconds to 100 km/h and 4.4 to 200, and reaches 336 km/h. On paper it is 1.8, 4.4 and more than 335. A test drives these numbers, so they stay true.
 
 - **Surge.** Two in a race, 24 seconds each. The zone glows at the outside of a slow corner, so fetching one costs time or a place. It is closed on the first lap and in the rain, and the display says so.
-- **Practice and qualifying** run on full power all the time, as in reality. There is no zone then, and the display says "Full power, 600 kW".
+- **Practice, time attack and qualifying** run on full power all the time, as in reality. There is no zone then, and the display says "Full power, 600 kW".
 - **Battery.** 55 kWh at the start, whatever the distance: a short race uses it up faster, the way it wears its tyres faster. It is a little too small to drive flat out. The mark on the gauge shows where the charge should be by now. Bar short of the mark: lift before the corners. Braking fills it.
 - **Two trims.** High downforce for qualifying, low drag for the race. The rear flap shows which.
 - **Tyres.** One grooved tread for everything short of a flood, and full wets. A stop is about charge and repairs, not about soft or hard.
@@ -187,7 +187,7 @@ The last stage has to be the fastest thing the league owns, so its numbers are t
 "Prototypes. This is the last stage. There isn't anything above it." Tilda says so, the league's own page says so, and both are wrong. Whoever comes through the Prototype season reads "Nobody left to beat", goes back to the room, and then the Steward says that it never said there were only six.
 
 - **Nobody is told.** The ladder ends at six, menus list six cars, no list of circuits has the new ones, and the letter S on the licence asks for six classes. All of that changes the moment somebody in the house has got there. Whoever had finished the game before there was a seventh series finds the light on in the old room.
-- **There is a word** that opens it early for quick races and lobbies: the name of the series, typed where track codes are typed. The Steward wants to know who told you. Typed again, it says that everything is open already.
+- **There is a word** that opens it early for races of your own and lobbies: the name of the series, typed where track codes are typed. The Steward wants to know who told you. Typed again, it says that everything is open already.
 - The phone rings, and the ending comes, only after the seventh.
 
 **The car** has no example in reality and no rulebook. 1,555 hp from a turbine that drives all four wheels, 900 kg with the driver, 416 km/h, 1.4 seconds to 100. It is as low as possible, as wide as the road allows, and there is little on it: a few large surfaces, all four wheels inside the body, black glass over the only seat, two colours. The two fans that hold it down sit in the tail for everybody behind to see, each in a ring of light in the second colour of the car, and a thin line of the same light runs along the sills. The designs are the league's own:
@@ -217,7 +217,7 @@ You sit in the middle, under glass, with a yoke in your hands. One handle is lab
 | 9 | Frostspan | Over the cracks of a glacier and once through it |
 | 10 | Nightfall Run | Up through a wood, then down 206 metres of ski slope that somebody has paved, gate after gate, under a lift that is still running |
 
-Three more places are not on the Earth, so they are not in the season. They stay in the list for quick races, practice and lobbies: **Cloudholm**, islands in the sky, **Tranquil Basin**, the Moon with gardens under glass, and **Zenith Ring**, a station above the Earth with the steepest banks of all.
+Three more places are not on the Earth, so they are not in the season. They stay in the list for races of your own, time attack and lobbies: **Cloudholm**, islands in the sky, **Tranquil Basin**, the Moon with gardens under glass, and **Zenith Ring**, a station above the Earth with the steepest banks of all.
 
 Each of them has something to look at from the grid, right where the start straight points: a lighthouse, the volcano, a city under glass, a tower with two rings of light, the mountains of the fjord.
 
@@ -227,7 +227,7 @@ In the track builder these ten worlds can stand round any circuit, once somebody
 
 ## Guest cars
 
-Some cars belong to no series. They stand at the end of the list where you set up a quick race, practice, split screen or a private lobby, and they are open to everybody from the first day. They don't count for anything: no league, no rank, no licence, no public queue. Everybody in the race drives the same one.
+Some cars belong to no series. They stand at the end of the list where you set up a race of your own, time attack, split screen or a private lobby, and they are open to everybody from the first day. They don't count for anything: no league, no rank, no licence, no public queue. Everybody in the race drives the same one.
 
 - **Shadow:** a folded-paper wedge from the eighties that somebody widened with riveted boxes until it filled the lane. Twelve cylinders, five litres, 660 hp, hardly any downforce, no trick. It slides before it bites. Inside nobody has tidied up since: a sheet of metal with levers, two clocks with needles, a gate of bright steel. As with every other car the shape, the name and the names on it are the league's own.
 
@@ -273,7 +273,7 @@ Nine circuits belong to the league and exist only inside the simulation, and sev
 - **Speedways:** the ovals at Daytona Beach and Speedway, and six that send you from the banking into the infield and back: Daytona Beach, Speedway, Concord, Klettwitz, Loudon and Monza as it was in 1955, with both loops.
 - They are named after the place, never after a company, an event or a sponsor. Roads, hills, houses, woods and water come from open maps; the advertising is invented.
 - Light and weather can be chosen for every circuit: dawn, day, dusk, night or rain. Only rain changes the grip.
-- Quick races, private lobbies, split screen, the professional season and public online races use them. In the track builder every circuit can be copied and changed. A copy keeps the road and the hills, but not the town around it.
+- Races of your own, time attack, private lobbies, split screen, the professional season and public online races use them. In the track builder every circuit can be copied and changed. A copy keeps the road and the hills, but not the town around it.
 
 ### Hills, kerbs and boards
 
@@ -286,7 +286,7 @@ What is not quite like the original: slopes, see above; Sebring is 150 metres sh
 
 ## Turning professional
 
-After the last race Ida Halden calls. From then on "Professional season" stands in the menu: real cars, real circuits, no simulation around them. The career ends there and every series is open. Until the call the menu does not mention it. Whoever wants to skip the league finds "Skip the career" under Settings, Data.
+After the last race Ida Halden calls. From then on "Professional season" stands under Play, Career: real cars, real circuits, no simulation around them. The career ends there and every series is open. Until the call the menu does not mention it. Whoever wants to skip the league finds "Skip the career" under Settings, Data.
 
 - **A season** is one of six series, with six weekends. A weekend is a qualifying session against the others' times and one race. After the last one you choose again.
 - **Reality looks different.** No beams, no hologram, no Steward. A garage instead of the light stage, circuits sign their own walls, race control speaks over loudspeakers. A lost wheel stays lost until you are in the pits.
@@ -294,9 +294,11 @@ After the last race Ida Halden calls. From then on "Professional season" stands 
 - **Trust** goes up and down by one per race. At zero they leave and don't come back this season. Gran's Vests never leaves.
 - **Money** buys nothing that makes the car faster. It pays the electricity bill, a train ticket for Mika, and one day a new roof.
 
+**One currency.** There are euros and nothing else. What the league pays for a race and what the sponsors pay go into the same account, and everything comes out of it: parts and things on Attic, the bill, the roof. There are no vouchers, no points to spend and no second purse, and real money buys nothing.
+
 ## The racing licence
 
-A plastic card with your face on it, issued by the Steward. It is the one record of how you drive, and ranked is built on it. "Racing licence" stands on the first page of the menu.
+A plastic card with your face on it, issued by the Steward. It is the one record of how you drive, and ranked is built on it. It stands at the top of the page for ranked races, and the laptop on your desk has it too.
 
 **Three tests for every class of car,** on circuits of the league. (The seventh class has its three as well, but the card doesn't mention it before you know, and no letter needs it.) A pass is for anybody who drives with care, distinction is for the quick ones, and the marks stand on a line in front of you while you drive. A phone that loses its line spoils nothing: the test waits up to half a minute and goes on from the same place.
 
@@ -326,7 +328,7 @@ Points from open races decide who stands in front on a public grid, and from eig
 
 ## Ranked
 
-Ranked stands on the first page of the menu, with your best rank below it. Every series has its own rank with six tiers, from Street to Apex, after five placement races. It needs an account and the licence for the car, and nobody is shown a higher tier than their letter carries. The rating itself keeps moving, so nothing is lost while the licence catches up. Without a server the page still shows the ranks it last saw and says why there is no race. The number in the menu is only a copy; the server never reads it.
+Ranked stands under Multiplayer, with your best rank below it. The page begins with what opens it: your racing licence, and the six tiers with the rating and the letter that each of them asks for. The best one you have reached stands out. Below are the series. Every series has its own rank with six tiers, from Street to Apex, after five placement races. It needs an account and the licence for the car, and nobody is shown a higher tier than their letter carries. The rating itself keeps moving, so nothing is lost while the licence catches up. Without a server the page still shows the ranks it last saw and says why there is no race. The number in the menu is only a copy; the server never reads it.
 
 ## How hard it is to be thrown out
 
@@ -378,6 +380,27 @@ Almost every circuit has a pit lane beside the start line, with one box per driv
 - **Part by part.** Nothing is repaired by magic at the end. The old wheels go first. Then comes everything that is broken, one after the other: nose, front wing, each suspension, both sides, rear wing, tail. The old part turns to light and is gone, two of the crew walk over, the new one glides in and becomes solid, without the dents. The new wheels go on last, and you can read the compound on them. The bigger the damage to a part, the longer its turn, and what isn't broken isn't touched. The line above says what is in hand, with a notch in the bar for every part.
 - Rivals plan their own stops and come in early when their car is badly bent.
 
+## Time attack
+
+Alone on the road, against the best lap you have ever driven there. Every circuit has a lap to beat for every car, with a list of its own for the rain. The hologram drives it in front of you, the display shows it and says every ten metres how far ahead or behind you are. Whoever is faster has a new lap to beat at once. Without a lap from before, the first one is it. At the end every lap stands in a list, with what the best of them was worth.
+
+Every lap in that car counts, also from qualifying or from a test drive in the track builder. A circuit that you rebuild starts again without any. Time attack belongs to nobody but you: it moves no rank, no licence and no league.
+
+## The menus
+
+The title is the loading screen: it asks for one tap, because a browser gives neither sound nor the whole screen before that. After it every page asks one thing, and Back always goes to the page you came from.
+
+| Page | What it holds |
+| --- | --- |
+| Home | Play, Multiplayer, Track builder, Settings. In the corner the driver, and how the save stands |
+| Play | Career, Time attack, Race |
+| Career | Every career in the house, and another one. Below them what belongs to a career: karting, the professional season, the old room, the first night again, each from the day you know about it. Whoever has none yet starts at once |
+| Multiplayer | Online, Ranked, and split screen for two in front of one screen |
+| Online | Private: your own lobby, or a friend's with a code. Public: a race against whoever is there, one button for every car |
+| Ranked | The racing licence, the six tiers, and every series |
+
+Nothing is promised that is not there: split screen is missing where there is only one phone, and nobody reads about the professional season before the call.
+
 ## On a phone
 
 The first night fits a phone better than any other device: you hold it upright and scroll the feed on it, full screen, without a drawn phone around it. For the race you turn it sideways, and the race waits until you have. "Drive upright" is there for people who lock the rotation.
@@ -389,13 +412,15 @@ The first night fits a phone better than any other device: you hold it upright a
 - **Help.** The car can accelerate by itself, and the sides can be swapped.
 - **Reading.** The road comes first. At the top left are your place, the lap, the one ahead and the one behind, and below them the road ahead with the next corner. In the middle at the bottom are speed and gear. Tilda, race control and the pits take turns at the top. A tap on your place shows everybody and the whole lap for seven seconds.
 - **Buttons.** Looking back is a button right above the special power: hold it for as long as you want to look. The camera is at the top, next to the pause. The one for the pits comes when there is a reason, "Back on track" when you are stuck, a small picture of the car when it is bent. The names of the pedals go once you know them. The names of the other buttons go with them.
-- **Pages.** One thing at a time. The laptop has five entries at the thumb, and the button that starts the race is always in sight. A quick race is one page with what you have chosen, and a page of its own for each choice. A lobby has the drivers on one side and the talk on the other, upright one below the other.
+- **Pages.** One thing at a time. The laptop has five entries at the thumb, and the button that starts the race is always in sight. A race of your own is one page with what you have chosen, and a page of its own for each choice. A lobby has the drivers on one side and the talk on the other, upright one below the other.
 
 Every screen has a layout for both ways of holding the phone. Split screen is hidden on phones unless two controllers are connected.
 
 ## Controllers
 
-Everything can be done with a controller, from the title to the track builder, and the game says so when one is plugged in. The hints show the letters of the pad in your hand. Settings, Controls has a page with a live picture of every button and stick, its own assignment, dead zone, steering curve, trigger range and a test for the vibration. Up to four people can share one screen.
+**Settings, Controls** has a row of cards with every way to drive, on every device: Touch (where there is a touchscreen), Controller, Keyboard, Wheel and pedals. Below each name stands whether it is in use, ready or not connected, and below the cards only what belongs to the chosen one. It opens on the one in your hands. A card chooses a page and not a device: you drive with whatever you touch last.
+
+Everything can be done with a controller, from the title to the track builder, and the game says so when one is plugged in. The hints show the letters of the pad in your hand. The page for the controller has a live picture of every button and stick, its own assignment, dead zone, steering curve, trigger range and a test for the vibration. Up to four people can share one screen.
 
 ## The look
 

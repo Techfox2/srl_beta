@@ -17,12 +17,13 @@ import { drop, send, tell, unread } from "./life.ts";
 import { phone, waiting } from "./phone.ts";
 import { told } from "./fame.ts";
 import { mapSvg, shortOf as short, specFor, whereOf } from "./circuits.ts";
+import { euro, gather } from "./cash.ts";
 import { bestDevice, results, run } from "./play.ts";
 import { outThere } from "./tilda.ts";
 
 const P = (): Pro => save.career.pro, put = (p: Pro): void => { save.career.pro = p; persist(true); };
 const once = (k: string): boolean => { if (save.career.seen.includes(k)) return false; save.career.seen.push(k); return true; };
-const euro = (n: number): string => `€${n.toLocaleString("en-GB")}`, fans = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(1)} million` : `${n},000`);
+const fans = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(1)} million` : `${n},000`);
 const T = (id: string): string => trackSpec(id).name;
 const SKY: Record<TimeOfDay, string> = { day: "Afternoon", dusk: "Evening", dawn: "Early morning", night: "Night", rain: "Rain" };
 
@@ -38,7 +39,7 @@ function stage(car?: string): ReturnType<typeof showroom> { const s = showroom()
 
 /** The garage, until you leave it. */
 export async function pro(): Promise<void> {
-  save.career.done = true; if (once("pro")) { send("real"); tab = "weekend"; persist(true); }
+  save.career.done = true; gather(); if (once("pro")) { send("real"); tab = "weekend"; persist(true); }
   for (;;) {
     // Also when the page was closed between the last flag and the cup.
     if (seasonOver(P()) && !P().titles.some((t) => t.season === P().season)) { await finale(); continue; }

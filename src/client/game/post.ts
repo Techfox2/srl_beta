@@ -1,6 +1,7 @@
 /** What lands in your inbox, and what you can do about it. Free of the browser, so that the tests can open every letter. */
 import { letterOf } from "../../sim/licence.ts";
 import { type Letter, persist, save } from "../store.ts";
+import { spend } from "./cash.ts";
 
 export interface Reply { say: string; flag?: string; /** What comes of it, under your answer. */ then: string }
 export type Task = "things" | "licence" | "data" | "live" | "form" | "talk" | "prize" | "road";
@@ -9,7 +10,7 @@ const C = () => save.career, knows = (k: string): boolean => C().mem.includes(k)
 
 /** Every letter there is. `a` is what it was sent with. */
 export const MAIL: Record<string, (a: string[]) => Mail> = {
-  seat: () => ({ from: "The Steward", addr: "steward@srl", sub: "Seat 21", text: ["Welcome. Your seat is number 21. It is kept warm. That is not a figure of speech.", "The league pays in vouchers. You get some for every race you finish, and more for finishing it well. They are good for a site called Attic. Drivers who live somewhere drive better.", "I read everything that is sent to this address. You may write to it anyway."], sign: "The Steward, Simulated Racing League", go: ["Spend them on Attic", "things"] }),
+  seat: () => ({ from: "The Steward", addr: "steward@srl", sub: "Seat 21", text: ["Welcome. Your seat is number 21. It is kept warm. That is not a figure of speech.", "The league pays you for every race you finish, and more for finishing it well. There is a site called Attic that takes the money. Drivers who live somewhere drive better.", "I read everything that is sent to this address. You may write to it anyway."], sign: "The Steward, Simulated Racing League", go: ["Spend it on Attic", "things"] }),
   licence: () => ({ from: "The Steward", addr: "steward@srl", sub: "Your racing licence", text: ["Whoever races here needs a licence. Put your name to it, and it is yours. I have the photograph already. You will not remember it being taken.", "There are three tests for every car: round the cones, against the clock, and between other people. I sit beside you in all of them. I don't take up much room.", "These evenings don't ask for it. The people out there do, the ones who race for a rank. And I like to have things in order. What you do here is kept with it, so that I find you on any device."], sign: "The Steward, Simulated Racing League", go: ["See the licence", "licence"] }),
   licence2: () => ({ from: "Dad", addr: "dad@home", sub: "licence", text: ["mum says you have a licence now", "can you drive me to the tip on saturday", "the car is full already"], sign: "dad", pick: [{ say: "It's for racing cars, Dad", then: "you should see the queue at the tip" }, { say: "What's in the car?", then: "the old shelf. and the new shelf" }] }),
   tilda1: () => ({ from: "Tilda", addr: "tilda@srl", sub: "your lap, next to mine", text: ["Morning. Or whatever it is where you are.", "I've driven your car round last night's circuit and put my lap next to your best one. It's under Data. Yellow is you, grey is me. Where the road is pink you're leaving time lying about. Pick it up, it's yours.", "I drive in slippers, by the way. It helps with the brakes."], sign: "T.", go: ["Look at the data", "data"] }),
@@ -65,4 +66,4 @@ export function fill(l: Letter, answers: number[], flag: string): void { l.said 
 export const wages = (points: number, out: boolean): number => (out ? 6 : 12) + points;
 export const owns = (id: string): boolean => C().things.includes(id);
 export function gift(id: string): void { if (!owns(id)) C().things.push(id); persist(true); }
-export function buy(id: string, price: number): boolean { const c = C(); if (owns(id) || c.purse < price) return false; c.purse -= price; c.things.push(id); persist(true); return true; }
+export function buy(id: string, price: number): boolean { if (owns(id) || !spend(price)) return false; C().things.push(id); persist(true); return true; }

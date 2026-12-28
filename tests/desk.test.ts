@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { KNOWN, STAGES } from "../src/sim/career.ts";
 import { ATTIC, GIFTS, thing } from "../src/client/game/attic.ts";
+import { cash, euro, gather, spend } from "../src/client/game/cash.ts";
 import { print } from "../src/client/game/paper.ts";
 import { newLicence, testsFor } from "../src/sim/licence.ts";
 import { buy, deliver, fill, FORM, gift, MAIL, owns, POPS, reply, TALK, unopened, wages } from "../src/client/game/post.ts";
@@ -29,7 +30,11 @@ describe("the paper", () => {
   it("prints the interview word for word, once", () => { save.career.mail = [{ id: "ask", n: 6, a: [], said: [1, 1, 0] }]; const o = { track: "X", how: "ok" as const, pos: 7, of: 21, winner: "Ada Vell", second: "Bram Quillon", out: 0, bang: false, pic: "", place: 6, leader: "Ada Vell" }; print({ n: 7, ...o }); print({ n: 8, ...o }); const l = save.career.paper.filter((x) => x.h === "\"Somebody has to have number 21\""); expect(l.length).toBe(1); expect(l[0]!.t).toContain("throw a ball at the ceiling"); });
 });
 describe("Attic", () => {
-  it("takes vouchers, once for each thing", () => { save.career.purse = 45; expect(buy("lava", 40)).toBe(true); expect(buy("lava", 40)).toBe(false); expect(buy("frame", 45)).toBe(false); expect(save.career.purse).toBe(5); gift("gerald"); gift("gerald"); expect(save.career.things).toEqual(["lava", "gerald"]); });
+  it("takes money, once for each thing", () => { save.career.purse = 45; expect(buy("lava", 40)).toBe(true); expect(buy("lava", 40)).toBe(false); expect(buy("frame", 45)).toBe(false); expect(save.career.purse).toBe(5); gift("gerald"); gift("gerald"); expect(save.career.things).toEqual(["lava", "gerald"]); });
+  it("takes what a sponsor paid as well: there is one currency and one account", () => {
+    const c = save.career; c.purse = 30; c.pro = { ...c.pro, money: 3600 }; expect(cash()).toBe(3630); expect(euro(cash())).toBe("€3,630"); expect(buy("fish", 75)).toBe(true); expect(cash()).toBe(3555); expect(c.purse).toBe(0);
+    c.purse = 45; expect(spend(4000)).toBe(false); expect(cash()).toBe(3600); gather(); expect([c.purse, c.pro.money]).toEqual([0, 3600]); gather(); expect(cash()).toBe(3600); expect(spend(3600)).toBe(true); expect(cash()).toBe(0);
+  });
   it("can be emptied within one career", () => { const nights = STAGES.slice(0, KNOWN).reduce((s, x) => s + x.rounds.length, 0), all = ATTIC.reduce((s, x) => s + x.price, 0); expect(all).toBeLessThan(nights * wages(13, false) + 30); expect(all).toBeGreaterThan(nights * 12); });
   it("has a picture of every thing", () => { const pics = files("things"); for (const t of [...ATTIC, ...GIFTS]) { expect(pics).toContain(t.id); expect(thing(t.id)).toBe(t); } });
 });

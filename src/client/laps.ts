@@ -26,6 +26,21 @@ export class LapLog {
 /** Writes a lap down if it is your best there. */
 export function book(all: Record<string, Lap>, key: string, l: Lap): boolean { const old = all[key]; if (old && old.t <= l.t) return false; delete all[key]; all[key] = l; const k = Object.keys(all); if (k.length > MOST) delete all[k[0]!]; return true; }
 
+/** What a driver's statistics know about laps. */
+interface Book { bests: Record<string, number>; laps: Record<string, Lap> }
+/** The best lap on a circuit in a car, 0 if there is none, and how it went if that is still known. Rain has a list of its own. */
+export function record({ bests, laps }: Book, track: string, car: string, wet = false): { best: number; lap?: Lap } {
+  const lap = laps[lapKey(track, car, wet)], old = bests[`${track}/${car}`]; /* The older list knows no rain. A time that stands there and here as a wet one was driven in the rain. */ const best = Math.min(lap?.t ?? Infinity, old && !wet && old !== laps[lapKey(track, car, true)]?.t ? old : Infinity);
+  return { best: best < Infinity ? best : 0, ...(lap ? { lap } : {}) };
+}
+/** A circuit that was rebuilt is another one. What somebody drove on the old one counts for nothing there. */
+export function forget(b: Book, track: string): void { for (const list of [b.bests, b.laps]) for (const k of Object.keys(list)) if (k.startsWith(`${track}/`)) delete list[k]; }
+/** When a lap came past each place, s, with one entry for every so many metres: what the display compares you with. */
+export function passing(l: Lap, length: number, every: number): Float32Array {
+  const n = l.v.length, per = length / n, at = [0]; for (const v of l.v) at.push(at.at(-1)! + per / Math.max(8, v)); const k = l.t / at[n]!;
+  return Float32Array.from({ length: Math.ceil(length / every) + 2 }, (_, i) => { const x = Math.min(n, (i * every) / per), j = Math.min(n - 1, Math.floor(x)); return (at[j]! + (at[j + 1]! - at[j]!) * (x - j)) * k; });
+}
+
 /** Somebody who makes no mistakes drives the same car, to have something to compare with. Works in slices, so that the picture keeps moving. */
 export class Example {
   best: Lap | null = null; /** 0..1 */ done = 0; private readonly race: Race; private readonly log: LapLog; private at = 0; private laps = 0;

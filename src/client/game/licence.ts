@@ -98,7 +98,7 @@ export async function openLicence(): Promise<void> {
   const go = await form(); if (go) await (await import("./online.ts")).online("licence", go);
 }
 /** Nobody has a licence yet: what it is, and how to get one. */
-function form(): Promise<"new" | "in" | null> {
+export function form(): Promise<"new" | "in" | null> {
   const s = showroom(); s.toMenu(); s.side = 1.55; s.zoom = 1.22; const alone = import.meta.env.MODE === "single";
   return ask<"new" | "in" | null>((done) => {
     const l = layer(`sheet left li-page${small() ? " whole" : ""}`, el("header", {}, el("h1", {}, "Racing licence"), backButton(() => done(null))), el("div", { class: "scroll set-body li-body li-form", tabindex: "-1" }, el("div", { class: "li-top" }, cardOf(null, "")), el("div", { class: "li-next" }, el("p", {}, alone ? "Licences are issued by the league's server, and this version of the game has none." : "Create it with a name, your e-mail and a password."),
