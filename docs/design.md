@@ -422,6 +422,8 @@ Every screen has a layout for both ways of holding the phone. Split screen is hi
 
 Everything can be done with a controller, from the title to the track builder, and the game says so when one is plugged in. The hints show the letters of the pad in your hand. The page for the controller has a live picture of every button and stick, its own assignment, dead zone, steering curve, trigger range and a test for the vibration. Up to four people can share one screen.
 
+**Looking around.** On the road the stick that doesn't steer turns the view, in all four cameras: to the side it shows what is beside you, pulled towards you it shows your car from the front, and halfway is halfway. Let go, and you look ahead again. From the seat it turns your head, no further than a neck goes.
+
 ## The look
 
 Photoreal circuits that fall apart into a holographic grid. Three stripes (yellow, cyan, pink) are the cursor, the loading screen and the first thing you see. The logo is the sign the opening ends on: SRL in wide white letters with a dark edge, lying on the three stripes as they sweep past. It is the same everywhere, from the menu to the home screen. The palette comes from CFT Academy. Headlines are Archivo, wide and italic. Every flash and beam gets softer with "Calm the light" in settings.

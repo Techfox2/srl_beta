@@ -49,5 +49,7 @@ const rested = new Set<string>();
 export const atHome = (key: string, x: number, y: number): boolean => { if (Math.hypot(x, y) < 0.35) rested.add(key); return rested.has(key); };
 /** Stick travel to steering: a dead centre, then a curve that is gentle in the middle. */
 export function stick(x: number, dead: number, curve: number): number { const m = Math.min(1, Math.max(0, (Math.abs(x) - dead) / Math.max(0.05, 0.96 - dead))); return Math.sign(x) * m ** curve; }
+/** The stick for looking around, as the direction one looks in and how far, 0..1: a round dead centre, and full before the very edge. */
+export function gaze(x: number, y: number): [number, number] { const r = Math.hypot(x, y), m = Math.min(1, Math.max(0, (r - 0.2) / 0.7)); return m ? [(x / r) * m, (y / r) * m] : [0, 0]; }
 /** A trigger's first few percent are play. */
 export const trigger = (v: number): number => Math.min(1, Math.max(0, (v - 0.04) / 0.92));

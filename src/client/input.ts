@@ -7,7 +7,7 @@ import { clamp, clamp01 } from "../sim/math.ts";
 import type { Controls, Vehicle } from "../sim/vehicle.ts";
 import { awake, sideways, touchy } from "./device.ts";
 import { Hands, wheelRack } from "./hands.ts";
-import { atHome, buttonName, isWheel, padName, PB, stateOf, stick, trigger, type PadState } from "./pads.ts";
+import { atHome, buttonName, gaze, isWheel, padName, PB, stateOf, stick, trigger, type PadState } from "./pads.ts";
 import { tilt } from "./tilt.ts";
 import { KEYS_L, KEYS_R, save, type Action, type Keys, type Rig, type Source } from "./store.ts";
 
@@ -101,12 +101,13 @@ export class Slot {
     if (a === "steerL" || a === "steerR") { const S = save.settings, v = stick(g.axes[S.padStick === "right" ? 2 : 0] ?? 0, S.deadzone, S.curve) + ((g.b[PB.right] ?? 0) - (g.b[PB.left] ?? 0)); return clamp01(a === "steerL" ? -v : v); }
     return top > 0.5 ? 1 : 0;
   }
+  /** Where the driver looks with the stick that does not steer: right and down are positive, nothing at rest. */ gaze: [number, number] = [0, 0];
   /** Edge-triggered: true once per press. */
   pressed(a: Action): boolean { return this.now.has(a) && !this.prev.has(a); }
   held(a: Action): boolean { return this.now.has(a); }
   /** Call once per frame. Turns device state into car controls. */
   read(v: Vehicle, dt: number, out: Controls): void {
-    const pad = this.pad(); this.seen = pad ? stateOf(pad) : null; this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause", "pit"] as const) if (this.want(a) > 0.5) this.now.add(a); if (this.device === "touch") finger.tap.clear();
+    const pad = this.pad(); this.seen = pad ? stateOf(pad) : null; { const k = save.settings.padStick === "right" ? 0 : 2, x = this.seen?.axes[k] ?? 0, y = this.seen?.axes[k + 1] ?? 0; this.gaze = pad && atHome(`${pad.index}/${pad.id}/${k >> 1}`, x, y) ? gaze(x, y) : [0, 0]; } this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause", "pit"] as const) if (this.want(a) > 0.5) this.now.add(a); if (this.device === "touch") finger.tap.clear();
     const S = save.settings, arrows = this.device === "touch" && S.touch === "arrows", dir = this.want("steerR") - this.want("steerL"), t = this.want("throttle"), b = this.want("brake"), H = this.hands, help = this.raw ? -1 : S.help;
     if (this.device === "wheel" && !S.rigStick) { out.steer = wheelRack(dir, S.wheelRange); H.thr = t; H.brk = b; }
     else out.steer = H.move(v, this.device.startsWith("keys") || arrows ? "keys" : this.device === "touch" ? (S.touch === "tilt" && tilt.live ? "tilt" : "thumb") : "stick", this.device === "wheel" ? stick(dir, S.deadzone, S.curve) : dir, t, b, help, dt);
@@ -140,7 +141,7 @@ export function pollMenus(now: number): void {
   for (const g of pads()) {
     if (isWheel(g) && g.mapping !== "standard") continue; const q = stateOf(g), home = atHome(`${g.index}/${g.id}/0`, q.axes[0] ?? 0, q.axes[1] ?? 0), x = home ? q.axes[0] ?? 0 : 0, y = home ? q.axes[1] ?? 0 : 0, b = (i: number) => (q.b[i] ?? 0) > 0.5;
     // Whatever moves is what the driver is holding: a button, a trigger, a stick.
-    const live = q.b.findIndex((z) => z > 0.5); if (live >= 0 || Math.hypot(x, y) > 0.5) { lastDevice = "pad"; padAt = g.index; }
+    const live = q.b.findIndex((z) => z > 0.5), rx = q.axes[2] ?? 0, ry = q.axes[3] ?? 0; if (live >= 0 || Math.hypot(x, y) > 0.5 || (atHome(`${g.index}/${g.id}/1`, rx, ry) && Math.hypot(rx, ry) > 0.5)) { lastDevice = "pad"; padAt = g.index; }
     if (catcher) { if (live < 0) catcher.free = true; else if (catcher.free) { const f = catcher.f; catcher = null; for (const n of ["up", "down", "left", "right", "ok", "back", "menu", "alt", "prev", "next"]) held.set(`${g.index}${n}`, now + 600); f(live); } continue; }
     const st: [Nav, boolean][] = [["up", b(12) || y < -0.6], ["down", b(13) || y > 0.6], ["left", b(14) || x < -0.6], ["right", b(15) || x > 0.6], ["ok", b(0)], ["back", b(1)], ["menu", b(9)], ["alt", b(3)], ["prev", b(4)], ["next", b(5)]];
     for (const [n, on] of st) { const k = `${g.index}${n}`, t = held.get(k); if (!on) { held.delete(k); continue; } const rep = ["up", "down", "left", "right"].includes(n); if (t === undefined) { held.set(k, now + 380); if (!mode.driving || n === "menu") nav(n, "pad"); } else if (rep && now > t && !mode.driving) { held.set(k, now + 110); nav(n, "pad"); } }

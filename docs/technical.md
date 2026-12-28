@@ -93,6 +93,8 @@ Lamps (`gfx/lamps.ts`) stand in a row round the lap, left and right in turn. The
 
 **The camera behind the car** (`Rig` in `gfx/camera.ts`) follows its height a little late, which is what makes a crest feel like one. It may only be late while the slope changes: a plain delay grows with speed and slope, and on the ski slope it used to sink the camera to 44 cm over the road. Now it keeps up on a long climb, is never more than 30 cm too low, and `behind()` tells it how high the road under it is, for hollows. `tests/hills.test.ts` measures it over whole laps of the steepest circuits.
 
+**Looking around with the other stick.** `Slot.gaze` is the stick that doesn't steer, with a round dead centre, and `Rig.look` takes it. From outside, position and aim turn together round the car, as high above the road there as they were behind it. `near()` asks the road for its height and for the barrier: where there is no room the camera comes closer and higher instead of going through. `tests/look.test.ts` tries it all the way round on every circuit.
+
 `gfx/guide.ts` paints the arrows on the road. It drives ahead in the mind from the car's real speed and brakes a tenth of a second earlier than the best in the league would.
 
 ### A new guest car
