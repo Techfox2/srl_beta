@@ -14,7 +14,7 @@ import { KEYS_L, KEYS_R, save, type Action, type Keys, type Rig, type Source } f
 export type Device = "keys" | "keysL" | "keysR" | "wheel" | "touch" | `pad${number}`;
 export type Nav = "up" | "down" | "left" | "right" | "ok" | "back" | "menu" | "alt" | "prev" | "next";
 /** What a controller's buttons do until the driver changes it. */
-export const PAD1: Partial<Record<Action, number[]>> = { throttle: [PB.rt], brake: [PB.lt], boost: [PB.south], hand: [PB.east], up: [PB.rb, PB.west], down: [PB.lb], look: [PB.r3, PB.down], camera: [PB.north], rescue: [PB.view], pause: [PB.menu], pit: [PB.up] };
+export const PAD1: Partial<Record<Action, number[]>> = { throttle: [PB.rt], brake: [PB.lt], boost: [PB.south], hand: [PB.east], up: [PB.rb, PB.west], down: [PB.lb], look: [PB.r3, PB.down], camera: [PB.north], rescue: [PB.view], pause: [PB.menu], pit: [PB.up], data: [PB.l3] };
 const padKeys = (a: Action): number[] => save.settings.pad[a] ?? PAD1[a] ?? [];
 
 const down = new Set<string>();
@@ -38,7 +38,7 @@ window.addEventListener("keydown", (e) => {
   if (typing()) { if (e.code === "Escape") (document.activeElement as HTMLElement).blur(); else if (e.code === "Enter") { e.preventDefault(); nav("ok", "keys"); } return; }
   if (e.metaKey || e.ctrlKey || e.altKey) { if (!mine(e)) return; e.preventDefault(); }
   down.add(e.code); lastDevice = "keys";
-  if (mode.driving && ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "Slash", "Backspace"].includes(e.code)) e.preventDefault();
+  if (mode.driving && ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab", "F3", "Slash", "Backspace"].includes(e.code)) e.preventDefault();
   const n = ({ ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "ok", Escape: "back", Backspace: "back" } as Record<string, Nav>)[e.code];
   if (n && !mode.driving) { if (n !== "ok" || document.activeElement === document.body || !document.activeElement) { if (["up", "down"].includes(n)) e.preventDefault(); nav(n, "keys"); } }
   else if (mode.driving && e.code === "Escape") nav("menu", "keys");
@@ -94,7 +94,7 @@ export class Slot {
   get connected(): boolean { return this.device.startsWith("keys") || this.device === "touch" || (this.device === "wheel" ? rigReady() : !!this.pad()); }
   private want(a: Action): number {
     if (this.device.startsWith("keys")) return this.keys()[a].some((k) => down.has(k)) ? 1 : 0;
-    if (this.device === "wheel") return readSource(save.settings.rig[a]);
+    if (this.device === "wheel") return a === "data" && save.settings.keys.data.some((k) => down.has(k)) ? 1 : readSource(save.settings.rig[a]);
     if (this.device === "touch") { const S = save.settings, x = S.touch === "tilt" && tilt.live ? tilt.steer(S.reach) : finger.steer; return a === "steerL" ? clamp01(-x) : a === "steerR" ? clamp01(x) : a === "throttle" ? finger.throttle : a === "brake" ? finger.brake : finger.on.has(a) || finger.tap.has(a) ? 1 : 0; }
     const g = this.seen; if (!g) return 0; const top = Math.max(0, ...padKeys(a).map((i) => g.b[i] ?? 0));
     if (a === "throttle" || a === "brake") return trigger(top);
@@ -107,7 +107,7 @@ export class Slot {
   held(a: Action): boolean { return this.now.has(a); }
   /** Call once per frame. Turns device state into car controls. */
   read(v: Vehicle, dt: number, out: Controls): void {
-    const pad = this.pad(); this.seen = pad ? stateOf(pad) : null; { const k = save.settings.padStick === "right" ? 0 : 2, x = this.seen?.axes[k] ?? 0, y = this.seen?.axes[k + 1] ?? 0; this.gaze = pad && atHome(`${pad.index}/${pad.id}/${k >> 1}`, x, y) ? gaze(x, y) : [0, 0]; } this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause", "pit"] as const) if (this.want(a) > 0.5) this.now.add(a); if (this.device === "touch") finger.tap.clear();
+    const pad = this.pad(); this.seen = pad ? stateOf(pad) : null; { const k = save.settings.padStick === "right" ? 0 : 2, x = this.seen?.axes[k] ?? 0, y = this.seen?.axes[k + 1] ?? 0; this.gaze = pad && atHome(`${pad.index}/${pad.id}/${k >> 1}`, x, y) ? gaze(x, y) : [0, 0]; } this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause", "pit", "data"] as const) if (this.want(a) > 0.5) this.now.add(a); if (this.device === "touch") finger.tap.clear();
     const S = save.settings, arrows = this.device === "touch" && S.touch === "arrows", dir = this.want("steerR") - this.want("steerL"), t = this.want("throttle"), b = this.want("brake"), H = this.hands, help = this.raw ? -1 : S.help;
     if (this.device === "wheel" && !S.rigStick) { out.steer = wheelRack(dir, S.wheelRange); H.thr = t; H.brk = b; }
     else out.steer = H.move(v, this.device.startsWith("keys") || arrows ? "keys" : this.device === "touch" ? (S.touch === "tilt" && tilt.live ? "tilt" : "thumb") : "stick", this.device === "wheel" ? stick(dir, S.deadzone, S.curve) : dir, t, b, help, dt);

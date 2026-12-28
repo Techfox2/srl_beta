@@ -16,15 +16,15 @@ const ICON = { pause: "M8 5v14M16 5v14", rescue: "M12 20V9M6.5 14 12 8.5l5.5 5.5
 function icon(d: string): SVGSVGElement { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(s.namespaceURI, "path"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", d); s.append(p); return s as SVGSVGElement; }
 
 export class Touch {
-  readonly root = el("div", { class: "touch" }); private fingers = new Map<number, Finger>(); private made = ""; private stuck = 0; private board: () => void; private used = 0; private readonly latch = new Latch(); private power: Special;
+  readonly root = el("div", { class: "touch" }); private fingers = new Map<number, Finger>(); private made = ""; private stuck = 0; private board: () => void; private data: () => void; private used = 0; private readonly latch = new Latch(); private power: Special;
   private pad = el("div", { class: "t-pad" }); private dot = el("i"); private arrows = [el("div", { class: "t-arrow l" }), el("div", { class: "t-arrow r" })]; private hint = el("p", { class: "t-hint" });
   private gas = el("div", { class: "t-ped g" }); private brake = el("div", { class: "t-ped b" }); private gasF = el("i"); private brakeF = el("i"); private pit: HTMLButtonElement; private rescue: HTMLButtonElement; private gears: HTMLElement; private pits: boolean;
 
-  constructor(special: HTMLElement, power: Special, pits: boolean, board: () => void) {
-    this.board = board; this.power = power; this.pits = pits; special.dataset.a = "boost"; const key = (a: Action, name: string, ...kids: (Node | string)[]) => el("button", { type: "button", tabindex: "-1", "data-a": a, "aria-label": name }, ...kids) as HTMLButtonElement;
+  constructor(special: HTMLElement, power: Special, pits: boolean, board: () => void, data: () => void) {
+    this.board = board; this.data = data; this.power = power; this.pits = pits; special.dataset.a = "boost"; const key = (a: Action, name: string, ...kids: (Node | string)[]) => el("button", { type: "button", tabindex: "-1", "data-a": a, "aria-label": name }, ...kids) as HTMLButtonElement;
     this.pit = key("pit", "Pit stop", "Pit stop"); this.pit.className = "t-pit"; this.pit.hidden = true; this.rescue = key("rescue", "Back on track", icon(ICON.rescue), "Back on track"); this.rescue.className = "t-rescue"; this.rescue.hidden = true;
     this.pad.append(this.dot); this.gas.append(this.gasF, el("span", {}, "Gas")); this.brake.append(this.brakeF, el("span", {}, "Brake")); this.gears = el("div", { class: "t-gears" }, key("down", "Gear down", "−"), key("up", "Gear up", "+"));
-    this.root.append(this.pad, ...this.arrows, this.brake, this.gas, this.hint, this.gears, el("div", { class: "t-side" }, key("look", "Look back, for as long as you hold it", icon(ICON.look), el("span", {}, "Behind")), special), this.rescue, el("button", { type: "button", tabindex: "-1", class: "t-who", "aria-label": "Show everybody and the map" }), el("div", { class: "t-tools" }, this.pit, key("camera", "Next camera", icon(ICON.camera), el("span", {}, "Camera")), key("pause", "Pause", icon(ICON.pause))));
+    this.root.append(this.pad, ...this.arrows, this.brake, this.gas, this.hint, this.gears, el("div", { class: "t-side" }, key("look", "Look back, for as long as you hold it", icon(ICON.look), el("span", {}, "Behind")), special), this.rescue, el("button", { type: "button", tabindex: "-1", class: "t-who", "aria-label": "Show everybody and the map" }), el("button", { type: "button", tabindex: "-1", class: "t-car", "aria-label": "Show tyres, brakes and damage" }), el("div", { class: "t-tools" }, this.pit, key("camera", "Next camera", icon(ICON.camera), el("span", {}, "Camera")), key("pause", "Pause", icon(ICON.pause))));
     // Without this, Safari zooms, selects text, or swipes back out of the race from the edge.
     this.root.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false }); this.root.addEventListener("contextmenu", (e) => e.preventDefault());
     this.root.addEventListener("pointerdown", (e) => this.down(e)); this.root.addEventListener("pointermove", (e) => { const f = this.fingers.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; this.apply(); } });
@@ -39,7 +39,7 @@ export class Touch {
   /** Lets go of everything. */
   free(): void { this.fingers.clear(); this.latch.clear(); finger.on.clear(); finger.tap.clear(); for (const b of this.root.querySelectorAll(".on")) b.classList.remove("on"); this.apply(); }
   private down(e: PointerEvent): void {
-    e.preventDefault(); const f: Finger = { k: "key", x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }, on = e.target as HTMLElement, b = on.closest<HTMLElement>("[data-a]"); if (on.closest(".t-who")) { this.board(); return; }
+    e.preventDefault(); const f: Finger = { k: "key", x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }, on = e.target as HTMLElement, b = on.closest<HTMLElement>("[data-a]"); if (on.closest(".t-who")) { this.board(); return; } if (on.closest(".t-car")) { this.data(); return; }
     if (b) { f.a = b.dataset.a as Action; f.el = b; finger.tap.add(f.a); if (f.a === "boost") { this.latch.down(performance.now()); this.hold(); } else { finger.on.add(f.a); b.classList.add("on"); } }
     else { const S = save.settings, right = f.x > win.w / 2; f.k = this.root.classList.contains("tilted") || right !== S.lefty ? "pedal" : "steer"; if (f.k === "steer") this.hint.classList.add("gone"); }
     this.fingers.set(e.pointerId, f); try { this.root.setPointerCapture(e.pointerId); } catch { /* a synthetic event has nothing to capture */ } this.apply();

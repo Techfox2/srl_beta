@@ -253,6 +253,12 @@ On a lap of twenty kilometres a corner is a dot, so the map does not show the la
 - By itself it comes on every circuit longer than three kilometres. Ovals and short circuits keep the whole lap, because there is nothing to gain. Settings, Picture has "Road ahead", "Whole lap" and "Off" for everybody who wants it otherwise.
 - On a phone there was no map while driving. Now the road ahead stands small under your place, and a tap on your place still brings the whole lap. Alone against the clock your times stand there, and the road ahead moves to the right, below the buttons.
 
+## What the car is doing
+
+Tab or F3 shows your car from above. On a controller it is a press on the left stick, on a phone a tap on the speed. Next to every wheel stands how far its tyre is worn, how hot it is, and how hot its brake is. Below comes every part with what is left of it: front, rear, both sides, wings or splitter, engine and suspension. What is bent turns yellow, what wants mending turns red, and a wing that is gone is called lost. The race goes on meanwhile. The same key puts it away, and on a phone it leaves by itself after nine seconds.
+
+A wheel has the colour of its tyre's wear, here and in the small car next to the speed: green is fresh, yellow is a third gone, red is time for the crew. The numbers for heat have colours of their own: blue is too cold, yellow is warm, red is too hot. Steel brakes want 150 to 550 degrees, carbon ones 250 to 950. They are there to be read and don't change how the car stops.
+
 ## Three bodies for a car
 
 Stock, GT, Prototype and Zenith each have three bodies on the same car:

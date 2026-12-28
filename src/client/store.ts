@@ -10,14 +10,14 @@ export const CAMERAS = ["chase", "close", "hood", "cockpit"] as const; export ty
 export type Quality = "low" | "medium" | "high" | "ultra";
 /** One physical control: a gamepad axis or button. `from` is the resting value, `to` the full value. */
 export interface Source { dev: string; kind: "axis" | "button"; index: number; from: number; to: number }
-export interface Rig { steerL: Source | null; steerR: Source | null; throttle: Source | null; brake: Source | null; hand: Source | null; up: Source | null; down: Source | null; boost: Source | null; look: Source | null; camera: Source | null; pause: Source | null; rescue: Source | null; pit: Source | null }
-export const noRig = (): Rig => ({ steerL: null, steerR: null, throttle: null, brake: null, hand: null, up: null, down: null, boost: null, look: null, camera: null, pause: null, rescue: null, pit: null });
-export type Action = "steerL" | "steerR" | "throttle" | "brake" | "hand" | "boost" | "up" | "down" | "look" | "camera" | "rescue" | "pause" | "pit";
+export interface Rig { steerL: Source | null; steerR: Source | null; throttle: Source | null; brake: Source | null; hand: Source | null; up: Source | null; down: Source | null; boost: Source | null; look: Source | null; camera: Source | null; pause: Source | null; rescue: Source | null; pit: Source | null; data: Source | null }
+export const noRig = (): Rig => ({ steerL: null, steerR: null, throttle: null, brake: null, hand: null, up: null, down: null, boost: null, look: null, camera: null, pause: null, rescue: null, pit: null, data: null });
+export type Action = "steerL" | "steerR" | "throttle" | "brake" | "hand" | "boost" | "up" | "down" | "look" | "camera" | "rescue" | "pause" | "pit" | "data";
 export type Keys = Record<Action, string[]>;
-export const KEYS1: Keys = { steerL: ["KeyA", "ArrowLeft"], steerR: ["KeyD", "ArrowRight"], throttle: ["KeyW", "ArrowUp"], brake: ["KeyS", "ArrowDown"], hand: ["Space"], boost: ["ShiftLeft", "ShiftRight"], up: ["KeyE"], down: ["KeyQ"], look: ["KeyX", "KeyB"], camera: ["KeyC"], rescue: ["KeyR"], pause: ["Escape"], pit: ["KeyF"] };
+export const KEYS1: Keys = { steerL: ["KeyA", "ArrowLeft"], steerR: ["KeyD", "ArrowRight"], throttle: ["KeyW", "ArrowUp"], brake: ["KeyS", "ArrowDown"], hand: ["Space"], boost: ["ShiftLeft", "ShiftRight"], up: ["KeyE"], down: ["KeyQ"], look: ["KeyX", "KeyB"], camera: ["KeyC"], rescue: ["KeyR"], pause: ["Escape"], pit: ["KeyF"], data: ["Tab", "F3"] };
 /** Split screen halves the keyboard. */
 export const KEYS_L: Keys = { ...KEYS1, steerL: ["KeyA"], steerR: ["KeyD"], throttle: ["KeyW"], brake: ["KeyS"], boost: ["ShiftLeft"] };
-export const KEYS_R: Keys = { steerL: ["ArrowLeft"], steerR: ["ArrowRight"], throttle: ["ArrowUp"], brake: ["ArrowDown"], hand: ["Enter"], boost: ["ShiftRight"], up: ["Period"], down: ["Comma"], look: ["Slash"], camera: ["KeyP"], rescue: ["Backspace"], pause: ["Escape"], pit: ["KeyO"] };
+export const KEYS_R: Keys = { steerL: ["ArrowLeft"], steerR: ["ArrowRight"], throttle: ["ArrowUp"], brake: ["ArrowDown"], hand: ["Enter"], boost: ["ShiftRight"], up: ["Period"], down: ["Comma"], look: ["Slash"], camera: ["KeyP"], rescue: ["Backspace"], pause: ["Escape"], pit: ["KeyO"], data: ["KeyI"] };
 
 export interface Settings {
   quality: Quality; /** Which graphics path: see path.ts. */ path: "auto" | "lean" | "full"; /** Pictures a second on a phone: as smooth as the screen, or steady and cool. */ pace: "smooth" | "steady"; autoQuality: boolean; blur: number; shake: number; fov: number; bloom: number;

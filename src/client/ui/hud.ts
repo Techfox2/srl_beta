@@ -8,6 +8,7 @@ import { flow, VOLT } from "../../sim/special.ts";
 import { doing } from "../gfx/stop.ts";
 import { labelFor } from "../input.ts";
 import { follows } from "./ahead.ts";
+import { Brakes, CarData, wearColour } from "./cardata.ts";
 import { RoadMap } from "./map.ts";
 import { Touch } from "./touch.ts";
 import type { Session } from "../session.ts";
@@ -49,9 +50,11 @@ export class Hud {
   tuned(): void { const S = save.settings, c = this.root.classList; for (const k of ["full", "race", "none"]) c.toggle(`hud-${k}`, k === S.hud); this.root.style.setProperty("--hud", String(S.textSize)); this.fits = 0; }
   show(on: boolean): void { this.root.style.visibility = on ? "" : "hidden"; }
   /** Swaps between the display for a desk and the one with thumbs on it. */
-  touch(on: boolean): void { if (on === !!this.thumbs) return; if (on) { this.thumbs = new Touch(this.sp, this.s.race.sp[this.car]!, !!this.s.race.track.pit && this.s.race.cfg.mode !== "quali", () => this.board()); this.root.append(this.thumbs.root); } else { this.thumbs!.free(); this.thumbs!.root.remove(); this.thumbs = null; this.br.append(this.sp); } this.root.classList.toggle("thumbs", on); this.ring = -1; this.track(); }
+  touch(on: boolean): void { if (on === !!this.thumbs) return; if (on) { this.thumbs = new Touch(this.sp, this.s.race.sp[this.car]!, !!this.s.race.track.pit && this.s.race.cfg.mode !== "quali", () => this.board(), () => this.data()); this.root.append(this.thumbs.root); } else { this.thumbs!.free(); this.thumbs!.root.remove(); this.thumbs = null; this.br.append(this.sp); } this.root.classList.toggle("thumbs", on); this.ring = -1; this.track(); }
   /** A lap from another day to drive against, until you drive a better one. `trace` says when it came past every ten metres. */
   against(time: number, trace: Float32Array): void { this.bestTime = time; this.bestTrace = trace; }
+  /** Tab, F3 or a tap on the speed: what the tyres, the brakes and every part are doing. Under thumbs it goes away by itself, like the board. */ private heat = new Brakes(); private info: CarData | null = null; private shown = 0;
+  data(): void { this.shown = this.shown > 0 ? 0 : this.thumbs ? 9 : Infinity; const c = this.s.race.cars[this.car]!; if (this.shown) { if (!this.info) this.root.append((this.info = new CarData(c)).root); this.info.update(c, this.heat); } this.root.classList.toggle("with-data", this.shown > 0); }
   /** Shows everybody and the map, or puts them away again. */
   private board(): void { this.open = this.open > 0 ? 0 : 7; this.root.classList.toggle("h-all", this.open > 0); if (this.open) { this.fits = 0; if (this.s.race.cfg.mode === "race") this.towerUpdate(); this.paintMap(); } }
   private foe(k: number, car: number | undefined, gap: number, on: boolean): void { const f = this.foes[k]!, there = car !== undefined && !this.s.race.st[car]!.out; if (f.p.hidden === there) f.p.hidden = !there; if (!there) return; text(f.n, abbr(this.s.race.entrants[car]!.name)); const c = this.s.o.looks[car]?.b ?? "#fff"; if (f.p.dataset.c !== c) { f.p.dataset.c = c; f.p.style.setProperty("--c", c); } text(f.g, this.s.race.st[car]!.pit.at !== ROAD ? "PIT" : !on ? "" : gap > 90 ? "lap" : gap.toFixed(1)); }
@@ -89,7 +92,7 @@ export class Hud {
   }
   update(dt: number): void {
     const s = this.s, R = s.race, c = R.cars[this.car]!, st = R.st[this.car]!, S = save.settings, race = R.cfg.mode === "race", now = R.time, sp = R.sp[this.car]!;
-    if (this.tq > 0 && (this.tq -= dt) <= 0) this.flash.className = "h-flash"; if (this.sq > 0 && (this.sq -= dt) <= 0) { this.steward.className = "h-steward"; this.root.classList.remove("stern"); } if (this.rq > 0 && (this.rq -= dt) <= 0) this.radio.className = "h-radio"; if (this.open > 0 && (this.open -= dt) <= 0) this.root.classList.remove("h-all");
+    if (this.tq > 0 && (this.tq -= dt) <= 0) this.flash.className = "h-flash"; if (this.sq > 0 && (this.sq -= dt) <= 0) { this.steward.className = "h-steward"; this.root.classList.remove("stern"); } if (this.rq > 0 && (this.rq -= dt) <= 0) this.radio.className = "h-radio"; if (this.open > 0 && (this.open -= dt) <= 0) this.root.classList.remove("h-all"); if (this.shown > 0 && (this.shown -= dt) <= 0) { this.shown = 1; this.data(); }
     // Thirty times a second is plenty for numbers, and half the work for a phone.
     const T = this.thumbs; if (!T || (this.odd = !this.odd)) {
       const v = c.speed * (S.units === "kmh" ? 3.6 : 2.23694), rf = clamp01((c.rpm / c.spec.redline - 0.45) / 0.53); text(this.speed, String(Math.round(v))); text(this.gear, st.pit.at === SERVICE ? "N" : c.gear < 0 ? "R" : c.spec.gears.length === 1 ? "D" : String(c.gear)); this.gear.classList.toggle("shift", rf > 0.95 && c.spec.gears.length > 1);
@@ -102,13 +105,13 @@ export class Hud {
     const lapT = st.lap > 0 && R.phase !== "grid" ? now - st.lapStart : 0; if (st.lap !== this.lapSeen) { this.lapSeen = st.lap; this.trace = new Float32Array(this.trace.length).fill(-1); } const b = Math.floor(c.loc.s / 10); if (st.lap > 0) this.trace[b] = lapT;
     // The road ahead turns with the car, so it is drawn more often than anything else up here.
     const all = !!T && this.open > 0; if (this.follow && !all && (T || S.hud === "full") && (this.since += dt) > (T ? 0.055 : 0.03)) { this.map.ahead(R, this.car, this.since); this.since = 0; }
-    this.t += dt; if (this.t < 0.066) return; this.slow += this.t; this.t = 0;
+    this.t += dt; if (this.t < 0.066) return; this.slow += this.t; this.t = 0; this.heat.step(c, now); if (this.shown > 0) this.info!.update(c, this.heat);
     text(this.cur, R.phase === "done" ? "" : lapT > 0 ? time(lapT, 1) : "0:00.0"); const ref = this.bestTrace?.[b] ?? -1; const d = ref >= 0 && lapT > 1 ? lapT - ref : NaN; text(this.delta, Number.isNaN(d) ? "" : signed(d, 2)); cls(this.delta, `h-delta ${d < 0 ? "up" : "down"}`);
     if (this.slow > 0.24) {
       if (this.en) { const left = R.left(this.car), more = sp.energy - left; this.en.bar.style.transform = `scaleX(${sp.energy.toFixed(3)})`; this.en.plan.style.left = `${(left * 100).toFixed(1)}%`; text(this.en.text, `${(sp.energy * VOLT.battery).toFixed(1)} kWh`); cls(this.en.box, `h-en ${more < -0.02 ? "low" : more > 0.02 ? "high" : ""}`); }
       this.slow = 0; this.track(); text(this.pos, String(st.pos)); const left = R.cfg.duration ? Math.max(0, R.cfg.duration - R.elapsed) : 0; text(this.lap, race ? `Lap ${clamp(st.lap, 1, R.cfg.laps)}/${R.cfg.laps}` : R.cfg.duration ? time(Math.max(0.01, left), 0) : (s.o.call ?? "Practice")); this.lap.classList.toggle("urgent", !race && !!R.cfg.duration && left < 60);
       text(this.last, st.last ? `Last ${time(st.last)}` : ""); text(this.best, st.best < Infinity ? `Best ${time(st.best)}` : ""); this.spK.hidden = sp.kind === "surge"; text(this.spK, labelFor("boost", s.players.find((p) => p.car === this.car)!.slot.device)); const shut = race && ["push", "drs", "override", "surge"].includes(sp.kind) && !sp.active ? (R.cfg.wet ? "not in the rain" : st.lap < 2 ? "from lap 2" : "") : ""; text(this.spC, sp.kind === "surge" && !race ? `${VOLT.surge} kW` : shut ? shut : sp.kind === "surge" && sp.active ? `${VOLT.surge} kW` : sp.kind === "push" || sp.kind === "surge" ? `${sp.count} left` : sp.kind === "redline" && sp.charge > 0.98 ? "too hot" : sp.active ? "on" : sp.ready ? "ready" : "");
-      this.tyres.forEach((x, i) => { const t = c.temp[i]!; x.style.background = c.dmg.susp[i]! >= 1 ? "#0b0c12" : t < 70 ? "#75e8f1" : t < 112 ? "#5cc2b0" : t < 128 ? "#fcf551" : "#e5352b"; x.style.opacity = String(1 - c.wear[i]! * 0.5); }); const D = c.dmg; [D.front, D.rear, D.left, D.right].forEach((x, i) => { this.body[i]!.style.background = x < 0.06 ? "rgba(233,230,223,.28)" : x < 0.4 ? "#fcf551" : "#e5352b"; }); if (race && (T ? this.open > 0 : S.hud === "full")) this.towerUpdate(); if (race && T) { const o = R.order, on = R.phase === "run" && R.elapsed > 5; this.foe(0, st.pos > 1 ? o[st.pos - 2] : undefined, R.gap(this.car, 1), on); this.foe(1, o[st.pos], R.gap(this.car, -1), on); } if (T) this.root.classList.toggle("hurt", D.front + D.rear + D.left + D.right > 0.12 || Math.max(...c.wear) > 0.6); this.wrong.hidden = !(st.wrongT > 1.2);
+      this.tyres.forEach((x, i) => { x.style.background = c.dmg.susp[i]! >= 1 ? "#0b0c12" : wearColour(c.wear[i]!); }); const D = c.dmg; [D.front, D.rear, D.left, D.right].forEach((x, i) => { this.body[i]!.style.background = x < 0.06 ? "rgba(233,230,223,.28)" : x < 0.4 ? "#fcf551" : "#e5352b"; }); if (race && (T ? this.open > 0 : S.hud === "full")) this.towerUpdate(); if (race && T) { const o = R.order, on = R.phase === "run" && R.elapsed > 5; this.foe(0, st.pos > 1 ? o[st.pos - 2] : undefined, R.gap(this.car, 1), on); this.foe(1, o[st.pos], R.gap(this.car, -1), on); } if (T) this.root.classList.toggle("hurt", D.front + D.rear + D.left + D.right > 0.12 || Math.max(...c.wear) > 0.6); this.wrong.hidden = !(st.wrongT > 1.2);
     }
     if (T ? all : S.hud === "full" && !this.follow && S.map !== "off") this.paintMap(); this.sides(); this.pitUpdate(); if (this.root.classList.contains("looking")) this.follower();
   }
