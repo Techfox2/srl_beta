@@ -21,7 +21,7 @@ import { persist, save } from "../store.ts";
 import { el } from "../ui/dom.ts";
 import { button, layer, type Layer } from "../ui/kit.ts";
 import { onPadLost } from "../ui/pad.ts";
-import { bedroom, clearLens, cover, dev, fetched, leaveRooms, narrate, seconds, tween } from "./app.ts";
+import { bedroom, clearLens, cover, dev, fetched, leaveRooms, narrate, seconds, tween, within } from "./app.ts";
 import { send } from "./life.ts";
 import { bestDevice } from "./play.ts";
 import { settings } from "./settings.ts";
@@ -42,7 +42,7 @@ export async function theRoad(car: string, from: number = PLACES.start): Promise
   const off = onNav((n) => { if (n === "menu") pause(); }), seen = engine.away(pause), lost = onPadLost(pause);
   const at = async (m: number): Promise<boolean> => { while (!over && (r.cars[0]!.loc.s < m || r.cars[0]!.loc.s > PLACES.house + 300)) await seconds(0.1); return !over; }, say = async (id: "w_r1" | "w_r2" | "w_r3"): Promise<void> => { await narrate(id); };
   audio.score("loss"); await tween(2.4, (k) => { engine.post.state.fade = 1 - k; }); if (from === PLACES.start) await narrate("w_r0"); s.hold = false; mode.driving = true; open = true; if (dev.bot) r.ai[0] = newAi(3, -1.6, 0.3, 1);
-  void (async () => { if (from === PLACES.start) { await seconds(1.2); if (!over) await say("w_r1"); } if (from < PLACES.lake && (await at(PLACES.lake - 190))) await say("w_r2"); if (from < PLACES.hut && (await at(PLACES.hut - 120))) await say("w_r3"); if (await at(PLACES.street[0] - 30)) audio.score("room"); })();
+  void (async () => { if (from === PLACES.start) { await within(s, 1.2); if (!over) await say("w_r1"); } if (from < PLACES.lake && (await at(PLACES.lake - 190))) await say("w_r2"); if (from < PLACES.hut && (await at(PLACES.hut - 120))) await say("w_r3"); if (await at(PLACES.street[0] - 30)) audio.score("room"); })();
   while (!over) await seconds(0.05); mode.driving = false; off(); lost(); seen(); const there = (over as "home" | "there") === "there";
   if (there) {
     // You look up. The window is where it always was.

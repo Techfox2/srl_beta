@@ -300,7 +300,7 @@ After the last race Ida Halden calls. From then on "Professional season" stands 
 
 A plastic card with your face on it, issued by the Steward. It is the one record of how you drive, and ranked is built on it. It stands at the top of the page for ranked races, and the laptop on your desk has it too.
 
-**Three tests for every class of car,** on circuits of the league. (The seventh class has its three as well, but the card doesn't mention it before you know, and no letter needs it.) A pass is for anybody who drives with care, distinction is for the quick ones, and the marks stand on a line in front of you while you drive. A phone that loses its line spoils nothing: the test waits up to half a minute and goes on from the same place.
+**Three tests for every class of car,** on circuits of the league. (The seventh class has its three as well, but the card doesn't mention it before you know, and no letter needs it.) A pass is for anybody who drives with care, distinction is for the quick ones, and the marks stand on a line in front of you while you drive. A phone that loses its line spoils nothing: the test waits up to half a minute and goes on from the same place. And whoever opens the menu, turns the phone upright or loses the controller has stopped it: car and clock stand still until they drive on, for a quarter of an hour at most.
 
 | | What it asks | Pass, merit, distinction |
 | --- | --- | --- |

@@ -45,7 +45,7 @@ export interface SessionOptions {
   onEvent?: (e: RaceEvent, s: Session) => void; onFrame?: (s: Session, dt: number) => void; onPause?: () => void;
   /** A driver called the crew, or called it off (0). */ onCall?: (order: number, car: number) => void;
   /** After every step of the physics. */ onStep?: (s: Session) => void;
-  /** Runs the physics itself (online play). */ drive?: (s: Session, dt: number) => void;
+  /** Runs the physics itself (online play). */ drive?: (s: Session, dt: number) => void; /** The phone is held upright, or no longer. Says whether that race can wait for it. */ onTurn?: (waits: boolean) => boolean;
   spectate?: boolean;
   /** Another sky than the usual one, and a road without a race on it. */ mood?: Mood; lonely?: Lonely;
   /** Racing in reality: no beam, no holograms, race control instead of the Steward. */ real?: boolean; /** What hangs on the hut of the kart track. */ banner?: string;
@@ -62,7 +62,7 @@ export class Session {
   /** Time not yet stepped, s: the picture runs ahead by this much. */ acc = 0; private evAt = 0; private readonly direct: Direction; time = 0; paused = false; private env: THREE.Texture; private ghostT: Float64Array | null = null; private ghostAt = 0; private lost: { wF: boolean; wR: boolean; s: boolean[] }[]; private line: Guide | null = null;
   /** Arrival: 0 = not begun, 1 = done. */ arrive = 1; private arriveFor: number; slowmo = 1; private tv: Tv; watching = -1; private watchCut = 0; readonly errP: THREE.Vector3[]; readonly errQ: THREE.Quaternion[];
   private playing: { clips: Clip[]; i: number; t: number; done: () => void; cap: (c: Clip | null) => void; speed: number } | null = null; disposed = false; private rainSpray = 0; private readonly human = new Set<number>();
-  clock = 0; private waiting = false; /** Somebody has seen the arrival often enough. */ rush = 1;
+  clock = 0; private waiting = false; private halts = true; /** Somebody has seen the arrival often enough. */ rush = 1;
   /** Speed limit for the car driving itself in, m/s, so the engineer can finish talking. */ autoCap = 99;
   /** Hands off: the car stands on its brakes, or somebody else drives it. */ hold: ((s: Session) => void) | boolean = false;
   /** Whether the line on the road may show, for those who have it switched on. */ guide = true;
@@ -132,7 +132,7 @@ export class Session {
 
   /** Advances and draws one frame. */
   frame(dt: number): void {
-    if (this.disposed) return; const wait = waitForTurn(!this.paused && !this.playing && !this.film && this.watching < 0 && this.hold !== true && this.me?.slot.device === "touch"); if (wait !== this.waiting) { this.waiting = wait; audio.muffle(wait); } if (wait && !this.o.drive) dt = 0; const sim = this.paused ? 0 : dt * this.slowmo; this.time += sim;
+    if (this.disposed) return; const wait = waitForTurn(!this.paused && !this.playing && !this.film && this.watching < 0 && this.hold !== true && this.me?.slot.device === "touch"); if (wait !== this.waiting) { this.waiting = wait; audio.muffle(wait); this.halts = !this.o.drive || !!this.o.onTurn?.(wait); } if (wait && this.halts) dt = 0; const sim = this.paused ? 0 : dt * this.slowmo; this.time += sim;
     if (this.playing) { this.replayFrame(dt); return; }
     if (!this.paused) {
       this.adopt(); if (this.arrive < 1) { this.arrive = Math.min(1, this.arrive + (dt * this.rush) / this.arriveFor); if (this.arrive >= 1 && this.o.real) { this.watching = -1; for (const p of this.players) p.rig.snap(); engine.post.cut(); } }

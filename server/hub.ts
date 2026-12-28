@@ -102,6 +102,7 @@ export class Hub {
       case "exam": this.examine(c, String(m.id), Number(m.stage)); break;
       case "unqueue": c.queue = null; this.to(c, { type: "unqueue" }); break;
       case "loaded": c.room?.ready(c.id); break;
+      case "pause": c.room?.pause(c.id, m.on === true); break;
       case "rescue": c.room?.rescue(c.id); break;
       case "report": this.report(c, String(m.race), String(m.id)); break;
       case "board": if (typeof m.car === "string" && Object.hasOwn(CARS, m.car)) this.to(c, { type: "board", car: m.car, rows: this.board(m.car) }); break;
@@ -187,7 +188,7 @@ export class Hub {
     const o = this.recent.get(race); if (!o || !o.drives.has(c.id) || !o.drives.has(id) || id === c.id) throw new Error("There is nothing to report there."); const hits = o.blame.get(id)?.get(c.id) ?? 0, ok = hits > 0; if (!this.store.report(race, c.id, id, ok)) { this.to(c, { type: "note", text: "You already reported that driver for this race." }); return; } if (ok && id.startsWith("u")) { const u = this.store.byId(Number(id.slice(1))); if (u) { const L = fine(this.store.licence(u.id), 1); this.store.setLicence(u.id, L); const t = [...this.clients].find((x) => x.id === id); if (t) { t.licence = L; this.to(t, { type: "profile", you: this.profile(t) }); } } } this.to(c, { type: "note", text: ok ? "I saw it too. It has cost them." : "I looked again. I could not find a contact that was their fault." });
   }
   /** A line that fell silent is dead, whatever the network says. In a race that shows in seconds; a browser tab in the background speaks up only once a minute. */
-  private hush(): void { const t = Date.now(); for (const c of [...this.clients]) if (t - c.heard > (c.room ? 20e3 : 100e3)) this.shut(c); }
+  private hush(): void { const t = Date.now(); for (const c of [...this.clients]) if (t - c.heard > (c.room && !c.room.resting ? 20e3 : 100e3)) this.shut(c); }
   private jobs: (() => void)[] | null = null;
   /** Builds the circuits of the public races one by one while nobody is driving, so that a race which starts never holds up one which is running. False when all are done. */
   warm(): boolean { if (this.rooms.size) return true; this.jobs ??= Object.keys(CARS).flatMap((car) => meets(car).map((f) => () => { const r = f(); getLine(getTrack(r.track), car, !!r.wet); })); this.jobs.pop()?.(); return this.jobs.length > 0; }

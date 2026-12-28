@@ -94,10 +94,10 @@ async function lessons(again: boolean): Promise<"done" | "skipped" | "race"> {
       if (w === "done") { good = true; break; }
       const no = p.no?.[w]; strip.miss(); if (no) radio.say(no, 9, 0); await wait(1.5); if (quit) break; await dip(() => { put(false); strip?.again(); });
     }
-    if (good && !quit) { if (L.id === "laps") board(times.length); else { strip.done(p.got); me.hud.shout("Got it", "best", 1.5); } audio.three(0.16); radio.say(L.id === "laps" ? (Math.min(...times) < BOARD[2]![1] ? "k_laps_ok" : "k_laps_slow") : p.ok, 9, 0); await wait(1.2); const read = 1.2 + p.got.length * 0.035, t0 = performance.now(); while (!quit && (radio.left > 0 || (performance.now() - t0) * dev.speed < read * 1000)) await seconds(0.05); }
+    if (good && !quit) { if (L.id === "laps") board(times.length); else { strip.done(p.got); me.hud.shout("Got it", "best", 1.5); } audio.three(0.16); radio.say(L.id === "laps" ? (Math.min(...times) < BOARD[2]![1] ? "k_laps_ok" : "k_laps_slow") : p.ok, 9, 0); await wait(1.2); const read = 1.2 + p.got.length * 0.035, t0 = performance.now(); while (!quit && (radio.left > 0 || s.paused || (performance.now() - t0) * dev.speed < read * 1000)) await seconds(0.05); }
     driving = false; mode.driving = false; ffb.rest(); s.hold = true; strip.root.remove(); strip = null; robot = null; me.hud.show(false); if (me.rig.mode !== start) save.settings.camera = me.rig.mode; me.slot.raw = false; return quit ?? "next";
   }
-  const wait = async (sec: number): Promise<void> => { for (let i = 0; i < sec / 0.05 && !quit; i++) await seconds(0.05); };
+  const wait = async (sec: number): Promise<void> => { for (let i = 0; i < sec / 0.05 && !quit; ) { await seconds(0.05); if (!s.paused) i++; } };
   async function dip(f: () => void): Promise<void> { await tween(0.16, (k) => { engine.post.state.fade = k; }); f(); await tween(0.26, (k) => { engine.post.state.fade = 1 - k; }); }
   /** The board of times, with yours on it as soon as there is one. */
   function board(n: number): void { const best = Math.min(Infinity, ...times.slice(0, n)), rows: [string, number, boolean][] = [...BOARD.map(([a, b]) => [a, b, false] as [string, number, boolean]), ["You", best, true]]; rows.sort((a, b) => a[1] - b[1]); clear(me.hud.extra); me.hud.extra.append(el("ol", { class: "k-board" }, ...rows.map(([a, b, mine]) => el("li", { class: mine ? "me" : "" }, el("span", {}, a), el("b", {}, b < Infinity ? time(b, 1) : "–"))))); }

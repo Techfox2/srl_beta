@@ -18,6 +18,8 @@ let show: Showroom | null = null, room: Room | null = null, stove: Set | null = 
 /** Development switches: a bot at the wheel, and time running faster. */
 export const dev = { bot: false, speed: 1, /** Where the karting begins. */ lesson: 0 };
 export const seconds = (s: number): Promise<void> => new Promise((r) => setTimeout(r, (s * 1000) / dev.speed));
+/** The same on the road: behind the pause menu no time passes. */
+export async function within(s: { paused: boolean; disposed: boolean }, sec: number): Promise<void> { while ((sec > 0 || s.paused) && !s.disposed) { await seconds(0.1); if (!s.paused) sec -= 0.1; } }
 export function tween(sec: number, f: (k: number) => void): Promise<void> { return new Promise((res) => { let t = 0; const step = (dt: number) => { t += dt * dev.speed; const k = Math.min(1, t / sec); f(k); if (k >= 1) { engine.each.delete(step); res(); } }; engine.each.add(step); }); }
 export function showroom(): Showroom { cold(); if (room) { room.dispose(); room = null; } mode.driving = false; sideways(false); if (!show) { engine.post.cut(); show = new Showroom(); } const s = show; engine.frame = (dt) => s.frame(dt); return s; }
 /** Down the hall, for two minutes. */
