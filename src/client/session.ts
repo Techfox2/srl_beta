@@ -83,7 +83,7 @@ export class Session {
     if (save.settings.line !== "off" && this.players.length === 1) this.scene.add((this.line = new Guide(t, this.race.line)).mesh);
     if (this.arrive < 1 && !o.real) for (let i = Math.max(1, this.players.length); i > 0; i--) { const x = new Arrival(this.fleet.views[this.players[this.arrivals.length]?.car ?? 0]!.shape); this.arrivals.push(x); this.scene.add(x.root); }
     if (this.arrive >= 1 || o.real) for (const v of this.fleet.views) v.U.uReveal!.value = 2; if (ghost) this.fleet.views[n]!.U.uReveal!.value = 0.95;
-    this.fleet.views.forEach((v) => { v.U.uRain!.value = o.cfg.wet || o.cfg.car === "formula" ? (o.cfg.wet ? 1 : 0) : 0; }); this.world.zones((o.cfg.mode === "race" && o.cfg.wet) || (o.cfg.mode !== "race" && this.race.spec.special === "surge") ? "" : this.race.spec.special); audio.enter(this.race, o.players.map((p) => p.car));
+    this.fleet.views.forEach((v) => { v.U.uRain!.value = o.cfg.wet || o.cfg.car === "formula" ? (o.cfg.wet ? 1 : 0) : 0; }); this.world.zones((o.cfg.mode === "race" && o.cfg.wet) || (o.cfg.mode !== "race" && this.race.spec.special === "surge") ? "" : this.race.spec.special); audio.enter(this.race, o.players.map((p) => p.car), mood.lights === 1);
     this.frame(0); this.dark = false;
   }
   /** Takes over what the settings say: at the start, and again after a pause, because somebody may have changed them in it. `help` is the driving help. A server and a kart lesson have their own. */

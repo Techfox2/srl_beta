@@ -4,6 +4,7 @@ import { proRound, ROUNDS, SERIES } from "../../sim/pro.ts";
 import { trackSpec } from "../../sim/catalog.ts";
 import type { TimeOfDay } from "../../sim/track.ts";
 import { audio, type Line } from "../audio/audio.ts";
+import type { Tune } from "../audio/music.ts";
 import linesJson from "../audio/lines.json";
 import { discard, type Photo, photos } from "../photos.ts";
 import { persist, save } from "../store.ts";
@@ -79,14 +80,18 @@ function lights(ui: Ui): void {
 }
 
 // --- Music -----------------------------------------------------------------------------------------------------
-type Song = Parameters<typeof audio.score>[0];
-const SONGS: { s: Song; name: string; line: string; open: () => boolean }[] = [
-  { s: "room", name: "Ceiling", line: "For lying down and not sleeping", open: () => true }, { s: "title", name: "Three Stripes", line: "The one from the advert", open: () => true }, { s: "beam", name: "The Draw", line: "Four million people, one seat", open: () => true }, { s: "quali", name: "Five Minutes", line: "One clean lap would do", open: () => true }, { s: "race", name: "Twenty-One", line: "Different in every series", open: () => C().totalNights > 0 },
-  { s: "podium", name: "On the Bed", line: "Because there's no podium in here", open: () => knows("podium") }, { s: "loss", name: "Not Tonight", line: "It passes", open: () => C().hold > 0 || knows("lostone") }, { s: "fair", name: "The Wheel Is Stuck", line: "Three beats, slightly flat", open: () => C().things.includes("gerald") }, { s: "ending", name: "Tuesday", line: "What comes after", open: () => C().ended },
-]; let playing: Song | null = null;
+/** After so many nights in the league. The pieces take turns there, so by then this one has been on. */ const nights = (n: number) => (): boolean => C().totalNights >= n;
+const SONGS: { s: Tune; name: string; line: string; open: () => boolean }[] = [
+  { s: "room", name: "Ceiling", line: "For lying down and not sleeping", open: () => true }, { s: "nine", name: "Nine Degrees", line: "For after that, with the window open", open: () => true }, { s: "title", name: "Three Stripes", line: "The one from the advert", open: () => true },
+  { s: "dry", name: "Dry Line", line: "Good for menus and for washing up", open: () => true }, { s: "paddock", name: "Paddock Pass", line: "You haven't got one. This is what it sounds like", open: () => true }, { s: "parc", name: "Parc Fermé", line: "Nobody touches anything", open: () => true },
+  { s: "beam", name: "The Draw", line: "Four million people, one seat", open: () => true }, { s: "quali", name: "Five Minutes", line: "One clean lap would do", open: () => true }, { s: "limits", name: "Track Limits", line: "It was inside. Nearly", open: nights(1) },
+  { s: "race", name: "Twenty-One", line: "Different in every series", open: () => C().totalNights > 0 }, { s: "slip", name: "Slipstream", line: "Somebody else does the work", open: nights(2) }, { s: "brake", name: "Late Braking", line: "A hundred metres. Fifty. Well", open: nights(3) }, { s: "blue", name: "Blue Flags", line: "For everybody who has been lapped", open: nights(4) },
+  { s: "stint", name: "Night Stint", line: "The part nobody films", open: nights(5) }, { s: "rain", name: "Rain Light", line: "One red lamp and a lot of faith", open: () => C().stage > 1 || C().nights.some((n) => n.track === "halden-docks") }, { s: "last", name: "Last Lap", line: "You know when", open: nights(1) },
+  { s: "podium", name: "On the Bed", line: "Because there's no podium in here", open: () => knows("podium") }, { s: "floor", name: "Sticky Floor", line: "Somebody opened a bottle of something", open: () => knows("podium") && C().totalNights > 3 }, { s: "loss", name: "Not Tonight", line: "It passes", open: () => C().hold > 0 || knows("lostone") }, { s: "fair", name: "The Wheel Is Stuck", line: "Three beats, slightly flat", open: () => C().things.includes("gerald") }, { s: "ending", name: "Tuesday", line: "What comes after", open: () => C().ended },
+]; let playing: Tune | null = null;
 function music(ui: Ui): void {
   const l = el("ol", { class: "songs" }), now = el("div", { class: "playing" }); const paint = (): void => {
-    const f = [...l.children].findIndex((x) => x.contains(document.activeElement)); clear(l); l.append(...SONGS.map((x, i) => { const ok = x.open(), on = playing === x.s, b = el("button", { type: "button", class: `song ${on ? "on" : ""}`, onclick: () => { if (!ok) { audio.ui("bad"); return; } if (on) { playing = null; audio.score("room"); } else { playing = x.s; audio.score(x.s, STAGES[C().stage]!.rounds[0]!.car); } paint(); } }, el("i", {}, ok ? (on ? el("span", { class: "bars" }, el("s"), el("s"), el("s")) : String(i + 1)) : "–"), el("span", {}, el("b", {}, ok ? x.name : "Not heard yet"), el("small", {}, ok ? x.line : "It will come")), ok ? icon(on ? "stop" : "play") : null); if (!i) b.dataset.first = ""; return el("li", {}, b); }));
+    const f = [...l.children].findIndex((x) => x.contains(document.activeElement)); clear(l); l.append(...SONGS.map((x, i) => { const ok = x.open(), on = playing === x.s, b = el("button", { type: "button", class: `song ${on ? "on" : ""}`, onclick: () => { if (!ok) { audio.ui("bad"); return; } if (on) { playing = null; audio.score("room"); } else { playing = x.s; audio.tune(x.s, STAGES[C().stage]!.rounds[0]!.car); } paint(); } }, el("i", {}, ok ? (on ? el("span", { class: "bars" }, el("s"), el("s"), el("s")) : String(i + 1)) : "–"), el("span", {}, el("b", {}, ok ? x.name : "Not heard yet"), el("small", {}, ok ? x.line : "It will come")), ok ? icon(on ? "stop" : "play") : null); if (!i) b.dataset.first = ""; return el("li", {}, b); }));
     const s = SONGS.find((x) => x.s === playing); clear(now); now.append(el("div", { class: `record ${s ? "spins" : ""}` }), el("div", {}, el("b", {}, s ? s.name : "Nothing playing"), el("small", {}, s ? "It goes on when you put the phone away" : "Pick something"))); if (f >= 0) (l.children[f]?.querySelector("button") as HTMLElement | null)?.focus({ preventScroll: true });
   }; paint(); ui.show({ head: [el("b", {}, "Music")], cls: "music", body: [now, el("div", { class: "scroll" }, l)] });
 }

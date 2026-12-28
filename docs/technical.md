@@ -248,6 +248,14 @@ What Tilda says before a session and what she notices in a race is decided in `g
 
 A line without a recording shows its caption for as long as it would take to say. Radio lines get the click and hiss of a channel in the browser (`audio.channel`).
 
+## Music (`src/client/audio/music.ts`)
+
+No recordings: the browser plays every note itself, a tenth of a second ahead of time. Nine pieces are programmed in `Music.beat`. Twelve more are written down in `audio/pieces.ts`, with one sign for every sixteenth of a bar, and `Music.read` plays them; the comment at the top of that file explains the signs.
+
+- `audio.score(scene, car)` asks for the music of a place, and `SETS` says which pieces take turns there. For a race `Session` hands over the night and the rain through `audio.enter`, and `stats.races` decides which piece begins, so whoever starts a race again hears the same one. `audio.tune()` plays a single piece, for the phone.
+- In a race `audio.tighten` measures from 0 to 1 how much is at stake. The number opens filters and lets instruments in. The key and the pace are in `SERIES`, one row for each car.
+- A new piece needs an entry in `PIECES`, a place in `SETS`, and a name and a line in `SONGS` in `game/apps.ts`. `tests/music.test.ts` looks for bars that are too long, for notes outside the key and for melodies that rub against their chord, and lets all scenes play for minutes to see that no piece is left out. Loudness it can't judge: `ebur128` in ffmpeg can, and neighbours should stay within two or three units.
+
 ## The Steward's rules (`src/sim/race.ts`)
 
 Every touch between cars gets a share of blame from positions and speeds. Blame adds up and fades with clean distance: warning, 5 seconds, 10 seconds, disqualification. Repeated deliberate hits go straight there.
