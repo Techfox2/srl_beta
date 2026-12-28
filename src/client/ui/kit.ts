@@ -5,14 +5,15 @@ import { touchy } from "../device.ts";
 import { save } from "../store.ts";
 import { tilt } from "../tilt.ts";
 import { clear, el } from "./dom.ts";
+import { enter, heading, leave, tab } from "./sweep.ts";
 
 export interface Layer { root: HTMLElement; close(): void; back: (() => void) | null; nav: ((n: Nav) => boolean) | null }
 const stack: Layer[] = [];
 const ui = (): HTMLElement => document.getElementById("ui")!;
 export const top = (): Layer | undefined => stack[stack.length - 1];
 export function layer(cls: string, ...kids: (Node | string | null | undefined | false)[]): Layer {
-  const root = el("section", { class: `layer ${cls}` }, ...kids), prev = document.activeElement as HTMLElement | null; ui().append(root); const l: Layer = { root, back: null, nav: null, close() { /* What was opened from here goes along, or a settings page would stay behind when the race under it ends. It is asked to go back first, so that whoever waits for its answer gets one. */ while (stack.includes(l) && top() !== l) { const x = top()!; x.back?.(); if (top() === x) x.close(); } const i = stack.indexOf(l); if (i >= 0) stack.splice(i, 1); root.classList.add("gone"); root.inert = true; setTimeout(() => root.remove(), 260); if (prev?.isConnected) prev.focus({ preventScroll: true }); } };
-  stack.push(l); requestAnimationFrame(() => { root.classList.add("in"); if (!root.contains(document.activeElement)) (focusables(root).find((x) => x.dataset.first !== undefined) ?? focusables(root)[0])?.focus({ preventScroll: true }); }); return l;
+  const root = el("section", { class: `layer ${cls}` }, ...kids), prev = document.activeElement as HTMLElement | null; ui().append(root); const l: Layer = { root, back: null, nav: null, close() { /* What was opened from here goes along, or a settings page would stay behind when the race under it ends. It is asked to go back first, so that whoever waits for its answer gets one. */ while (stack.includes(l) && top() !== l) { const x = top()!; x.back?.(); if (top() === x) x.close(); } const i = stack.indexOf(l); if (i >= 0) { stack.splice(i, 1); leave(root, top()?.root); } root.classList.add("gone"); root.inert = true; setTimeout(() => root.remove(), 260); if (prev?.isConnected) prev.focus({ preventScroll: true }); } };
+  const under = top()?.root; stack.push(l); requestAnimationFrame(() => { if (!root.classList.contains("gone")) enter(root, under); root.classList.add("in"); if (!root.contains(document.activeElement)) (focusables(root).find((x) => x.dataset.first !== undefined) ?? focusables(root)[0])?.focus({ preventScroll: true }); }); return l;
 }
 const focusables = (r: HTMLElement): HTMLElement[] => [...r.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex='0']")].filter((e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null);
 function move(r: HTMLElement, n: "up" | "down" | "left" | "right"): boolean {
@@ -29,10 +30,10 @@ document.addEventListener("focusin", (e) => { if (!byHand) light(e.target as Ele
 let padType: ((f: HTMLInputElement) => void) | null = null; export const onPadType = (f: (i: HTMLInputElement) => void): void => { padType = f; };
 const typed = (e: Element | null): e is HTMLInputElement => e instanceof HTMLInputElement && ["text", "password", "number", "search"].includes(e.type);
 onNav((n, from) => {
-  if (byHand) { byHand = false; light(document.activeElement); } const l = top(); if (!l) return; if (l.nav?.(n)) return; if (n === "back") { if (l.back) { audio.ui("back"); l.back(); } return; }
+  if (byHand) { byHand = false; light(document.activeElement); } const l = top(); if (!l) return; if (l.nav?.(n)) return; if (n === "back") { if (l.back) { audio.ui("back"); heading(true); l.back(); } return; }
   if (n === "ok") { const e = document.activeElement as HTMLElement | null; if (from === "pad" && e && l.root.contains(e)) { if (typed(e) && padType) padType(e); else e.click(); } else if (e?.tagName === "INPUT") move(l.root, "down"); return; } if (n === "up" || n === "down" || n === "left" || n === "right") { if (move(l.root, n)) audio.ui("move"); }
 });
-document.addEventListener("click", (e) => { audio.unlock(); if (save.settings.touch === "tilt" && !tilt.live) void tilt.start(); const b = (e.target as HTMLElement).closest?.("button, a"); if (b && !(b as HTMLButtonElement).disabled) audio.ui(b.classList.contains("back") ? "back" : "ok"); }, true); document.addEventListener("keydown", () => audio.unlock(), true);
+document.addEventListener("click", (e) => { audio.unlock(); if (save.settings.touch === "tilt" && !tilt.live) void tilt.start(); const b = (e.target as HTMLElement).closest?.<HTMLElement>("button, a"); if (b && !(b as HTMLButtonElement).disabled) { const back = b.classList.contains("back"); audio.ui(back ? "back" : "ok"); heading(back); if (b.getAttribute("role") === "tab") tab(b); } }, true); document.addEventListener("keydown", () => audio.unlock(), true);
 
 export interface ButtonOptions { class?: string; note?: string; first?: boolean; disabled?: boolean; key?: string }
 export const button = (label: string, go: () => void, o: ButtonOptions = {}): HTMLButtonElement => { const b = el("button", { type: "button", class: o.class ?? "btn", onclick: go }, el("span", {}, label), o.note ? el("small", {}, o.note) : null); if (o.first) b.dataset.first = ""; if (o.disabled) b.disabled = true; return b; };

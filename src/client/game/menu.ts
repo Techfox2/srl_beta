@@ -17,6 +17,7 @@ import { awayFor, elsewhere, persist, save, tellAids } from "../store.ts";
 import { clear, el, time } from "../ui/dom.ts";
 import { SPECIAL } from "../ui/hud.ts";
 import { ask, backButton, button, layer, pick, slider, toast } from "../ui/kit.ts";
+import { still, turn } from "../ui/sweep.ts";
 import { accountBox, anyPress, pressStart } from "../ui/title.ts";
 import { clearLens, nameOf, seconds, showroom } from "./app.ts";
 import { bodyRow } from "./bodies.ts";
@@ -77,7 +78,7 @@ export async function mainMenu(): Promise<void> {
     /* What another device has saved online moves in here, where nothing is running. If the answer takes long, the menu is there first and changes then. */ cloud.home = true; let fresh = (): void => undefined; const late = !cloud.checked || cloud.state === "behind", came = !signedIn() ? null : late || Date.now() - cloud.checked > 60e3 ? arrive().then((x) => { if (x) fresh(); }) : push(); if (came && late) await Promise.race([came, seconds(1.5)]);
     const s = showroom(); s.toMenu(); s.side = 1; s.setCar(STAGES[save.career.stage]!.rounds[Math.min(save.career.round, 2)]!.car); s.relook(); if (engine.swarm.on || engine.post.state.fade + engine.post.state.flash + engine.post.state.splash > 0.2) void clearLens(1); audio.score("title");
     const go = await ask<Go>((done) => {
-      fresh = () => done("fresh");
+      fresh = () => { still(); done("fresh"); };
       const list = el("nav", { class: "list big" }), head = el("h1", { class: "crumb" }), item = (n: string, f: () => void, note = ""): void => { list.append(button(n, () => { was[sub] = n; f(); }, { class: "item", note })); };
       const pages: Record<Page, () => void> = {
         "": () => { item("Play", () => paint("play"), save.career.begun ? careerLine() : "Career, time attack, race"); item("Multiplayer", () => paint("multi"), sofa() ? "Online, ranked, split screen" : "Online and ranked"); item("Track builder", () => done("builder")); item("Settings", () => done("settings")); },
@@ -86,7 +87,7 @@ export async function mainMenu(): Promise<void> {
         online: () => { item("Private", () => done("private"), "Your own lobby, or a friend's with its code"); item("Public", () => done("public"), "Races anybody can join"); },
       };
       const paint = (p: Page): void => {
-        sub = p; const [name, up] = PAGES[p]; clear(list); head.textContent = name; pages[p](); if (up !== null) list.append(button("Back", () => paint(up), { class: "item" })); l.back = up === null ? null : () => paint(up);
+        const back = PAGES[sub][1] === p; sub = p; const [name, up] = PAGES[p]; turn(list, back, () => { clear(list); head.textContent = name; pages[p](); if (up !== null) list.append(button("Back", () => paint(up), { class: "item" })); }); l.back = up === null ? null : () => paint(up);
         list.style.setProperty("--n", String(list.children.length)); const at = ([...list.children] as HTMLElement[]).find((b) => b.firstElementChild?.textContent === was[p]) ?? (list.firstElementChild as HTMLElement); requestAnimationFrame(() => at.focus({ preventScroll: true }));
       };
       const l = layer("menu", el("div", { class: "menu-left" }, el("div", { class: "mini-logo" }, "SRL"), head, list), accountBox(() => done("driver"))); paint(sub);

@@ -405,6 +405,8 @@ The title is the loading screen: it asks for one tap, because a browser gives ne
 | Online | Private: your own lobby, or a friend's with a code. Public: a race against whoever is there, one button for every car |
 | Ranked | The racing licence, the six tiers, and every series |
 
+**From page to page.** The three stripes beside the line you chose race across the screen and take the old page along. The new one comes in behind them, line by line. Back runs the other way, and tabs slide in from the side they lie on. Nobody has to wait for it: whatever is there can be pressed at once. With "Calm the light" on, pages only fade. Questions, the phone, the room and the pause in a race come without it.
+
 Nothing is promised that is not there: split screen is missing where there is only one phone, and nobody reads about the professional season before the call.
 
 ## On a phone
