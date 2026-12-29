@@ -87,7 +87,7 @@ export function devices(): { id: Device; name: string }[] {
 export const bestDevice = (): Device => { const d = devices(), w = d.find((x) => x.id === "wheel"); if (w) return "wheel"; if (lastDevice === "pad") return d.find((x) => x.id === `pad${padAt}`)?.id ?? d.find((x) => x.id.startsWith("pad"))?.id ?? (touchy ? "touch" : "keys"); return lastDevice === "touch" ? "touch" : "keys"; };
 
 export class Slot {
-  device: Device; /** The steering does exactly what the hands say. */ raw = false; /** There is a shaker under the seat: kerbs and gears come through more clearly. */ shaker = false; private hands = new Hands(); private seen: PadState | null = null; private prev = new Set<Action>(); private now = new Set<Action>(); rumbleAt = 0; /** What the crew has been told: 0 nothing, otherwise tyre + 1. */ order = 0;
+  device: Device; /** The steering does exactly what the hands say. */ raw = false; /** There is a shaker under the seat: kerbs and gears come through more clearly. */ shaker = false; private hands = new Hands(); private seen: PadState | null = null; private prev = new Set<Action>(); private now = new Set<Action>(); /** Buttons that were already down when a menu closed: they were meant for it, and count again once they are let go. */ private stale = new Set<Action>(); private late = false; rumbleAt = 0; /** What the crew has been told: 0 nothing, otherwise tyre + 1. */ order = 0;
   constructor(device: Device) { this.device = device; }
   private keys(): Keys { return this.device === "keysL" ? KEYS_L : this.device === "keysR" ? KEYS_R : save.settings.keys; }
   private pad(): Gamepad | undefined { return this.device.startsWith("pad") ? pads().find((g) => g.index === Number(this.device.slice(3))) : undefined; }
@@ -107,7 +107,7 @@ export class Slot {
   held(a: Action): boolean { return this.now.has(a); }
   /** Call once per frame. Turns device state into car controls. */
   read(v: Vehicle, dt: number, out: Controls): void {
-    const pad = this.pad(); this.seen = pad ? stateOf(pad) : null; { const k = save.settings.padStick === "right" ? 0 : 2, x = this.seen?.axes[k] ?? 0, y = this.seen?.axes[k + 1] ?? 0; this.gaze = pad && atHome(`${pad.index}/${pad.id}/${k >> 1}`, x, y) ? gaze(x, y) : [0, 0]; } this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause", "pit", "data"] as const) if (this.want(a) > 0.5) this.now.add(a); if (this.device === "touch") finger.tap.clear();
+    const pad = this.pad(); this.seen = pad ? stateOf(pad) : null; { const k = save.settings.padStick === "right" ? 0 : 2, x = this.seen?.axes[k] ?? 0, y = this.seen?.axes[k + 1] ?? 0; this.gaze = pad && atHome(`${pad.index}/${pad.id}/${k >> 1}`, x, y) ? gaze(x, y) : [0, 0]; } this.prev = this.now; this.now = new Set(); for (const a of ["hand", "boost", "up", "down", "look", "camera", "rescue", "pause", "pit", "data"] as const) if (this.want(a) <= 0.5) this.stale.delete(a); else { if (this.late) this.stale.add(a); if (!this.stale.has(a)) this.now.add(a); } this.late = false; if (this.device === "touch") finger.tap.clear();
     const S = save.settings, arrows = this.device === "touch" && S.touch === "arrows", dir = this.want("steerR") - this.want("steerL"), t = this.want("throttle"), b = this.want("brake"), H = this.hands, help = this.raw ? -1 : S.help;
     if (this.device === "wheel" && !S.rigStick) { out.steer = wheelRack(dir, S.wheelRange); H.thr = t; H.brk = b; }
     else out.steer = H.move(v, this.device.startsWith("keys") || arrows ? "keys" : this.device === "touch" ? (S.touch === "tilt" && tilt.live ? "tilt" : "thumb") : "stick", this.device === "wheel" ? stick(dir, S.deadzone, S.curve) : dir, t, b, help, dt);
@@ -131,6 +131,8 @@ export class Slot {
     const strong = clamp01(off * 0.9 * sp), weak = clamp01(kerb * 1.3 * sp + clamp01((slip - 1.1) * 0.5) * 0.45 * sp + (v.shift > 0 && v.spec.gears.length > 1 ? 0.5 : 0)); if (strong + weak > 0.03) shell.feel(strong * R, weak * R);
   }
   reset(): void { this.hands.rest(); finger.tap.clear(); }
+  /** A menu has just closed over the race. */
+  back(): void { this.late = true; }
 }
 
 // --- Pads in menus ---------------------------------------------------------------------------------

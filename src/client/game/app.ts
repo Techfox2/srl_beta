@@ -62,7 +62,7 @@ export function narrate(id: Line | { who: string; text: string; sec?: number }, 
   if (typeof id === "string") id = pick(id);
   const l = typeof id === "string" ? line(id) : id; sub?.remove(); const s = (sub = el("div", { class: `sub ${l.who}`, "aria-live": "polite" }, el("b", {}, WHO[l.who] ?? l.who), el("span", {}, prefix + l.text))); if (l.who !== "stw" && !save.settings.captions) s.classList.add("quiet"); ui().append(s); requestAnimationFrame(() => s.classList.add("on"));
   return new Promise((res) => {
-    let over = false; const end = () => { if (over) return; over = true; mouth?.says(null); removeEventListener("keydown", key); s.removeEventListener("click", end); audio.hush(); s.classList.remove("on"); setTimeout(() => s.remove(), 300); if (sub === s) sub = null; res(); }; const key = (e: KeyboardEvent) => { if (["Enter", "Space"].includes(e.code)) end(); }; s.addEventListener("click", end); setTimeout(() => addEventListener("keydown", key), 350);
+    let over = false; const end = () => { if (over) return; over = true; mouth?.says(null); removeEventListener("keydown", key); s.removeEventListener("click", end); audio.hush(); s.classList.remove("on"); setTimeout(() => s.remove(), 300); if (sub === s) sub = null; res(); }; const key = (e: KeyboardEvent) => { if (["Enter", "Space"].includes(e.code)) end(); }; s.addEventListener("click", end); setTimeout(() => { if (!over) addEventListener("keydown", key); }, 350);
     const go = typeof id === "string" ? audio.speak(id) : Promise.resolve(id.sec ?? 1.2 + l.text.length * 0.055); cutShort = end; void go.then((sec) => { if (!over) mouth?.says(speech(l.text, sec)); return seconds(sec + 0.55).then(end); });
   });
 }

@@ -35,12 +35,12 @@ import { confirm, settings } from "./settings.ts";
 const REAL: Partial<Record<Line, Line>> = { w_warn: "r_warn", w_pen: "r_pen", w_dq: "r_dq", w_sc: "r_sc" };
 /** Lines spoken in the car, one at a time. A line that matters more cuts in; others wait or are dropped. */
 export class Radio {
-  private s: Session; private until = 0; private rank = 0; private said = new Map<Line, number>(); on = true;
+  private s: Session; private until = 0; private rank = 0; private said = new Map<Line, number>(); private turn = 0; on = true;
   constructor(s: Session) { this.s = s; }
   get left(): number { return Math.max(0, this.until - performance.now()) / 1000; }
   say(id: Line, rank = 1, again = 1e9): boolean {
     const now = performance.now(), t = this.said.get(id); if (!this.on || this.s.players.length !== 1 || (t !== undefined && now - t < again * 1000) || (now < this.until && rank <= this.rank) || (CHATTER.has(id) && now < this.until + PEACE[save.settings.chat] * 1000)) return false; this.said.set(id, now); this.rank = rank; const real = !!this.s.o.real, take = pick((real && REAL[id]) || id), l = line(take); this.until = now + 9000;
-    if (l.who === "stw") this.s.me.hud.watch(l.text, false, 7); else if (l.who !== "rc") this.s.me.hud.say(WHO[l.who] ?? l.who, l.text, 1.5 + l.text.length * 0.062); void audio.speak(take).then((d) => { this.until = performance.now() + (d * 1000 + 400) / dev.speed; }); return true;
+    if (l.who === "stw") this.s.me.hud.watch(l.text, false, 7); else if (l.who !== "rc") this.s.me.hud.say(WHO[l.who] ?? l.who, l.text, 1.5 + l.text.length * 0.062); const n = ++this.turn; /* A line that was cut off while it was still loading says nothing about how long this one takes. */ void audio.speak(take).then((d) => { if (n === this.turn) this.until = performance.now() + (d * 1000 + 400) / dev.speed; }); return true;
   }
   async wait(): Promise<void> { while ((this.left > 0 || this.s.paused) && !this.s.disposed) await new Promise((r) => setTimeout(r, 60)); }
 }

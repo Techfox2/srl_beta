@@ -1,7 +1,8 @@
 /** The living room on a Sunday evening. A sofa with Mum and Dad on it, you in between, and an old box of a television with a race in it. */
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { clamp01, lerp, rng } from "../../sim/math.ts";
+import { clamp01, lerp, rng, smooth } from "../../sim/math.ts";
+import { win } from "../device.ts";
 import { engine } from "../engine.ts";
 import { lean } from "../path.ts";
 import { clearOut } from "./bits.ts";
@@ -86,7 +87,8 @@ void main(){
   /** Middle of the glass. */ private readonly at = new THREE.Vector3();
   go(v: View, sec = 0.9): void { this.to(SEEN[v], sec); }
   /** All the way into the picture, until nothing of the room is left. */
-  enter(sec: number): void { const a = this.at; this.to({ p: [a.x, a.y, a.z + 0.34], l: [a.x, a.y, a.z - 0.3], fov: 34 }, sec); }
+  enter(sec: number, far = 1): void { const a = this.at; this.dive = { sec: Math.max(0.01, sec), k: 0, far }; this.to({ p: [a.x, a.y, a.z + 0.34], l: [a.x, a.y, a.z - 0.3], fov: 34 }, sec); }
+  /** On the way in: how long it takes, how much of it is done, how far the picture opens. */ private dive: { sec: number; k: number; far: number } | null = null;
   /** Takes what has just been drawn into the window and puts it on the screen of the television. */
   catch(): void {
     const r = engine.renderer, c = r.domElement; if (!this.film || this.film.image.width !== c.width || this.film.image.height !== c.height) { this.film?.dispose(); this.film = new THREE.FramebufferTexture(c.width, c.height); this.film.minFilter = this.film.magFilter = THREE.LinearFilter; this.tube.uniforms.t!.value = this.film; }
@@ -103,7 +105,8 @@ void main(){
   over(k: number): void { if (k <= 0 || !this.film) return; const r = engine.renderer, ac = r.autoClear; if (!this.lid) { this.lid = new THREE.Scene(); this.lid.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: null }, k: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: "varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }", fragmentShader: "varying vec2 v; uniform sampler2D t; uniform float k; void main(){ gl_FragColor=vec4(texture2D(t,v).rgb,k); }" }))); (this.lid.children[0] as THREE.Mesh).frustumCulled = false; } const m = (this.lid.children[0] as THREE.Mesh).material as THREE.ShaderMaterial; m.uniforms.t!.value = this.film; m.uniforms.k!.value = Math.min(1, k); r.autoClear = false; r.setRenderTarget(null); r.render(this.lid, this.cam); r.autoClear = ac; }
   private lid: THREE.Scene | null = null;
   protected step(dt: number): void {
-    const u = this.tube.uniforms, on = u.uOn!.value as number; u.uTime!.value = this.t % 100; u.uIn!.value = this.in; u.uG!.value = (u.uG!.value as number) + ((this.words ? 1 - this.in : 0) - (u.uG!.value as number)) * Math.min(1, dt * 8); const w = u.uWin!.value as THREE.Vector2; /* The picture is drawn into a target of its own first. */ w.set(Math.max(2, Math.floor(innerWidth * engine.scale)), Math.max(2, Math.floor(innerHeight * engine.scale))); u.uK!.value = lerp(1.35, 1.02, this.in);
+    /* The picture opens once the glass fills most of the window. */ const e = this.dive; if (e) { e.k = Math.min(1, e.k + dt / e.sec); this.in = e.far * smooth(0.6, 1, e.k); }
+    const u = this.tube.uniforms, on = u.uOn!.value as number; u.uTime!.value = this.t % 100; u.uIn!.value = this.in; u.uG!.value = (u.uG!.value as number) + ((this.words ? 1 - this.in : 0) - (u.uG!.value as number)) * Math.min(1, dt * 8); const w = u.uWin!.value as THREE.Vector2; /* The picture is drawn into a target of its own first. */ w.set(Math.max(2, Math.floor(win.w * engine.scale)), Math.max(2, Math.floor(win.h * engine.scale))); u.uK!.value = lerp(1.35, 1.02, this.in);
     this.hue.lerp(this.want, 1 - Math.exp(-dt * 9)); const flick = 0.94 + 0.06 * Math.sin(this.t * 41) * Math.sin(this.t * 17); this.glow.color.copy(this.hue); this.glow.intensity = 15 * on * flick; this.wash.color.copy(this.hue); this.wash.intensity = 1.5 * on * flick;
     const C = this.cam.position, look = (k: string, other: Actor, o: THREE.Vector3): THREE.Vector3 => (k === "you" ? o.copy(C) : k === "tv" ? o.copy(this.at) : other.face(o)); this.dad.update(dt, look(this.eyes.dad, this.mum, A)); this.mum.update(dt, look(this.eyes.mum, this.dad, B));
   }

@@ -74,7 +74,7 @@ export interface Shots { crash: string; field: string }
 /** `from`: development, where in the first scene to begin. */
 export async function opening(again = false, from: "sofa" | "car" | "tyre" | "air" = "sofa"): Promise<void> {
   /* A film wants a wide screen as well. */ while (waitForTurn(bestDevice() === "touch")) await seconds(0.1);
-  audio.score("off"); const reel = new Reel(), pics: Shots = { crash: "", field: "" }; try { reel.show(false); await sunday(reel, pics, from); if (reel.next()) await ward(reel); if (reel.next()) await newspaper(reel, pics); } finally { reel.end(); audio.hush(); audio.telly(0); audio.chopper(false); mode.driving = false; document.getElementById("view")!.style.filter = ""; }
+  audio.score("off"); const reel = new Reel(), pics: Shots = { crash: "", field: "" }; try { reel.show(false); await sunday(reel, pics, from); if (reel.next()) await ward(reel); if (reel.next()) await newspaper(reel, pics); } finally { reel.end(); audio.hush(); audio.telly(0); audio.chopper(false); mode.driving = false; /* The hospital blurs the window with every picture it draws. One more, in the dark, and then nobody draws it any longer: otherwise the blur comes back and stays for the whole game. */ engine.post.state.fade = 1; engine.frame?.(0.001, performance.now()); engine.frame = null; document.getElementById("view")!.style.filter = ""; }
   if (!save.career.seen.includes("opening")) save.career.seen.push("opening"); if (!again) persist(true);
 }
 
@@ -82,10 +82,10 @@ export async function opening(again = false, from: "sofa" | "car" | "tyre" | "ai
 async function sunday(reel: Reel, pics: Shots, from: "sofa" | "car" | "tyre" | "air"): Promise<void> {
   const t = getTrack(WHERE), L = t.length, looks: Look[] = FIELD.map(([, num], i) => (i === VALE ? HIS : i === TILDA ? HERS : { ...aiLook(300 + i, num), ads: teamAds(num) })), entrants: Entrant[] = FIELD.map(([name, num], i) => ({ id: `prl${num}`, name, num, look: 0, ...(i === TILDA ? {} : { ai: { skill: 0.7, nerve: 0.35, steady: 0.9 } }) })); let room!: Parlour, voice!: Booth, gus!: Booth;
   const s = await cover("A Sunday in October", async () => {
-    await fetched(() => Promise.all([loadBodies("formula", looks), loadInside("formula"), loadPlace(WHERE), preloadDrivers()])); leaveRooms(); room = new Parlour(); voice = new Booth("voice"); gus = new Booth("gus"); await fetched(() => Promise.all([room.dad.ready, room.mum.ready, voice.actor.ready, gus.actor.ready]));
+    await fetched(() => Promise.all([loadBodies("formula", looks), loadInside("formula"), loadPlace(WHERE), preloadDrivers()])); leaveRooms(); engine.frame = null; room = new Parlour(); voice = new Booth("voice"); gus = new Booth("gus"); await fetched(() => Promise.all([room.dad.ready, room.mum.ready, voice.actor.ready, gus.actor.ready]));
     return openSession({ track: t, cfg: { car: "formula", laps: LAPS, seed: 21, mode: "race", damage: 0.35, wet: false, rolling: false, steward: false, real: true }, entrants, looks, players: [{ car: TILDA, device: bestDevice() }], arrive: 0, real: true });
   });
-  const r = s.race, me = s.me, st = engine.post.state, mine = r.st[TILDA]!, his = r.st[VALE]!, car = r.cars[TILDA]!; let where: "sofa" | "car" | "air" = "sofa", onScreen: "voice" | "race" = "voice", beat = 0, owed = 0, small = newFilm(2), gone = false, inset: Inset | null = null, snap: ((c: HTMLCanvasElement) => void) | null = null; Object.assign(small.state, { bloom: save.settings.bloom, grain: 0.1, blur: 0, vignette: 0.3 });
+  const r = s.race, me = s.me, mine = r.st[TILDA]!, his = r.st[VALE]!, car = r.cars[TILDA]!; let where: "sofa" | "car" | "air" = "sofa", onScreen: "voice" | "race" = "voice", beat = 0, owed = 0, small = newFilm(2), gone = false, inset: Inset | null = null, snap: ((c: HTMLCanvasElement) => void) | null = null; Object.assign(small.state, { bloom: save.settings.bloom, grain: 0.1, blur: 0, vignette: 0.3 });
 
   // --- The race as it stands on this Sunday ----------------------------------------------------------
   r.start(); for (let i = 0; i < 4000 && r.phase !== "run"; i++) r.step(); r.events.length = 0; s.world.lights(-1); Object.assign(r.assists[TILDA]!, FULL_ASSISTS, { stability: 0.8, auto: save.settings.auto }); me.hud.show(false); s.guide = false; const drive = (): void => { r.ai[TILDA] = newAi(3, 0.8, 0.5, 1); };
@@ -110,23 +110,23 @@ async function sunday(reel: Reel, pics: Shots, from: "sofa" | "car" | "tyre" | "
   try {
     // --- The living room ---------------------------------------------------------------------------------
     if (from === "sofa") {
-    st.fade = 1; audio.telly(1); room.go("behind", 0); room.eyes = { dad: "tv", mum: "tv" }; void clearLens(2.4); reel.show(true); await reel.wait(1.6); room.go("sofa", 7.5); await reel.say("o_com1", voice.actor, 0.1); onScreen = "race"; titled = 0; small.cut(); await reel.wait(1.5);
+    engine.post.state.fade = 1; audio.telly(1); room.go("behind", 0); room.eyes = { dad: "tv", mum: "tv" }; void clearLens(2.4); reel.show(true); await reel.wait(1.6); room.go("sofa", 7.5); await reel.say("o_com1", voice.actor, 0.1); onScreen = "race"; titled = 0; small.cut(); await reel.wait(1.5);
     room.go("dad", 1.6); await reel.wait(0.7); await reel.say("o_dad1", room.dad, 0.25); room.dad.mood = 0.55; room.eyes.dad = "you"; await reel.say("o_dad2", room.dad, 0.15);
     room.eyes = { dad: "mum", mum: "dad" }; room.go("mum", 0.9); room.mum.mood = 0.75; await reel.wait(0.35); await reel.say("o_mum1", room.mum, 0.1); room.eyes.mum = "you"; room.go("dad", 0.9); await reel.wait(0.3); room.eyes.dad = "you"; await reel.say("o_dad3", room.dad, 0.1); room.eyes = { dad: "tv", mum: "tv" };
     room.go("sofa", 1.4); onScreen = "voice"; titled = 0; small.cut(); await reel.wait(0.5); await reel.say("o_com2", voice.actor, 0);
     // Into the car: what is on television now is what she sees.
     place(3560, LAPS - 2, 82, 190); s.watching = -1; small.cut(); onScreen = "race"; titled = 0; await reel.wait(0.4); room.dad.brows = 0.6; if (!reel.stop) void narrate("o_dad4", "", room.dad); await reel.wait(1.1); room.enter(2.8); if (!reel.stop) await tween(2.8, (k) => { audio.telly(1 - k); }); await reel.until(() => room.in >= 1, 4);
-    } else { reel.show(true); place(4000, LAPS - 2, 82, 190); s.watching = -1; st.fade = 0; }
-    if (reel.stop) return; where = "car"; reel.held = () => s.waiting; me.hud.show(true); reel.low(true); st.exposure = s.world.mood.exposure; engine.post.cut(); audio.telly(0); room.dispose(); small.dispose(); inset = new Inset(gus, frame("gus")); if (from !== "air") await drives(inset); reel.low(false);
+    } else { reel.show(true); place(4000, LAPS - 2, 82, 190); s.watching = -1; engine.post.state.fade = 0; }
+    if (reel.stop) return; where = "car"; reel.held = () => s.waiting; me.hud.show(true); reel.low(true); engine.post.state.exposure = s.world.mood.exposure; engine.post.cut(); audio.telly(0); room.dispose(); small.dispose(); inset = new Inset(gus, frame("gus")); if (from !== "air") await drives(inset); reel.low(false);
     if (reel.stop) return; await above();
   } finally {
-    reel.onPause = null; reel.held = () => false; mode.driving = false; ffb.rest(); cutShort(); gone = true; reel.show(false); if (reel.stop) await fade(1, 0.35); engine.frame = null; st.fade = 1; audio.chopper(false); audio.telly(0); audio.muffle(false); for (const x of document.querySelectorAll(".op-tv, .op-cards, .op-inset")) x.remove(); if (where === "sofa") { room.dispose(); small.dispose(); } inset?.dispose(); if (!inset) gus.dispose(); voice.dispose(); s.dispose(); engine.post.cut();
+    reel.onPause = null; reel.held = () => false; mode.driving = false; ffb.rest(); cutShort(); reel.show(false); if (reel.stop) await fade(1, 0.35); gone = true; engine.frame = null; engine.post.state.fade = 1; audio.chopper(false); audio.telly(0); audio.faint(0); audio.muffle(false); for (const x of document.querySelectorAll(".op-tv, .op-cards, .op-inset")) x.remove(); if (where === "sofa") { room.dispose(); small.dispose(); } inset?.dispose(); if (!inset) gus.dispose(); voice.dispose(); s.dispose(); engine.post.cut();
   }
 
   /** Two laps with worn tyres. Gus explains; the world waits for him, and then it doesn't. */
   async function drives(face: Inset): Promise<void> {
     let until = 0; const gusSays = async (id: Line): Promise<void> => { await reel.wait(0); if (reel.stop) return; const l = line(id); face.show(true); me.hud.say(WHO.gus!, l.text, 30); const sec = await audio.speak(id); if (reel.stop) return; gus.actor.says(speech(l.text, sec)); until = performance.now() + (sec * 1000) / dev.speed; me.hud.say(WHO.gus!, l.text, sec + 0.8); await reel.wait(sec + 0.15); gus.actor.says(null); }, off = (sec: number): void => { void seconds(sec).then(() => { if (performance.now() > until) face.show(false); }); };
-    reel.onPause = (on) => { audio.muffle(on || s.slowmo === 0); if (on) { mode.driving = false; ffb.rest(); face.show(false); } else mode.driving = !burst; }; let burst: Burst | null = null;
+    reel.onPause = (on) => { audio.muffle(on || s.slowmo === 0); if (on) { mode.driving = false; ffb.rest(); face.show(false); } else mode.driving = !burst && !r.ai[TILDA]; }; let burst: Burst | null = null;
     if (from !== "tyre") {
     // He waits for a place where nothing happens for a while.
     await reel.until(() => car.loc.s > 4170 || car.loc.s < 200, 25); if (reel.stop) return; r.ai[TILDA] = dev.bot ? r.ai[TILDA]! : null; me.slot.reset(); mode.driving = true; await tween(0.7, (k) => { s.slowmo = dev.speed * (1 - k) ** 2; }); s.slowmo = 0; audio.muffle(true); ui().classList.add("op-still"); let hint: HTMLElement | null = null;
@@ -151,7 +151,7 @@ async function sunday(reel: Reel, pics: Shots, from: "sofa" | "car" | "tyre" | "
     s.film = { cam: lens, update: (dt) => { const p = s.poses[TILDA]!.p, m = (car.loc.s - s0 + 1.5 * L) % L - L / 2; shown += dt; if (cuts < 2 && m > [178, 9e9][cuts]!) { cuts++; stand(car.loc.s + 62, 1.3); } look.lerp(p, 1 - Math.exp(-dt * 11)); const far = eye.distanceTo(look), shake = Math.exp(-shown * 0.7) * 0.012; lens.position.copy(eye); lens.position.y += Math.sin(shown * 41) * shake; lens.fov = clamp((2 * Math.atan(5.4 / far) * 180) / Math.PI, 7, 52); lens.lookAt(look); } };
     s.slowmo = 0.3 * dev.speed; void reel.wait(0.9).then(async () => { pics.crash = await shoot(); }); await reel.wait(2.4); await tween(0.5, (k) => { s.slowmo = dev.speed * lerp(0.3, 0.8, k); }); await reel.until(() => b.still > 0.3, 5.2 / 0.8); if (reel.stop) return;
     // Nothing, for a while.
-    st.fade = 1; audio.muffle(true); audio.faint(7); for (let i = 0; i < 4800 && b.still < 0.6; i++) s.tick(true); await reel.wait(1.7); if (reel.stop) return; const g = line("o_gus10"); if (g) await reel.say("o_gus10", null, 1.1);
+    engine.post.state.fade = 1; audio.muffle(true); audio.faint(7); for (let i = 0; i < 4800 && b.still < 0.6; i++) s.tick(true); await reel.wait(1.7); if (reel.stop) return; const g = line("o_gus10"); if (g) await reel.say("o_gus10", null, 1.1);
   }
 
   /** The helicopter was in the air for the race. Now it films something else. */

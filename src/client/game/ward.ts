@@ -11,7 +11,7 @@ import type { Reel } from "./opening.ts";
 export async function ward(reel: Reel): Promise<void> {
   const w = await cover("", async () => { let q!: Ward; await fetched(async () => { q = stage(() => new Ward()); await q.doctor.ready; }); return q; }), view = document.getElementById("view")!, lids = el("div", { class: "op-lids", "aria-hidden": "true" }, el("i"), el("i")); ui().prepend(lids);
   /** How far your eyes are open and how clearly you see, 0..1; both go where they are sent, in their own time. */
-  let open = 0, wide = 0, clear = 0, sharp = 0, pace = 2.2, blink = 0, over = false; const see = (): void => { const k = Math.min(open, 1 - blink); lids.style.setProperty("--o", k.toFixed(3)); const b = (1 - sharp) * 16; view.style.filter = b > 0.25 ? `blur(${b.toFixed(1)}px) brightness(${(1 + (1 - sharp) * 0.35).toFixed(2)})` : ""; };
+  let open = 0, wide = 0, clear = 0, sharp = 0, pace = 2.2, blink = 0, over = false; const see = (): void => { if (over) return; const k = Math.min(open, 1 - blink); lids.style.setProperty("--o", k.toFixed(3)); const b = (1 - sharp) * 16; view.style.filter = b > 0.25 ? `blur(${b.toFixed(1)}px) brightness(${(1 + (1 - sharp) * 0.35).toFixed(2)})` : ""; };
   w.onBeat = () => { if (!reel.paused && !over) audio.pulse(0.05 + 0.06 * Math.max(0.35, sharp)); }; w.rate = 58; engine.post.state.fade = 0; see(); engine.frame = (dt) => { const d = reel.paused ? 0 : dt * dev.speed; open += (wide - open) * (1 - Math.exp(-d * pace)); sharp += (clear - sharp) * (1 - Math.exp(-d * 0.75)); blink = Math.max(0, blink - d * 5); see(); if (lean) engine.renderer.shadowMap.needsUpdate = true; w.frame(d); };
   const shut = (): void => { blink = 1; };
   try {

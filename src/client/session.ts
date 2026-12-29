@@ -90,7 +90,7 @@ export class Session {
   /** Takes over what the settings say: at the start, and again after a pause, because somebody may have changed them in it. `help` is the driving help. A server and a kart lesson have their own. */
   tuned(help = true): void {
     const S = save.settings, o = this.o, /* A real car does all by itself what Gus builds for the rig. */ has = (x: string): number => (S.feel && o.cfg.car !== "kart" && (o.real || save.career.kit.includes(x)) ? 1 : 0); audio.fans = has("wind"); audio.shaker = !!has("shaker");
-    for (const p of this.players) { p.rig.baseFov = S.fov - (this.players.length > 1 ? 4 : 0); p.rig.shake = S.shake * (S.calm ? 0.3 : 1); Object.assign(p.rig.feel, { lean: has("legs"), belts: has("belts"), shaker: has("shaker") }); p.slot.shaker = !!has("shaker"); p.hud.tuned(); if (help) Object.assign(this.race.assists[p.car]!, { abs: S.abs, tc: S.tc, stability: S.stability, auto: S.auto, pit: S.pit }); }
+    for (const p of this.players) { p.rig.baseFov = S.fov - (this.players.length > 1 ? 4 : 0); p.rig.shake = S.shake * (S.calm ? 0.3 : 1); Object.assign(p.rig.feel, { lean: has("legs"), belts: has("belts"), shaker: has("shaker") }); p.slot.shaker = !!has("shaker"); p.slot.back(); p.hud.tuned(); if (help) Object.assign(this.race.assists[p.car]!, { abs: S.abs, tc: S.tc, stability: S.stability, auto: S.auto, pit: S.pit }); }
   }
   /** Nothing is drawn while everything is put in its place. The graphics driver would have to build every shader on the spot, one after the other; `prime` lets it build them side by side. */ private dark = true;
   /** A kart has no springs and one big cylinder, and all of that ends in the steering wheel. */
@@ -340,9 +340,9 @@ export class Session {
   private rcam = new Rig(1);
   private replayFrame(dt: number): void {
     this.fleet.look(null, V2); this.seenBy = null;
-    const p = this.playing!; let c = p.clips[p.i]!; const mid = (c.from + c.to) / 2, slow = c.score > 6 && Math.abs(p.t - mid) < 0.55 ? 0.35 : 1, prev = p.t; p.speed += (slow - p.speed) * Math.min(1, dt * 7); const d = dt * p.speed; p.t += d;
-    if (p.t > c.to) { p.i++; if (p.i >= p.clips.length) { this.stopReplay(); return; } c = p.clips[p.i]!; p.t = c.from; p.cap(c); engine.post.cut(); this.fx.clear(); this.rcam.snap(); }
-    for (const h of this.rec.hits) if (h.t > prev && h.t <= p.t) { this.fleet.dent(h.car, { ...h, other: 0, slide: 0 }, this.race.cfg.damage); const o = this.poses[h.car]!; V.set(h.x, h.y, h.z).applyQuaternion(o.q).add(o.p); this.fx.sparks(V.x, V.y, V.z, 20, 1, 0, 12, 7); this.fx.shards(V.x, V.y, V.z, 10, 1, 0, 10); audio.impact(h.dv, 0, true, V, false); }
+    const p = this.playing!; let c = p.clips[p.i]!; const mid = (c.from + c.to) / 2, slow = c.score > 6 && Math.abs(p.t - mid) < 0.55 ? 0.35 : 1, prev = p.t; p.speed += (slow - p.speed) * Math.min(1, dt * 7); const d = dt * p.speed; p.t += d; let cut = false;
+    if (p.t > c.to) { cut = true; p.i++; if (p.i >= p.clips.length) { this.stopReplay(); return; } c = p.clips[p.i]!; p.t = c.from; p.cap(c); engine.post.cut(); this.fx.clear(); this.rcam.snap(); }
+    for (const h of this.rec.hits) if (h.t > prev && h.t <= p.t) { this.fleet.dent(h.car, { ...h, other: 0, slide: 0 }, this.race.cfg.damage); /* What happened between two clips leaves its dents, and nobody hears it. */ if (cut) continue; const o = this.poses[h.car]!; V.set(h.x, h.y, h.z).applyQuaternion(o.q).add(o.p); this.fx.sparks(V.x, V.y, V.z, 20, 1, 0, 12, 7); this.fx.shards(V.x, V.y, V.z, 10, 1, 0, 10); audio.impact(h.dv, 0, true, V, false); }
     let focus: [number, number] = [0, 0]; const S = this.fleet.shape.spec; for (let i = 0; i < this.rec.n; i++) { const o = this.poses[i]!, r = this.rec.pose(p.t, i, o, d); if (i === c.car) focus = r; this.stands(i, o); this.fleet.update(i, o, p.t); this.fx.shadow(i, M.compose(o.p, o.q, ONE), S.hx, S.hz, o.floor, true, S.boxZ); }
     if (this.ghostT) { const g = this.poses[this.rec.n]!; g.p.y = -900; this.fleet.update(this.rec.n, g, p.t); }
     this.fleet.flush(); const o = this.poses[c.car]!; let cam: THREE.PerspectiveCamera; const asp = win.w / win.h;

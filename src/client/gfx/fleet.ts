@@ -70,7 +70,7 @@ export class Fleet {
     });
     body.position.y = -S.spec.cg; g.add(body); return { body, U, driver, casts, skins: [paint, trim], shape: S };
   }
-  setLook(i: number, l: Look): void { const v = this.views[i]!, id = bodyOf(this.shape.spec.id, l.body); this.looks[i] = l; if (carLoaded(id) && carModel(id) !== v.shape) { v.group.remove(v.body); for (const m of v.skins) m.dispose(); Object.assign(v, this.build(l, v.U, v.group)); if (this.level >= 0) this.fix(this.level); return; } setLook(v.U, l); v.driver?.setLook(l); }
+  setLook(i: number, l: Look): void { const v = this.views[i]!, id = bodyOf(this.shape.spec.id, l.body); this.looks[i] = l; if (carLoaded(id) && carModel(id) !== v.shape) { v.group.remove(v.body); v.body.traverse((o) => { ((o as THREE.Mesh).material as THREE.Material | undefined)?.dispose?.(); (o as THREE.SkinnedMesh).skeleton?.dispose(); }); Object.assign(v, this.build(l, v.U, v.group)); if (this.level >= 0) this.fix(this.level); return; } setLook(v.U, l); v.driver?.setLook(l); }
 
   private fresh = true; private level = -1;
   /** Keeps every car at one level of detail, for models seen in miniature. */
@@ -148,7 +148,7 @@ export class Fleet {
     const v = this.views[i]!, H = v.U.uHide!.value as THREE.Vector4, S = this.shape;
     let geo: THREE.BufferGeometry | null = null; const local = new THREE.Vector3();
     if (slot >= 10) { const w = slot - 10; if (v.lost[w]) return; v.lost[w] = true; geo = w < 2 ? S.wheelF[1]! : S.wheelR[1]!; local.set((w & 1 ? 1 : -1) * (w < 2 ? S.spec.tf : S.spec.tr), 0, w < 2 ? -S.spec.a : S.spec.b); }
-    else { const key = slot === 1 ? "x" : slot === 2 ? "y" : "z"; if (H[key] > 0.5) return; H[key] = 1; geo = partGeometry(S.lods[1]!.trim, slot); }
+    else { const key = slot === 1 ? "x" : slot === 2 ? "y" : "z"; if (H[key] > 0.5) return; H[key] = 1; geo = partGeometry(v.shape.lods[1]!.trim, slot); }
     if (!geo) return;
     const mesh = new THREE.Mesh(geo, trimMaterial({ ...v.U, uHide: { value: new THREE.Vector4(0, 0, 0, 0) }, uFixR: { value: new THREE.Vector4(1, 1, 1, -1) }, uFixAt: { value: new THREE.Vector3() }, ...(slot >= 10 ? { uCrushed: { value: 0 } } : {}) })); mesh.castShadow = true;
     if (slot < 10) { geo.computeBoundingBox(); const c = geo.boundingBox!.getCenter(new THREE.Vector3()); mesh.geometry = geo.clone().translate(-c.x, -c.y, -c.z); local.copy(c).y -= S.spec.cg; }

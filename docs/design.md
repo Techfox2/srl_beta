@@ -12,7 +12,7 @@ The career begins with a film, about five minutes long, and you drive the middle
 
 1. **The sofa.** A living room, a red box television with an aerial. Mum and Dad are watching the Pro Racing League with you. Dad has never seen anybody as good as **Tilda Marlow**, the red car, number 21. Mum says he says that every Sunday.
 2. **Into the picture.** The camera goes up to the television until its picture is the whole world, with its lines and its hum. Then the lines are gone, and you are in the red car: second place, two laps to go.
-3. **Time stands still.** **Gus**, on the pit wall, takes a breath with you and shows you how to steer, go and slow down. Each of the three waits until you have tried it. Then the world runs on.
+3. **Time stands still.** **Gus**, on the pit wall, takes a breath with you and shows you how to steer, go and slow down. Each of the three waits until you have tried it, but not for ever. Then the world runs on.
 4. **Two laps.** Henrik Vale is ahead and as quick as you are, and a little less with every minute, so everybody gets to him in the end. The tyres of both cars are finished. In the moment you go past, or have come as close as you will, a rear tyre lets go. The crash is real physics and looks a little different each time.
 5. **From above.** Nothing, then Gus, asking for an answer. Then the helicopter: the wreck, the smoke, the marshals, the other cars standing on the road, and the commentator who doesn't know what to say.
 6. **The ceiling.** A beeping noise. You open Tilda's eyes, first blurred, then awake. The doctor tells her that she will walk, and that she will never race again.

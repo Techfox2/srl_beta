@@ -35,16 +35,18 @@ class Audio {
     this.hits = [crash(c, 1, 0.12), crash(c, 2, 0.35), crash(c, 3, 0.7), crash(c, 4, 1)]; this.wn = noise(c, 2.3); const brown = noise(c, 2.9, 1);
     const loop = (k: string, b: AudioBuffer, type: BiquadFilterType, f: number, q: number, rate = 1) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; const bf = c.createBiquadFilter(); bf.type = type; bf.frequency.value = f; bf.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(bf).connect(g).connect(this.bFx); s.start(0, Math.random()); this.loops[k] = { g, f: bf, s }; };
     loop("wind", this.wn, "bandpass", 500, 0.5); loop("rush", brown, "lowpass", 300, 0.6); loop("squeal", this.wn, "bandpass", 950, 9); loop("scrub", this.wn, "bandpass", 420, 1.6); loop("kerb", brown, "lowpass", 180, 4); loop("dirt", brown, "bandpass", 420, 0.7, 1.4); loop("scrape", this.wn, "bandpass", 2300, 2.2, 0.8); loop("rain", this.wn, "highpass", 2400, 0.4, 0.9); loop("beam", this.wn, "bandpass", 1200, 7);
-    document.addEventListener("visibilitychange", () => { if (document.hidden) void c.suspend(); else void c.resume(); });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) void c.suspend().catch(() => undefined); else void c.resume().catch(() => undefined); });
     if (this.race) this.enter(this.race, this.players, this.sky.night);
   }
-  volumes(): void { if (!this.ctx) return; const S = save.settings, t = this.ctx.currentTime, set = (g: GainNode, v: number) => g.gain.setTargetAtTime(v, t, 0.05); set(this.master, S.master); set(this.bEng, S.engine * 0.62); set(this.bFx, S.effects * 0.7); set(this.bVoice, S.voice * 1.25); set(this.bMus, S.music * 0.62); set(this.bUi, S.effects * 0.5); }
+  volumes(): void { if (!this.ctx) return; const S = save.settings, t = this.ctx.currentTime, set = (g: GainNode, v: number) => g.gain.setTargetAtTime(v, t, 0.05); set(this.master, S.master); set(this.bEng, this.dull ? Math.min(0.05, S.engine * 0.62) : S.engine * 0.62); set(this.bFx, S.effects * 0.7); set(this.bVoice, S.voice * 1.25); set(this.bMus, S.music * 0.62); set(this.bUi, S.effects * 0.5); }
   /** Where the last race was, for whoever writes to the makers after it. */ last: { on: string; cfg: Race["cfg"] } | null = null;
   /** What the race is like that comes next, for the music. */ private sky: Air = {};
   score(scene: Parameters<Music["play"]>[0], car?: string): void { this.scene = scene; if (car) this.car = car; this.sky.turn = save.stats.races; this.music?.play(scene, car, this.sky); }
   /** One piece that somebody picked, until something else begins. */
   tune(t: Tune, car?: string): void { this.music?.only(t, car); }
-  muffle(on: boolean): void { this.music?.muffle(on); if (this.ctx) this.bEng.gain.setTargetAtTime(on ? 0.05 : save.settings.engine * 0.62, this.ctx.currentTime, 0.1); }
+  /** The engine is only a murmur right now, and stays one when somebody speaks or has just spoken. */
+  private dull = false;
+  muffle(on: boolean): void { this.dull = on; this.music?.muffle(on); if (this.ctx) this.bEng.gain.setTargetAtTime(on ? Math.min(0.05, save.settings.engine * 0.62) : save.settings.engine * 0.62, this.ctx.currentTime, 0.1); }
 
   private bank(id: string): Bank {
     const known = this.banks.get(id); if (known) return known; const c = this.ctx!; if (id === "volt") { const b = { rpm: [23000], on: [motorLoop(c)], off: [] }; this.banks.set(id, b); return b; }
@@ -85,7 +87,7 @@ class Audio {
   private field: { chat: GainNode; roar: GainNode } | null = null; private asked = false; private rotor: { g: GainNode; p: PannerNode } | null = null; private horn: AudioBuffer | null = null; private hornAt = 9; private bangs = 0;
   private outside(s: Session, t: number, off: number): void {
     const c = this.ctx!, w = s.world, C = w.crowd, here = C.presence, ex = clamp01(Math.max(C.cheer.value * 0.9, C.near.value[0]!.w * 0.4, this.excite)), day = s.world.day;
-    if (!this.asked) { this.asked = true; void Promise.all(["chat", "roar"].map(async (k) => endless(c, await c.decodeAudioData((await bytesOf(loops[`./loops/${k}.mp3`]!)).buffer as ArrayBuffer)))).then((B) => { const [chat, roar] = B.map((b) => { const g = c.createGain(); g.gain.value = 0; g.connect(this.bFx); for (const q of [-0.7, 0.7]) { const n = c.createBufferSource(), p = c.createStereoPanner(); n.buffer = b; n.loop = true; p.pan.value = q; n.connect(p).connect(g); n.start(0, (q + 1) * 1.4); } return g; }) as [GainNode, GainNode]; this.field = { chat, roar }; }); }
+    if (!this.asked) { this.asked = true; void Promise.all(["chat", "roar"].map(async (k) => endless(c, await c.decodeAudioData((await bytesOf(loops[`./loops/${k}.mp3`]!)).buffer as ArrayBuffer)))).then((B) => { const [chat, roar] = B.map((b) => { const g = c.createGain(); g.gain.value = 0; g.connect(this.bFx); for (const q of [-0.7, 0.7]) { const n = c.createBufferSource(), p = c.createStereoPanner(); n.buffer = b; n.loop = true; p.pan.value = q; n.connect(p).connect(g); n.start(0, (q + 1) * 1.4); } return g; }) as [GainNode, GainNode]; this.field = { chat, roar }; }).catch(() => undefined); }
     if (this.field) { this.field.chat.gain.setTargetAtTime(0.30 * here * (1 - 0.6 * ex) * off, t, 0.25); this.field.roar.gain.setTargetAtTime(here * (0.05 + 0.85 * ex ** 1.4) * off * (0.4 + 0.6 * day), t, 0.18); }
     if (off && t > this.hornAt) { this.hornAt = t + 9 + Math.random() * 26; if (here > 0.3 && s.race.phase === "run") { this.horn ??= airHorn(c); const n = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(); n.buffer = this.horn; n.playbackRate.value = 0.9 + Math.random() * 0.25; g.gain.value = 0.05 + 0.10 * here; p.pan.value = Math.random() * 1.6 - 0.8; n.connect(g).connect(p).connect(this.bFx); const e = c.createGain(); e.gain.value = 1.4; p.connect(e).connect(this.room); n.start(); } }
     const H = w.air?.heli; if (H && !this.rotor) { const n = c.createBufferSource(), g = c.createGain(), p = c.createPanner(); n.buffer = rotorLoop(c); n.loop = true; p.panningModel = "equalpower"; p.distanceModel = "inverse"; p.refDistance = 20; p.rolloffFactor = 1.2; g.gain.value = 0; n.connect(g).connect(p).connect(this.bFx); n.start(); this.rotor = { g, p }; } if (this.rotor) { this.rotor.g.gain.setTargetAtTime(H ? 0.42 * off * H.on : 0, t, 0.2); if (H) this.place(this.rotor.p, H.at.x, H.at.y, H.at.z, t); }
@@ -105,7 +107,7 @@ class Audio {
   private place(n: PannerNode, x: number, y: number, z: number, t: number): void { n.positionX.setTargetAtTime(x, t, 0.02); n.positionY.setTargetAtTime(y, t, 0.02); n.positionZ.setTargetAtTime(z, t, 0.02); }
   replay(v: number, p: THREE.Vector3, dt: number): void { const c = this.ctx, o = this.me[0]; if (!c || !o || !this.race) return; const t = c.currentTime, d = engine.eye.distanceTo(p), rate = dt > 0 ? (d - o.dist) / dt : 0; o.dist = d; const S = this.race.spec, top = S.redline, band = v / 95, frac = S.gears.length === 1 ? band : 0.62 + 0.36 * ((band * S.gears.length) % 1); this.rev(o, top * frac * clamp(340 / (340 + clamp(rate, -110, 110)), 0.74, 1.4), 0.85, clamp(9 / (d + 6), 0.05, 0.9), t, S); for (const x of this.others) x.out.gain.setTargetAtTime(0, t, 0.05); this.loops.wind!.g.gain.setTargetAtTime(0.03, t, 0.1); this.loops.squeal!.g.gain.setTargetAtTime(0, t, 0.05); }
   impact(dv: number, slide: number, car: boolean, p: THREE.Vector3, me: boolean): void {
-    const c = this.ctx; if (!c || c.state !== "running") return; const t = c.currentTime; if (slide > 6 && this.loops.scrape) this.loops.scrape.g.gain.setTargetAtTime(clamp01(slide / 60) * (me ? 0.5 : 0.12), t, 0.02); if (dv < 0.7 || t - this.lastHit < 0.05) return; this.lastHit = t; const k = dv < 2 ? 0 : dv < 5 ? 1 : dv < 11 ? 2 : 3, s = c.createBufferSource(); s.buffer = this.hits[k]!; s.playbackRate.value = (car ? 1.05 : 0.85) * (0.88 + Math.random() * 0.24); const g = c.createGain(); g.gain.value = clamp(0.18 + dv * 0.07, 0.1, 1.1) * (me ? 1 : clamp(14 / (V.copy(p).distanceTo(engine.eye) + 10), 0.05, 0.7)); s.connect(g).connect(this.bFx); g.connect(this.room); s.start(); if (me && dv > 6 && this.music) { this.music.muffle(true); setTimeout(() => this.music?.muffle(false), 250 + dv * 60); }
+    const c = this.ctx; if (!c || c.state !== "running") return; const t = c.currentTime; if (slide > 6 && this.loops.scrape) this.loops.scrape.g.gain.setTargetAtTime(clamp01(slide / 60) * (me ? 0.5 : 0.12), t, 0.02); if (dv < 0.7 || t - this.lastHit < 0.05) return; this.lastHit = t; const k = dv < 2 ? 0 : dv < 5 ? 1 : dv < 11 ? 2 : 3, s = c.createBufferSource(); s.buffer = this.hits[k]!; s.playbackRate.value = (car ? 1.05 : 0.85) * (0.88 + Math.random() * 0.24); const g = c.createGain(); g.gain.value = clamp(0.18 + dv * 0.07, 0.1, 1.1) * (me ? 1 : clamp(14 / (V.copy(p).distanceTo(engine.eye) + 10), 0.05, 0.7)); s.connect(g).connect(this.bFx); g.connect(this.room); s.start(); if (me && dv > 6 && this.music) { this.music.muffle(true); setTimeout(() => { if (!this.dull) this.music?.muffle(false); }, 250 + dv * 60); }
   }
   private click(v: number): void { this.blip(90, 0.03, "square", v); }
   private blip(f: number, d: number, type: OscillatorType, v: number, to = f, bus = this.bFx, at = 0): void { const c = this.ctx; if (!c || c.state !== "running") return; const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(bus); o.start(t); o.stop(t + d + 0.05); }
@@ -135,7 +137,11 @@ class Audio {
     if (!this.box) return; if (k <= 0) { for (const b of [this.bEng, this.bFx]) { b.disconnect(); b.connect(this.master); } this.box.g.disconnect(); this.box = null; return; } this.box.hp.frequency.setTargetAtTime(20 + 360 * k, t, 0.04); this.box.lp.frequency.setTargetAtTime(14000 - 11000 * k, t, 0.04); this.box.g.gain.setTargetAtTime(1 - 0.78 * k, t, 0.04);
   }
   /** Afterwards: a high note that nobody else hears, and a heart. */
-  faint(sec = 6): void { this.blip(3420, sec, "sine", 0.07, 3380); this.blip(4470, sec * 0.7, "sine", 0.022, 4450); for (let i = 0; i < sec / 0.95 - 1; i++) { this.blip(62, 0.14, "sine", 0.42, 40, this.bFx, 0.5 + i * 0.95); this.blip(54, 0.16, "sine", 0.28, 36, this.bFx, 0.76 + i * 0.95); } }
+  faint(sec = 6): void {
+    const c = this.ctx; if (!c) return; this.heart?.gain.setTargetAtTime(0, c.currentTime, 0.04); this.heart = null; if (sec <= 0) return; const h = (this.heart = c.createGain()); h.connect(this.bFx);
+    this.blip(3420, sec, "sine", 0.07, 3380, h); this.blip(4470, sec * 0.7, "sine", 0.022, 4450, h); for (let i = 0; i < sec / 0.95 - 1; i++) { this.blip(62, 0.14, "sine", 0.42, 40, h, 0.5 + i * 0.95); this.blip(54, 0.16, "sine", 0.28, 36, h, 0.76 + i * 0.95); }
+  }
+  /** All of it goes through here, so that faint(0) can end it when somebody skips the scene. */ private heart: GainNode | null = null;
   /** The machine beside a bed in a hospital. */
   pulse(v = 0.1): void { this.blip(988, 0.11, "sine", v, 986); this.blip(1976, 0.06, "sine", v * 0.2, 1974); }
   /** A page of a newspaper is turned. */
@@ -187,12 +193,16 @@ class Audio {
   /** Loads a spoken line and plays it over ducked music. Resolves with its length, or an estimate when silent. */
   async speak(id: Line, clean = false): Promise<number> {
     const text = LINES[id][1]!, guess = 0.9 + text.length * 0.058, c = this.ctx; if (!c || c.state !== "running" || save.settings.voice <= 0) return guess;
+    const turn = ++this.turn;
     try {
       let b = this.voices.get(id); if (!b) { const url = files[`./voice/${id}.mp3`]; if (!url) return guess; b = await c.decodeAudioData((await bytesOf(url)).buffer); /* Unpacked speech is large. The last few are enough. */ if (this.voices.size > 23) this.voices.delete(this.voices.keys().next().value!); this.voices.set(id, b); }
-      this.hush(); const s = c.createBufferSource(); s.buffer = b; s.connect(this.bVoice); this.talking = s; const t = c.currentTime, radio = this.race && ["eng", "rc", "gus"].includes(LINES[id][0]!), at = t + (radio ? 0.1 : 0); if (radio) this.channel(t, at + b.duration); if (!clean) { this.bMus.gain.setTargetAtTime(save.settings.music * 0.26, t, 0.12); this.bEng.gain.setTargetAtTime(save.settings.engine * 0.36, t, 0.12); } s.onended = () => { if (this.talking === s) { this.talking = null; this.volumes(); } }; s.start(at); this.saidAt = at; return b.duration + at - t;
+      if (turn !== this.turn) return guess;
+      this.hush(); const s = c.createBufferSource(); s.buffer = b; s.connect(this.bVoice); this.talking = s; const t = c.currentTime, radio = this.race && ["eng", "rc", "gus"].includes(LINES[id][0]!), at = t + (radio ? 0.1 : 0); if (radio) this.channel(t, at + b.duration); if (!clean) { this.bMus.gain.setTargetAtTime(save.settings.music * 0.26, t, 0.12); if (!this.dull) this.bEng.gain.setTargetAtTime(save.settings.engine * 0.36, t, 0.12); } s.onended = () => { if (this.talking === s) { this.talking = null; this.volumes(); } }; s.start(at); this.saidAt = at; return b.duration + at - t;
     } catch { return guess; }
   }
   private saidAt = 0;
+  /** Which line was asked for last. One that is still loading when the next one begins, or when there has to be silence, is not said any more. */
+  private turn = 0;
   /** How far the mouth of whoever is speaking stands open right now, 0..1, read from the recording itself. Null: nobody is speaking, or there is only a caption. */
   mouth(): number | null {
     const b = this.talking?.buffer, c = this.ctx; if (!b || !c || c.state !== "running") return null; const at = c.currentTime - this.saidAt; if (at < 0 || at > b.duration) return 0;
@@ -203,6 +213,6 @@ class Audio {
     const c = this.ctx!, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), k = g.gain; s.buffer = this.wn; s.loop = true; f.type = "bandpass"; f.frequency.value = 2100; f.Q.value = 0.7;
     k.setValueAtTime(0, on); k.linearRampToValueAtTime(0.13, on + 0.008); k.setValueAtTime(0.13, on + 0.055); k.exponentialRampToValueAtTime(0.006, on + 0.1); k.setValueAtTime(0.006, off + 0.03); k.linearRampToValueAtTime(0.09, off + 0.038); k.setValueAtTime(0.09, off + 0.07); k.linearRampToValueAtTime(0, off + 0.09); s.connect(f).connect(g).connect(this.bVoice); s.start(on, Math.random() * 2); s.stop(off + 0.12); this.air = s;
   }
-  hush(): void { const s = this.talking; this.talking = null; try { this.air?.stop(); } catch { /* already over */ } this.air = null; if (s) { s.onended = null; try { s.stop(); } catch { /* already over */ } this.volumes(); } }
+  hush(): void { this.turn++; const s = this.talking; this.talking = null; try { this.air?.stop(); } catch { /* already over */ } this.air = null; if (s) { s.onended = null; try { s.stop(); } catch { /* already over */ } this.volumes(); } }
 }
 export const audio = new Audio(); void SR;

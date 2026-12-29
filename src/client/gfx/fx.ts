@@ -104,6 +104,6 @@ export class Fx {
     }
   }
   clear(): void { this.smoke.clear(); this.glow.clear(); this.skidA.fill(0); this.last.clear(); this.dirty = true; }
-  dispose(): void { this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); }
+  dispose(): void { this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); this.blob.dispose(); }
 }
 const M4 = new THREE.Matrix4();

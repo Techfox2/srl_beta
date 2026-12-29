@@ -88,7 +88,7 @@ export class Post implements Film {
     let src: THREE.WebGLRenderTarget = this.rt;
     this.mips.forEach((m, i) => { this.down.uniforms.t!.value = src.texture; (this.down.uniforms.px!.value as THREE.Vector2).set(1 / src.width, 1 / src.height); this.down.uniforms.first!.value = i === 0 ? 1 : 0; this.blit(this.down, m); src = m; });
     for (let i = this.mips.length - 1; i > 0; i--) { const m = this.mips[i]!; this.up.uniforms.t!.value = m.texture; (this.up.uniforms.px!.value as THREE.Vector2).set(1 / m.width, 1 / m.height); this.up.uniforms.k!.value = 0.86; this.blit(this.up, this.mips[i - 1]!); }
-    u.t!.value = this.rt.texture; u.tD!.value = this.rt.depthTexture; u.tB!.value = this.mips[0]!.texture; u.uTime!.value = time % 600; u.uAsp!.value = this.w / this.h; u.uSat!.value = s.saturation; u.uWarm!.value = s.warmth;
+    u.t!.value = this.rt.texture; u.tD!.value = this.rt.depthTexture; u.tB!.value = (this.mips[0]?.texture ?? null); u.uTime!.value = time % 600; u.uAsp!.value = this.w / this.h; u.uSat!.value = s.saturation; u.uWarm!.value = s.warmth;
     // Shutter: half a 60 Hz frame whatever the real frame rate is.
     (u.uA!.value as THREE.Vector4).set(s.blur * Math.min(1.5, (1 / 60) / Math.max(dt, 1 / 240)), s.bloom * 0.22, s.exposure, s.vignette + s.speed * 0.1); (u.uB!.value as THREE.Vector4).set(s.grain, s.aberration, s.splash, s.flash); (u.uC!.value as THREE.Vector4).set(s.fade, s.glitch, s.speed, 0);
     if (view) { r.setRenderTarget(null); r.setViewport(view.x, view.y, view.w, view.h); r.setScissor(view.x, view.y, view.w, view.h); r.setScissorTest(true); this.quad.material = this.out; r.render(this.scene, this.cam); r.setScissorTest(false); const z = r.getSize(new THREE.Vector2()); r.setViewport(0, 0, z.x, z.y); }

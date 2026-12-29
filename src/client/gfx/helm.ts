@@ -14,7 +14,7 @@ export class Helm {
   /** tint: how the visor is coated, 0..4. */
   constructor(look: Look, tint = 1) {
     this.root.add(this.body); this.body.add(this.hinge); this.root.visible = false;
-    void helmetModel(look).then((m) => { if (!m || this.gone) return; this.model = m; const [x, y, z] = m.meta.at; this.hinge.position.set(x, y, z); this.body.add(m.fix); this.hinge.add(m.turn); this.pane(m, tint); });
+    void helmetModel(look).then((m) => { if (!m || this.gone) return; this.model = m; const [x, y, z] = m.meta.at; this.hinge.position.set(x, y, z); this.body.add(m.fix); this.hinge.add(m.turn); for (const g of [m.fix, m.turn]) g.traverse((o) => { const q = (o as THREE.Mesh).material as THREE.Material | undefined; if (q) this.keep.push(q); }); this.pane(m, tint); });
   }
   setLook(l: Look): void { this.model?.setLook(l); }
   /** The visor itself: a piece of the same egg as the helmet, a little further out, cut to what can be seen through the opening. */

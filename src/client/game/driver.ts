@@ -33,7 +33,7 @@ const tidy = (s: string): string => s.trim().replace(/\s+/g, " ").slice(0, 20);
 /** Somebody has asked you who you are and waits for the answer. `asked` stands above it, in their words. */
 export const whoAreYou = (asked: HTMLElement): Promise<void> => ask<void>((done) => {
   const d = save.driver, name = nameField(d), me = el("canvas", { width: 304, height: 304, class: "portrait", "aria-hidden": "true" }), show = (): void => { portrait(me, d); persist(); }, P = person(d, name, show, () => undefined), [field, call, ...rest] = P.rows; show();
-  const fin = (): void => { d.name = tidy(name.value); if (!d.name) { name.focus(); name.classList.add("miss"); return; } P.stop(); persist(true); done(); }; name.addEventListener("keydown", (e) => { if (e.code !== "Enter" && e.code !== "NumpadEnter") return; e.preventDefault(); e.stopPropagation(); fin(); });
+  const fin = (): void => { d.name = tidy(name.value); if (!d.name) { name.focus(); name.classList.add("miss"); return; } P.stop(); persist(true); done(); }; name.addEventListener("keydown", (e) => { /* The keyboard on a touchscreen sends no code. */ if (e.key !== "Enter" || e.isComposing) return; e.preventDefault(); e.stopPropagation(); fin(); });
   const l = panel("k-you", asked, el("div", { class: "scroll set-body", tabindex: "-1" }, el("div", { class: "who" }, me, el("div", {}, field!, call!)), ...rest), el("nav", { class: "row-nav" }, button("That's me", fin, { class: "btn main" }))); l.back = () => undefined; return l;
 });
 /** `first`: the page asks instead of offering a way back. `tab` and `car`: what it opens with. */

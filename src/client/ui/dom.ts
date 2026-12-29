@@ -13,7 +13,7 @@ export const cls = (e: HTMLElement, s: string): void => { if (e.className !== s)
 const moved = new WeakMap<HTMLElement, string>();
 export const move = (e: HTMLElement, s: string): void => { if (moved.get(e) !== s) { moved.set(e, s); e.style.transform = s; } };
 export const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-export const time = (s: number, dp = 3): string => { if (!Number.isFinite(s) || s <= 0) return "–:––.–––".slice(0, 5 + dp); if (dp === 0) s = Math.ceil(s); const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(dp).padStart(dp ? 3 + dp : 2, "0")}`; };
+export const time = (s: number, dp = 3): string => { if (!Number.isFinite(s) || s <= 0) return "–:––.–––".slice(0, 5 + dp); s = dp ? Number(s.toFixed(dp)) : Math.ceil(s); const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(dp).padStart(dp ? 3 + dp : 2, "0")}`; };
 export const signed = (s: number, dp = 3): string => (s < 0 ? "−" : "+") + Math.abs(s).toFixed(dp);
 export const ordinal = (n: number): string => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 /** A piece of a drawing. */
