@@ -21,9 +21,12 @@ it("the game sends it the same way, and says so when nobody answers", async () =
   save.driver.name = "Kim"; save.account = save.token = ""; expect(await tell("idea", "A race on the Moon.\nAt night.")).toBe("sent"); expect(await told()).toBeNull(); const m = await S.hub.store.login("Maker One", "longenough"); save.account = "Maker One"; save.token = S.hub.store.issue(m.id); expect((await told())![0]).toMatchObject({ name: "Kim", guest: true, about: "idea", text: "A race on the Moon.\nAt night.", on: expect.stringMatching(/^(Computer|Phone|Tablet), browser, (PC|phone) graphics, \w+$/) });
   const port = save.server; save.server = "127.0.0.1:9"; expect(await tell("idea", "Hello?")).toBe("away"); expect(await told()).toBeNull(); save.server = port; save.account = save.token = "";
 });
+it("what goes along with a bug arrives whole, and without it the machine alone", async () => {
+  const m = await S.hub.store.login("Maker One", "longenough"), on = `Version abc1234 | Monza, gt, race, seed 7, lap 2 of 5 | ${"x".repeat(300)}`; save.driver.name = "Kim"; save.account = save.token = ""; expect(await tell("broken", "The wall has a hole.", on)).toBe("sent"); expect((await list(S.hub.store.issue(m.id)))[0]).toMatchObject({ about: "broken", text: "The wall has a hole.", on });
+});
 it("what comes from outside is cut to size, and is only ever text", async () => {
   const { token } = await account("Maker Three"), M = S.hub.mailbox; M.makers = "Maker Three"; const first = async (): Promise<Word> => (await list(token))[0]!;
-  await post({ about: "nonsense", text: `  <b>One</b>\r\nTwo\u0007\u202e\n\n\n\n\nThree  ${"x".repeat(9)}`, name: ` Rob\nin${"y".repeat(40)}`, on: "z".repeat(300) }); expect(await first()).toMatchObject({ about: "idea", text: "<b>One</b>\nTwo \n\nThree  xxxxxxxxx", name: "Rob inyyyyyyyyyyyyyy", on: "z".repeat(60) });
+  await post({ about: "nonsense", text: `  <b>One</b>\r\nTwo\u0007\u202e\n\n\n\n\nThree  ${"x".repeat(9)}`, name: ` Rob\nin${"y".repeat(40)}`, on: "z".repeat(900) }); expect(await first()).toMatchObject({ about: "idea", text: "<b>One</b>\nTwo \n\nThree  xxxxxxxxx", name: "Rob inyyyyyyyyyyyyyy", on: "z".repeat(700) });
   await post({ text: "é".repeat(WORDS + 50) }); expect((await first()).text).toHaveLength(WORDS); const before = (await list(token)).length;
   for (const bad of ["", "nonsense", "null", "[]", "7", {}, { text: "" }, { text: " a " }, { text: 7 }, { text: ["hello"] }]) expect((await post(bad)).status, JSON.stringify(bad)).toBe(400); expect((await post({ text: "x".repeat(LETTER_MOST) })).status).toBe(413); expect(await list(token)).toHaveLength(before); expect((await fetch(url, { method: "DELETE" })).status).toBe(405); M.makers = " Maker One, maker two ,,";
 });

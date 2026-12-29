@@ -70,7 +70,7 @@ Then choose your iPhone at the top of Xcode and press Run. Without `SRL_SERVER` 
 2. **The app project with all files inside.** Built, see above. Copying saves to iCloud is not needed any more: with a racing licence they are online.
 3. **What only an app can do.** Built: vibration for kerbs, gravel, gear changes and hits. To try on a real phone: pausing when somebody calls, and the engine coming back afterwards.
 4. **TestFlight** with ten people you know. Then a hundred you don't.
-5. **The store page:** pictures, age rating, a privacy page. Without an account nothing leaves the phone, except what somebody writes to you under TFX Labs. With one, an e-mail address, a name, the career and the settings are on the server. `PrivacyInfo.xcprivacy` says so to Apple, and the store page has to say the same.
+5. **The store page:** pictures, age rating, a privacy page. Without an account nothing leaves the phone, except what somebody writes to you under TFX Labs, with the circuit, the car, the browser and the last errors. With one, an e-mail address, a name, the career and the settings are on the server. `PrivacyInfo.xcprivacy` says so to Apple, and the store page has to say the same.
 6. **Later:** ranked results in Game Center, signing in with Apple for accounts, an iPad layout.
 
 **When D would be right:** if a recent iPhone can't hold 60 on the lean path, and the measurement says that the time goes into the web view and not into the picture itself. Until then every hour is better spent on the lean path, because it helps Android, tablets and old laptops as well.

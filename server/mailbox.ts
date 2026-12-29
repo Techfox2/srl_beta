@@ -7,6 +7,7 @@ import type { Store, User } from "./db.ts";
 import type { Answer } from "./locker.ts";
 
 /** Longest request. What is in it may be written in letters that take four bytes each. */ export const LETTER_MOST = 8_000;
+/** What goes along with a report: the version, the moment in the race, the browser and what it complained about. */ const ALONG = 700;
 /** So many at once, and then one more every three minutes. */ const BURST = 5, PAUSE = 180e3;
 const say = (status: number, o: object = {}): Answer => ({ status, body: JSON.stringify(o) });
 /** One line of plain letters. */
@@ -22,7 +23,7 @@ export class Mailbox {
     const text = (typeof m.text === "string" ? m.text : "").replace(/\r\n?/g, "\n").replace(/[^\P{C}\n]+/gu, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, WORDS); if (text.length < 2) return say(400);
     const key = u ? `u${u.id}` : ip, now = Date.now(), t = this.taps.get(key) ?? { n: 0, at: now }; t.n = Math.max(0, t.n - (now - t.at) / PAUSE); t.at = now; if (t.n > BURST - 1) { this.taps.set(key, t); return say(429); }
     t.n++; this.taps.set(key, t); if (this.taps.size > 5000) for (const [k, v] of this.taps) if (now - v.at > BURST * PAUSE) this.taps.delete(k);
-    this.store.tell(u?.id ?? null, u?.name ?? line(m.name, 20), ABOUT.find((a) => a === m.about) ?? ABOUT[0], line(m.on, 60), text); return say(200);
+    this.store.tell(u?.id ?? null, u?.name ?? line(m.name, 20), ABOUT.find((a) => a === m.about) ?? ABOUT[0], line(m.on, ALONG), text); return say(200);
   }
   /** The newest hundred, or those before number `before`. */
   take(u: User | null, before: number): Answer { if (!u) return say(401); if (!this.readers.has(u.name.toLowerCase())) return say(403); const rows: Word[] = this.store.told(before > 0 ? Math.floor(before) : Infinity); return say(200, { rows }); }

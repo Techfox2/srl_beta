@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { defineConfig, type Plugin } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
+import { stamp } from "./tools/stamp.ts";
 
 /** The 91 printable characters that need no care in a script. Two of them carry 13 bits, where base64 carries 12. */
 const SET = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).filter((c) => !"\"\\<".includes(c)).join("");
@@ -29,5 +30,5 @@ const dense = (beside: boolean): Plugin => ({
   } },
 });
 /** `beside`: the heavy parts lie next to the page. */
-export const page = (beside: boolean) => defineConfig({ base: "./", mode: "single", publicDir: false, plugins: [viteSingleFile({ removeViteModuleLoader: true }), dense(beside)], build: { target: "es2022", cssMinify: false /* the minifier folds font-stretch into `font`, which browsers reject */, outDir: beside ? "dist-page" : "dist-single", assetsInlineLimit: 1e8, chunkSizeWarningLimit: 20000 } });
+export const page = (beside: boolean) => defineConfig({ base: "./", mode: "single", define: stamp(), publicDir: false, plugins: [viteSingleFile({ removeViteModuleLoader: true }), dense(beside)], build: { target: "es2022", cssMinify: false /* the minifier folds font-stretch into `font`, which browsers reject */, outDir: beside ? "dist-page" : "dist-single", assetsInlineLimit: 1e8, chunkSizeWarningLimit: 20000 } });
 export default page(false);

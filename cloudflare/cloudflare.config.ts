@@ -17,8 +17,8 @@ export default defineConfig({
       CARS: bindings.text("63"),
       /** Other pages that may connect, separated by commas. */
       ORIGINS: bindings.text(""),
-      /** Accounts that read what players write under TFX Labs, separated by commas. See docs/hosting.md. */
-      LABS: bindings.text(""),
+      /** Accounts that read what players write under TFX Labs, separated by commas. They are kept at Cloudflare and not in here, because this file is open to everybody. See docs/hosting.md. */
+      LABS: bindings.secret(),
       /** Letters for lost passwords. They need a domain of yours in this account, set up under Email Sending, and the Workers Paid plan. See docs/hosting.md. */
       // MAIL: bindings.sendEmail(), MAIL_FROM: bindings.text("steward@example.org"),
     },

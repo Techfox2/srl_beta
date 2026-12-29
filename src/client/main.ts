@@ -1,3 +1,4 @@
+import "./trouble.ts";
 import "@fontsource-variable/archivo/standard.css";
 import "@fontsource-variable/archivo/standard-italic.css";
 import "@fontsource-variable/martian-mono/index.css";

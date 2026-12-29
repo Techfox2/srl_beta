@@ -39,6 +39,7 @@ class Audio {
     if (this.race) this.enter(this.race, this.players, this.sky.night);
   }
   volumes(): void { if (!this.ctx) return; const S = save.settings, t = this.ctx.currentTime, set = (g: GainNode, v: number) => g.gain.setTargetAtTime(v, t, 0.05); set(this.master, S.master); set(this.bEng, S.engine * 0.62); set(this.bFx, S.effects * 0.7); set(this.bVoice, S.voice * 1.25); set(this.bMus, S.music * 0.62); set(this.bUi, S.effects * 0.5); }
+  /** Where the last race was, for whoever writes to the makers after it. */ last: { on: string; cfg: Race["cfg"] } | null = null;
   /** What the race is like that comes next, for the music. */ private sky: Air = {};
   score(scene: Parameters<Music["play"]>[0], car?: string): void { this.scene = scene; if (car) this.car = car; this.sky.turn = save.stats.races; this.music?.play(scene, car, this.sky); }
   /** One piece that somebody picked, until something else begins. */
@@ -59,7 +60,9 @@ class Audio {
   private kill(v: EngineVoice): void { const t = this.ctx!.currentTime; v.out.gain.setTargetAtTime(0, t, 0.06); for (const s of v.src) s.stop(t + 0.5); v.whine?.stop(t + 0.5); setTimeout(() => { v.out.disconnect(); v.pan?.disconnect(); }, 700); }
   /** What the rig adds: fans beside the wheel, and a motor under the seat. */ fans = 0; shaker = false;
   enter(r: Race, me: number[], night = false): void { this.race = r; this.players = me; this.sky = { night, wet: !!r.cfg.wet }; this.lever = new Change(1); this.tension = 0; this.excite = 0; if (!this.ctx) return; for (const v of [...this.me, ...this.others]) this.kill(v); this.me = me.map((i) => this.voice(r.cfg.car, i, false)); this.others = Array.from({ length: Math.min(6, r.cars.length - me.length) }, () => this.voice(r.cfg.car, -1, true)); }
-  leave(): void { this.race = null; if (!this.ctx) return; for (const v of [...this.me, ...this.others]) this.kill(v); this.me = []; this.others = []; const t = this.ctx.currentTime; for (const g of [...Object.values(this.loops).map((l) => l.g), ...(this.field ? [this.field.chat, this.field.roar] : []), ...(this.rotor ? [this.rotor.g] : [])]) g.gain.setTargetAtTime(0, t, 0.1); }
+  /** The race on the road, and the car the sound comes from (-1 for whoever only watches). It is there while the race waits, and gone with it. */
+  get now(): { race: Race; me: number } | null { return this.race ? { race: this.race, me: this.players[0] ?? -1 } : null; }
+  leave(): void { this.last = this.race ? { on: this.race.track.spec.name, cfg: this.race.cfg } : this.last; this.race = null; if (!this.ctx) return; for (const v of [...this.me, ...this.others]) this.kill(v); this.me = []; this.others = []; const t = this.ctx.currentTime; for (const g of [...Object.values(this.loops).map((l) => l.g), ...(this.field ? [this.field.chat, this.field.roar] : []), ...(this.rotor ? [this.rotor.g] : [])]) g.gain.setTargetAtTime(0, t, 0.1); }
   private rev(v: EngineVoice, rpm: number, thr: number, level: number, t: number, spec: { redline: number }): void {
     const B = v.bank; v.lp.frequency.setTargetAtTime(700 + 9500 * (0.12 + 0.88 * thr) * clamp(rpm / spec.redline + 0.15, 0.3, 1), t, 0.03);
     if (B.off.length === 0) { v.src[0]!.playbackRate.setTargetAtTime(clamp(rpm / B.rpm[0]!, 0.01, 1.2) * 1.3, t, 0.02); v.g[0]!.gain.setTargetAtTime(0.1 + 0.55 * clamp01(rpm / 9000) * (0.5 + 0.5 * thr), t, 0.03); v.out.gain.setTargetAtTime(level * 0.55, t, 0.04); return; }

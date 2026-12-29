@@ -9,10 +9,12 @@ import { enter, heading, leave, tab } from "./sweep.ts";
 
 export interface Layer { root: HTMLElement; close(): void; back: (() => void) | null; nav: ((n: Nav) => boolean) | null }
 const stack: Layer[] = [];
+/** What stands in the corner of every pause menu, whoever opens it. `game/labs.ts` puts the fox there. */
+export const corner: { pause: (() => HTMLElement) | null } = { pause: null };
 const ui = (): HTMLElement => document.getElementById("ui")!;
 export const top = (): Layer | undefined => stack[stack.length - 1];
 export function layer(cls: string, ...kids: (Node | string | null | undefined | false)[]): Layer {
-  const root = el("section", { class: `layer ${cls}` }, ...kids), prev = document.activeElement as HTMLElement | null; ui().append(root); const l: Layer = { root, back: null, nav: null, close() { /* What was opened from here goes along, or a settings page would stay behind when the race under it ends. It is asked to go back first, so that whoever waits for its answer gets one. */ while (stack.includes(l) && top() !== l) { const x = top()!; x.back?.(); if (top() === x) x.close(); } const i = stack.indexOf(l); if (i >= 0) { stack.splice(i, 1); leave(root, top()?.root); } root.classList.add("gone"); root.inert = true; setTimeout(() => root.remove(), 260); if (prev?.isConnected) prev.focus({ preventScroll: true }); } };
+  const root = el("section", { class: `layer ${cls}` }, ...kids, cls === "pause" && corner.pause?.()), prev = document.activeElement as HTMLElement | null; ui().append(root); const l: Layer = { root, back: null, nav: null, close() { /* What was opened from here goes along, or a settings page would stay behind when the race under it ends. It is asked to go back first, so that whoever waits for its answer gets one. */ while (stack.includes(l) && top() !== l) { const x = top()!; x.back?.(); if (top() === x) x.close(); } const i = stack.indexOf(l); if (i >= 0) { stack.splice(i, 1); leave(root, top()?.root); } root.classList.add("gone"); root.inert = true; setTimeout(() => root.remove(), 260); if (prev?.isConnected) prev.focus({ preventScroll: true }); } };
   const under = top()?.root; stack.push(l); requestAnimationFrame(() => { if (!root.classList.contains("gone")) enter(root, under); root.classList.add("in"); if (!root.contains(document.activeElement)) (focusables(root).find((x) => x.dataset.first !== undefined) ?? focusables(root)[0])?.focus({ preventScroll: true }); }); return l;
 }
 const focusables = (r: HTMLElement): HTMLElement[] => [...r.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex='0']")].filter((e) => !(e as HTMLButtonElement).disabled && e.offsetParent !== null);

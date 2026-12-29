@@ -69,7 +69,7 @@ export type ClientMsg =
   | { type: "queue"; car: string; ranked: boolean; stage: number } | { type: "unqueue" } | { type: "exam"; id: string; stage: number } | { type: "loaded" } | /** The driver has opened the menu, or closed it. */ { type: "pause"; on: boolean } | { type: "rescue" } | { type: "report"; race: string; id: string } | { type: "board"; car: string } | { type: "ping"; t: number };
 /** What somebody writes to the makers of the game. It goes over `POST /api/feedback` and not over the line, so that nobody has to be in a lobby for it. */
 export const ABOUT = ["idea", "broken", "good"] as const, /** Most letters. */ WORDS = 1500;
-export interface Word { id: number; at: number; name: string; /** Somebody without an account. */ guest: boolean; about: (typeof ABOUT)[number]; /** What it was played on. */ on: string; text: string }
+export interface Word { id: number; at: number; name: string; /** Somebody without an account. */ guest: boolean; about: (typeof ABOUT)[number]; /** What it was played on, where in the game it was, and which version. */ on: string; text: string }
 export const TIERS = ["Street", "Club", "National", "International", "World", "Apex"] as const;
 export const TIER_FROM = [0, 1000, 1200, 1400, 1600, 1800] as const;
 export const tierOf = (rating: number): number => { let t = 0; TIER_FROM.forEach((f, i) => { if (rating >= f) t = i; }); return t; };

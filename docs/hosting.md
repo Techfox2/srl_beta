@@ -118,7 +118,7 @@ Do it while nobody plays: [the last few changes may be missing](https://develope
 
 ## Settings
 
-For your own server. On Cloudflare, `CARS`, `REGION`, `ORIGINS` and `LABS` are in `cloudflare.config.ts`.
+For your own server. On Cloudflare, `CARS`, `REGION` and `ORIGINS` are in `cloudflare.config.ts`.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -131,9 +131,19 @@ For your own server. On Cloudflare, `CARS`, `REGION`, `ORIGINS` and `LABS` are i
 | `SRL_PEOPLE` | `400` | Most people connected at once |
 | `SRL_PATIENCE` | `20` | Seconds before a public race starts with rivals in the empty seats |
 | `SRL_ORIGINS` | empty | Other pages that may connect, separated by commas |
-| `SRL_LABS` | empty | Who may read what players write under TFX Labs: names on racing licences, separated by commas. On Cloudflare it is `LABS`. Create those licences first, or somebody else could take the name |
+| `SRL_LABS` | empty | Who may read what players write under TFX Labs: names on racing licences, separated by commas. On Cloudflare it is the secret `LABS`, see [below](#who-reads-the-bug-reports). Create those licences first, or somebody else could take the name |
 
 When all cars are taken, new races wait and the players are told why. They get in as soon as a race ends.
+
+## Who reads the bug reports
+
+Players send bugs and ideas with the fox of TFX Labs. Only the accounts you name can read them, on the same page in the game. On your own server that is `SRL_LABS`. On Cloudflare the names are a secret, so that they stand in no public file, and they stay through every update. Set it once before the first deploy, in `cloudflare/`, and again whenever it changes:
+
+```
+npx cf workers secrets update LABS --worker srl --type secret_text --text "Name One,Name Two"
+```
+
+Without it the deploy stops and says so.
 
 ## Letters for lost passwords
 
@@ -147,7 +157,7 @@ Anybody who runs the game for others should say on a page of their own what is s
 - A recovery code, as a fingerprint. The code itself is shown to the player once.
 - With it: level, licence, rank per car, races, and reports against other drivers.
 - The player's own save: driver, career, settings and tracks, packed, at most 900 kilobytes. The server keeps the last version and never looks inside. It is there for as long as the account.
-- What players write to the makers under TFX Labs: the words, the name on the licence or the driver's name, and the kind of device. At most 1500 letters each, the newest five thousand. Only the accounts in `SRL_LABS` can read them.
+- What players write to the makers under TFX Labs: the words, the name on the licence or the driver's name, and what goes along to find the bug: version, circuit, car, moment in the race, career night, kind of device, browser, size of the window, and the last errors. The player sees all of it before sending. At most 1500 letters of words each, the newest five thousand. Only the accounts in `SRL_LABS` can read them.
 - Results, reports and those words are deleted after a year, sign-ins that nobody used after half a year.
 - Players can delete their account in the game (Multiplayer, Ranked, Account), and the save and their words to the makers go with it. Results of others stay, without that player's name.
 - Whoever plays without an account leaves nothing of the career on the server, only what they send to the makers themselves.

@@ -16,6 +16,6 @@ async function call(init: RequestInit, more = ""): Promise<{ status: number; row
   try { const r = await fetch(address().replace(/^ws/, "http").replace(/\/ws$/, `/api/feedback${more}`), { ...init, cache: "no-store", signal: stop.signal, headers: { ...who, ...(init.body ? { "Content-Type": "application/json" } : {}) } }), j = (await r.json().catch(() => ({}))) as { rows?: unknown }; return { status: r.status, ...(Array.isArray(j.rows) ? { rows: j.rows as Word[] } : {}) }; } catch { return { status: 0 }; } finally { clearTimeout(late); }
 }
 /** Sends it. `full`: that was a lot at once. `away`: nobody answered, so it has not arrived. */
-export async function tell(about: Word["about"], text: string): Promise<"sent" | "full" | "away"> { const r = await call({ method: "POST", body: JSON.stringify({ about, text, name: save.driver.name.trim(), on: machine() }) }); return r.status === 200 ? "sent" : r.status === 429 ? "full" : "away"; }
+export async function tell(about: Word["about"], text: string, on = machine()): Promise<"sent" | "full" | "away"> { const r = await call({ method: "POST", body: JSON.stringify({ about, text, name: save.driver.name.trim(), on }) }); return r.status === 200 ? "sent" : r.status === 429 ? "full" : "away"; }
 /** The newest hundred, or those before number `before`. Null for everybody but the makers. */
 export const told = async (before = 0): Promise<Word[] | null> => (signedIn() ? ((await call({ method: "GET" }, before ? `?before=${before}` : "")).rows ?? null) : null);
