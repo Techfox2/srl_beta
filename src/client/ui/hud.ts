@@ -54,7 +54,9 @@ export class Hud {
   /** A lap from another day to drive against, until you drive a better one. `trace` says when it came past every ten metres. */
   against(time: number, trace: Float32Array): void { this.bestTime = time; this.bestTrace = trace; }
   /** Tab, F3 or a tap on the speed: what the tyres, the brakes and every part are doing. Under thumbs it goes away by itself, like the board. */ private heat = new Brakes(); private info: CarData | null = null; private shown = 0;
-  data(): void { this.shown = this.shown > 0 ? 0 : this.thumbs ? 9 : Infinity; const c = this.s.race.cars[this.car]!; if (this.shown) { if (!this.info) this.root.append((this.info = new CarData(c)).root); this.info.update(c, this.heat); } this.root.classList.toggle("with-data", this.shown > 0); }
+  data(): void { this.shown = this.shown > 0 ? 0 : this.thumbs ? 9 : Infinity; const c = this.s.race.cars[this.car]!; if (this.shown) { if (!this.info) this.root.append((this.info = new CarData(c)).root); this.info.update(c, this.heat); } this.root.classList.toggle("with-data", this.shown > 0); this.lay(); }
+  /** Between the speed and the lap times there has to be room for it. Where there is none, because the window is low or the display is set large, it lies flat at the top instead. */ private layAt = 0;
+  private lay(): void { const c = this.root.classList; this.layAt = 0; c.remove("cd-flat"); if (this.shown > 0 && !this.thumbs) c.toggle("cd-flat", this.info!.root.getBoundingClientRect().top < this.cur.parentElement!.getBoundingClientRect().bottom + 4); }
   /** Shows everybody and the map, or puts them away again. */
   private board(): void { this.open = this.open > 0 ? 0 : 7; this.root.classList.toggle("h-all", this.open > 0); if (this.open) { this.fits = 0; if (this.s.race.cfg.mode === "race") this.towerUpdate(); this.paintMap(); } }
   private foe(k: number, car: number | undefined, gap: number, on: boolean): void { const f = this.foes[k]!, there = car !== undefined && !this.s.race.st[car]!.out; if (f.p.hidden === there) f.p.hidden = !there; if (!there) return; text(f.n, abbr(this.s.race.entrants[car]!.name)); const c = this.s.o.looks[car]?.b ?? "#fff"; if (f.p.dataset.c !== c) { f.p.dataset.c = c; f.p.style.setProperty("--c", c); } text(f.g, this.s.race.st[car]!.pit.at !== ROAD ? "PIT" : !on ? "" : gap > 90 ? "lap" : gap.toFixed(1)); }
@@ -105,7 +107,7 @@ export class Hud {
     const lapT = st.lap > 0 && R.phase !== "grid" ? now - st.lapStart : 0; if (st.lap !== this.lapSeen) { this.lapSeen = st.lap; this.trace = new Float32Array(this.trace.length).fill(-1); } const b = Math.floor(c.loc.s / 10); if (st.lap > 0) this.trace[b] = lapT;
     // The road ahead turns with the car, so it is drawn more often than anything else up here.
     const all = !!T && this.open > 0; if (this.follow && !all && (T || S.hud === "full") && (this.since += dt) > (T ? 0.055 : 0.03)) { this.map.ahead(R, this.car, this.since); this.since = 0; }
-    this.t += dt; if (this.t < 0.066) return; this.slow += this.t; this.t = 0; this.heat.step(c, now); if (this.shown > 0) this.info!.update(c, this.heat);
+    this.t += dt; if (this.t < 0.066) return; this.slow += this.t; this.t = 0; this.heat.step(c, now); if (this.shown > 0) { this.info!.update(c, this.heat); if ((this.layAt += 0.066) > 1.5) this.lay(); }
     text(this.cur, R.phase === "done" ? "" : lapT > 0 ? time(lapT, 1) : "0:00.0"); const ref = this.bestTrace?.[b] ?? -1; const d = ref >= 0 && lapT > 1 ? lapT - ref : NaN; text(this.delta, Number.isNaN(d) ? "" : signed(d, 2)); cls(this.delta, `h-delta ${d < 0 ? "up" : "down"}`);
     if (this.slow > 0.24) {
       if (this.en) { const left = R.left(this.car), more = sp.energy - left; this.en.bar.style.transform = `scaleX(${sp.energy.toFixed(3)})`; this.en.plan.style.left = `${(left * 100).toFixed(1)}%`; text(this.en.text, `${(sp.energy * VOLT.battery).toFixed(1)} kWh`); cls(this.en.box, `h-en ${more < -0.02 ? "low" : more > 0.02 ? "high" : ""}`); }
