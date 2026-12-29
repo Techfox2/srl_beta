@@ -254,8 +254,9 @@ export class Race {
     return Math.max(0, this.time - t);
   }
 
+  /** Cars that are left out of a tick. Only a client that drives forward again after a rewind has any, see predict.ts. */ rest: Uint8Array | null = null;
   step(): void {
-    const t = this.track, cfg = this.cfg, n = this.cars.length;
+    const t = this.track, cfg = this.cfg, n = this.cars.length, rest = this.rest;
     this.time += DT; this.tick++;
     const el = this.time - this.startAt;
     if (this.phase === "lights" && !this.remote) {
@@ -274,6 +275,7 @@ export class Race {
     if (slow && think) for (let i = 0, first = this.leader(); i < n; i++) this.caps[i] = capFor(this.pace, i, first, t, this.line, this.cars, V.pit, this.gone);
     V.hold = slow ? this.caps : undefined;
     for (let i = 0; i < n; i++) {
+      if (rest?.[i]) continue;
       const c = this.cars[i]!, st = this.st[i]!, a = this.ai[i], home = !a && st.finished > 0 && !st.out, p = home ? (this.pilot[i] ??= newAi(cfg.seed + i, 0.35, 0.2, 1)) : a;
       if (p && think) { if (a && t.pit) this.strategy(i); const out = pitting(i, V) ? drivePit(i, V, p.out) : driveAi(p, i, V, DT * 4); if (a) this.ctl[i] = out; }
       let u = home ? p!.out : this.ctl[i]!; const q = st.pit;
@@ -297,12 +299,13 @@ export class Race {
       this.health(i);
     }
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      if (rest && (rest[i] || rest[j])) continue;
       if ((this.ghost[i] || this.ghost[j]) && !this.meets(i, j) && !this.meets(j, i)) continue;
       const dv = collide(this.cars[i]!, this.cars[j]!, i, j);
       if (dv > 0.8) this.contact(i, j, dv);
     }
     if (slow && (this.pace.phase === LEADING || (this.pace.phase === HOME && this.pace.t < 3))) for (let i = 0; i < n; i++) if (!this.ghost[i] && !this.st[i]!.out) collide(this.safety!, this.cars[i]!, -1, i);
-    if (this.tick % 12 === 0 && running) this.rank();
+    if (this.tick % 12 === 0 && running && !rest) this.rank();
     if (this.phase === "run" && !this.remote) this.finishCheck();
   }
 
