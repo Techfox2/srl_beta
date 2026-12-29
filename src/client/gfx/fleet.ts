@@ -5,7 +5,7 @@ import type { Impact, Vehicle } from "../../sim/vehicle.ts";
 import { carLoaded, carModel, type CarModel } from "./carfile.ts";
 import { bodyOf, type CarSpec } from "../../sim/cars.ts";
 import { awayFrom, BOX, CrushTexture, glassMaterial, LN, LX, LY, LZ, paintMaterial, setLook, sharedUniforms, trimMaterial, type CarUniforms, wheelReveal } from "./carmat.ts";
-import { makeDriver, poseOf, type Driver } from "./driver3d.ts";
+import { makeDriver, poseOf, turned, type Driver } from "./driver3d.ts";
 import type { Look } from "./looks.ts";
 import type { Step } from "./stop.ts";
 import { lean } from "../path.ts";
@@ -14,6 +14,7 @@ import { dozes, drum, Flat, type Floor } from "./spare.ts";
 /** Everything needed to draw one car at one moment. Built from the live sim, a replay frame or the network. */
 export interface Pose {
   p: THREE.Vector3; q: THREE.Quaternion; steer: number; spin: number[]; om: number[]; comp: number[]; /** Where the road is, seen from the car: at its middle, and how much higher a metre to the rear and to the right. */ floor: Floor;
+  /** What pulls at the driver, m/s²: to the right, forwards. */ ay: number; ax: number;
   brake: number; heat: number; boost: number; flap: number; susp: number[]; /** Rubber: 0 hard, 1 soft, 2 wet. */ tyre: number; /** 1 wheels on, 0 off, for a stop. */ on: number;
 }
 /** How far a spring gives way while the car stands. */
@@ -22,11 +23,11 @@ export const atRest = (S: CarSpec, w: number): number => 9.81 / (2 * Math.PI * (
 export function floorUnder(S: CarSpec, o: Pose): void {
   const l = o.comp.map((c, w) => clamp(c - atRest(S, w), -0.12, 0.16)), f = (l[0]! + l[1]!) / 2, r = (l[2]! + l[3]!) / 2, z = (r - f) / (S.a + S.b); o.floor.h = -S.cg + f + z * S.a; o.floor.z = z; o.floor.x = ((l[1]! - l[0]!) / S.tf + (l[3]! - l[2]!) / S.tr) / 4;
 }
-export const newPose = (): Pose => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), steer: 0, spin: [0, 0, 0, 0], om: [0, 0, 0, 0], comp: [0, 0, 0, 0], floor: { h: 0, z: 0, x: 0 }, brake: 0, heat: 0, boost: 0, flap: 0, susp: [0, 0, 0, 0], tyre: 1, on: 1 });
+export const newPose = (): Pose => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), steer: 0, spin: [0, 0, 0, 0], om: [0, 0, 0, 0], comp: [0, 0, 0, 0], floor: { h: 0, z: 0, x: 0 }, ay: 0, ax: 0, brake: 0, heat: 0, boost: 0, flap: 0, susp: [0, 0, 0, 0], tyre: 1, on: 1 });
 export function poseFrom(v: Vehicle, o: Pose, dt: number): Pose {
   o.p.set(v.p.x, v.p.y, v.p.z); o.q.set(v.q.x, v.q.y, v.q.z, v.q.w); o.steer = v.steer; o.tyre = v.tyre;
   for (let i = 0; i < 4; i++) { o.om[i] = v.om[i]!; o.spin[i] = (o.spin[i]! + v.om[i]! * dt) % (Math.PI * 2); o.comp[i] = v.comp[i]!; o.susp[i] = v.dmg.susp[i]!; }
-  o.brake = v.brake; o.heat += ((v.brake * clamp01(v.speed / 60)) - o.heat) * Math.min(1, dt * (v.brake > 0.1 ? 1.1 : 0.35));
+  o.ay = v.ay; o.ax = v.ax; o.brake = v.brake; o.heat += ((v.brake * clamp01(v.speed / 60)) - o.heat) * Math.min(1, dt * (v.brake > 0.1 ? 1.1 : 0.35));
   return o;
 }
 
@@ -64,7 +65,7 @@ export class Fleet {
     S.lods.forEach((L, k) => {
       const l = dozes(new THREE.Group()); for (const [geo, mat] of [[L.paint, paint], [L.trim, trim]] as const) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = shadows; if (shadows) casts.push(m); l.add(m); }
       if (L.glass) { const m = new THREE.Mesh(L.glass, glass); m.renderOrder = 3; l.add(m); }
-      if (!empty && (k === 0 || (k === 1 && S.spec.openWheel))) { const d = makeDriver(look, poseOf(S.spec), k); d.group.position.copy(S.seat); d.reach(S.steer); l.add(d.group); if (driver) { const first: Driver = driver; driver = { ...first, setLook: (q) => { first.setLook(q); d.setLook(q); }, show: (on) => { first.show(on); d.show(on); }, steer: (x) => { first.steer(x); d.steer(x); }, inside: (on) => { first.inside(on); d.inside(on); } }; } else driver = d; }
+      if (!empty && (k === 0 || (k === 1 && S.spec.openWheel))) { const d = makeDriver(look, poseOf(S.spec), k, S.spec.id === "kart"); d.group.position.copy(S.seat); d.reach(S.steer); l.add(d.group); if (driver) { const first: Driver = driver; driver = { ...first, setLook: (q) => { first.setLook(q); d.setLook(q); }, show: (on) => { first.show(on); d.show(on); }, steer: (x) => { first.steer(x); d.steer(x); }, ride: (y, x, t) => { first.ride(y, x, t); d.ride(y, x, t); }, inside: (on) => { first.inside(on); d.inside(on); } }; } else driver = d; }
       body.addLevel(l, [0, NEAR, FAR][k]! * lod, 0.08);
     });
     body.position.y = -S.spec.cg; g.add(body); return { body, U, driver, casts, skins: [paint, trim], shape: S };
@@ -87,9 +88,9 @@ export class Fleet {
     if (this.fresh) { this.fresh = false; for (const w of this.wheels) for (const q of w) q.m.count = 0; }
     const v = this.views[i]!, S = this.shape.spec, U = v.U;
     v.group.position.copy(o.p); v.group.quaternion.copy(o.q); v.group.updateMatrixWorld(); floorUnder(S, o);
-    U.uBrake!.value = o.brake > 0.05 ? 1 : 0; U.uTime!.value = time; U.uFlap!.value = o.flap; U.uSteer!.value = -o.steer * 1.9; this.wheelU.uTime!.value = time;
+    U.uBrake!.value = o.brake > 0.05 ? 1 : 0; U.uTime!.value = time; U.uFlap!.value = o.flap; U.uSteer!.value = -turned(S, o.steer); this.wheelU.uTime!.value = time;
     const reveal = U.uReveal!.value as number;
-    if (v.driver) { v.driver.show(reveal > 1.5 && !(U.uSeat!.value as number)); v.driver.steer(-o.steer * 1.9); } const at = v.at < 0 ? v.body.getCurrentLevel() : v.at, unseen = v.back && !this.mirrors && v.far > (lean ? 3 : 25), kind = v.back ? (lean ? 2 : 1) : at === 0 ? 0 : at === 2 && (lean || v.far > this.farther * 1.7) && this.level < 0 ? 2 : 1; if (this.flat && reveal > 1.9 && v.far < 40) this.flat.put(v.group.matrixWorld, S.cg, o.floor);
+    if (v.driver) { v.driver.show(reveal > 1.5 && !(U.uSeat!.value as number)); v.driver.ride(o.ay, o.ax, time); v.driver.steer(-turned(S, o.steer)); } const at = v.at < 0 ? v.body.getCurrentLevel() : v.at, unseen = v.back && !this.mirrors && v.far > (lean ? 3 : 25), kind = v.back ? (lean ? 2 : 1) : at === 0 ? 0 : at === 2 && (lean || v.far > this.farther * 1.7) && this.level < 0 ? 2 : 1; if (this.flat && reveal > 1.9 && v.far < 40) this.flat.put(v.group.matrixWorld, S.cg, o.floor);
     for (let w = 0; w < 4; w++) {
       const front = w < 2, side = w & 1 ? 1 : -1, r = front ? S.rf : S.rr, { m, at: a, tint } = this.wheels[front ? 0 : 1][kind], B = U.uB!.value as THREE.Color;
       if (unseen || v.lost[w]! || (v.hidden && !S.openWheel && /* you look down on these from the seat */ ((S.id !== "proto" && S.id !== "zenith") || w > 1))) continue; const k = m.count++;

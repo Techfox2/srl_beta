@@ -19,6 +19,7 @@ import { loadCar } from "./gfx/carfile.ts";
 import { Rear } from "./gfx/rear.ts";
 import { sense } from "./gfx/lean.ts";
 import { layOut, rush } from "./gfx/tiles.ts";
+import { turned } from "./gfx/driver3d.ts";
 import { atRest, Fleet, newPose, poseFrom, type Pose } from "./gfx/fleet.ts";
 import { Rubber } from "./rubber.ts";
 import { look, planStop, type Step } from "./gfx/stop.ts";
@@ -92,6 +93,8 @@ export class Session {
     for (const p of this.players) { p.rig.baseFov = S.fov - (this.players.length > 1 ? 4 : 0); p.rig.shake = S.shake * (S.calm ? 0.3 : 1); Object.assign(p.rig.feel, { lean: has("legs"), belts: has("belts"), shaker: has("shaker") }); p.slot.shaker = !!has("shaker"); p.hud.tuned(); if (help) Object.assign(this.race.assists[p.car]!, { abs: S.abs, tc: S.tc, stability: S.stability, auto: S.auto, pit: S.pit }); }
   }
   /** Nothing is drawn while everything is put in its place. The graphics driver would have to build every shader on the spot, one after the other; `prime` lets it build them side by side. */ private dark = true;
+  /** A kart has no springs and one big cylinder, and all of that ends in the steering wheel. */
+  private shiver(c: Vehicle, p: LocalPlayer): number { if (c.spec.id !== "kart") return 0; const t = this.time, rough = c.onGround ? c.surf.reduce((n, x) => n + (x === 1 ? 0.35 : x ? 0.6 : 0), 0) : 0, k = p.rig.shake * (0.005 + 0.004 * clamp01(c.rpm / c.spec.redline) + 0.012 * clamp01(c.speed / 25) * (0.35 + rough)); return k * (Math.sin(t * 83) * 0.55 + Math.sin(t * 131 + 1.7) * 0.45); }
   /** Builds the cockpit a player looks at from inside, once its file has arrived. */
   private seat(p: LocalPlayer): void {
     const I = insideOf(this.o.cfg.car); if (!I || p.cockpit) return; const v = this.fleet.views[p.car]!, S = v.shape, /* Another body may put the driver somewhere else. The cockpit goes along. */ at = V.copy(S.seat).sub(this.fleet.shape.seat).clone(), q = engine.q, many = this.players.length > 1; p.cockpit = new Inside(I, S.spec, this.o.looks[p.car]!, this.fleet.shape.seat, [S.lods[1]!.paint, S.lods[1]!.trim], q.shadows ? (many ? 768 : save.settings.quality === "ultra" ? 2048 : 1024) : 0, at); p.cockpit.group.position.set(at.x, at.y - S.spec.cg, at.z); v.group.add(p.cockpit.group); { const [w, y, a, b] = I.meta.box; (v.U.uBox!.value as THREE.Vector4).set(w, y + at.y, a + at.z, b + at.z); }
@@ -102,7 +105,7 @@ export class Session {
   /** Everything the driver sees from the seat, brought up to date for this picture. */
   private aboard(p: LocalPlayer, dt: number, inside: boolean): void {
     const k = p.cockpit, v = this.fleet.views[p.car]!; if (p === this.me || inside) this.fleet.mirrors = inside; this.fleet.setInside(p.car, inside, inside && !!k); if (!k) return; k.group.visible = inside; p.hud.aboard(inside); if (!inside) return;
-    const r = this.race, c = this.car(p.car), a = this.poses[p.car]!.steer * 1.9, m = this.world.mood, E = engine.post.state.exposure, day = clamp01(1 - m.lights) * this.world.day; k.update(this.time, a, { rev: clamp01((c.rpm / c.spec.redline - 0.45) / 0.53), day, exposure: E, stop: r.limited(p.car), rear: p.rear, lamps: this.overhead(p.car) }); k.dash.update(this.paused ? 0 : dt, r, p.car);
+    const r = this.race, c = this.car(p.car), a = turned(c.spec, this.poses[p.car]!.steer) + this.shiver(c, p), m = this.world.mood, E = engine.post.state.exposure, day = clamp01(1 - m.lights) * this.world.day; k.update(this.time, a, { rev: clamp01((c.rpm / c.spec.redline - 0.45) / 0.53), day, exposure: E, stop: r.limited(p.car), ay: c.ay, ax: c.ax, rear: p.rear, lamps: this.overhead(p.car) }); k.dash.update(this.paused ? 0 : dt, r, p.car);
     // The light in the cabin changes slowly: every other picture is enough.
     if (this.beat++ % 2 === 0) k.sun(engine.renderer, V.copy(this.world.sun.position).sub(this.world.sun.target.position), this.poses[p.car]!.q); if (!p.rear) return; /* The car is in the picture too, and may not look into the mirror that is being drawn. */ v.U.uMir!.value = null; p.rear.draw(engine.renderer, this.scene, v.group, v.body, p.rig.cam, this.line?.mesh ?? null, engine.fps < 50); v.U.uMir!.value = p.rear.tex; v.U.uMirOn!.value = p.rear.ready ? 1 : 0;
   }
@@ -264,7 +267,7 @@ export class Session {
       if (this.film) { this.film.update(dt); cam = this.film.cam; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); if (p) this.aboard(p, dt, false); V2.set(0, 0, 0); }
       else if (this.watching >= 0 || !p) { this.watchCut += dt; if (this.tv.update(this.poses[Math.max(0, target)]!.p, c.loc.s, asp, dt)) engine.post.cut(); cam = this.tv.cam; V2.set(0, 0, 0); }
       else {
-        const o = this.poses[p.car]!, B = this.fleet.views[p.car]!.shape, vel = V2.set(c.v.x, c.v.y, c.v.z), ride: Ride = { p: o.p, q: o.q, v: vel, ax: c.ax, ay: c.ay, speed: c.speed, bump: bumps(c, p, dt) + (c.onGround ? tarmac(c.loc.s) * clamp01(c.speed / 55) : 0), rough: c.surf.some((x) => x === 1) ? 0.5 : c.surf.some((x) => x === 2 || x === 3) ? 1 : 0, ahead: ahead(this.race.track, c.loc.s, c.speed), floor: behind(this.race.track, c.loc.s, c.loc.d), road: { t: this.race.track, loc: c.loc } }; cam = p.rig.cam; cam.aspect = asp; { const g = c.gear; if (g !== p.gear) { p.gear = g; p.rig.gear(); } } p.rig.update(ride, p.cockpit?.seen ?? B.eye, B.hood, S.spec, Math.max(1e-4, dt), r.sp[p.car]!.active ? 1 : 0); const there = this.stand(p, cam); this.lean(p, cam, dt); if (!this.dark) this.aboard(p, dt, there && p.rig.mode === "cockpit" && !p.rig.back);
+        const o = this.poses[p.car]!, B = this.fleet.views[p.car]!.shape, vel = V2.set(c.v.x, c.v.y, c.v.z), ride: Ride = { p: o.p, q: o.q, v: vel, ax: c.ax, ay: c.ay, speed: c.speed, bump: bumps(c, p, dt) + (c.onGround ? tarmac(c.loc.s) * clamp01(c.speed / (c.spec.id === "kart" ? 26 : 55)) : 0), rough: c.surf.some((x) => x === 1) ? 0.5 : c.surf.some((x) => x === 2 || x === 3) ? 1 : 0, ahead: ahead(this.race.track, c.loc.s, c.speed), floor: behind(this.race.track, c.loc.s, c.loc.d), road: { t: this.race.track, loc: c.loc } }; cam = p.rig.cam; cam.aspect = asp; { const g = c.gear; if (g !== p.gear) { p.gear = g; p.rig.gear(); } } p.rig.update(ride, p.cockpit?.seen ?? B.eye, B.hood, S.spec, Math.max(1e-4, dt), r.sp[p.car]!.active ? 1 : 0); const there = this.stand(p, cam); this.lean(p, cam, dt); if (!this.dark) this.aboard(p, dt, there && p.rig.mode === "cockpit" && !p.rig.back);
         if (!this.paused && !r.st[p.car]!.finished) { p.slot.feel(c, dt, p.hit); p.hit *= Math.exp(-dt * 9); }
       }
       if (i === 0) { this.seenBy = cam; engine.view(p && this.watching < 0 && !this.film && p.rig.mode === "cockpit" ? "seat" : "road"); engine.eye.copy(cam.position); if (!this.paused) this.wheels(sim); this.fx.step(sim, this.time, cam.position, V2, save.settings.calm ? 0.12 : 0.34 * this.world.mood.lights + 0.05); if (p) this.updateLine(p, dt); }

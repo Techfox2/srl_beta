@@ -217,7 +217,8 @@ People are built once, in Python, and stored as small files in `src/client/asset
 - **Suits:** our own sewing pattern, dropped on a body by a cloth simulation. That is where the folds come from. Three builds standing, two seating positions with belts and neck brace.
 - **Colours:** drawn by the shader from where a point lay on the flat pattern. Stripes, numbers and names stay in place in any pose, and changing a colour costs nothing.
 - **Levels of detail:** 36,000 triangles in the menu, 9,500 in the cockpit, 700 in the pack.
-- In a car the hands hold the wheel: shoulder, elbow and wrist are solved each frame (`gfx/driver3d.ts`). The driver you are yourself has five times the detail of the others.
+- In a car the hands hold the wheel: shoulder, elbow and wrist are solved each frame (`gfx/driver3d.ts`). A hand that comes over the top rolls round the rim (`rolled`), and a shoulder comes forward when the arm is too short for the way. `Torso` lets the upper body lean out of a bend and fall forward under the brakes: freely in a kart, a fifth as much under belts. `Pose.ay` and `Pose.ax` say what pulls, in a replay they come from speed and yaw.
+- In a kart the wheel sits on the column itself. Most of a lap needs less than a tenth of the lock, so there `turned()` shows small corrections larger than elsewhere. It only changes the picture, a real wheel and the physics know nothing of it. The driver you are yourself has five times the detail of the others.
 - `gfx/portrait.ts` photographs the same model for the account box, the league app and the face picker.
 - `tools/people/all.sh` rebuilds everything. `/dev.html?person=1` shows a driver on their own (options in `src/client/devperson.ts`).
 

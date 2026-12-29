@@ -21,7 +21,7 @@ export class Recorder {
   pose(t: number, i: number, o: Pose, dt: number): [number, number] {
     if (!this.times.length) return [0, 0]; const [a, u] = this.find(t), b = Math.min(a + 1, this.times.length - 1), A = this.frame(a, i), B = this.frame(b, i), k = 0;
     o.p.set(A[k]! + (B[k]! - A[k]!) * u, A[k + 1]! + (B[k + 1]! - A[k + 1]!) * u, A[k + 2]! + (B[k + 2]! - A[k + 2]!) * u); o.q.set(A[k + 3]!, A[k + 4]!, A[k + 5]!, A[k + 6]!).slerp(Q.set(B[k + 3]!, B[k + 4]!, B[k + 5]!, B[k + 6]!), u);
-    o.steer = A[k + 7]! + (B[k + 7]! - A[k + 7]!) * u; for (let w = 0; w < 4; w++) { o.om[w] = A[k + (w < 2 ? 8 : 9)]!; o.spin[w] = (o.spin[w]! + o.om[w]! * dt) % 6.28318; } o.brake = A[k + 10]!; return [A[k + 11]!, A[k + 12]!];
+    o.steer = A[k + 7]! + (B[k + 7]! - A[k + 7]!) * u; for (let w = 0; w < 4; w++) { o.om[w] = A[k + (w < 2 ? 8 : 9)]!; o.spin[w] = (o.spin[w]! + o.om[w]! * dt) % 6.28318; } o.brake = A[k + 10]!; { /* Speed and yaw say what pulled at the driver. */ const h = Math.max(1e-3, this.times[b]! - this.times[a]!), still = a === b ? 0 : 1; o.ax = (still * (B[k + 11]! - A[k + 11]!)) / h; o.ay = (-still * 2 * (A[k + 6]! * B[k + 4]! - A[k + 4]! * B[k + 6]! + A[k + 3]! * B[k + 5]! - A[k + 5]! * B[k + 3]!) * A[k + 11]!) / h; } return [A[k + 11]!, A[k + 12]!];
   }
   /** The best moments, in order. me = the player's car. */
   highlights(me: number, names: string[], max = 5): Clip[] {

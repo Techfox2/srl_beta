@@ -5,7 +5,7 @@ import type { CarSpec } from "../../sim/cars.ts";
 import { type Bag, readBag } from "./bag.ts";
 import { cabinLit, type CabinLight, NOISE3 } from "./cabin.ts";
 import { Dash } from "./dash.ts";
-import { Arm, poseOf } from "./driver3d.ts";
+import { Arm, poseOf, rolled, Torso } from "./driver3d.ts";
 import { type Cuff, FORE, gloveMaterial, loadGrip } from "./hands.ts";
 import type { Look } from "./looks.ts";
 import { BONE, dress, lookUniforms, makeBody } from "./people.ts";
@@ -119,7 +119,7 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3
 const SUN = 1.25;
 export class Inside {
   /** Goes into the car's own space, like the bodywork. */ readonly group = new THREE.Group(); readonly eye: THREE.Vector3; /** The eye in the car's own space, whatever body it wears. */ readonly seen: THREE.Vector3; readonly dash: Dash; private wheel = new THREE.Group(); private light: CabinLight; private paint: CabinLight; private turnM = { value: new THREE.Matrix4() }; private led = { uRev: { value: 0 }, uBlinkT: { value: 0 }, uLit: { value: 1 }, uStop: { value: 0 } }; private keep: { dispose(): void }[] = [];
-  private rt: THREE.WebGLRenderTarget | null = null; private shade = new THREE.Scene(); private lens = new THREE.OrthographicCamera(-SUN, SUN, SUN, -SUN, 0.1, 6); private shadeWheel = new THREE.Group(); private look = { value: 1 }; private wrists: [THREE.Vector3, THREE.Vector3];
+  private rt: THREE.WebGLRenderTarget | null = null; private shade = new THREE.Scene(); private lens = new THREE.OrthographicCamera(-SUN, SUN, SUN, -SUN, 0.1, 6); private shadeWheel = new THREE.Group(); private look = { value: 1 }; /** From the rim to the wrist, in the hand. */ private wrists: [THREE.Vector3, THREE.Vector3]; private hands: { q: THREE.Mesh; c: THREE.Mesh; M: { value: THREE.Matrix4 } }[] = [];
   /** Everything has arrived, the driver's arms included. */ readonly ready: Promise<void>;
   readonly at: THREE.Vector4; private glass: THREE.ShaderMaterial[] = []; /** The middle of the inside mirror, if there is one. */ readonly mirrorAt: THREE.Vector3 | null;
   constructor(I: InsideModel, spec: CarSpec, look: Look, seat: THREE.Vector3, body: THREE.BufferGeometry[], size: number, /** How far this body moves the driver. */ moved = new THREE.Vector3()) {
@@ -134,17 +134,18 @@ export class Inside {
     }
     for (const f of flats) { if (f.k !== "screen" && f.k !== "mirror") continue; const to = f.g === "fix" ? this.group : this.wheel, mirror = f.k === "mirror", geo = this.save(quads([{ f, uv: mirror ? [0, 0, 1, 1] : this.dash.uv(f.t), more: [0, 0] }])!), mat = this.save(mirror ? this.mirror() : this.screen()), q = new THREE.Mesh(geo, mat); q.renderOrder = 1; to.add(q); if (f.t === "main") { V.fromArray(f.c); if (f.g === "turn") V.applyMatrix4(M.makeRotationX(-tilt)).add(this.wheel.position); (L.uGlow!.value as THREE.Vector4).set(V.x, V.y, V.z + 0.02, 0); } }
     // Hands: the same glove twice, held by the wheel.
-    const grip = loadGrip.ready!, [gx, gy] = I.meta.grip, cuff = (): Cuff => ({ uWrist: { value: new THREE.Vector3() }, uBend: { value: new THREE.Vector4(0, 0, 0, 1) } }); this.cuffs = [cuff(), cuff()]; this.wrists = [new THREE.Vector3(-gx - grip.wrist.x, gy + grip.wrist.y, grip.wrist.z), new THREE.Vector3(gx + grip.wrist.x, gy + grip.wrist.y, grip.wrist.z)];
-    for (const [i, s] of [[0, -1], [1, 1]] as const) { const geo = this.save(grip.geo[i]!.clone().translate(s * gx, gy, 0)), q = new THREE.Mesh(geo, this.save(gloveMaterial(L, this.turnM, this.paint, this.cuffs[i]!))); this.cuffs[i]!.uWrist.value.copy(this.wrists[i]!); q.receiveShadow = true; this.wheel.add(q); cast(geo, this.shadeWheel); }
+    const grip = loadGrip.ready!, [gx, gy] = I.meta.grip, cuff = (): Cuff => ({ uWrist: { value: new THREE.Vector3() }, uBend: { value: new THREE.Vector4(0, 0, 0, 1) } }); this.cuffs = [cuff(), cuff()]; this.wrists = [new THREE.Vector3(-grip.wrist.x, grip.wrist.y, grip.wrist.z), grip.wrist.clone()];
+    for (const [i, s] of [[0, -1], [1, 1]] as const) { const geo = grip.geo[i]!, M4 = { value: new THREE.Matrix4() }, q = new THREE.Mesh(geo, this.save(gloveMaterial(L, M4, this.paint, this.cuffs[i]!))); this.cuffs[i]!.uWrist.value.copy(this.wrists[i]!); q.receiveShadow = true; q.position.set(s * gx, gy, 0); this.wheel.add(q); const c = cast(geo, this.shadeWheel); c.position.copy(q.position); this.hands.push({ q, c, M: M4 }); }
     for (const g of body) cast(g, this.shade).position.copy(moved).negate();
     // The driver: a finer body than the one other people see, in the same light as the rest of the cabin.
-    this.suit = lookUniforms(look, ""); this.suit.uInside!.value = 2; const seatM = { value: new THREE.Matrix4().makeTranslation(seat) }; this.ready = makeBody(`seat-${poseOf(spec)}`, 0, this.suit, { L, M: seatM }).then((b) => { if (this.gone) return; b.group.position.copy(seat); b.mesh.castShadow = false; this.save(b.mesh.material as THREE.Material); this.group.add(b.group); this.seat = seat; this.arms = [new Arm(b, BONE.armL), new Arm(b, BONE.armR)]; }).catch((e) => console.warn("Driver model", e));
+    this.suit = lookUniforms(look, ""); this.suit.uInside!.value = 2; const seatM = { value: new THREE.Matrix4().makeTranslation(seat) }; this.ready = makeBody(`seat-${poseOf(spec)}`, 0, this.suit, { L, M: seatM }).then((b) => { if (this.gone) return; b.group.position.copy(seat); b.mesh.castShadow = false; this.save(b.mesh.material as THREE.Material); this.group.add(b.group); this.seat = seat; this.arms = [new Arm(b, BONE.armL), new Arm(b, BONE.armR)]; this.torso = new Torso(b, spec.id === "kart" ? 1 : 0.2); for (const a of this.arms) a.torso = this.torso; }).catch((e) => console.warn("Driver model", e));
     this.setLook(look); this.group.visible = false;
   }
-  private suit: ReturnType<typeof lookUniforms>; private arms: Arm[] = []; private seat = new THREE.Vector3(); private gone = false; private cuffs: [Cuff, Cuff];
+  private suit: ReturnType<typeof lookUniforms>; private arms: Arm[] = []; private torso: Torso | null = null; private seat = new THREE.Vector3(); private gone = false; private cuffs: [Cuff, Cuff];
   /** Shoulders and elbows follow the hands, and the cuffs follow the arms. */
   private reach(turn: number): void {
-    const ax = AX.set(0, Math.sin(this.at.w), Math.cos(this.at.w)); this.arms.forEach((a, i) => { a.to(V.copy(this.wrists[i]!).applyMatrix4(this.turnM.value).sub(this.seat), ax, -turn); const q = this.cuffs[i]!.uBend.value, d = V.copy(a.fore).applyQuaternion(Q.copy(this.wheel.quaternion).invert()); FR.copy(FORE); if (!i) FR.x *= -1; Q.setFromUnitVectors(FR, d); q.set(Q.x, Q.y, Q.z, Q.w); });
+    const ax = AX.set(0, Math.sin(this.at.w), Math.cos(this.at.w)); this.torso?.pose(-turn); this.hands.forEach((h, i) => { h.q.rotation.y = h.c.rotation.y = rolled(i, -turn); h.q.updateMatrix(); h.M.value.multiplyMatrices(this.turnM.value, h.q.matrix); });
+    this.arms.forEach((a, i) => { const h = this.hands[i]!; a.to(V.copy(this.wrists[i]!).applyMatrix4(h.M.value).sub(this.seat), ax, -turn); const q = this.cuffs[i]!.uBend.value, d = V.copy(a.fore).applyQuaternion(Q.copy(this.wheel.quaternion).multiply(h.q.quaternion).invert()); FR.copy(FORE); if (!i) FR.x *= -1; Q.setFromUnitVectors(FR, d); q.set(Q.x, Q.y, Q.z, Q.w); });
   }
   private save<T extends { dispose(): void }>(x: T): T { this.keep.push(x); return x; }
   private screen(): THREE.MeshStandardMaterial { const m = new THREE.MeshStandardMaterial({ color: 0x020304, roughness: 0.16, metalness: 0, emissive: 0xffffff, emissiveMap: this.dash.tex, envMapIntensity: 0.55 }), look = this.look; m.onBeforeCompile = (s) => { s.uniforms.uLook = look; s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uLook;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance*=uLook;").replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.a=0.;"); }; m.customProgramCacheKey = () => "srl-inside-screen"; return m; }
@@ -156,10 +157,10 @@ export class Inside {
     const old = r.getRenderTarget(), auto = r.shadowMap.autoUpdate, ac = r.autoClear; r.shadowMap.autoUpdate = false; r.autoClear = true; r.setRenderTarget(this.rt); r.render(this.shade, c); r.setRenderTarget(old); r.shadowMap.autoUpdate = auto; r.autoClear = ac;
   }
   /** turn: angle of the wheel, seen by the driver, to the right. day: 0 night .. 1 day. */
-  update(time: number, turn: number, o: { rev: number; day: number; exposure: number; stop: boolean; rear: Rear | null; lamps?: readonly { at: THREE.Vector3; col: THREE.Color; k: number }[] }): void {
+  update(time: number, turn: number, o: { rev: number; day: number; exposure: number; stop: boolean; /** What pulls at the driver, m/s²: to the right, forwards. */ ay?: number; ax?: number; rear: Rear | null; lamps?: readonly { at: THREE.Vector3; col: THREE.Color; k: number }[] }): void {
     const w = this.wheel, q = this.shadeWheel; w.rotation.set(-this.at.w, 0, 0); w.quaternion.multiply(Q.setFromAxisAngle(V.set(0, 0, 1), -turn)); q.quaternion.copy(w.quaternion); w.updateMatrix(); this.turnM.value.copy(w.matrix); const E = 1 / Math.max(0.3, o.exposure);
     this.led.uRev.value = o.rev; this.led.uBlinkT.value = time; this.led.uLit.value = E * (0.55 + 1.5 * o.day); this.led.uStop.value = o.stop ? 1 : 0; this.look.value = E * (0.8 + 1.5 * o.day); this.paint.uBlink!.value = 0; (this.light.uGlow!.value as THREE.Vector4).w = E * 0.10 * (1 - o.day * 0.7); this.light.uFill!.value = E * (0.085 + 0.25 * o.day);
-    this.reach(turn); const at = this.light.uLampAt!.value as THREE.Vector4[], lc = this.light.uLampCol!.value as THREE.Color[]; for (let i = 0; i < 2; i++) { const l = o.lamps?.[i]; if (l) { at[i]!.set(l.at.x, l.at.y, l.at.z, l.k); lc[i]!.copy(l.col); } else at[i]!.w = 0; } for (const g of this.glass) { g.uniforms.t!.value = o.rear?.tex ?? null; g.uniforms.on!.value = o.rear?.ready ? 1 : 0; if (o.rear) (g.uniforms.r!.value as THREE.Vector4).copy(o.rear.at.mid); }
+    this.torso?.feel(o.ay ?? 0, o.ax ?? 0, time); this.reach(turn); const at = this.light.uLampAt!.value as THREE.Vector4[], lc = this.light.uLampCol!.value as THREE.Color[]; for (let i = 0; i < 2; i++) { const l = o.lamps?.[i]; if (l) { at[i]!.set(l.at.x, l.at.y, l.at.z, l.k); lc[i]!.copy(l.col); } else at[i]!.w = 0; } for (const g of this.glass) { g.uniforms.t!.value = o.rear?.tex ?? null; g.uniforms.on!.value = o.rear?.ready ? 1 : 0; if (o.rear) (g.uniforms.r!.value as THREE.Vector4).copy(o.rear.at.mid); }
   }
   dispose(): void { this.gone = true; for (const k of this.keep) k.dispose(); this.rt?.dispose(); this.rt?.depthTexture?.dispose(); this.dash.dispose(); }
 }

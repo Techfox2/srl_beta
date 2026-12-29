@@ -27,6 +27,7 @@ Then nine short lessons, each on its own piece of the track. Every lesson has on
 - In the lessons about grip a drawing of your own kart shows what each tyre is doing: green holds, red slides.
 - Nobody fails. After three tries a lesson counts as understood, and every lesson can be skipped, or all of them at once.
 - The kart has no helpers, except the ones that get a beginner off the grass again.
+- You see that somebody drives it: the hands work at the wheel, the arms cross in the hairpin, the body hangs out of the bend while the head looks into it, and the wheel shivers with the engine and the kerbs.
 
 Then it is September, the last Sunday of the season: six karts, four laps, and the others are as fast as you were in June. Afterwards Arno asks how old you are. If you had come at seven, he would have made some calls. You are not late for driving, only for a career. In October the kart track becomes a car park, and the rest of the story starts from there.
 
