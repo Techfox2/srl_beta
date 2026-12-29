@@ -34,7 +34,8 @@ Then open http://localhost:8787. That one command builds the game and starts the
 
 ## What is in it
 
-- **Karting:** nine lessons at a small kart track, from the first metre to catching a slide, with a teacher who shows it first if you like. The game starts here, and it can be skipped.
+- **The opening:** a film you drive the middle of yourself. A Sunday in front of an old television, the last two laps of Tilda Marlow, a hospital, three newspapers. The career begins with it, and it can be skipped.
+- **Karting:** nine lessons at a small kart track, from the first metre to catching a slide, with a teacher who shows it first if you like. You say who you are here, and it can be skipped.
 - **Career:** the first night, qualifying against a hologram, six series with eight leagues each, eight to ten nights a season, on the league's own circuits and on real ones that suit the cars. The top three of 21 go up, and seven more get a last race for it. It has an ending, and a family downstairs that knows nothing about any of it. A player has one career, one licence, one profile and one set of settings, all on one page.
 - **The rig:** it comes in a box, you put it together by hand, and its helmet is the door into every race. Each series brings a new wheel, and parts for it can be bought with what you earn.
 - **A life around it:** a phone and a laptop that work, letters, a local paper, things for your room, chores while the race clock runs, a fair, a tennis ball, and a road that is on no map.

@@ -16,6 +16,9 @@ These parts were built without the hardware to check them.
 - The ten places of the last series and the new grass on real graphics hardware. They were only seen in a slow software renderer, and the lean path for phones has more to draw there than on other circuits.
 - The new light, sky and distance on real phones and PCs. They were judged by pictures from a slow software renderer, where they cost about a tenth more than before.
 - The real circuits as the people who know them see them. Layout and heights come from open map data, and nobody has driven them against a video yet.
+- The film before the career: whether faces, light and the crash hold up on a big screen, and whether two laps of overtaking feel right in a person's hands. It was only seen in a slow software renderer.
+- Rivals that fight each other: how it feels to be in the middle of it for twenty laps, on every level. The number of overtakings was counted, the fun wasn't.
+- Long races on a PC with two graphics chips, and online races for everybody who isn't the host. The causes that could be measured are gone, but nobody has driven an hour on such a machine since.
 - Balance: how hard each series feels to a person, and whether the marks of the licence tests are fair. They were set with robots, one of them with a slow and clumsy keyboard.
 
 ## Next
