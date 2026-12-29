@@ -6,9 +6,23 @@ An experience more than an arcade game. The league lives inside a simulation, an
 
 **The Steward** is that will. It speaks in Martian Mono, slowly, in short sentences. It greets you, notices when you were away, and punishes dirty driving. It only knows what the game stores on your own device. **Tilda**, the race engineer, is the human voice: quick, dry, on your side. **Ida Halden** calls at the end.
 
+## A Sunday in October
+
+The career begins with a film, about five minutes long, and you drive the middle of it yourself. Everybody in it has a face, and their mouths move with what they say.
+
+1. **The sofa.** A living room, a red box television with an aerial. Mum and Dad are watching the Pro Racing League with you. Dad has never seen anybody as good as **Tilda Marlow**, the red car, number 21. Mum says he says that every Sunday.
+2. **Into the picture.** The camera goes up to the television until its picture is the whole world, with its lines and its hum. Then the lines are gone, and you are in the red car: second place, two laps to go.
+3. **Time stands still.** **Gus**, on the pit wall, takes a breath with you and shows you how to steer, go and slow down. Each of the three waits until you have tried it. Then the world runs on.
+4. **Two laps.** Henrik Vale is ahead and as quick as you are, and a little less with every minute, so everybody gets to him in the end. The tyres of both cars are finished. In the moment you go past, or have come as close as you will, a rear tyre lets go. The crash is real physics and looks a little different each time.
+5. **From above.** Nothing, then Gus, asking for an answer. Then the helicopter: the wreck, the smoke, the marshals, the other cars standing on the road, and the commentator who doesn't know what to say.
+6. **The ceiling.** A beeping noise. You open Tilda's eyes, first blurred, then awake. The doctor tells her that she will walk, and that she will never race again.
+7. **Three newspapers.** She lives, and her career is over; the crash was the fourth of the season, and the other three were fatal. The Pro Racing League enters its last season. TFX Labs founds the Simulated Racing League: a rig at home, drivers picked by lottery, a first test season in 2027. The engineer for seat 21 is Tilda Marlow. The pictures on the pages are taken from your own crash.
+
+Nothing in it can be failed. "Skip" goes on to the next scene or past all of them, and the film stays under Play, Career.
+
 ## Before all that: Birch Lane
 
-The game doesn't start in the league. It starts in June at a small kart track, on Mika's birthday, in a borrowed overall and a helmet that belongs to nobody. The kart stands still, and **Arno**, who runs the place, asks what you are holding on to: keyboard, controller, wheel or fingers. Nothing moves until that is settled.
+Then it is June, at a small kart track, on Mika's birthday, in a borrowed overall and a helmet that belongs to nobody. **Arno**, who runs the place, doesn't know you and asks for your name, and that is where your profile is made: name, face, build. Then he asks what you are holding on to: keyboard, controller, wheel or fingers. Nothing moves until that is settled.
 
 Then nine short lessons, each on its own piece of the track. Every lesson has one card with a moving drawing, one task, and a sentence to remember. Whoever wants to can watch Arno do it first.
 
@@ -29,7 +43,7 @@ Then nine short lessons, each on its own piece of the track. Every lesson has on
 - The kart has no helpers, except the ones that get a beginner off the grass again.
 - You see that somebody drives it: the hands work at the wheel, the arms cross in the hairpin, the body hangs out of the bend while the head looks into it, and the wheel shivers with the engine and the kerbs.
 
-Then it is September, the last Sunday of the season: six karts, four laps, and the others are as fast as you were in June. Afterwards Arno asks how old you are. If you had come at seven, he would have made some calls. You are not late for driving, only for a career. In October the kart track becomes a car park, and the rest of the story starts from there.
+Before the last race Arno wants to know who is who, and you choose your helmet, your suit and your kart. Then it is September, the last Sunday of the season: six karts, four laps, and the others are as fast as you were in June. Afterwards Arno asks how old you are. If you had come at seven, he would have made some calls. You are not late for driving, only for a career. Mika says you should make yourself an account, and you can, there and then: the career is kept online from its first night. In October the kart track becomes a car park, and the rest of the story starts from there.
 
 Later the kart track is always open under Play, Career: any lesson, the board with the times, the Sunday race.
 
@@ -70,7 +84,7 @@ She is in your ear for more than thirty evenings, so she must not sound like a r
 
 - **Before a session** she says what fits this evening: something about this circuit (another thing each time you come back), your place on the grid, how the season stands, how the last race went. Two remarks at most.
 - **In the race** she reacts to what happens: places won and lost, a run or a slump, somebody close behind, clean air, your best lap, Wren and Casimir by name. Then she leaves you in peace for a while. What matters (damage, pit stops, the safety car) always comes through. How much she talks is a setting: a lot, now and then, when it matters.
-- **She has a life.** One piece of it a night, in order: the cellar without windows, Gus who hums, a plant called Downforce, the woman with the start lights, and seat 21.
+- **She has a life.** One piece of it a night, in order: the cellar without windows, Gus who hums, a plant called Downforce, the woman with the start lights, and seat 21: what is left of that Sunday when somebody doesn't watch the film.
 - **Nothing comes twice** while there is a wording you haven't heard. After that it is the one from longest ago. The game remembers this from one evening to the next.
 
 ## The life around it
@@ -407,7 +421,7 @@ The title is the loading screen: it asks for one tap, because a browser gives ne
 | Your face | You: the licence as a card, and behind four buttons the racing licence, your profile, your career and your settings |
 | The fox | TFX Labs: who makes this game, what there is to show for it, and a box for something broken, an idea, something good. One sentence is enough, and nobody needs an account for it. The makers find on the same page what came in. At the very beginning a yellow note beside the fox says what it is for. The same fox stands in the corner of every pause menu: there the box comes first, and with your words go the circuit, the car and the moment, so that the bug can be found again |
 | Play | Career, Time attack, Race |
-| Career | On with it, from wherever it stands: the next night, or after the call the professional season. Below that karting, the old room, the first night again, each from the day you know about it. Whoever has not begun yet starts at once |
+| Career | On with it, from wherever it stands: the next night, or after the call the professional season. Below that the film from the beginning, karting, the old room, the first night again, each from the day you know about it. Whoever has not begun yet starts at once |
 | Multiplayer | Online, Ranked, and split screen for two in front of one screen |
 | Online | Private: your own lobby, or a friend's with a code. Public: a race against whoever is there, one button for every car |
 | Ranked | The racing licence, the six tiers, and every series |

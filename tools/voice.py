@@ -21,13 +21,19 @@ CAST = {
     "gran": ("A very old woman, more than eighty, thin and slightly shaky warm voice, speaking loudly into an old telephone", "Hello? Hello, is that you? I'm knitting you a vest. It gets cold in those cars.", "gran", (3, 5.6)),
     "mika": ("A lively seventeen-year-old with a bright young voice, fast, cheerful, close to laughing", "Okay, okay, okay. You were on the television! Well, on my phone. I told everybody I know you.", "room", (4.2, 7.2)),
     "arno": ("An old man of about sixty-five with a German accent, gravelly, patient and dry, standing outdoors", "Now make a mistake for me. Slowly. You look where you want to go, and the kart goes there. That's the whole secret.", "yard", (3.5, 6)),
+    "com": ("A British television sports commentator, a man of about forty-five, clear bright voice, energetic and well-spoken, close to the microphone", "Good afternoon, and welcome to Spielberg. The sun is out, the stands are full, and ten cars are on their way to the grid.", "studio", (3.8, 6.6)),
+    "gus": ("A big, warm-hearted man in his late forties with a deep, soft voice, British, unhurried and kind, speaking into a headset microphone", "Morning, Tilda, it's Gus. The car's ready when you are. Take your time, and mind the cold tyres out of the pits.", "radio", (3.3, 6)),
+    "doc": ("A woman of about fifty, a hospital doctor, British, low calm voice, gentle and honest, speaking quietly at a bedside", "Good morning. I'm your doctor. There's no hurry at all. Just tell me if you can feel my hand.", "near", (3.2, 5.6)),
 }
 # Said face to face instead of through the wall.
-NEAR = {"d_kitchen", "d_kitchen2", "m_call", "d_call", "d_cook1", "d_cook2", "d_cook3", "d_cook4", "d_drawer", "d_found", "d_nofind", "d_cable", "d_cable2", "d_cable3", "d_bins2"}
+NEAR = {"d_kitchen", "d_kitchen2", "m_call", "d_call", "d_cook1", "d_cook2", "d_cook3", "d_cook4", "d_drawer", "d_found", "d_nofind", "d_cable", "d_cable2", "d_cable3", "d_bins2", "o_dad1", "o_dad2", "o_dad3", "o_dad4", "o_mum1"}
+# Said on an old television at the other end of the room.
+TELLY = {"o_com1", "o_com2"}
 # The mood of a line, where the words alone don't tell. Everything else is said the way the person usually speaks.
 USUAL = {"eng": "relaxed, conversational, to a friend over the radio", "stw": "calm, slow, soft, very close", "dad": "easy, amused", "arno": "patient, dry"}
 MOOD = {
-    "happy, excited, smiling": "e_in e_in~2 e_win e_win~2 e_win~3 e_pod e_pod~2 e_through r_pole e_p3~2 h_wheel e_scgo e_scgo~2 e_scgo~3 e_in~3 e_in~4 e_in~6 e_win~4 e_win~5 e_win~6 e_win~7 e_pod~3 e_pod~4 e_pod~5 e_p1~4 e_p1~5 e_p3~3 e_ups e_ups~2 e_ups~3 e_ten~3 e_fast v_wrenup k_slide_ok k_calm_ok i_win i_fair2 d_cable2 d_found",
+    "happy, excited, smiling": "e_in e_in~2 e_win e_win~2 e_win~3 e_pod e_pod~2 e_through r_pole e_p3~2 h_wheel e_scgo e_scgo~2 e_scgo~3 e_in~3 e_in~4 e_in~6 e_win~4 e_win~5 e_win~6 e_win~7 e_pod~3 e_pod~4 e_pod~5 e_p1~4 e_p1~5 e_p3~3 e_ups e_ups~2 e_ups~3 e_ten~3 e_fast v_wrenup k_slide_ok k_calm_ok i_win i_fair2 d_cable2 d_found k_online",
+    "excited, loud, the race is being decided": "o_com2 o_gus8 o_dad4", "shocked, voice breaking, struggling for words": "o_com3 o_com4", "shouting in alarm": "o_gus9", "frightened, very quiet, pleading": "o_gus10", "proud, warm, a little dreamy": "o_dad2 o_dad3", "fond, teasing": "o_mum1", "quiet, serious, slow": "o_doc3 o_np1 o_np2", "gentle, slow, reassuring": "o_doc1 o_doc2 o_gus1", "calm, encouraging": "o_gus2 o_gus3 o_gus4 o_gus5 o_gus6 o_gus7",
     "quick, awake, clear": "e_go~4 e_go~6 e_go~8 e_final~3 e_final~4 e_pitgo~3 e_pitgo~4 e_pitgo~5 e_pitslow~2 e_sc~4 e_sc~5 e_scin~3 h_bad~3 e_up~6 e_losts~2 e_box~3 e_go~2 e_final e_final~2 e_pitgo e_pitgo~2 e_pitslow e_sc e_sc~2 e_box e_scin~2 h_bad h_bad~2 h_ok h_wheelno e_drop i_brake e_near~2 c_mika2",
     "quiet, gentle, caring": "e_bad~3 e_bad~4 e_bad~5 e_fail~3 e_fail~4 e_losts~3 l_far n_out n_bad z_07 z_10 z_13 z_15 z_18 z_19 z_20 z_24 z_27 e_out e_out~2 h_care e_bad e_fail e_fail~2 e_held e_quiet r_hello r_hello2 c_tilda1 m_call d_call p_3 k_late k_close m_ball",
     "very quiet, a little sad": "w_last w_end w_s6 w_r2 w_r4", "cold, quiet, firm": "w_dq w_pen w_warn w_rule", "calling up the stairs, friendly": "m_parcel m_box m_box~2 m_box~3 m_box~4 d_hum m_chicken m_notnow m_lasagne m_soup m_light m_bang m_phone m_quiet d_screw d_screw2 d_router d_router2 d_race d_ball",
@@ -41,11 +47,12 @@ ROOM = {
     "advert": "highpass=f=80,lowpass=f=11000,acompressor=threshold=-20dB:ratio=3.5:makeup=3", "phone": "highpass=f=330,lowpass=f=3600,acompressor=threshold=-22dB:ratio=3:makeup=3", "gran": "highpass=f=380,lowpass=f=3300,acompressor=threshold=-22dB:ratio=3:makeup=3",
     "tannoy": "highpass=f=420,lowpass=f=3800,acompressor=threshold=-24dB:ratio=5:makeup=4,aecho=0.8:0.6:90|180:0.3|0.15", "door": "lowpass=f=1500,lowpass=f=3000,bass=g=3:f=180,aecho=0.8:0.5:22|41:0.28|0.18",
     "near": "highpass=f=80,lowpass=f=10500,aecho=0.8:0.4:17|31:0.2|0.12", "room": "highpass=f=80,lowpass=f=10500,aecho=0.8:0.35:13|29:0.18|0.11", "yard": "highpass=f=80,lowpass=f=9500,aecho=0.8:0.25:95:0.1",
+    "studio": "highpass=f=90,lowpass=f=11000,acompressor=threshold=-20dB:ratio=2.6:makeup=2", "telly": "highpass=f=260,lowpass=f=4200,equalizer=f=1500:t=q:w=0.9:g=3,acompressor=threshold=-22dB:ratio=4:makeup=3,aecho=0.8:0.4:19|37:0.24|0.14",
 }
 
 # How a recording is stored: samples a second and the quality LAME should keep, 0 to 9. Where the room takes the high notes away, less of both is enough.
 # Measured against the sound before packing, both are as close to it as 40 kbit/s all the time, for a quarter less space.
-KEPT = {"radio": ("16000", "8"), "phone": ("16000", "9"), "gran": ("16000", "9"), "tannoy": ("16000", "9"), "door": ("16000", "9")}
+KEPT = {"radio": ("16000", "8"), "phone": ("16000", "9"), "gran": ("16000", "9"), "tannoy": ("16000", "9"), "door": ("16000", "9"), "telly": ("16000", "9")}
 
 class Talker:
     """VoxCPM2 on a processor. What costs time is reading the weights, not the arithmetic, so many takes of several lines are spoken at once, with a memory only as long as they need."""
@@ -163,7 +170,7 @@ if __name__ == "__main__":
         raise SystemExit
     source = os.path.join(here, "../src/client/audio/lines.json"); lines = {i: (who, SAY.get(i, text)) for i, (who, text, *_) in json.load(open(source)).items() if not o.only or i in o.only}; T = E = None; t0 = time.time()
     def finish(i, who, x, rate, note):
-        x = tidy(x, rate, 0.95 if who == "stw" else 0.62); room = "near" if i in NEAR else "phone" if i.startswith("c_") else CAST[who][2]
+        x = tidy(x, rate, 0.95 if who == "stw" else 0.62); room = "near" if i in NEAR else "telly" if i in TELLY else "phone" if i.startswith("c_") else CAST[who][2]
         hz, q = KEPT.get(room, ("24000", "7")); ffmpeg(x, rate, f"{ROOM[room]},loudnorm=I=-17:TP=-1.5:LRA=11,aresample={hz}", "-ar", hz, "-q:a", q, "-map_metadata", "-1", f"{o.out}/{i}.mp3"); print(f"{time.time() - t0:5.0f}", i, who, note, f"-> {len(x) / rate:.1f}s", flush=True)
     for who in dict.fromkeys(w for w, _ in lines.values()):
         ref = f"{o.voices}/{who}.flac"; usual = pitch(*sf.read(ref, dtype="float32"))[0]; todo = sorted((i for i, (w, _) in lines.items() if w == who), key=lambda i: len(lines[i][1])); best = {}

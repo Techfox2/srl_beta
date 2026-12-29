@@ -24,7 +24,9 @@ import { openSession } from "../session.ts";
 import { persist, save } from "../store.ts";
 import { el, text } from "../ui/dom.ts";
 import { button, layer, type Layer, ui } from "../ui/kit.ts";
+import { waitForTurn } from "../ui/turn.ts";
 import { onPadLost } from "../ui/pad.ts";
+import { keyBox } from "../ui/panel.ts";
 import { clearLens, cover, cutShort, dev, fetched, leaveRooms, type Mouth, narrate, seconds, tween, WHO } from "./app.ts";
 import { Burst } from "./burst.ts";
 import { newspaper } from "./edition.ts";
@@ -44,6 +46,7 @@ const FIELD: [string, number][] = [["Henrik Vale", 1], ["Tilda Marlow", 21], ["B
 /** Somebody who has seen enough can go on to the next scene, or past all of them. */
 export class Reel {
   stop: "" | "scene" | "all" = ""; paused = false; private menu: Layer | null = null; private ends: (() => void)[]; private chip: HTMLElement; /** Told when somebody opens or closes the pause menu. */ onPause: ((on: boolean) => void) | null = null;
+  /** Something else that everybody waits for: a phone that is held upright. */ held: () => boolean = () => false; get still(): boolean { return this.paused || this.held(); }
   constructor() {
     this.chip = button("Skip", () => this.pause(), { class: "btn quiet op-skip" }); ui().append(this.chip); const p = (): void => this.pause(); this.ends = [onNav((n) => { if (n === "menu") p(); }), engine.away(p), onPadLost(p)];
   }
@@ -52,10 +55,10 @@ export class Reel {
     this.menu = layer("pause", el("h2", {}, "Before all that"), el("p", { class: "dim" }, "How it began."), el("nav", { class: "list" }, button("Go on", () => back(""), { class: "item", first: true }), button("Next scene", () => back("scene"), { class: "item" }), button("Skip the whole opening", () => back("all"), { class: "item", note: "You find it later under Play, Career" }), button("Settings", () => void settings(), { class: "item" }))); this.menu.back = () => back("");
   }
   /** Time that stands still behind the pause menu and is over at once when somebody skips. */
-  async wait(sec: number): Promise<void> { while ((sec > 0 || this.paused) && !this.stop) sec -= await this.beat(); }
-  async until(f: () => boolean, most = 1e9): Promise<void> { while ((this.paused || (!f() && most > 0)) && !this.stop) most -= await this.beat(); }
+  async wait(sec: number): Promise<void> { while ((sec > 0 || this.still) && !this.stop) sec -= await this.beat(); }
+  async until(f: () => boolean, most = 1e9): Promise<void> { while ((this.still || (!f() && most > 0)) && !this.stop) most -= await this.beat(); }
   /** A moment, and how long it really was: on a slow computer it is longer than it was meant to be. */
-  private async beat(): Promise<number> { const a = performance.now(); await seconds(0.05); return this.paused ? 0 : Math.min(0.5, (performance.now() - a) / 1000) * dev.speed; }
+  private async beat(): Promise<number> { const a = performance.now(); await seconds(0.05); return this.still ? 0 : Math.min(0.5, (performance.now() - a) / 1000) * dev.speed; }
   /** Somebody says something, and their mouth moves with it. */
   async say(id: Line, who: Mouth | null = null, gap = 0.2): Promise<void> { await this.wait(0); if (this.stop) return; await narrate(id, "", who); await this.wait(gap); }
   /** The next scene begins. False: there is none any more. */
@@ -70,6 +73,7 @@ const fade = (to: number, sec: number): Promise<void> => { const a = engine.post
 export interface Shots { crash: string; field: string }
 /** `from`: development, where in the first scene to begin. */
 export async function opening(again = false, from: "sofa" | "car" | "tyre" | "air" = "sofa"): Promise<void> {
+  /* A film wants a wide screen as well. */ while (waitForTurn(bestDevice() === "touch")) await seconds(0.1);
   audio.score("off"); const reel = new Reel(), pics: Shots = { crash: "", field: "" }; try { reel.show(false); await sunday(reel, pics, from); if (reel.next()) await ward(reel); if (reel.next()) await newspaper(reel, pics); } finally { reel.end(); audio.hush(); audio.telly(0); audio.chopper(false); mode.driving = false; document.getElementById("view")!.style.filter = ""; }
   if (!save.career.seen.includes("opening")) save.career.seen.push("opening"); if (!again) persist(true);
 }
@@ -111,12 +115,12 @@ async function sunday(reel: Reel, pics: Shots, from: "sofa" | "car" | "tyre" | "
     room.eyes = { dad: "mum", mum: "dad" }; room.go("mum", 0.9); room.mum.mood = 0.75; await reel.wait(0.35); await reel.say("o_mum1", room.mum, 0.1); room.eyes.mum = "you"; room.go("dad", 0.9); await reel.wait(0.3); room.eyes.dad = "you"; await reel.say("o_dad3", room.dad, 0.1); room.eyes = { dad: "tv", mum: "tv" };
     room.go("sofa", 1.4); onScreen = "voice"; titled = 0; small.cut(); await reel.wait(0.5); await reel.say("o_com2", voice.actor, 0);
     // Into the car: what is on television now is what she sees.
-    place(3560, LAPS - 2, 82, 190); s.watching = -1; small.cut(); onScreen = "race"; titled = 0; await reel.wait(0.4); room.dad.brows = 0.6; if (!reel.stop) void narrate("o_dad4", "", room.dad); await reel.wait(1.1); me.hud.show(true); room.enter(2.8); if (!reel.stop) await tween(2.8, (k) => { audio.telly(1 - k); }); await reel.until(() => room.in >= 1, 4);
-    } else { reel.show(true); place(4000, LAPS - 2, 82, 190); s.watching = -1; me.hud.show(true); st.fade = 0; }
-    if (reel.stop) return; where = "car"; reel.low(true); st.exposure = s.world.mood.exposure; engine.post.cut(); audio.telly(0); room.dispose(); small.dispose(); inset = new Inset(gus, frame("gus")); if (from !== "air") await drives(inset); reel.low(false);
+    place(3560, LAPS - 2, 82, 190); s.watching = -1; small.cut(); onScreen = "race"; titled = 0; await reel.wait(0.4); room.dad.brows = 0.6; if (!reel.stop) void narrate("o_dad4", "", room.dad); await reel.wait(1.1); room.enter(2.8); if (!reel.stop) await tween(2.8, (k) => { audio.telly(1 - k); }); await reel.until(() => room.in >= 1, 4);
+    } else { reel.show(true); place(4000, LAPS - 2, 82, 190); s.watching = -1; st.fade = 0; }
+    if (reel.stop) return; where = "car"; reel.held = () => s.waiting; me.hud.show(true); reel.low(true); st.exposure = s.world.mood.exposure; engine.post.cut(); audio.telly(0); room.dispose(); small.dispose(); inset = new Inset(gus, frame("gus")); if (from !== "air") await drives(inset); reel.low(false);
     if (reel.stop) return; await above();
   } finally {
-    reel.onPause = null; mode.driving = false; ffb.rest(); cutShort(); gone = true; reel.show(false); if (reel.stop) await fade(1, 0.35); engine.frame = null; st.fade = 1; audio.chopper(false); audio.telly(0); audio.muffle(false); for (const x of document.querySelectorAll(".op-tv, .op-cards, .op-inset")) x.remove(); if (where === "sofa") { room.dispose(); small.dispose(); } inset?.dispose(); if (!inset) gus.dispose(); voice.dispose(); s.dispose(); engine.post.cut();
+    reel.onPause = null; reel.held = () => false; mode.driving = false; ffb.rest(); cutShort(); gone = true; reel.show(false); if (reel.stop) await fade(1, 0.35); engine.frame = null; st.fade = 1; audio.chopper(false); audio.telly(0); audio.muffle(false); for (const x of document.querySelectorAll(".op-tv, .op-cards, .op-inset")) x.remove(); if (where === "sofa") { room.dispose(); small.dispose(); } inset?.dispose(); if (!inset) gus.dispose(); voice.dispose(); s.dispose(); engine.post.cut();
   }
 
   /** Two laps with worn tyres. Gus explains; the world waits for him, and then it doesn't. */
@@ -138,7 +142,7 @@ async function sunday(reel: Reel, pics: Shots, from: "sofa" | "car" | "tyre" | "
       for (let i = 2; i < FIELD.length; i++) { const back = mine.prog - r.st[i]!.prog; r.cars[i]!.wear.fill(0.5); if (r.ai[i]) r.ai[i]!.skill = back < 170 + i * 26 ? -4.8 : back < 260 + i * 30 ? -1 : 0.7; } for (const i of [VALE, TILDA]) for (let w = 0; w < 4; w++) r.cars[i]!.wear[w] = Math.min(0.93, r.cars[i]!.wear[w]!); stuck = car.speed < 4 ? stuck + dt : 0;
     };
     const straight = (): boolean => Math.abs(r.line.k[Math.floor(((car.loc.s + 60) % L) / t.ds) % t.n]!) < 0.003 && Math.abs(r.line.k[car.loc.i % t.n]!) < 0.003, near = (): number => his.prog - mine.prog, said = new Set<string>(), once = (id: Line): void => { if (said.has(id) || performance.now() < until) return; said.add(id); void gusSays(id).then(() => off(0.6)); };
-    while (!reel.stop && from !== "tyre") { await seconds(0.1); if (reel.paused) continue; lead(); if (T > 13) once("o_gus6"); if (mine.lap >= LAPS) once("o_gus7"); if (T > 25 && near() < 24 && straight() && said.has("o_gus6")) once("o_gus8"); if (T > 25 && near() < 2.5 && car.speed > 46) break; if (T > 175 || car.wreck || car.dmg.wingF || stuck > 7 || mine.lap > LAPS || (mine.lap === LAPS && car.loc.s > 4230)) break; } if (reel.stop) return;
+    while (!reel.stop && from !== "tyre") { await seconds(0.1); if (reel.still) continue; lead(); if (T > 13) once("o_gus6"); if (mine.lap >= LAPS) once("o_gus7"); if (T > 25 && near() < 24 && straight() && said.has("o_gus6")) once("o_gus8"); if (T > 25 && near() < 2.5 && car.speed > 46) break; if (T > 175 || car.wreck || car.dmg.wingF || stuck > 7 || mine.lap > LAPS || (mine.lap === LAPS && car.loc.s > 4230)) break; } if (reel.stop) return;
 
     // --- The tyre --------------------------------------------------------------------------------------
     if (car.speed < 46 || car.wreck) { /* Whoever has already left the road is brought back to it in the dark. */ await fade(1, 0.2); r.repair(TILDA); const s0 = 3180; place(s0, Math.min(LAPS, mine.lap), 3, 700); r.ai[TILDA] = null; car.v.x *= 1.05; car.v.z *= 1.05; void fade(0, 0.25); await reel.wait(0.6); }
@@ -158,7 +162,7 @@ async function sunday(reel: Reel, pics: Shots, from: "sofa" | "car" | "tyre" | "
     void pointAt(t, wreck, 0, P); engine.post.cut(); const tv = el("div", { class: "op-tv", "aria-hidden": "true" }, el("div", { class: "op-live" }, el("b", {}, "PRL"), el("i", {}, "Live"), el("span", {}, "Spielberg")), el("div", { class: "op-flag" }, "Red flag. The race is stopped"), el("div", { class: "op-name" }, el("b", {}, "21"), el("span", {}, "Tilda Marlow"))); ui().append(tv); s.slowmo = dev.speed; await fade(0, 0.9); inset.show(true); voice.actor.worry = 0.9; await reel.wait(0.7); await reel.say("o_com3", voice.actor, 0.5); inset.show(false); await reel.wait(1.6); if (!reel.stop) pics.field = await shoot(); inset.show(true); await reel.say("o_com4", voice.actor, 0.8); inset.show(false); await reel.wait(1); if (!reel.stop) await Promise.all([fade(1, 1.6), tween(1.5, () => undefined)]);
   }
   /** What to press for one thing. */
-  function card(k: "steer" | "gas" | "brake", name: string): { root: HTMLElement } { const keys = el("div", { class: "k-keys" }), root = el("div", { class: `op-card ${k}` }, el("b", {}, name), keys); const d = keysOf(bestDevice())[k]; keys.append(el("span", { class: k }, ...d.map((x) => el("kbd", {}, x)))); return { root }; }
+  function card(k: "steer" | "gas" | "brake", name: string): { root: HTMLElement } { const keys = keyBox(), root = el("div", { class: `op-card ${k}` }, el("b", {}, name), keys); const d = keysOf(bestDevice())[k]; keys.append(el("span", { class: k }, ...d.map((x) => el("kbd", {}, x)))); return { root }; }
 }
 const ORANGE: Look = { a: "#d9551a", b: "#f0efe9", c: "#fcf551", pattern: 0, num: 0, helmet: "#f0efe9", helmet2: "#d9551a", finish: 0, plain: true };
 /** The window somebody talks in, with their name below. */

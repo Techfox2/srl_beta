@@ -142,6 +142,16 @@ What other people see through the glass is a rough cabin. Whoever sits in it get
 
 `src/client/gfx/showroom.ts` is the title and the floor of the menus. `restart()` puts three cars into the dark, `fire()` turns the key, `act(i)` says what each engine does from then on, and `audio.perform()` plays it, with every loop an engine has, a place in space and the Doppler shift. The sign it ends on is also the logo: `tools/logo.py` draws `src/client/assets/logo.svg` from the same curve, lanes and letters, and the class `mini-logo` puts it on the page. In development: `/?dev=title&key=1.2` shows the picture 1.2 seconds after the key, `/?dev=title&t=3` three seconds after the start.
 
+## The film before the career (`src/client/game/opening.ts`)
+
+`opening()` plays the scenes one after the other with a `Reel`: it waits, lets people speak, and knows whether somebody has skipped a scene or paused. Its time is real time, so a slow computer doesn't stretch it.
+
+- **The living room** (`gfx/parlour.ts`) is a set like the kitchen. The race on its television is a real `Session`, drawn small by a second `Film` every other picture and copied to the screen (`catch()`). When the camera has arrived, the same session is drawn for the whole window, so nothing jumps.
+- **The race** is an ordinary race at Spielberg, put into place on lap 50 of 52. `lead()` sets the skill of Henrik Vale from the gap and the time, and keeps the others behind.
+- **The crash** (`game/burst.ts`) only pushes: one rear corner loses its tyre, digs in and lifts the car. Everything after that is the physics everybody else has. `tests/burst.test.ts` lets it happen in ten places and wants the car to turn over and come to rest.
+- **The hospital** is `gfx/ward.ts` with its script in `game/ward.ts`; eyelids and blurred sight are CSS. **The newspapers** are `game/edition.ts`, plain text on a page. **The people in the small windows** (Gus, the commentator) are `gfx/booth.ts`.
+- **To look at it:** `/?dev=scene&set=film&from=tyre` begins with a scene (`sofa car tyre air ward paper`), `set=parlour&v=dad`, `set=ward&v=doctor` and `set=booth&who=gus` show one set. `FROM=car node tools/play.mjs <folder> opening` takes a picture every three seconds.
+
 ## The kart track (`src/sim/school.ts`, `src/client/game/school.ts`)
 
 The kart is a car like any other for the physics, but it is not in `CARS`: the server, the online menus and the tests that go through every series don't know it. `specOf()` finds it by name. The track is one constant in `src/sim/kart.ts` with a kind of its own, and `gfx/kartpark.ts` builds tyres, blocks, hut and birches where other circuits get steel and grandstands.
@@ -219,6 +229,7 @@ People are built once, in Python, and stored as small files in `src/client/asset
 - **Levels of detail:** 36,000 triangles in the menu, 9,500 in the cockpit, 700 in the pack.
 - In a car the hands hold the wheel: shoulder, elbow and wrist are solved each frame (`gfx/driver3d.ts`). A hand that comes over the top rolls round the rim (`rolled`), and a shoulder comes forward when the arm is too short for the way. `Torso` lets the upper body lean out of a bend and fall forward under the brakes: freely in a kart, a fifth as much under belts. `Pose.ay` and `Pose.ax` say what pulls, in a replay they come from speed and yaw.
 - In a kart the wheel sits on the column itself. Most of a lap needs less than a tenth of the lock, so there `turned()` shows small corrections larger than elsewhere. It only changes the picture, a real wheel and the physics know nothing of it. The driver you are yourself has five times the detail of the others.
+- **Somebody who speaks** (`gfx/cast.ts`): Mum, Dad, Gus, the commentator and the doctor are modelled, dressed and posed as one, by `tools/people/cast.py`. Each has a small skeleton and a face that can blink, smile, worry, lift its brows, open its mouth and make it round. `tools/people/talk.py` gives the twelve drivers' faces the same mouth, with teeth and tongue; `Person.talks` switches it on. `gfx/speech.ts` turns a line and its length into lips: the letters say which shapes come, and the sound (`audio.mouth()`) says how wide and when.
 - `gfx/portrait.ts` photographs the same model for the account box, the league app and the face picker.
 - `tools/people/all.sh` rebuilds everything. `/dev.html?person=1` shows a driver on their own (options in `src/client/devperson.ts`).
 

@@ -6,6 +6,7 @@ import { figureOf, type Focus, lookOf } from "../gfx/showroom.ts";
 import { type Driver, persist, save } from "../store.ts";
 import { clear, el } from "../ui/dom.ts";
 import { ask, backButton, button, layer, pick, swatches } from "../ui/kit.ts";
+import { panel } from "../ui/panel.ts";
 import { showroom } from "./app.ts";
 import { bodyRow } from "./bodies.ts";
 import { series } from "../slots.ts";
@@ -33,7 +34,7 @@ const tidy = (s: string): string => s.trim().replace(/\s+/g, " ").slice(0, 20);
 export const whoAreYou = (asked: HTMLElement): Promise<void> => ask<void>((done) => {
   const d = save.driver, name = nameField(d), me = el("canvas", { width: 304, height: 304, class: "portrait", "aria-hidden": "true" }), show = (): void => { portrait(me, d); persist(); }, P = person(d, name, show, () => undefined), [field, call, ...rest] = P.rows; show();
   const fin = (): void => { d.name = tidy(name.value); if (!d.name) { name.focus(); name.classList.add("miss"); return; } P.stop(); persist(true); done(); }; name.addEventListener("keydown", (e) => { if (e.code !== "Enter" && e.code !== "NumpadEnter") return; e.preventDefault(); e.stopPropagation(); fin(); });
-  const l = layer("k-choose k-you", el("div", { class: "k-panel" }, asked, el("div", { class: "scroll set-body", tabindex: "-1" }, el("div", { class: "who" }, me, el("div", {}, field!, call!)), ...rest), el("nav", { class: "row-nav" }, button("That's me", fin, { class: "btn main" })))); l.back = () => undefined; return l;
+  const l = panel("k-you", asked, el("div", { class: "scroll set-body", tabindex: "-1" }, el("div", { class: "who" }, me, el("div", {}, field!, call!)), ...rest), el("nav", { class: "row-nav" }, button("That's me", fin, { class: "btn main" }))); l.back = () => undefined; return l;
 });
 /** `first`: the page asks instead of offering a way back. `tab` and `car`: what it opens with. */
 export function driver(first = false, tab: Tab = "you", car = "", head = "Who is driving?"): Promise<boolean> {

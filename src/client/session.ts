@@ -63,7 +63,7 @@ export class Session {
   /** Time not yet stepped, s: the picture runs ahead by this much. */ acc = 0; private evAt = 0; private readonly direct: Direction; time = 0; paused = false; private env: THREE.Texture; private ghostT: Float64Array | null = null; private ghostAt = 0; private lost: { wF: boolean; wR: boolean; s: boolean[] }[]; private line: Guide | null = null;
   /** Arrival: 0 = not begun, 1 = done. */ arrive = 1; private arriveFor: number; slowmo = 1; private tv: Tv; watching = -1; private watchCut = 0; readonly errP: THREE.Vector3[]; readonly errQ: THREE.Quaternion[];
   private playing: { clips: Clip[]; i: number; t: number; done: () => void; cap: (c: Clip | null) => void; speed: number } | null = null; disposed = false; private rainSpray = 0; private readonly human = new Set<number>();
-  clock = 0; private waiting = false; private halts = true; /** Somebody has seen the arrival often enough. */ rush = 1;
+  clock = 0; /** For a phone that is held upright. */ waiting = false; private halts = true; /** Somebody has seen the arrival often enough. */ rush = 1;
   /** Speed limit for the car driving itself in, m/s, so the engineer can finish talking. */ autoCap = 99;
   /** Hands off: the car stands on its brakes, or somebody else drives it. */ hold: ((s: Session) => void) | boolean = false;
   /** Whether the line on the road may show, for those who have it switched on. */ guide = true;
