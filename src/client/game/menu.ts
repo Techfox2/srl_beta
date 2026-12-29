@@ -34,6 +34,7 @@ import { school } from "./school.ts";
 import { settings } from "./settings.ts";
 import { sheet } from "./sheet.ts";
 import { career, firstNight } from "./story.ts";
+import { opening } from "./opening.ts";
 import { identity } from "./identity.ts";
 import { record } from "../laps.ts";
 import { attack } from "./attack.ts";
@@ -57,14 +58,14 @@ const carLine = (): string => { const all = openCars(), mine = all.filter(([id])
 /** Ranked begins with the racing licence, so as long as that is missing, it is what the menu speaks of. */
 const rankedLine = (): string => { const l = known(); return !l ? "Racing licence first, then six tiers" : l.held ? "Your racing licence is suspended" : !letterOf(l) ? "Three tests make your racing licence valid" : rankLine(); };
 /** What there is to do in the career. Going on comes first, and what else there is depends on how far the story has come. */
-const around = (): { id: "career" | "room" | "kart" | "story"; name: string; note: string }[] => { const c = save.career, m: ReturnType<typeof around> = [{ id: "career", name: c.ended ? "Professional season" : c.begun ? "Continue" : "Start", note: careerLine() }]; if (c.ended) m.push({ id: "room", name: "Your old room", note: c.stage < 6 ? "Something in there is lit" : "The league still runs at night" }); if (c.begun || c.seen.includes("school")) m.push({ id: "kart", name: "Karting", note: save.stats.kart ? `Lessons, and your best lap of ${time(save.stats.kart, 1)}` : "Lessons for every part of driving" }); if (c.begun) m.push({ id: "story", name: "The first night", note: "Once more, from the advert on" }); return m; };
+const around = (): { id: "career" | "room" | "before" | "kart" | "story"; name: string; note: string }[] => { const c = save.career, m: ReturnType<typeof around> = [{ id: "career", name: c.ended ? "Professional season" : c.begun ? "Continue" : "Start", note: careerLine() }]; if (c.ended) m.push({ id: "room", name: "Your old room", note: c.stage < 6 ? "Something in there is lit" : "The league still runs at night" }); if (c.begun || c.seen.includes("opening")) m.push({ id: "before", name: "Before all that", note: "A Sunday in October, and the last race of seat 21" }); if (c.begun || c.seen.includes("school")) m.push({ id: "kart", name: "Karting", note: save.stats.kart ? `Lessons, and your best lap of ${time(save.stats.kart, 1)}` : "Lessons for every part of driving" }); if (c.begun) m.push({ id: "story", name: "The first night", note: "Once more, from the advert on" }); return m; };
 /** Two people need two things to hold on to, and a phone offers only one. */
 const sofa = (): boolean => !phone || pads().length > 1;
 
 /** The main menu, page by page: its name, and the page that Back leads to. */
 type Page = "" | "play" | "career" | "multi" | "online";
 const PAGES: Record<Page, readonly [name: string, up: Page | null]> = { "": ["", null], play: ["Play", ""], career: ["Career", "play"], multi: ["Multiplayer", ""], online: ["Online", "multi"] };
-type Go = "fresh" | "career" | "room" | "kart" | "story" | "attack" | "race" | "private" | "public" | "ranked" | "split" | "builder" | "settings" | "you" | "labs";
+type Go = "fresh" | "career" | "room" | "before" | "kart" | "story" | "attack" | "race" | "private" | "public" | "ranked" | "split" | "builder" | "settings" | "you" | "labs";
 /** What somebody saves online may still move in while one of these is open. */
 const NEAR: readonly Go[] = ["fresh", "private", "public", "ranked"];
 /** Three cars in the dark, one press, three engines. The music waits for the name on the floor. A second press skips to the menu. */
@@ -96,7 +97,7 @@ export async function mainMenu(): Promise<void> {
     });
     /* Somebody has played on in another window. From here it would be the old state that goes on. */ if (elsewhere()) { location.reload(); return; }
     fresh = () => undefined; if (!NEAR.includes(go)) cloud.home = false;
-    if (go === "career") await onward(); if (go === "room") { save.career.done = true; await career(); } if (go === "kart") await school(true); if (go === "story") await firstNight(true, true); if (go === "attack") { const c = await choose("attack"); if (c) await attack(c, races().find(([id]) => id === c.car)![1]); } if (go === "race") await race(); if (go === "split") await split(); if (go === "settings") await settings(); if (go === "you") await you(); if (go === "labs") await labs([[BUILT_IN.filter((t) => !t.theme.realm || initiated()).length, "circuits"], [races().length, "cars"], [STAGES.length - (initiated() ? 0 : 1), "series"]]);
+    if (go === "career") await onward(); if (go === "room") { save.career.done = true; await career(); } if (go === "before") await opening(true); if (go === "kart") await school(true); if (go === "story") await firstNight(true, true); if (go === "attack") { const c = await choose("attack"); if (c) await attack(c, races().find(([id]) => id === c.car)![1]); } if (go === "race") await race(); if (go === "split") await split(); if (go === "settings") await settings(); if (go === "you") await you(); if (go === "labs") await labs([[BUILT_IN.filter((t) => !t.theme.realm || initiated()).length, "circuits"], [races().length, "cars"], [STAGES.length - (initiated() ? 0 : 1), "series"]]);
     if (go === "builder") await (await import("./builder.ts")).builder(); if (go === "private" || go === "public" || go === "ranked") await (await import("./online.ts")).online(go);
   }
 }

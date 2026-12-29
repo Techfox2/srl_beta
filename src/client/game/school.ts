@@ -13,8 +13,11 @@ import { engine } from "../engine.ts";
 import { loadCar } from "../gfx/carfile.ts";
 import { Course } from "../gfx/course.ts";
 import { loadInside } from "../gfx/inside.ts";
-import { preloadDrivers } from "../gfx/people.ts";
-import { along, rental, Walk, Yard } from "../gfx/yard.ts";
+import { type Person, preloadDrivers } from "../gfx/people.ts";
+import { speech } from "../gfx/speech.ts";
+import { along, facing, rental, Walk, Yard } from "../gfx/yard.ts";
+import { playerLook } from "../gfx/showroom.ts";
+import { driver, whoAreYou } from "./driver.ts";
 import { Hands } from "../hands.ts";
 import { activePad, bestDevice, ffb, isWheel, labelFor, lastDevice, mode, onNav, pads, rigReady, type Device } from "../input.ts";
 import { padName } from "../pads.ts";
@@ -25,7 +28,7 @@ import { clear, el, ordinal, signed, text, time } from "../ui/dom.ts";
 import { ask, backButton, button, layer, type Layer } from "../ui/kit.ts";
 import { onPadLost } from "../ui/pad.ts";
 import { feel, sketch } from "../ui/sketch.ts";
-import { clearLens, cover, dev, fetched, leaveRooms, nameOf, narrate, seconds, tween } from "./app.ts";
+import { clearLens, cover, dev, fetched, leaveRooms, nameOf, narrate, seconds, showroom, tween } from "./app.ts";
 import { Radio, run } from "./play.ts";
 import { confirm, settings, touchSteer, wheelGuide } from "./settings.ts";
 
@@ -56,9 +59,9 @@ const SAY = { gas: "Go", brake: "Stop", steer: "Steer" } as const;
 const keyRow = (id: Task, d: Device): HTMLElement[] => NEED[id].map((k) => el("span", { class: k }, ...keysOf(d)[k].map((x) => el("kbd", {}, x)), SAY[k]));
 
 type Way = "next" | "out" | "leave";
-/** How the first hour ended: driven to the end, or not wanted. */
-export async function school(again = false): Promise<"done" | "skipped"> {
-  const way = await lessons(again); if (way === "race") await sunday(false); else if (way === "done" && !again) await sunday(); const c = save.career; if (!c.seen.includes("school")) c.seen.push("school"); persist(true); return way === "skipped" ? way : "done";
+/** How the first hour ended: driven to the end, or not wanted. `join`: whoever drove it to the end would like an account online, a new one or the one they have. */
+export async function school(again = false): Promise<{ way: "done" | "skipped"; join: "new" | "in" | "" }> {
+  let join: "new" | "in" | "" = ""; const way = await lessons(again); if (way === "race") await sunday(false); else if (way === "done" && !again) { /* Months pass, and there is time to choose. */ showroom(); void clearLens(1); await driver(true, "helmet", "kart", "What do you want to look like?"); join = await sunday(); } const c = save.career; if (!c.seen.includes("school")) c.seen.push("school"); persist(true); return { way: way === "skipped" ? way : "done", join };
 }
 
 async function lessons(again: boolean): Promise<"done" | "skipped" | "race"> {
@@ -106,18 +109,25 @@ async function lessons(again: boolean): Promise<"done" | "skipped" | "race"> {
   const spot = new THREE.Vector3(s.car(0).p.x, t.py[0]!, s.car(0).p.z), face = along(t); s.film = new Walk({ at: spot, r: 4.3, h: 1.35, from: face + Math.PI - 0.75, turn: 0.035, look: 0.55, side: 1 }); yard.stand(yard.arno, 1.2, -1.55, [2.2, 0]); yard.stand(yard.mika, 3.9, -3.6, [2, 0]);
   let done = false;
   try {
-    if (!again) await narrate({ who: "you", text: "June. Mika's birthday. Eight minutes in a kart each, and you have never sat in one.", sec: 4 });
-    const what = await choose(again); if (what === "skip") return "skipped"; if (what === "race") return "race"; if (typeof what === "number") at = what; else at = dev.lesson; await dip(() => { s.film = null; yard.stand(yard.mika, 11.4, t.hw[0]! + 6.3); });
+    if (!again) await narrate({ who: "you", text: "June. Mika's birthday. Eight minutes in a kart each, and you have never sat in one.", sec: 4 }); if (!again) await hello();
+    const what = await choose(again); if (what === "skip") return "skipped"; if (what === "race") return "race"; if (typeof what === "number") at = what; else at = dev.lesson; await dip(() => { s.film = null; yard.eye = null; yard.stand(yard.mika, 11.4, t.hw[0]! + 6.3); });
     for (;; at++) {
       if (at >= LESSONS.length) break; put(true, true); let w: Way = "next"; for (;;) { const a = await card(at, again); if (a === "show") { w = await drive(true); if (w === "leave") break; put(true, true); continue; } w = a === "go" ? await drive(false) : a === "leave" ? "leave" : "next"; break; } if (w === "leave") return "skipped"; if (again) { const n = await pickLesson(); if (n === null) return "done"; if (n === "race") return "race"; at = n - 1; }
     }
     done = true; if (!again) await goodbye(); return "done";
   } finally { over = true; void done; off(); lost(); seen(); mode.driving = false; audio.muffle(false); audio.hush(); const st = s.race.st[0]!; if (st.best < Infinity) save.stats.kart = save.stats.kart ? Math.min(save.stats.kart, st.best) : st.best; await tween(0.4, (k) => { engine.post.state.fade = k; }); engine.frame = null; yard.dispose(); course.dispose(); s.dispose(); }
 
+  /** Somebody new stands in front of the hut, and the man with the clipboard wants to know who it is. */
+  async function hello(): Promise<void> {
+    /* You are not sitting in it yet. */ await dip(() => { s.race.put(0, 90, 0, 0); yard.stand(yard.arno, 1.2, -1.55, [4.2, -3.4]); look(facing(yard.arno, 0, 1.5)); }); yard.arno.mood = 0.6; await narrate("k_name", "", yard.arno); look(facing(yard.arno, 1.1, 1.9)); await whoAreYou(el("p", { class: "k-who" }, el("b", {}, "Arno"), line("k_name").text));
+    look(facing(yard.arno, 0, 1.5)); await narrate("k_name2", "", yard.arno); yard.arno.mood = 0.25; look(facing(yard.arno, 1.1, 1.9));
+  }
+  /** From here on you stand where the camera is, and whoever talks to you looks at you. */
+  function look(w: Walk): void { s.film = w; yard.eye = w.cam.position; engine.post.cut(); }
   /** Helmets off. */
   async function goodbye(): Promise<void> {
     await dip(() => { course.clear(); s.world.puddle(-99, -98); s.hold = true; s.race.put(0, 7, -2.2, 0); yard.stand(yard.arno, 6.9, -4.1, [7, -2]); yard.stand(yard.mika, 4.7, -3.5, [7, -2]); s.film = new Walk({ at: new THREE.Vector3(s.car(0).p.x, t.py[0]!, s.car(0).p.z), r: 4.6, h: 1.4, from: face + Math.PI - 0.5, turn: 0.03, look: 0.95, side: 0 }); }); const best = Math.min(...times);
-    await narrate({ who: "you", text: best < BOARD[2]![1] ? "You beat Mika by a good second. Your hands won't stop shaking, and you can't stop grinning." : "Your hands won't stop shaking, and you can't stop grinning. You are already thinking about the hairpin.", sec: 4.2 }); await narrate("i_kart"); await narrate("k_back");
+    await narrate({ who: "you", text: best < BOARD[2]![1] ? "You beat Mika by a good second. Your hands won't stop shaking, and you can't stop grinning." : "Your hands won't stop shaking, and you can't stop grinning. You are already thinking about the hairpin.", sec: 4.2 }); await narrate("i_kart", "", yard.mika); await dip(() => look(facing(yard.arno, 0, 1.6))); await narrate("k_back", "", yard.arno); await narrate("k_paint", "", yard.arno);
   }
   /** Nothing moves until you have said what you hold on to. */
   function choose(list: boolean): Promise<"go" | "skip" | "race" | number> {
@@ -129,7 +139,7 @@ async function lessons(again: boolean): Promise<"done" | "skipped" | "race"> {
       const d = (["steerL", "steerR"] as const).map((a) => labelFor(a, "keys")); text(keys.small, `${labelFor("throttle", "keys")} ${d[0]} ${labelFor("brake", "keys")} ${d[1]}, or the arrow keys`); if (finger) text(finger.small, "On the screen");
       const key = (e: KeyboardEvent) => { if (["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) void go(); }; addEventListener("keydown", key); const tell = () => { const g = activePad(), w = pads().some((x) => isWheel(x)); pad.b.classList.toggle("there", !!g); text(pad.small, g ? padName(g.id) : "Press a button on it"); rig.b.classList.toggle("there", w || rigReady()); text(rig.small, rigReady() ? "Ready" : w ? "Found. It needs a minute" : "Set up in a minute"); if (g && lastDevice === "pad" && document.activeElement === keys.b) pad.b.focus(); }; tell(); timer = window.setInterval(tell, 200);
       const head = el("h1", {}, "What are you holding on to?"), l = layer("k-choose", el("div", { class: "k-panel" }, el("p", { class: "k-who" }, el("b", {}, "Arno"), line("k_hello").text), head, row, note, el("nav", { class: "row-nav" }, list ? button("Back to the menu", () => end("skip"), { class: "btn quiet back" }) : button("I know how to drive. Skip the karting", async () => { if (await confirm("Skip the kart track?", "Skip it", "Stay", "It takes about eight minutes and explains braking, track limits and what to do when the car slides. You find it later under Play, Career.")) end("skip"); }, { class: "btn quiet" }))));
-      (touchy ? finger! : keys).b.dataset.first = ""; if (list) l.back = () => end("skip"); l.nav = (n) => { if (n === "ok" && lastDevice === "pad" && document.activeElement?.classList.contains("k-way")) { void go(); return true; } return false; }; void audio.speak("k_hello"); return l;
+      (touchy ? finger! : keys).b.dataset.first = ""; if (list) l.back = () => end("skip"); l.nav = (n) => { if (n === "ok" && lastDevice === "pad" && document.activeElement?.classList.contains("k-way")) { void go(); return true; } return false; }; void audio.speak("k_hello").then((sec) => { if (l.root.isConnected) yard.arno.says(speech(line("k_hello").text, sec)); }); return l;
     });
   }
   function pickLesson(): Promise<number | "race" | null> { return ask<number | "race" | null>((fin) => { const l = layer("sheet left k-list", el("header", {}, el("h1", {}, "Karting"), el("p", { class: "dim" }, save.stats.kart ? `Your best lap: ${time(save.stats.kart)}` : "Any lesson, in any order"), backButton(() => fin(null))), el("nav", { class: "list" }, ...LESSONS.map((L, i) => button(PLAN[L.id].title, () => fin(i), { class: "item", first: i === LESSONS.length - 1, note: L.id === "laps" ? "Against the board in the hut" : "" })), button("Sunday race", () => fin("race"), { class: "item", note: "Four laps, six karts" }))); l.back = () => fin(null); return l; }); }
@@ -167,19 +177,20 @@ function art(k: string): SVGSVGElement {
 
 // --- The last Sunday ------------------------------------------------------------------------------------
 /** Months later: six karts, four laps, and a question nobody wants to be asked. */
-export async function sunday(tale = true): Promise<void> {
-  const t = getTrack(KART_TRACK), mine = clamp(save.stats.kart || 45, 38, 62), F: Entrant[] = ([["Mika", 4, 1.045], ["Tess", 18, 1.02], ["Mr Lindqvist", 71, 1.0], ["Jonas", 11, 0.98], ["Pia", 9, 0.955]] as const).map(([name, num, k], i) => ({ id: `kart${i}`, name, num, look: i, ai: { skill: skillFor(mine * k), nerve: 0.25, steady: 0.75 } })), me: Entrant = { id: "me", name: save.driver.name || "You", num: 7, look: 0 }, looks = [rental(4), rental(18, "#7a2f86"), rental(71, "#33402f"), rental(11, "#b8231a"), rental(9, "#e0b414", "#22252c")]; const AGE: Record<string, number> = { Tess: 12, "Mr Lindqvist": 71, Jonas: 11, Pia: 9 }, aged = (n: string, by: string) => (AGE[n] ? `${n}${by}${AGE[n]}` : n); let yard: Yard | null = null;
+export async function sunday(tale = true): Promise<"new" | "in" | ""> {
+  const mineLook = playerLook("kart"); let join: "new" | "in" | "" = "";
+  const t = getTrack(KART_TRACK), mine = clamp(save.stats.kart || 45, 38, 62), F: Entrant[] = ([["Mika", 4, 1.045], ["Tess", 18, 1.02], ["Mr Lindqvist", 71, 1.0], ["Jonas", 11, 0.98], ["Pia", 9, 0.955]] as const).map(([name, num, k], i) => ({ id: `kart${i}`, name, num, look: i, ai: { skill: skillFor(mine * k), nerve: 0.25, steady: 0.75 } })), me: Entrant = { id: "me", name: save.driver.name || "You", num: save.driver.num, look: 0 }, looks = [rental(4), rental(18, "#7a2f86"), rental(71, "#33402f"), rental(11, "#b8231a"), rental(9, "#e0b414", "#22252c")]; const AGE: Record<string, number> = { Tess: 12, "Mr Lindqvist": 71, Jonas: 11, Pia: 9 }, aged = (n: string, by: string) => (AGE[n] ? `${n}${by}${AGE[n]}` : n); let yard: Yard | null = null;
   if (tale) await cover("", async () => { await new Promise((r) => setTimeout(r, 200)); });
   for (;;) {
-    const R = await run({ track: KART_TRACK, car: "kart", mode: "race", laps: dev.bot ? 2 : 4, entrants: [...F.slice(0, 3), me, ...F.slice(3)], players: [{ car: 3, device: bestDevice(), look: rental(7) }], looks: [...looks.slice(0, 3), rental(7), ...looks.slice(3)], time: "dawn", damage: 0, intro: ["k_race"], loading: tale ? "September. The last Sunday of the season" : "Birch Lane Karting. The Sunday race", restart: true, arrive: 0, leave: "The others drive on without you.", quiet: true, real: ["Birch Lane Karting", "Four laps"], banner: "LAST SUNDAY. THANK YOU ALL",
-      dress: (s) => { yard = new Yard(t, s.world.sun.position.clone().sub(s.world.sun.target.position), engine.q.shadows > 0, engine.lod); s.scene.add(yard.root); yard.mika.group.visible = false; yard.stand(yard.mika, 600, 60); const y = yard; return { step: (dt, p) => { y.step(dt, p); y.mika.group.visible = false; }, dispose: () => y.dispose() }; } });
+    const R = await run({ track: KART_TRACK, car: "kart", mode: "race", laps: dev.bot ? 2 : 4, entrants: [...F.slice(0, 3), me, ...F.slice(3)], players: [{ car: 3, device: bestDevice(), look: mineLook }], looks: [...looks.slice(0, 3), mineLook, ...looks.slice(3)], time: "dawn", damage: 0, intro: ["k_race"], loading: tale ? "September. The last Sunday of the season" : "Birch Lane Karting. The Sunday race", restart: true, arrive: 0, leave: "The others drive on without you.", quiet: true, real: ["Birch Lane Karting", "Four laps"], banner: "LAST SUNDAY. THANK YOU ALL",
+      dress: (s) => { yard = new Yard(t, s.world.sun.position.clone().sub(s.world.sun.target.position), engine.q.shadows > 0, engine.lod); s.scene.add(yard.root); yard.mika.group.visible = false; yard.stand(yard.mika, 600, 60); const y = yard; return { step: (dt, p) => { y.step(dt, p); /* She is out there, in the kart in front of you. */ y.mika.group.visible = !!y.eye; }, dispose: () => y.dispose() }; } });
     const s = R.session; if (R.how === "restart") { engine.frame = null; s.dispose(); continue; } for (const p of s.players) p.hud.show(false);
-    if (R.how === "done") { const pos = s.race.st[3]!.pos, first = s.race.order[0]!, base = s.race.st[first]!; await ask<void>((fin) => layer("results k-result", el("header", {}, el("h1", {}, pos === 1 ? "You won" : `${ordinal(pos)} of six`), el("p", { class: "dim" }, pos === 1 ? "Against three children, a pensioner and Mika." : pos <= 3 ? `Beaten by ${aged(s.race.entrants[first]!.name, ", aged ")}.` : `${aged(s.race.entrants[first]!.name, ", aged ")}${AGE[s.race.entrants[first]!.name] ? "," : ""} won it.`)), el("table", { class: "table" }, el("tbody", {}, ...s.race.order.map((c, i) => el("tr", { class: c === 3 ? "me" : "" }, el("td", {}, String(i + 1)), el("td", {}, aged(s.race.entrants[c]!.name, ", ")), el("td", { class: "num" }, i ? (s.race.st[c]!.finished ? signed(s.race.st[c]!.finished - base.finished, 1) : "still driving") : time(base.finished - s.race.startAt, 1)), el("td", { class: "num" }, s.race.st[c]!.best < Infinity ? time(s.race.st[c]!.best, 1) : ""))))), el("nav", { class: "row-nav" }, button(tale ? "Take the helmet off" : "Back", () => fin(), { class: "btn main", first: true })))); if (tale) await ending(s, pos); }
-    await tween(0.9, (k) => { engine.post.state.fade = k; }); engine.frame = null; s.dispose(); return;
+    if (R.how === "done") { const pos = s.race.st[3]!.pos, first = s.race.order[0]!, base = s.race.st[first]!; await ask<void>((fin) => layer("results k-result", el("header", {}, el("h1", {}, pos === 1 ? "You won" : `${ordinal(pos)} of six`), el("p", { class: "dim" }, pos === 1 ? "Against three children, a pensioner and Mika." : pos <= 3 ? `Beaten by ${aged(s.race.entrants[first]!.name, ", aged ")}.` : `${aged(s.race.entrants[first]!.name, ", aged ")}${AGE[s.race.entrants[first]!.name] ? "," : ""} won it.`)), el("table", { class: "table" }, el("tbody", {}, ...s.race.order.map((c, i) => el("tr", { class: c === 3 ? "me" : "" }, el("td", {}, String(i + 1)), el("td", {}, aged(s.race.entrants[c]!.name, ", ")), el("td", { class: "num" }, i ? (s.race.st[c]!.finished ? signed(s.race.st[c]!.finished - base.finished, 1) : "still driving") : time(base.finished - s.race.startAt, 1)), el("td", { class: "num" }, s.race.st[c]!.best < Infinity ? time(s.race.st[c]!.best, 1) : ""))))), el("nav", { class: "row-nav" }, button(tale ? "Take the helmet off" : "Back", () => fin(), { class: "btn main", first: true })))); if (tale) join = await ending(s, pos); }
+    await tween(0.9, (k) => { engine.post.state.fade = k; }); engine.frame = null; s.dispose(); return join;
   }
   /** Why it is too late for everything but this. */
-  async function ending(s: Session, pos: number): Promise<void> {
-    await tween(0.25, (k) => { engine.post.state.fade = k; }); const y = yard!; s.watching = -1; s.race.cars.forEach((_, i) => s.race.put(i, [16, 19, 22, 7, 25, 28][i]!, i === 3 ? -2.4 : i % 2 ? 2.6 : -2.6, 0)); s.paused = true; y.stand(y.arno, 6.1, -4.1, [7, -2.2]); const home = s.car(3); s.film = new Walk({ at: new THREE.Vector3(home.p.x, t.py[0]!, home.p.z), r: 4.4, h: 1.3, from: along(t) + Math.PI - 0.5, turn: 0.028, look: 0.95, side: 0 }); await tween(0.6, (k) => { engine.post.state.fade = 1 - k; });
-    await narrate(pos === 1 ? "k_won" : "k_lost"); await narrate("k_age"); await narrate({ who: "you", text: "You tell him. He nods the way people nod at a bus that has already left.", sec: 4 }); await narrate("k_late"); await narrate("k_close"); await narrate({ who: "you", text: "You drive home with the window down. It still smells of petrol a week later.", sec: 4 }); void nameOf; void newAi;
+  async function ending(s: Session, pos: number): Promise<"new" | "in" | ""> {
+    await tween(0.25, (k) => { engine.post.state.fade = k; }); const y = yard!; s.watching = -1; s.race.cars.forEach((_, i) => s.race.put(i, [16, 19, 22, 7, 25, 28][i]!, i === 3 ? -2.4 : i % 2 ? 2.6 : -2.6, 0)); s.paused = true; y.stand(y.arno, 6.1, -4.1, [7, -2.2]); y.stand(y.mika, 8.2, -4.4, [7, -2.2]); const home = s.car(3); s.film = new Walk({ at: new THREE.Vector3(home.p.x, t.py[0]!, home.p.z), r: 4.4, h: 1.3, from: along(t) + Math.PI - 0.5, turn: 0.028, look: 0.95, side: 0 }); await tween(0.6, (k) => { engine.post.state.fade = 1 - k; });
+    y.eye = s.film.cam.position; const look = (who: Person): void => { const w = facing(who, 0, 1.6); s.film = w; y.eye = w.cam.position; engine.post.cut(); }, A = y.arno, M = y.mika; await narrate(pos === 1 ? "k_won" : "k_lost", "", A); look(A); await narrate("k_age", "", A); await narrate({ who: "you", text: "You tell him. He nods the way people nod at a bus that has already left.", sec: 4 }); A.mood = 0.1; await narrate("k_late", "", A); await narrate("k_close", "", A); let join: "new" | "in" | "" = ""; if (import.meta.env.MODE !== "single" && !save.token) { look(M); await narrate("k_online", "", M); s.film = facing(M, 1.1, 1.9); y.eye = s.film.cam.position; join = await ask<"new" | "in" | "">((done) => { const l = layer("k-choose", el("div", { class: "k-panel" }, el("p", { class: "k-who" }, el("b", {}, "Mika"), line("k_online").text), el("h1", {}, "Your profile online"), el("p", { class: "dim" }, "It keeps your driver, your career and your settings, and your friends find you there. It takes a name and a password."), el("nav", { class: "list" }, button("Create it", () => done("new"), { class: "item", first: true }), button("I have one already", () => done("in"), { class: "item" }), button("Maybe later", () => done(""), { class: "item", note: "You find it under Multiplayer" })))); l.back = () => done(""); return l; }); } await narrate({ who: "you", text: "You drive home with the window down. It still smells of petrol a week later.", sec: 4 }); void nameOf; void newAi; return join;
   }
 }

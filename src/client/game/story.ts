@@ -28,6 +28,9 @@ import { theRoad } from "./road.ts";
 import { built } from "../kit.ts";
 import { board, delivery, newOnIt, parcels, sendWheel, wake } from "./rig.ts";
 import { school } from "./school.ts";
+import { opening } from "./opening.ts";
+import { enrol } from "./online.ts";
+import { cloud } from "../cloud.ts";
 import { throwCans } from "./chores.ts";
 import { PRESETS, settings, usePreset } from "./settings.ts";
 import { chapter, onTheGrid, wayOut } from "./tilda.ts";
@@ -49,7 +52,10 @@ function greeting(): Line | { who: string; text: string } | null {
 }
 /** The career, from wherever it stands. Returns when the player leaves the room. */
 export async function career(): Promise<void> {
-  const c = C(); if (!c.begun) { if (!c.seen.includes("school") && !save.stats.races) { leaveRooms(); await school(); } if (!(await driver(true))) return; await helpLevel(); await firstNight(save.stats.races > 0); }
+  const c = C(); if (!c.begun) {
+    if (!c.seen.includes("opening")) await opening(); let known = false; if (!c.seen.includes("school") && !save.stats.races) { leaveRooms(); const { way, join } = await school(); known = way === "done"; if (join) { /* Nothing runs now that could still hold an old career, so one from another device may come in here. */ showroom(); void clearLens(1); cloud.home = true; await enrol(join); cloud.home = false; if (save.career !== c) return career(); } }
+    if (!known) { showroom(); void clearLens(1); if (!(await driver(true))) return; } await helpLevel(); await firstNight(save.stats.races > 0);
+  }
   if (c.done && c.stage === KNOWN - 1) await seventh(c.ended);
   let stay: ReturnType<typeof lastTab> | undefined, rode = false; /* You wake up where you fell asleep: in the rig after a race, at the desk after a stream. */ for (;;) {
     if (c.done && !c.ended) { await ending(); return; } if (c.mem.includes("fair") && !c.done && once("fairday")) await throwCans(); if (!built(c.kit)) { const first = !c.totalNights && !c.grid; await delivery(!first); if (first) { await board(bedroom()); await quali(true); rode = true; continue; } } audio.score("room"); const fresh = engine.swarm.on || engine.post.state.flash > 0.3 || engine.post.state.fade > 0.3 || engine.post.state.splash > 0.3; const room = await cover("", () => { const r = bedroom(); r.shelf(); if (!fresh || !rode || !r.rig) void r.go("sit", 0); return r; }); if (fresh && rode && room.rig) await wake(room); else if (fresh) void clearLens(1.6); rode = false; if (c.grid && !c.totalNights && !c.seen.includes("in")) await gotIn(room, nameOf(), c.grid); void room.go("desk", 3.2); buzz(); const g = greeting(); if (g) await narrate(g); else await seconds(1.1); if (c.mem.includes("found") && !c.kit.includes("cup") && c.totalNights > 3) { c.kit.push("cup"); persist(); room.rigged(); await room.go("rig", 2); await narrate({ who: "you", text: "There's a cup holder on the rig. It's made of wood, and it isn't level. So that's what the screwdriver was for.", sec: 5 }); void room.go("desk", 1.8); } if (c.parcels.length) { await parcels(room); void room.go("desk", 1.8); }

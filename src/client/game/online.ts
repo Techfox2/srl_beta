@@ -57,6 +57,11 @@ export async function online(first: Place, start?: "new" | "in"): Promise<void> 
   audio.score("title"); let race: RaceStart | null = null, at: Place = first; const off = net.on((m) => { if (m.type === "race") { if (given.has(m.id)) net.say({ type: "leave" }); else race = m; } /* Over before anybody here got to watch it. */ if (m.type === "result" && race?.id === m.id) race = null; }); net.look();
   try { for (;;) { if (net.closed) { if (!net.left) toast(net.reason, 4200); return; } if (race) { const r: RaceStart = race; race = null; const more = await compete(net, r); /* The same race again only means that the line was down for a while. Another one may have begun while somebody who watches was still reading the results. */ if ((race as RaceStart | null)?.id === r.id) race = null; if (more && !race) { await new Promise<void>((ok) => { const f = net.on((m) => { if (m.type === "race" || m.type === "error") { f(); ok(); } }); setTimeout(() => { f(); ok(); }, 4000); }); if (race) continue; } audio.score("title"); continue; } const go = net.lobby && net.lobby.kind === "private" ? await lobby(net, () => race) : await (at === "licence" ? (n: Net, r: () => RaceStart | null) => paper(n, r, start) : at === "ranked" ? ranked : at === "private" ? friends : meet)(net, () => race); if (go === "licence") { at = "licence"; continue; } if (go === "leave") { if (at === first) return; at = first; } } } finally { off(); net.close(); }
 }
+/** An account on the way, from inside the story: the form, and on from where you stood. True when you have one now. */
+export async function enrol(how: "new" | "in"): Promise<boolean> {
+  let net: Net; try { net = await cover("Finding the league", () => Net.open()); } catch { toast("The league's server doesn't answer right now. You can do this later, under Multiplayer.", 6000); return false; }
+  try { if (net.you.guest) await account(net, how); return !net.you.guest; } finally { net.close(); }
+}
 /** The licence the league keeps. Its tests are driven on the server. */
 let reminded = false;
 async function paper(net: Net, race: () => RaceStart | null, start?: "new" | "in"): Promise<"leave" | "race" | "again"> {
