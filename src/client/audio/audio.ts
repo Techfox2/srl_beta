@@ -128,6 +128,21 @@ class Audio {
     const c = this.ctx, S = specOf(id); if (!c || c.state !== "running" || this.race || !S) return; const v = this.voice(id, 0, false), t0 = c.currentTime, idle = Math.max(S.idle, S.redline * 0.1), K: [number, number, number, number][] = [[0, 0.02, 0, 0], [0.35, 0.16, 0.5, 0.5], [0.7, 0, 0.1, 0.45], [1.1, 0, 0.1, 0.45], [1.45, 0.72, 1, 0.85], [1.9, 0.1, 0, 0.5], [2.3, 0, 0.1, 0.45], [2.65, 0.95, 1, 0.95], [3.3, 0.2, 0, 0.55], [4, 0, 0.1, 0.4], [5.6, 0, 0.1, 0.22], [6.6, 0, 0, 0]];
     const step = window.setInterval(() => { const t = c.currentTime - t0, j = K.findIndex((k) => k[0] > t); if (j < 1 || this.race) { clearInterval(step); this.kill(v); return; } const a = K[j - 1]!, b = K[j]!, f = (t - a[0]) / (b[0] - a[0]), m = (q: 1 | 2 | 3) => a[q] + (b[q] - a[q]) * f; this.rev(v, idle + (S.redline - idle) * m(1), m(2), m(3), c.currentTime, S); }, 25);
   }
+  /** A race that comes out of a television, 0..1: less of everything, and only what a small loudspeaker can do. */
+  private box: { hp: BiquadFilterNode; lp: BiquadFilterNode; g: GainNode } | null = null;
+  telly(k: number): void {
+    const c = this.ctx; if (!c) return; const t = c.currentTime; if (k > 0 && !this.box) { const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), g = c.createGain(); hp.type = "highpass"; lp.type = "lowpass"; hp.frequency.value = 380; lp.frequency.value = 3000; g.gain.value = 0.25; hp.connect(lp).connect(g).connect(this.master); this.box = { hp, lp, g }; for (const b of [this.bEng, this.bFx]) { b.disconnect(); b.connect(hp); } }
+    if (!this.box) return; if (k <= 0) { for (const b of [this.bEng, this.bFx]) { b.disconnect(); b.connect(this.master); } this.box.g.disconnect(); this.box = null; return; } this.box.hp.frequency.setTargetAtTime(20 + 360 * k, t, 0.04); this.box.lp.frequency.setTargetAtTime(14000 - 11000 * k, t, 0.04); this.box.g.gain.setTargetAtTime(1 - 0.78 * k, t, 0.04);
+  }
+  /** Afterwards: a high note that nobody else hears, and a heart. */
+  faint(sec = 6): void { this.blip(3420, sec, "sine", 0.07, 3380); this.blip(4470, sec * 0.7, "sine", 0.022, 4450); for (let i = 0; i < sec / 0.95 - 1; i++) { this.blip(62, 0.14, "sine", 0.42, 40, this.bFx, 0.5 + i * 0.95); this.blip(54, 0.16, "sine", 0.28, 36, this.bFx, 0.76 + i * 0.95); } }
+  /** The machine beside a bed in a hospital. */
+  pulse(v = 0.1): void { this.blip(988, 0.11, "sine", v, 986); this.blip(1976, 0.06, "sine", v * 0.2, 1974); }
+  /** A page of a newspaper is turned. */
+  leaf(): void { const c = this.ctx; if (!c || c.state !== "running") return; const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.wn; s.loop = true; f.type = "bandpass"; f.Q.value = 0.7; f.frequency.setValueAtTime(1900, t); f.frequency.linearRampToValueAtTime(4200, t + 0.28); f.frequency.linearRampToValueAtTime(1500, t + 0.62); g.gain.setValueAtTime(0.0001, t); for (const [at, v] of [[0.05, 0.1], [0.12, 0.03], [0.24, 0.13], [0.33, 0.04], [0.45, 0.16], [0.52, 0.03], [0.7, 0.0001]] as const) g.gain.linearRampToValueAtTime(v, t + at); s.connect(f).connect(g).connect(this.bFx); s.start(t, Math.random()); s.stop(t + 0.75); }
+  /** In the helicopter: its rotor, from inside. */
+  private blades: { stop(): void } | null = null;
+  chopper(on: boolean): void { this.blades?.stop(); this.blades = null; const c = this.ctx; if (!on || !c || c.state !== "running") return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = rotorLoop(c); s.loop = true; f.type = "lowpass"; f.frequency.value = 900; g.gain.value = 0; g.gain.setTargetAtTime(0.5, c.currentTime, 0.4); s.connect(f).connect(g).connect(this.bFx); s.start(); this.blades = { stop: () => { g.gain.setTargetAtTime(0, c.currentTime, 0.2); s.stop(c.currentTime + 1.2); } }; }
   /** Three rising notes: the sign that something went right. */
   three(v = 0.12): void { [587, 880, 1319].forEach((f, i) => this.blip(f, 0.32, "triangle", v, f, this.bUi, i * 0.07)); }
   /** Somebody else's phone, heard from this end. */ ringing(): void { this.blip(425, 0.95, "sine", 0.07); }
@@ -174,8 +189,14 @@ class Audio {
     const text = LINES[id][1]!, guess = 0.9 + text.length * 0.058, c = this.ctx; if (!c || c.state !== "running" || save.settings.voice <= 0) return guess;
     try {
       let b = this.voices.get(id); if (!b) { const url = files[`./voice/${id}.mp3`]; if (!url) return guess; b = await c.decodeAudioData((await bytesOf(url)).buffer); /* Unpacked speech is large. The last few are enough. */ if (this.voices.size > 23) this.voices.delete(this.voices.keys().next().value!); this.voices.set(id, b); }
-      this.hush(); const s = c.createBufferSource(); s.buffer = b; s.connect(this.bVoice); this.talking = s; const t = c.currentTime, radio = this.race && ["eng", "rc"].includes(LINES[id][0]!), at = t + (radio ? 0.1 : 0); if (radio) this.channel(t, at + b.duration); if (!clean) { this.bMus.gain.setTargetAtTime(save.settings.music * 0.26, t, 0.12); this.bEng.gain.setTargetAtTime(save.settings.engine * 0.36, t, 0.12); } s.onended = () => { if (this.talking === s) { this.talking = null; this.volumes(); } }; s.start(at); return b.duration + at - t;
+      this.hush(); const s = c.createBufferSource(); s.buffer = b; s.connect(this.bVoice); this.talking = s; const t = c.currentTime, radio = this.race && ["eng", "rc", "gus"].includes(LINES[id][0]!), at = t + (radio ? 0.1 : 0); if (radio) this.channel(t, at + b.duration); if (!clean) { this.bMus.gain.setTargetAtTime(save.settings.music * 0.26, t, 0.12); this.bEng.gain.setTargetAtTime(save.settings.engine * 0.36, t, 0.12); } s.onended = () => { if (this.talking === s) { this.talking = null; this.volumes(); } }; s.start(at); this.saidAt = at; return b.duration + at - t;
     } catch { return guess; }
+  }
+  private saidAt = 0;
+  /** How far the mouth of whoever is speaking stands open right now, 0..1, read from the recording itself. Null: nobody is speaking, or there is only a caption. */
+  mouth(): number | null {
+    const b = this.talking?.buffer, c = this.ctx; if (!b || !c || c.state !== "running") return null; const at = c.currentTime - this.saidAt; if (at < 0 || at > b.duration) return 0;
+    const d = b.getChannelData(0), n = Math.round(b.sampleRate * 0.022), o = Math.max(0, Math.min(d.length - n, Math.round(at * b.sampleRate) - (n >> 2))); let e = 0; for (let i = 0; i < n; i += 3) { const v = d[o + i]!; e += v * v; } return Math.min(1, Math.max(0, Math.sqrt((e * 3) / n) * 5.2 - 0.05));
   }
   /** Somebody presses a button before they speak and lets go of it afterwards: a breath of static, a faint hiss, a shorter breath. Without it a voice in the ear sounds like a narrator. */
   private channel(on: number, off: number): void {

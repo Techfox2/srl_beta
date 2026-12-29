@@ -97,5 +97,5 @@ export class Post implements Film {
   }
   /** Split screen shares one pipeline: remember each half's last camera. */
   swapHistory(m: THREE.Matrix4): void { const q = this.prevVP.clone(); this.prevVP.copy(m); m.copy(q); }
-  dispose(): void { this.rt.dispose(); for (const m of this.mips) m.dispose(); this.down.dispose(); this.up.dispose(); this.out.dispose(); }
+  dispose(): void { this.rt?.dispose(); for (const m of this.mips) m.dispose(); this.down.dispose(); this.up.dispose(); this.out.dispose(); }
 }

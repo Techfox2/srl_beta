@@ -46,7 +46,7 @@ const PLAN: Record<Task, Plan> = {
 const MARKS: Partial<Record<Task, Line[]>> = { limits: ["k_two", "k_four"] };
 
 /** What to press, in the words of the thing in your hands. */
-function keysOf(d: Device): Record<"gas" | "brake" | "steer", string[]> {
+export function keysOf(d: Device): Record<"gas" | "brake" | "steer", string[]> {
   if (d === "wheel") return { gas: ["Right pedal"], brake: ["Left pedal"], steer: ["The wheel"] };
   if (d === "touch") { const S = save.settings, far = S.lefty ? "left" : "right"; return { gas: [S.autoGas ? "It goes by itself" : `Big pedal, ${far} thumb`], brake: ["Small pedal beside it"], steer: [S.touch === "tilt" ? "Turn the phone" : S.touch === "arrows" ? "The two arrows" : `Slide your ${S.lefty ? "right" : "left"} thumb`] }; }
   const l = labelFor("steerL", d), r = labelFor("steerR", d); return { gas: [labelFor("throttle", d)], brake: [labelFor("brake", d)], steer: l === r ? [l] : [l, r] };

@@ -35,5 +35,5 @@ export class LeanFilm implements Film {
     r.autoClear = ac;
   }
   swapHistory(): void { /* No streaks, no history. */ }
-  dispose(): void { this.rt.dispose(); for (const m of this.mips) m.dispose(); for (const m of [this.first, this.down, this.up, this.plain, this.tricks]) m.dispose(); }
+  dispose(): void { this.rt?.dispose(); for (const m of this.mips) m.dispose(); for (const m of [this.first, this.down, this.up, this.plain, this.tricks]) m.dispose(); }
 }

@@ -5,6 +5,7 @@ import { readBag, type Bag } from "./bag.ts";
 import { bytesOf } from "../bytes.ts";
 import { inflate, unpackMesh } from "./carfile.ts";
 import { SHADE, VERT_IN, VERT_SET } from "./carmat.ts";
+import type { Speech } from "./speech.ts";
 import { CELL_W, decalAtlas, numberCell, type Look } from "./looks.ts";
 
 type P3 = [number, number, number];
@@ -20,9 +21,11 @@ const files = import.meta.glob("../assets/people/*", { query: "?url", import: "d
 const url = (n: string): string => { const u = files[`../assets/people/${n}`]; if (!u) throw new Error(`No file people/${n}`); return u; };
 const once = <T>(f: () => Promise<T>): (() => Promise<T>) => { let p: Promise<T> | null = null; return () => { if (!p) { p = f(); p.catch(() => { p = null; }); } return p; }; };
 const heads = once(() => readBag<HeadMeta>(url("heads.bin")));
+/** What a mouth does, and what is behind the lips: only for those who speak. */
+const mouths = once(() => readBag<{ lip: number }>(url("talk.bin")));
 const suits = new Map<string, () => Promise<Bag<SuitMeta>>>(); const suit = (n: string): Promise<Bag<SuitMeta>> => { let f = suits.get(n); if (!f) suits.set(n, (f = once(() => readBag<SuitMeta>(url(`${n}.bin`))))); return f(); };
 const pics = new Map<string, () => Promise<THREE.Texture>>();
-function picture(n: string, colour: boolean): Promise<THREE.Texture> {
+export function picture(n: string, colour: boolean): Promise<THREE.Texture> {
   let f = pics.get(n); if (!f) pics.set(n, (f = once(async () => { const t = await new THREE.TextureLoader().loadAsync(url(n)); t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; return t; }))); return f();
 }
 export interface HelmetShape { near: THREE.BufferGeometry[]; mid: THREE.BufferGeometry[]; far: THREE.BufferGeometry[] }
@@ -35,7 +38,7 @@ export const loadHelmet = once(async (): Promise<HelmetShape> => {
 });
 
 // --- Shared shader pieces ---------------------------------------------------------------------------------
-type Uniforms = Record<string, THREE.IUniform>;
+export type Uniforms = Record<string, THREE.IUniform>;
 const NOISE = /* glsl */ `
 float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
 float n31(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
@@ -130,7 +133,7 @@ if(kind<2||kind==5||kind==7){ float fz=length(vViewPosition), k=(1.-smoothstep(1
   }; m.customProgramCacheKey = () => (cabin ? "srl-suit-4-in" : "srl-suit-4"); return m;
 }
 const BUMP = /* glsl */ `vec3 bumped(vec3 n, float dhx, float dhy){ vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition); vec3 r1=cross(dy,n),r2=cross(n,dx); float det=dot(dx,r1); vec3 q=abs(det)*n+sign(det)*(dhx*r1+dhy*r2); float l=dot(q,q); return l>1e-24?q/sqrt(l):n; }`;
-function skinMaterial(U: Uniforms, map: THREE.Texture): THREE.MeshPhysicalMaterial {
+export function skinMaterial(U: Uniforms, map: THREE.Texture): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.5, specularIntensity: 0.55, envMapIntensity: 0.95 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aAo; varying float vAo; varying float vHair; varying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAo=aAo.x; vHair=aAo.y; vP=aFace;").replace("varying vec3 vP;", "attribute vec3 aFace; varying vec3 vP;");
@@ -143,7 +146,7 @@ function skinMaterial(U: Uniforms, map: THREE.Texture): THREE.MeshPhysicalMateri
       .replace("#include <opaque_fragment>", `${SEEP}\noutgoingLight*=uLit;\n#include <opaque_fragment>\ngl_FragColor.a=0.;`);
   }; m.customProgramCacheKey = () => "srl-skin-1"; return m;
 }
-function eyeMaterial(U: Uniforms, map: THREE.Texture): THREE.MeshPhysicalMaterial {
+export function eyeMaterial(U: Uniforms, map: THREE.Texture): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.1 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vUp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvUp=normal.y;");
@@ -153,7 +156,7 @@ function eyeMaterial(U: Uniforms, map: THREE.Texture): THREE.MeshPhysicalMateria
   }; m.customProgramCacheKey = () => "srl-eye-1"; return m;
 }
 /** Brows and lashes: a stencil in the hair's colour. */
-function strandMaterial(U: Uniforms, map: THREE.Texture, lash: boolean): THREE.MeshStandardMaterial {
+export function strandMaterial(U: Uniforms, map: THREE.Texture, lash: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map, roughness: 0.75, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uHairC; uniform float uLit;").replace("#include <map_fragment>", `{ float a=texture2D(map,vMapUv).r; diffuseColor=vec4(${lash ? "vec3(.012,.009,.008)" : "uHairC*.42+vec3(.004)"},a*${lash ? ".95" : ".92"}); }`).replace("#include <opaque_fragment>", "outgoingLight*=uLit;\n#include <opaque_fragment>"); }; m.blending = THREE.CustomBlending; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; m.customProgramCacheKey = () => `srl-strand-${lash}`; return m;
 }
@@ -169,7 +172,7 @@ void RE_Direct_Hair(const in IncidentLight directLight, const in vec3 geometryPo
 }
 #define RE_Direct RE_Direct_Hair`;
 /** Hair is drawn twice: the solid part, then the thin ends over it. */
-function hairMaterial(U: Uniforms, map: THREE.Texture, chunky: boolean, ends: boolean): THREE.MeshPhysicalMaterial {
+export function hairMaterial(U: Uniforms, map: THREE.Texture, chunky: boolean, ends: boolean): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ map, roughness: 0.62, side: THREE.DoubleSide, specularIntensity: 0.22, envMapIntensity: 0.9 }); if (ends) { m.transparent = true; m.depthWrite = false; m.blending = THREE.CustomBlending; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; } else { m.alphaToCoverage = true; m.alphaTest = 0.001; }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aFace,aT; attribute float aRim; varying vec3 vP,vT; varying float vRim;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP=aFace; vRim=aRim;").replace("#include <skinnormal_vertex>", "#include <skinnormal_vertex>\nvT=normalMatrix*(skinMatrix*vec4(aT,0.)).xyz;");
@@ -246,29 +249,41 @@ export function makeHelmet(H: HelmetShape, U: Uniforms, level: 0 | 1 | 2): THREE
 }
 export { lookUniforms };
 
+/** Teeth and everyday cloth: an ordinary surface, darker where it lies in a fold or behind the lips (`wet`). */
+export function plain(o: THREE.MeshStandardMaterialParameters, U: Uniforms, wet = false): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial(o); m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aAo; varying float vAo; varying vec3 vIn;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAo=aAo.x; vIn=position;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vAo; varying vec3 vIn; uniform float uLit;").replace("#include <aomap_fragment>", "{ float sh=clamp(vAo,0.,1.); reflectedLight.indirectDiffuse*=sh; reflectedLight.directDiffuse*=mix(.35,1.,smoothstep(.0,.6,sh)); reflectedLight.indirectSpecular*=sh*sh; reflectedLight.directSpecular*=smoothstep(.1,.5,sh); }").replace("#include <opaque_fragment>", `outgoingLight*=uLit${wet ? "*uMouth" : ""};\n#include <opaque_fragment>\ngl_FragColor.a=0.;`); if (wet) s.fragmentShader = s.fragmentShader.replace("uniform float uLit;", "uniform float uLit; uniform float uMouth;");
+  }; m.customProgramCacheKey = () => `srl-plain-${wet}`; return m;
+}
+
 // --- Heads ------------------------------------------------------------------------------------------------
 /** The points everything on a head hangs from, moved into the pose of a body. */
-interface Shape { P: Float32Array; F: Float32Array; N: Float32Array; blink: Float32Array; smile: Float32Array; W: Uint8Array; R: Float32Array }
+interface Shape { P: Float32Array; F: Float32Array; N: Float32Array; blink: Float32Array; smile: Float32Array; W: Uint8Array; R: Float32Array; /** Only of those who speak. */ open?: Float32Array; round?: Float32Array; teeth?: THREE.BufferGeometry; tongue?: THREE.BufferGeometry }
 const unit3 = (a: Float32Array): void => { for (let i = 0; i < a.length; i += 3) { const l = Math.hypot(a[i]!, a[i + 1]!, a[i + 2]!) || 1; a[i]! /= l; a[i + 1]! /= l; a[i + 2]! /= l; } };
 function addNormals(P: ArrayLike<number>, idx: ArrayLike<number>, at: (i: number) => number, N: Float32Array): void {
   for (let t = 0; t < idx.length; t += 3) { const a = at(idx[t]!) * 3, b = at(idx[t + 1]!) * 3, c = at(idx[t + 2]!) * 3, ux = P[b]! - P[a]!, uy = P[b + 1]! - P[a + 1]!, uz = P[b + 2]! - P[a + 2]!, vx = P[c]! - P[a]!, vy = P[c + 1]! - P[a + 1]!, vz = P[c + 2]! - P[a + 2]!, x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const k of [a, b, c]) { N[k]! += x; N[k + 1]! += y; N[k + 2]! += z; } } unit3(N);
 }
-function shape(H: Bag<HeadMeta>, face: number, S: SuitMeta): Shape {
+function shape(H: Bag<HeadMeta>, face: number, S: SuitMeta, T: Bag<{ lip: number }> | null = null): Shape {
   const mean = H.f("face"), d = H.f(`face${face}`), n = mean.length / 3, F = new Float32Array(n * 3), P = new Float32Array(n * 3), N = new Float32Array(n * 3), W = H.b("bones"), R = new Float32Array(n * 9); for (let i = 0; i < F.length; i++) F[i] = mean[i]! + d[i]!;
-  const c = H.f("skin.c"); addNormals(F, H.i("skin.i"), (i) => c[i]!, N); const move = (name: string) => { const at = H.f(`${name}.at`), v = H.f(name), o = new Float32Array(n * 3); for (let i = 0; i < at.length; i++) for (let a = 0; a < 3; a++) o[at[i]! * 3 + a] = v[i * 3 + a]!; return o; }, blink = move("blink"), smile = move("smile"), me = H.meta.faces[face]!, M = [S.chest, S.neckm, S.headm];
+  const c = H.f("skin.c"); addNormals(F, H.i("skin.i"), (i) => c[i]!, N); const move = (name: string, H_: Bag<unknown> = H) => { const at = H_.f(`${name}.at`), v = H_.f(name), o = new Float32Array(n * 3); for (let i = 0; i < at.length; i++) for (let a = 0; a < 3; a++) o[at[i]! * 3 + a] = v[i * 3 + a]!; return o; }, blink = move("blink"), smile = move("smile"), me = H.meta.faces[face]!, M = [S.chest, S.neckm, S.headm], open = T ? move("open", T) : undefined, round = T ? move("round", T) : undefined;
   for (let i = 0; i < n; i++) {
     const w = [1 - (W[i * 2]! + W[i * 2 + 1]!) / 255, W[i * 2]! / 255, W[i * 2 + 1]! / 255], m = new Array<number>(12).fill(0); for (let k = 0; k < 3; k++) for (let a = 0; a < 12; a++) m[a]! += w[k]! * M[k]![a]!;
     const p = [0, 1, 2].map((a) => F[i * 3 + a]! - me.neck[a]! + S.neck[a]!), turn = (v: Float32Array) => { const x = v[i * 3]!, y = v[i * 3 + 1]!, z = v[i * 3 + 2]!; for (let a = 0; a < 3; a++) v[i * 3 + a] = m[a * 4]! * x + m[a * 4 + 1]! * y + m[a * 4 + 2]! * z; };
-    for (let a = 0; a < 3; a++) { P[i * 3 + a] = m[a * 4]! * p[0]! + m[a * 4 + 1]! * p[1]! + m[a * 4 + 2]! * p[2]! + m[a * 4 + 3]!; for (let b = 0; b < 3; b++) R[i * 9 + a * 3 + b] = m[a * 4 + b]!; } turn(N); turn(blink); turn(smile);
+    for (let a = 0; a < 3; a++) { P[i * 3 + a] = m[a * 4]! * p[0]! + m[a * 4 + 1]! * p[1]! + m[a * 4 + 2]! * p[2]! + m[a * 4 + 3]!; for (let b = 0; b < 3; b++) R[i * 9 + a * 3 + b] = m[a * 4 + b]!; } turn(N); turn(blink); turn(smile); if (open) turn(open); if (round) turn(round);
   }
-  return { P, F, N, blink, smile, W, R };
+  const behind = (name: string): THREE.BufferGeometry | undefined => {
+    if (!T) return undefined; const v = T.f(`${name}.p`), nn = T.f(`${name}.nn`), d = T.f(`${name}.open`), c = v.length / 3, g = new THREE.BufferGeometry(), m = S.headm, l = T.meta.lip * 3, rot = (a: Float32Array, o: P3 | null) => { const q = new Float32Array(c * 3); for (let i = 0; i < c; i++) { const x = a[i * 3]! + (o ? o[0] : 0), y = a[i * 3 + 1]! + (o ? o[1] : 0), z = a[i * 3 + 2]! + (o ? o[2] : 0); for (let k = 0; k < 3; k++) q[i * 3 + k] = m[k * 4]! * x + m[k * 4 + 1]! * y + m[k * 4 + 2]! * z + (o ? m[k * 4 + 3]! : 0); } return new THREE.BufferAttribute(q, 3); }, none = new THREE.BufferAttribute(new Float32Array(c * 3), 3);
+    const by = [0, 1, 2].map((a) => (a ? F[l + a]! - mean[l + a]! : 0) - me.neck[a]! + S.neck[a]!) as P3; g.setAttribute("position", rot(v, by)); g.setAttribute("normal", rot(nn, null)); g.setAttribute("uv", new THREE.BufferAttribute(T.f(`${name}.uv`), 2)); g.setAttribute("aAo", new THREE.BufferAttribute(new Float32Array(c * 2).fill(1), 2)); g.morphAttributes.position = [none, none, rot(d, null), none]; g.morphTargetsRelative = true; bones(g, c, () => [0, 255]); g.setIndex(new THREE.BufferAttribute(T.i(`${name}.i`), 1)); return g;
+  };
+  return { P, F, N, blink, smile, W, R, open, round, teeth: behind("teeth"), tongue: behind("tongue") };
 }
 const buf = (a: Float32Array | Uint8Array | Uint16Array, k: number, norm = false) => new THREE.BufferAttribute(a, k, norm);
 /** Bone numbers of the small skeleton: 2 chest, 3 neck, 4 head. */
 function bones(g: THREE.BufferGeometry, n: number, w: (i: number) => [number, number]): void { const si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const [a, b] = w(i); si[i * 4] = 2; si[i * 4 + 1] = 3; si[i * 4 + 2] = 4; sw[i * 4] = Math.max(0, 255 - a - b); sw[i * 4 + 1] = a; sw[i * 4 + 2] = b; } g.setAttribute("skinIndex", buf(si, 4)); g.setAttribute("skinWeight", buf(sw, 4, true)); }
 function skinGeometry(H: Bag<HeadMeta>, S: Shape): THREE.BufferGeometry {
   const c = H.f("skin.c"), n = c.length, g = new THREE.BufferGeometry(), take = (a: Float32Array) => { const o = new Float32Array(n * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) o[i * 3 + k] = a[c[i]! * 3 + k]!; return o; }, ao = H.b("skin.ao"), hair = H.b("scalp"), f = new Float32Array(n * 2); ao.forEach((v, i) => { f[i * 2] = v / 63; f[i * 2 + 1] = hair[c[i]!]! / 255; });
-  g.setAttribute("position", buf(take(S.P), 3)); g.setAttribute("normal", buf(take(S.N), 3)); g.setAttribute("aFace", buf(take(S.F), 3)); g.setAttribute("uv", buf(H.f("skin.uv"), 2)); g.setAttribute("aAo", buf(f, 2)); bones(g, n, (i) => [S.W[c[i]! * 2]!, S.W[c[i]! * 2 + 1]!]); g.morphAttributes.position = [buf(take(S.blink), 3), buf(take(S.smile), 3)]; g.morphTargetsRelative = true; g.setIndex(buf(H.i("skin.i"), 1)); return g;
+  g.setAttribute("position", buf(take(S.P), 3)); g.setAttribute("normal", buf(take(S.N), 3)); g.setAttribute("aFace", buf(take(S.F), 3)); g.setAttribute("uv", buf(H.f("skin.uv"), 2)); g.setAttribute("aAo", buf(f, 2)); bones(g, n, (i) => [S.W[c[i]! * 2]!, S.W[c[i]! * 2 + 1]!]); g.morphAttributes.position = [S.blink, S.smile, S.open, S.round].flatMap((a) => (a ? [buf(take(a), 3)] : [])); g.morphTargetsRelative = true; g.setIndex(buf(H.i("skin.i"), 1)); return g;
 }
 /** Anything that hangs on the head: three points, their weights, an offset. soft: how far normals follow a ball instead of the strands. */
 function hungGeometry(H: Bag<HeadMeta>, S: Shape, name: string, k: P3, soft = 0): THREE.BufferGeometry {
@@ -314,7 +329,7 @@ function curlGeometry(pos: number[], nor: number[], rest: number[], msk: number[
 }
 
 // --- Bodies -----------------------------------------------------------------------------------------------
-const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 7, 2, 9, 10, 11, 0, 13, 14, 0, 16, 17];
+export const PARENT = [-1, 0, 1, 2, 3, 2, 5, 6, 7, 2, 9, 10, 11, 0, 13, 14, 0, 16, 17];
 export const BONE = { hips: 0, spine: 1, chest: 2, neck: 3, head: 4, clavL: 5, armL: 6, foreL: 7, handL: 8, clavR: 9, armR: 10, foreR: 11, handR: 12 } as const;
 const suitGeo = new Map<string, THREE.BufferGeometry>();
 function suitGeometry(B: Bag<SuitMeta>, name: string, level: number): THREE.BufferGeometry {
@@ -337,8 +352,10 @@ export function wearHelmet(b: Body, H: HelmetShape, U: Uniforms, level: 0 | 1 | 
 
 /** A whole person, standing, helmet under the arm. */
 export class Person {
-  readonly group = new THREE.Group(); readonly U: Uniforms; private body: Body | null = null; private headMeshes: THREE.SkinnedMesh[] = []; private helmet: THREE.Group | null = null; private builtFor = ""; private bodyFor = -1; private busy = Promise.resolve(); private t = Math.random() * 20; private nextBlink = 1.5; private lid = 0; mood = 0; private smile = 0; private yaw = 0; private pitch = 0; /** World direction of the main lamp. */ readonly key = new THREE.Vector3(0.4, 0.6, -0.7).normalize(); gone = false; carry = true;
-  constructor(l: Look, name: string) { this.U = { ...lookUniforms(l, name), uTone: { value: new THREE.Color(1, 1, 1) }, uHairC: { value: new THREE.Color() }, uIris: { value: new THREE.Color() }, uGaze: { value: new THREE.Vector2() }, uKey: { value: this.key }, uKeyI: { value: 0.9 }, uStubble: { value: 0 } }; }
+  readonly group = new THREE.Group(); readonly U: Uniforms; private body: Body | null = null; private headMeshes: THREE.SkinnedMesh[] = []; private helmet: THREE.Group | null = null; private builtFor = ""; private bodyFor = -1; private busy = Promise.resolve(); private t = Math.random() * 20; private nextBlink = 1.5; private lid = 0; mood = 0; private smile = 0; private yaw = 0; private pitch = 0; /** World direction of the main lamp. */ readonly key = new THREE.Vector3(0.4, 0.6, -0.7).normalize(); gone = false; carry = true; /** Set before `set`: this one speaks, and is seen doing it. */ talks = false; private speech: Speech | null = null; private open = 0; private round = 0; private beat = 0;
+  constructor(l: Look, name: string) { this.U = { ...lookUniforms(l, name), uTone: { value: new THREE.Color(1, 1, 1) }, uHairC: { value: new THREE.Color() }, uIris: { value: new THREE.Color() }, uGaze: { value: new THREE.Vector2() }, uKey: { value: this.key }, uKeyI: { value: 0.9 }, uStubble: { value: 0 }, uMouth: { value: 0.1 } }; }
+  /** From now on the mouth moves with this line, until it is over (null). */
+  says(s: Speech | null): void { this.speech = s; }
   setLook(l: Look, name: string): void { dress(this.U, l, name); }
   /** Changes run one after the other; the last one wins. */
   set(f: Figure): Promise<void> { this.busy = this.busy.then(() => this.build(f)).catch((e) => { console.warn("Driver model", e); }); return this.busy; }
@@ -348,9 +365,10 @@ export class Person {
     // Skin: the nearest of six pictures, tinted the rest of the way.
     const want = new THREE.Color(f.skin), female = !me.tone, cand = [0, 1, 2, 3, 4, 5].filter((i) => (i % 2 === 0) === female), far = (c: P3) => Math.abs(Math.log((c[0] + c[1] + c[2]) / (want.r + want.g + want.b))), pic = cand.reduce((a, b) => (far(H.meta.skins[b]!) < far(H.meta.skins[a]!) ? b : a)), mean = H.meta.skins[pic]!; (this.U.uTone!.value as THREE.Color).setRGB(want.r / mean[0], want.g / mean[1], want.b / mean[2], THREE.LinearSRGBColorSpace);
     (this.U.uHairC!.value as THREE.Color).set(f.tint); (this.U.uIris!.value as THREE.Color).set(EYES[f.eyes] ?? EYES[0]!); this.U.uStubble!.value = style.name === "Shaved" ? 0.35 : style.shell ? 0.8 : style.wear === "scarf" ? 0 : 0.35;
-    const id = `${face}/${f.hair}/${f.build}/${pic}`; if (id === this.builtFor) return; const [skinPic, brows, eye] = await Promise.all([picture(`skin${pic}.webp`, true), picture("brows.webp", false), picture("eye.webp", true)]), hairPic = style.mesh === undefined ? null : await picture(`hair${style.mesh}.webp`, false); if (this.gone) return;
-    const S = shape(H, face, this.body!.meta), one: P3 = [1, 1, 1], list: [THREE.BufferGeometry, THREE.Material][] = [[skinGeometry(H, S), skinMaterial(this.U, skinPic)], [hungGeometry(H, S, "eyes", me.k.eyes ?? one), eyeMaterial(this.U, eye)], [hungGeometry(H, S, `brow${me.brow}`, me.k[`brow${me.brow}`] ?? one), strandMaterial(this.U, brows, false)], [hungGeometry(H, S, "lashes", me.k.lashes ?? one), strandMaterial(this.U, brows, true)]];
+    const id = `${face}/${f.hair}/${f.build}/${pic}/${this.talks}`; if (id === this.builtFor) return; const [skinPic, brows, eye] = await Promise.all([picture(`skin${pic}.webp`, true), picture("brows.webp", false), picture("eye.webp", true)]), hairPic = style.mesh === undefined ? null : await picture(`hair${style.mesh}.webp`, false); const T = this.talks ? await mouths() : null, white = T && (await picture("cast-teeth.webp", true)), red = T && (await picture("cast-tongue.webp", true)); if (this.gone) return;
+    const S = shape(H, face, this.body!.meta, T), one: P3 = [1, 1, 1], list: [THREE.BufferGeometry, THREE.Material][] = [[skinGeometry(H, S), skinMaterial(this.U, skinPic)], [hungGeometry(H, S, "eyes", me.k.eyes ?? one), eyeMaterial(this.U, eye)], [hungGeometry(H, S, `brow${me.brow}`, me.k[`brow${me.brow}`] ?? one), strandMaterial(this.U, brows, false)], [hungGeometry(H, S, "lashes", me.k.lashes ?? one), strandMaterial(this.U, brows, true)]];
     if (style.mesh !== undefined && hairPic) { const g = hungGeometry(H, S, `hair${style.mesh}`, me.k[`hair${style.mesh}`] ?? one, 0.35), chunky = style.mesh === 4; list.push([g, hairMaterial(this.U, hairPic, chunky, false)]); if (!chunky) list.push([g, hairMaterial(this.U, hairPic, false, true)]); } if (style.shell) list.push([shellGeometry(H, S, false), shellMaterial(this.U)]); if (style.shell === "curls") list.push([shellGeometry(H, S, true), curlMaterial(this.U)]); if (style.wear) list.push([hungGeometry(H, S, style.wear, one), clothMaterial(this.U, style.wear === "cap")]);
+    if (S.teeth && S.tongue) list.push([S.teeth, plain({ map: white, roughness: 0.3 }, this.U, true)], [S.tongue, plain({ map: red, roughness: 0.35 }, this.U, true)]);
     for (const m of this.headMeshes) { m.removeFromParent(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
     this.headMeshes = list.map(([g, m], i) => { const o = new THREE.SkinnedMesh(g, m); o.frustumCulled = false; const thin = (m as THREE.Material).transparent; o.castShadow = !thin; o.receiveShadow = !thin || i > 3; o.renderOrder = thin ? (i > 3 ? 2 : 1) : 0; this.body!.group.add(o); o.bind(this.body!.skeleton, new THREE.Matrix4()); return o; }); this.builtFor = id;
   }
@@ -364,7 +382,13 @@ export class Person {
     let ty = Math.sin(t * 0.31) * 0.10 * k + Math.sin(t * 0.83) * 0.03 * k, tp = Math.sin(t * 0.47 + 2) * 0.03 * k; if (look) { const f = this.face(TMP); this.group.localToWorld(f); TMP2.copy(look).sub(f); const q = this.group.getWorldQuaternion(QT).invert(); TMP2.applyQuaternion(q); ty = Math.max(-0.75, Math.min(0.75, Math.atan2(-TMP2.x, -TMP2.z))) * 0.72 + ty * 0.25; tp = Math.max(-0.3, Math.min(0.35, Math.atan2(TMP2.y, Math.hypot(TMP2.x, TMP2.z)))) * 0.6 + tp * 0.4; }
     const e = 1 - Math.exp(-dt * 4.5); this.yaw += (ty - this.yaw) * e; this.pitch += (tp - this.pitch) * e; const gz = (ty - this.yaw) * 0.5; (this.U.uGaze!.value as THREE.Vector2).set(Math.max(-0.05, Math.min(0.05, gz * 0.2 + (look ? 0 : Math.sin(t * 1.1) * 0.006))), (tp - this.pitch) * 0.06);
     B[BONE.neck]!.rotation.set(this.pitch * 0.4, this.yaw * 0.42, 0, "YXZ"); B[BONE.head]!.rotation.set(this.pitch * 0.6, this.yaw * 0.58, Math.sin(t * 0.37) * 0.012 * k, "YXZ");
-    this.nextBlink -= dt; if (this.nextBlink < 0) { this.nextBlink = 1.6 + Math.random() * 4.2; this.lid = 1; } this.lid = Math.max(0, this.lid - dt * 7.5); const lid = Math.sin(Math.min(1, this.lid) * Math.PI); this.smile += (this.mood - this.smile) * Math.min(1, dt * 5); for (const m of this.headMeshes) if (m.morphTargetInfluences?.length) { m.morphTargetInfluences[0] = lid; m.morphTargetInfluences[1] = this.smile; }
+    this.nextBlink -= dt; if (this.nextBlink < 0) { this.nextBlink = 1.6 + Math.random() * 4.2; this.lid = 1; } this.lid = Math.max(0, this.lid - dt * 7.5); const lid = Math.sin(Math.min(1, this.lid) * Math.PI); this.smile += (this.mood - this.smile) * Math.min(1, dt * 5); for (const m of this.headMeshes) if (m.morphTargetInfluences?.length) { m.morphTargetInfluences[0] = lid; m.morphTargetInfluences[1] = this.smile * (1 - this.beat * 0.4); if (m.morphTargetInfluences.length > 2) { m.morphTargetInfluences[2] = this.open * 0.62; m.morphTargetInfluences[3] = this.round; } }
+    if (this.talks) this.talk(dt);
+  }
+  /** The mouth, and what the head and the free arm add to it. Comes after everything else that moves them. */
+  private talk(dt: number): void {
+    const s = this.speech?.(dt) ?? null, loud = s ? s.loud : 0, near = (a: number, b: number, k: number) => a + (b - a) * (1 - Math.exp(-dt * k)), t = this.t, B = this.body!.bones; this.open = near(this.open, loud, loud > this.open ? 30 : 20); this.round = near(this.round, s ? s.round * Math.min(1, loud * 2.2) : 0, 14); this.beat = near(this.beat, s ? Math.min(1, loud * 1.6) : 0, 4); (this.U.uMouth!.value as number) = 0.05 + this.open * 0.5;
+    const b = this.beat, g = b * (0.5 + 0.5 * Math.sin(t * 2.3)); B[BONE.head]!.rotation.x += b * (Math.sin(t * 3.1) * 0.022 + Math.sin(t * 5.3 + 1) * 0.014); B[BONE.head]!.rotation.z += b * Math.sin(t * 2.1) * 0.014; B[BONE.foreR]!.rotation.set(-g * 0.55, 0, g * 0.10); B[BONE.handR]!.rotation.set(-g * 0.2, 0, g * 0.3);
   }
   dispose(): void { this.gone = true; for (const m of this.headMeshes) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } (this.body?.mesh.material as THREE.Material | undefined)?.dispose(); this.body?.mesh.skeleton.dispose(); this.helmet?.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.Material).dispose(); }); this.group.removeFromParent(); }
 }

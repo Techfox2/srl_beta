@@ -11,6 +11,7 @@ import { mode } from "../input.ts";
 import { persist, save } from "../store.ts";
 import { el } from "../ui/dom.ts";
 import { ask, button, layer, ui } from "../ui/kit.ts";
+import { speech, type Speech } from "../gfx/speech.ts";
 
 /** Some other place, for a few minutes. */
 interface Set { readonly scene?: import("three").Scene; frame(dt: number): void; dispose(): void; mouse: { set(x: number, y: number): unknown } }
@@ -52,13 +53,17 @@ export async function fetched(get: () => Promise<unknown>): Promise<void> {
 }
 /** A spoken line outside the car, with its caption. Any press moves on. */
 let sub: HTMLElement | null = null;
-export const WHO: Record<string, string> = { eng: "Tilda, race engineer", stw: "The Steward", ad: "Sponsored", call: "Ida Halden", rc: "Race control", mum: "Mum", dad: "Dad", gran: "Gran", mika: "Mika", arno: "Arno", you: "You" };
-export function narrate(id: Line | { who: string; text: string; sec?: number }, prefix = ""): Promise<void> {
+export const WHO: Record<string, string> = { eng: "Tilda, race engineer", stw: "The Steward", ad: "Sponsored", call: "Ida Halden", rc: "Race control", mum: "Mum", dad: "Dad", gran: "Gran", mika: "Mika", arno: "Arno", you: "You", gus: "Gus, on the pit wall", com: "Commentator", doc: "Doctor" };
+/** Somebody on screen whose mouth moves while a line is spoken. */
+export interface Mouth { says(s: Speech | null): void }
+/** Ends the line that is being spoken, as if somebody had pressed on it. */
+export let cutShort = (): void => undefined;
+export function narrate(id: Line | { who: string; text: string; sec?: number }, prefix = "", mouth: Mouth | null = null): Promise<void> {
   if (typeof id === "string") id = pick(id);
   const l = typeof id === "string" ? line(id) : id; sub?.remove(); const s = (sub = el("div", { class: `sub ${l.who}`, "aria-live": "polite" }, el("b", {}, WHO[l.who] ?? l.who), el("span", {}, prefix + l.text))); if (l.who !== "stw" && !save.settings.captions) s.classList.add("quiet"); ui().append(s); requestAnimationFrame(() => s.classList.add("on"));
   return new Promise((res) => {
-    let over = false; const end = () => { if (over) return; over = true; removeEventListener("keydown", key); s.removeEventListener("click", end); audio.hush(); s.classList.remove("on"); setTimeout(() => s.remove(), 300); if (sub === s) sub = null; res(); }; const key = (e: KeyboardEvent) => { if (["Enter", "Space"].includes(e.code)) end(); }; s.addEventListener("click", end); setTimeout(() => addEventListener("keydown", key), 350);
-    const go = typeof id === "string" ? audio.speak(id) : Promise.resolve(id.sec ?? 1.2 + l.text.length * 0.055); void go.then((sec) => seconds(sec + 0.55).then(end));
+    let over = false; const end = () => { if (over) return; over = true; mouth?.says(null); removeEventListener("keydown", key); s.removeEventListener("click", end); audio.hush(); s.classList.remove("on"); setTimeout(() => s.remove(), 300); if (sub === s) sub = null; res(); }; const key = (e: KeyboardEvent) => { if (["Enter", "Space"].includes(e.code)) end(); }; s.addEventListener("click", end); setTimeout(() => addEventListener("keydown", key), 350);
+    const go = typeof id === "string" ? audio.speak(id) : Promise.resolve(id.sec ?? 1.2 + l.text.length * 0.055); cutShort = end; void go.then((sec) => { if (!over) mouth?.says(speech(l.text, sec)); return seconds(sec + 0.55).then(end); });
   });
 }
 export const nameOf = (): string => save.driver.name.trim() || "driver";
