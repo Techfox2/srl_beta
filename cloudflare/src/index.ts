@@ -18,12 +18,14 @@ export class Game extends DurableObject<Env> {
   /** The packed save of an account. */
   private async locker(q: Request, u: URL): Promise<Response> {
     const L = this.hub.locker, end = (a: { status: number; body: string }): Response => new Response(a.status === 204 ? null : a.body, { status: a.status, headers: Locker.headers(q.headers.get("Origin")) }); if (q.method === "OPTIONS") return end({ status: 204, body: "" }); const who = L.who(q.headers.get("Authorization"));
-    if (!who) return end({ status: 401, body: "{}" }); if (q.method === "GET") return end(L.take(who, Number(u.searchParams.get("have")))); if (q.method !== "PUT") return end({ status: 405, body: "{}" }); if (!(Number(q.headers.get("Content-Length")) <= SAVE_MOST + 200)) return end({ status: 413, body: "{}" }); return end(L.put(who, await q.text()));
+    if (!who) return end({ status: 401, body: "{}" }); if (q.method === "GET") return end(L.take(who, Number(u.searchParams.get("have")))); if (q.method !== "PUT") return end({ status: 405, body: "{}" }); if (!(Number(q.headers.get("Content-Length")) <= SAVE_MOST + 200)) return end({ status: 413, body: "{}" });
+    /* The account may have been deleted while the upload was on its way. */ const body = await q.text(), now = L.who(q.headers.get("Authorization")); return end(now ? L.put(now, body) : { status: 401, body: "{}" });
   }
   /** Words for the makers of the game. */
   private async mailbox(q: Request, u: URL): Promise<Response> {
     const M = this.hub.mailbox, end = (a: { status: number; body: string }): Response => new Response(a.status === 204 ? null : a.body, { status: a.status, headers: Locker.headers(q.headers.get("Origin")) }); if (q.method === "OPTIONS") return end({ status: 204, body: "" }); const who = this.hub.locker.who(q.headers.get("Authorization"));
-    if (q.method === "GET") return end(M.take(who, Number(u.searchParams.get("before")))); if (q.method !== "POST") return end({ status: 405, body: "{}" }); if (!(Number(q.headers.get("Content-Length")) <= LETTER_MOST)) return end({ status: 413, body: "{}" }); return end(M.put(who, q.headers.get("CF-Connecting-IP") ?? "?", await q.text()));
+    if (q.method === "GET") return end(M.take(who, Number(u.searchParams.get("before")))); if (q.method !== "POST") return end({ status: 405, body: "{}" }); if (!(Number(q.headers.get("Content-Length")) <= LETTER_MOST)) return end({ status: 413, body: "{}" });
+    const body = await q.text(); return end(M.put(this.hub.locker.who(q.headers.get("Authorization")), q.headers.get("CF-Connecting-IP") ?? "?", body));
   }
   override fetch(q: Request): Response | Promise<Response> {
     const u = new URL(q.url); if (u.pathname === "/api/save") return this.locker(q, u); if (u.pathname === "/api/feedback") return this.mailbox(q, u); if (u.pathname === "/api/health") return Response.json({ ok: true, ...this.hub.status() }, { headers: { "Cache-Control": "no-store" } });

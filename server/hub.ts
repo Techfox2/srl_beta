@@ -13,7 +13,8 @@ import { cleanTrack } from "../src/sim/share.ts";
 import type { TrackSpec } from "../src/sim/track.ts";
 import { BUILT_IN } from "../src/sim/tracks.data.ts";
 import { FULL_ASSISTS, type Assists } from "../src/sim/vehicle.ts";
-import type { Store, User } from "./db.ts";
+import { house, near } from "./address.ts";
+import { former, type Store, type User } from "./db.ts";
 import { Locker } from "./locker.ts";
 import { Mailbox } from "./mailbox.ts";
 import { Room, type Outcome, type Seat } from "./room.ts";
@@ -53,19 +54,26 @@ export const welcome = (origin: string | null | undefined, hosts: unknown[], lis
 /** With so many penalty points you race against others like you. */ const ROUGH = 8;
 /** Longest message: the largest track there can be, and room to spare. */ const MOST_BYTES = 64 * 1024;
 const MAX_CARS = 21, PUBLIC = 12, FULL = "The server is full right now. Try again when a race has finished.";
+/** So many lines from one address: as many as fit into one lobby. */ const HOUSE = 40, CROWD = "Too many players from your address are here already.";
+/** Whoever has not even said hello after so long, ms, is no player. */ const MUTE = 10e3;
 export class Hub {
   /** Most cars the physics carries at once over all races, and most people connected at once. */ cars = 168; people = 400; /** Input groups a client puts into one message. */ pace = 1; /** Sends an e-mail, on servers that can. */ post: ((to: string, subject: string, text: string) => Promise<unknown>) | null = null;
   readonly store: Store; readonly locker: Locker; readonly mailbox: Mailbox; readonly clients = new Set<Client>(); private lobbies = new Map<string, Lobby>(); readonly rooms = new Set<Room>(); private tries = new Map<string, { n: number; at: number }>(); private recent = new Map<string, Outcome>(); /** Seconds before a public race starts with rivals filling in, and before a ranked one starts short-handed. */ patience = 20; private matchAt = 0; private newsAt = 0; private tidyAt = 0; private boards = new Map<string, { at: number; rows: ReturnType<Store["board"]> }>(); private guests = new Map<string, { id: string; licence: Licence; at: number }>();
   constructor(store: Store) { this.store = store; this.locker = new Locker(store); this.mailbox = new Mailbox(store); }
 
+  /** One address may not fill the server: it gets the seats of one lobby, and never more than half of all. */
+  private crowded(ip: string): boolean { if (near(ip)) return false; let n = 0; for (const o of this.clients) if (o.wire.ip === ip) n++; return n >= Math.min(HOUSE, Math.ceil(this.people / 2)); }
+  /** May they send one more track that nobody has checked yet? Counted per address: whoever hangs up and dials again has not waited. */ private readonly roads = new Map<string, () => boolean>();
+  private road(c: Client): boolean { const ip = c.wire.ip; if (near(ip)) return c.roads(); let t = this.roads.get(ip); if (!t) { if (this.roads.size > 1000) this.roads.clear(); this.roads.set(ip, (t = tap(4, 0.2))); } return t(); }
   connect(wire: Wire): { message(d: string | Uint8Array): void; close(): void } {
-    const c: Client = { wire, id: "", name: "Guest", num: 27, paint: PAINT, assists: { ...FULL_ASSISTS }, user: null, token: "", lobby: null, room: null, queue: null, ready: false, spectator: false, hello: false, licence: newLicence(), points: 0, busy: false, chats: tap(5, 0.7), roads: tap(4, 0.2), heard: Date.now() }, says = tap(80, 20), drives = tap(400, 130); if (this.clients.size >= this.people) { this.to(c, { type: "error", text: FULL }); wire.close(); return { message: () => undefined, close: () => undefined }; } this.clients.add(c);
-    return { message: (d) => { c.heard = Date.now(); if (d.length > MOST_BYTES) { wire.close(); return; } if (typeof d !== "string") { if (!drives()) wire.close(); else if (c.room) c.room.input(c.id, d); return; } if (!says()) { wire.close(); return; } let m: ClientMsg; try { m = JSON.parse(d) as ClientMsg; if (!m || typeof m !== "object") return; } catch { return; } Promise.resolve().then(() => this.handle(c, m)).catch((e: Error) => this.to(c, { type: "error", text: e.message })); }, close: () => this.gone(c) };
+    wire = { ...wire, ip: house(wire.ip) };
+    const c: Client = { wire, id: "", name: "Guest", num: 27, paint: PAINT, assists: { ...FULL_ASSISTS }, user: null, token: "", lobby: null, room: null, queue: null, ready: false, spectator: false, hello: false, licence: newLicence(), points: 0, busy: false, chats: tap(5, 0.7), roads: tap(4, 0.2), heard: Date.now() }, says = tap(80, 20), drives = tap(400, 130); const no = this.clients.size >= this.people ? FULL : this.crowded(wire.ip) ? CROWD : ""; if (no) { this.to(c, { type: "error", text: no }); wire.close(); return { message: () => undefined, close: () => undefined }; } this.clients.add(c);
+    return { message: (d) => { if (c.hello) c.heard = Date.now(); if (d.length > MOST_BYTES) { wire.close(); return; } if (typeof d !== "string") { if (!drives()) wire.close(); else if (c.room) c.room.input(c.id, d); return; } if (!says()) { wire.close(); return; } let m: ClientMsg; try { m = JSON.parse(d) as ClientMsg; if (!m || typeof m !== "object") return; } catch { return; } Promise.resolve().then(() => this.handle(c, m)).catch((e: Error) => this.to(c, { type: "error", text: e.message })); }, close: () => this.gone(c) };
   }
   private to(c: Client, m: ServerMsg | Uint8Array): void { c.wire.send(m instanceof Uint8Array ? m : JSON.stringify(m)); }
   private profile(c: Client): Profile { return c.user ? this.store.profile(c.user) : { id: c.id, name: c.name, guest: true, level: 1, xp: 0, licence: c.licence, banned: 0, strikes: 0, ratings: {} }; }
   private waiting(): Record<string, number> { const q: Record<string, number> = {}; for (const c of this.clients) if (c.queue) { const k = `${c.queue.car}/${c.queue.ranked ? "ranked" : "open"}`; q[k] = (q[k] ?? 0) + 1; } return q; }
-  private signIn(c: Client, u: User): void { for (const o of this.clients) if (o !== c && o.user?.id === u.id) { this.to(o, { type: "error", text: "You signed in somewhere else." }); this.shut(o); } c.user = this.store.forgive(u); c.licence = this.store.licence(u.id); c.id = `u${u.id}`; c.name = u.name; }
+  private signIn(c: Client, u: User): void { /* Their line broke while the password was checked. Nobody else is sent away for that. */ if (!this.clients.has(c)) throw new Error("The line is gone."); for (const o of this.clients) if (o !== c && o.user?.id === u.id) { this.to(o, { type: "error", text: "You signed in somewhere else." }); this.shut(o); } c.user = this.store.forgive(u); c.licence = this.store.licence(u.id); c.id = `u${u.id}`; c.name = u.name; }
   /** Hangs up. */
   private shut(c: Client): void { this.gone(c); c.wire.close(); }
   private throttle(key: string): void { const now = Date.now(), t = this.tries.get(key) ?? { n: 0, at: now }; if (now - t.at > 600e3) { t.n = 0; t.at = now; } if (++t.n > 12) throw new Error("Too many tries. Wait ten minutes."); this.tries.set(key, t); }
@@ -77,6 +85,7 @@ export class Hub {
       this.to(c, { type: "hello", protocol: PROTOCOL, you: this.profile(c), token: c.token, online: this.clients.size, queues: this.waiting(), ...(this.pace > 1 ? { pace: this.pace } : {}), ...(this.post ? { mails: true } : {}) }); /* A licence test waits for the window it began in. Whoever comes from another one has given it up. */ if (m.back !== true) for (const r of this.rooms) if (r.s.exam && r.has(c.id)) r.drop(c.id, true); const live = [...this.rooms].reverse().find((r) => !r.over && r.has(c.id)); if (!live && m.back === true && c.user) { const v = this.verdicts.get(c.user.id); if (v && Date.now() - v.at < 60e3) this.to(c, v.m); } if (live) { c.room = live; const l = [...this.lobbies.values()].find((x) => x.room === live); if (l && !l.members.includes(c)) { l.members = l.members.filter((x) => x.id !== c.id); l.members.push(c); c.lobby = l; } live.resume(this.seat(c)); } return;
     }
     if (!c.hello) return;
+    /* When the password has been checked, they are somebody else. A lobby would then have a host who no longer exists. */ if (c.busy && (m.type === "create" || m.type === "join" || m.type === "queue" || m.type === "exam")) throw new Error("One moment. Your password is still being checked.");
     switch (m.type) {
       case "register": case "login": {
         if (c.busy) return; c.busy = true; try { const name = cleanName(m.name), pass = typeof m.pass === "string" ? m.pass : ""; if (c.lobby || c.queue || c.room) throw new Error("Leave the lobby first."); if (name.length < 2) throw new Error("Pick a name of two letters or more."); if (pass.length < 8 || pass.length > 200) throw new Error("Use a password of eight characters or more."); this.throttle(`ip:${c.wire.ip}`); if (m.type === "login") this.throttle(`n:${name.toLowerCase()}`); if (LEAGUE.test(name)) throw new Error("That name belongs to the league."); const mail = m.type === "register" ? cleanMail(m.mail) : ""; if (m.type === "register" && !mail) throw new Error("That is not an e-mail address."); const u = m.type === "register" ? await this.store.register(name, pass) : await this.store.login(name, pass); if (mail) this.store.setMail(u.id, mail); this.signIn(c, u); c.token = this.store.issue(u.id); this.to(c, { type: "profile", you: this.profile(c), token: c.token }); if (mail) this.to(c, { type: "rescue", code: this.store.rescue(u.id) }); } finally { c.busy = false; } break;
@@ -91,7 +100,7 @@ export class Hub {
       case "forget": { if (!c.user || c.busy) break; c.busy = true; try { if (c.lobby || c.queue || c.room) throw new Error("Leave the lobby first."); this.throttle(`ip:${c.wire.ip}`); await this.store.forget(c.user.id, typeof m.pass === "string" ? m.pass.slice(0, 200) : ""); this.boards.clear(); this.verdicts.delete(c.user.id); this.to(c, { type: "gone" }); this.shut(c); } finally { c.busy = false; } break; }
       case "look": { if (!c.user) c.name = guestName(m.name) || c.name; c.num = clamp(Math.round(Number(m.num)) || 27, 1, 99); c.paint = cleanPaint(m.paint); c.assists = cleanAssists(m.assists); if (c.lobby) this.tell(c.lobby); break; }
       case "create": { const s = this.wish(c, m.settings); this.leave(c); const l: Lobby = { code: this.code(), kind: "private", settings: s, members: [], host: c.id, room: null, round: 0, log: [], points: new Map(), news: false, toldAt: 0 }; this.lobbies.set(l.code, l); this.enter(c, l); break; }
-      case "join": { const l = this.lobbies.get(String(m.code).trim().toUpperCase()); if (!l || l.kind !== "private") throw new Error("No lobby with that code."); if (l.members.length >= 40) throw new Error("That lobby is full."); this.leave(c); this.enter(c, l); break; }
+      case "join": { const l = this.lobbies.get(String(m.code).trim().toUpperCase()); if (!l || l.kind !== "private") throw new Error("No lobby with that code."); /* The code of the lobby they are in. Leaving it first would close it behind the last one. */ if (l === c.lobby) { this.tell(l); break; } if (l.members.length >= 40) throw new Error("That lobby is full."); this.leave(c); this.enter(c, l); break; }
       case "leave": this.leave(c); break;
       case "set": { const l = this.host(c); if (l.room) throw new Error("Wait until the race is over."); l.settings = this.wish(c, m.settings); l.round = 0; l.points.clear(); for (const q of l.members) q.ready = false; this.tell(l); break; }
       case "ready": if (c.lobby) { c.ready = !!m.on; this.tell(c.lobby); } break;
@@ -112,7 +121,7 @@ export class Hub {
   /** Everyone may ask for the table, so it is worked out at most every ten seconds. */
   private board(car: string): ReturnType<Store["board"]> { let b = this.boards.get(car); if (!b || Date.now() - b.at > 10e3) this.boards.set(car, (b = { at: Date.now(), rows: this.store.board(car) })); return b.rows; }
   /** What a host asks for, checked. */
-  private wish(c: Client, x: unknown): LobbySettings { return cleanSettings(x, () => { if (!c.roads()) throw new Error("That is a lot of new tracks at once. Wait a few seconds."); }); }
+  private wish(c: Client, x: unknown): LobbySettings { return cleanSettings(x, () => { if (!this.road(c)) throw new Error("That is a lot of new tracks at once. Wait a few seconds."); }); }
   private host(c: Client): Lobby { if (!c.lobby || c.lobby.host !== c.id || c.lobby.kind !== "private") throw new Error("Only the host can do that."); return c.lobby; }
   private code(): string { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; for (;;) { const s = [...randomBytes(5)].map((b) => A[b % 32]).join(""); if (!this.lobbies.has(s)) return s; } }
   private tier(c: Client, car: string): number { return c.user ? this.store.tier(c.user.id, shown(this.store.skill(c.user.id, car))) : 0; }
@@ -181,7 +190,8 @@ export class Hub {
       if (c) { if (u) c.user = this.store.byId(u.id); this.to(c, { type: "profile", you: this.profile(c) }); } if (r.tier !== undefined && u) r.tier = this.store.tier(u.id, r.rating!);
       const p = l.points.get(r.id) ?? { name: r.name, points: 0 }; p.points += r.points; l.points.set(r.id, p);
     }
-    this.store.saveRace(o.id, l.kind, s.car, typeof s.track === "string" ? s.track : s.track.name, o.rows); const table = [...l.points].map(([id, p]) => ({ id, ...p })).sort((a, b) => b.points - a.points); for (const c of l.members) { c.room = null; c.ready = false; this.to(c, { type: "result", id: o.id, rows: o.rows, round: l.round, rounds: s.rounds, standings: s.rounds > 1 ? table : [] }); }
+    /* Whoever has deleted the account since the start goes into the books without a name. */ const lost = new Set(users.filter((x) => !x.u && x.r.id.startsWith("u")).map((x) => x.r.id));
+    this.store.saveRace(o.id, l.kind, s.car, typeof s.track === "string" ? s.track : s.track.name, o.rows.map((r) => (lost.has(r.id) ? former(r) : r))); const table = [...l.points].map(([id, p]) => ({ id, ...p })).sort((a, b) => b.points - a.points); for (const c of l.members) { c.room = null; c.ready = false; this.to(c, { type: "result", id: o.id, rows: o.rows, round: l.round, rounds: s.rounds, standings: s.rounds > 1 ? table : [] }); }
     if (pub) { for (const c of [...l.members]) { c.lobby = null; this.to(c, { type: "lobby", lobby: null }); } l.members = []; this.lobbies.delete(l.code); } else if (!l.members.length) this.lobbies.delete(l.code); else this.tell(l);
   }
   /** Reports are checked against what the Steward saw. Only a contact it already blamed on that driver counts. */
@@ -189,7 +199,7 @@ export class Hub {
     const o = this.recent.get(race); if (!o || !o.drives.has(c.id) || !o.drives.has(id) || id === c.id) throw new Error("There is nothing to report there."); const hits = o.blame.get(id)?.get(c.id) ?? 0, ok = hits > 0; if (!this.store.report(race, c.id, id, ok)) { this.to(c, { type: "note", text: "You already reported that driver for this race." }); return; } if (ok && id.startsWith("u")) { const u = this.store.byId(Number(id.slice(1))); if (u) { const L = fine(this.store.licence(u.id), 1); this.store.setLicence(u.id, L); const t = [...this.clients].find((x) => x.id === id); if (t) { t.licence = L; this.to(t, { type: "profile", you: this.profile(t) }); } } } this.to(c, { type: "note", text: ok ? "I saw it too. It has cost them." : "I looked again. I could not find a contact that was their fault." });
   }
   /** A line that fell silent is dead, whatever the network says. In a race that shows in seconds; a browser tab in the background speaks up only once a minute. */
-  private hush(): void { const t = Date.now(); for (const c of [...this.clients]) if (t - c.heard > (c.room && !c.room.resting ? 20e3 : 100e3)) this.shut(c); }
+  private hush(): void { const t = Date.now(); for (const c of [...this.clients]) if (t - c.heard > (!c.hello ? MUTE : c.room && !c.room.resting ? 20e3 : 100e3)) this.shut(c); }
   private jobs: (() => void)[] | null = null;
   /** Builds the circuits of the public races one by one while nobody is driving, so that a race which starts never holds up one which is running. False when all are done. */
   warm(): boolean { if (this.rooms.size) return true; this.jobs ??= Object.keys(CARS).flatMap((car) => meets(car).map((f) => () => { const r = f(); getLine(getTrack(r.track), car, !!r.wet); })); this.jobs.pop()?.(); return this.jobs.length > 0; }

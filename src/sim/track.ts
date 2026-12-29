@@ -62,6 +62,8 @@ export interface Track {
 export const rollingStart = (t: Track): boolean => t.bowl[0] !== 0;
 /** What a circuit may be made of. */
 export const LIMITS = { nodes: 700, reach: 6000, lap: 25000, /** Rise per metre. The steepest race track there is has a little less. */ steep: 0.25 } as const;
+/** So often a piece of road is held against another one while a track is built. The longest lap there can be, folded as tightly as it may lie, needs less than half of it. Only a scribble on one spot gets there, and it would take seconds. */
+const LOOKS = 8e6;
 export const SURFACE = { road: 0, kerb: 1, grass: 2, gravel: 3, tarmac: 4, /** Painted concrete or artificial grass behind a kerb. */ turf: 5 } as const;
 /** Grip in the rain, against the average of a wet road. The rubber and oil of dry days make the usual line slippery, the rough tarmac beside it lets the water go, and wet paint is like soap. */
 export function damp(t: Track, i: number, d: number, surface: number): number {
@@ -125,6 +127,8 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
   const f0 = dense[0]!, l0 = dense[dense.length - 1]!;
   len += len2(f0[0]! - l0[0]!, f0[1]! - l0[1]!);
   dense.push([...f0.slice(0, 5), len, ...f0.slice(6)]);
+  // Samples without a distance between them would keep every search below going for ever.
+  if (!(len >= 1)) throw new Error("All nodes lie on one spot. Pull them apart.");
   const n = Math.max(32, Math.round(len / targetDs)), ds = len / n;
   const F = () => new Float64Array(n);
   const px = F(), py = F(), pz = F(), tx = F(), tz = F(), grade = F(), bank = F(), hw = F(), k = F(), room = F(), bowl = new Int8Array(n);
@@ -154,6 +158,7 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
   const wallL = F(), wallR = F();
   const oval = spec.kind === "oval", far = depths(spec, len, n);
   const cell = 24, grid = new Map<string, number[]>(), over: number[] = [];
+  let looks = 0;
   for (let i = 0; i < n; i += 2) {
     const key = `${Math.floor(px[i]! / cell)},${Math.floor(pz[i]! / cell)}`;
     (grid.get(key) ?? grid.set(key, []).get(key)!).push(i);
@@ -174,10 +179,11 @@ export function buildTrack(spec: TrackSpec, targetDs = 2): Track {
     if (kk < -1e-4) r = Math.min(r, Math.max(w + 1.2, 0.72 / -kk));
     const cx = Math.floor(px[i]! / cell), cz = Math.floor(pz[i]! / cell);
     for (let gx = cx - 2; gx <= cx + 2; gx++) for (let gz = cz - 2; gz <= cz + 2; gz++) {
-      for (const j of grid.get(`${gx},${gz}`) ?? []) {
+      const near = grid.get(`${gx},${gz}`); if (!near) continue; if ((looks += near.length) > LOOKS) throw new Error("Too much road lies on one spot. Spread it out.");
+      for (const j of near) {
         if (Math.abs(loopDiff(i, j, n)) * ds < 70) continue;
         const dx = px[j]! - px[i]!, dz = pz[j]! - pz[i]!, d = -tz[i]! * dx + tx[i]! * dz;
-        if (o && py[i]! - py[j]! > 5 && len2(dx, dz) < 7) over.push(i);
+        if (o && over.at(-1) !== i && py[i]! - py[j]! > 5 && len2(dx, dz) < 7) over.push(i);
         if (Math.abs(dx * tx[i]! + dz * tz[i]!) > 6 || Math.abs(py[j]! - py[i]!) > 5) continue;
         const room = Math.max(w + 1, (Math.abs(d) - 1.5) / 2);
         if (d > 0) r = Math.min(r, room); else l = Math.min(l, room);
@@ -302,7 +308,9 @@ export function trackProblems(spec: TrackSpec): string[] {
   if (spec.nodes.length < 4) return ["Add at least four nodes."];
   if (spec.nodes.length > LIMITS.nodes) return [`Use ${LIMITS.nodes} nodes or fewer.`];
   if (spec.nodes.some((q) => ![q.x, q.y, q.z, q.b, q.w].every(Number.isFinite) || Math.abs(q.x) > LIMITS.reach || Math.abs(q.z) > LIMITS.reach)) return ["A node is outside the map."];
-  const t = buildTrack(spec);
+  // The road is never shorter than the straight way from node to node. Building one many times too long would take the server seconds, or its memory.
+  if (spec.nodes.reduce((way, a, i) => { const b = spec.nodes[(i + 1) % spec.nodes.length]!; return way + len2(b.x - a.x, b.z - a.z); }, 0) > LIMITS.lap) return [`The lap is longer than ${LIMITS.lap / 1000} km.`];
+  let t: Track; try { t = buildTrack(spec); } catch (e) { return [(e as Error).message]; }
   if (t.length < 600) out.push(`The lap is ${t.length.toFixed(0)} m. Make it at least 600 m.`);
   if (t.length > LIMITS.lap) out.push(`The lap is longer than ${LIMITS.lap / 1000} km.`);
   let tight = 0, steep = 0, bank = 0, cross = false;

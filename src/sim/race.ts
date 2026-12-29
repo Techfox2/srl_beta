@@ -510,10 +510,8 @@ export class Race {
       if (!race) return a.best - b.best || x - y;
       if (a.dq !== b.dq) return a.dq ? 1 : -1;
       if (!!a.finished !== !!b.finished) return a.finished ? -1 : 1;
-      if (a.finished) {
-        const la = Math.floor(a.prog / this.track.length), lb = Math.floor(b.prog / this.track.length);
-        return Math.min(lb, this.cfg.laps) - Math.min(la, this.cfg.laps) || this.total(x) - this.total(y);
-      }
+      // By laps, and those stop at the flag. The metres go on: a lapped car would win its lap back while it rolls home.
+      if (a.finished) return b.lap - a.lap || this.total(x) - this.total(y);
       if (a.out !== b.out) return a.out ? 1 : -1;
       return b.prog - a.prog;
     });

@@ -22,15 +22,17 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS contacts(user INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, mail TEXT NOT NULL, rescue TEXT NOT NULL, code TEXT NOT NULL, until INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS saves(user INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, rev INTEGER NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS feedback(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, user INTEGER REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, about TEXT NOT NULL, machine TEXT NOT NULL, text TEXT NOT NULL)",
+  /* The highest number an account ever had. */ "CREATE TABLE IF NOT EXISTS highest(what TEXT PRIMARY KEY, id INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS ratings_car ON ratings(car)", "CREATE INDEX IF NOT EXISTS tokens_user ON tokens(user)",
 ];
 const DAY = 864e5, /** Nothing in here can be mistaken for something else. */ LETTERS32 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** A line of a result whose driver has deleted the account. */ export const former = (x: ResultRow): ResultRow => ({ ...x, id: "gone", name: "Former driver" });
 /** r****@example.org */
 const veiled = (m: string): string => m.replace(/^(.)[^@]*/, "$1****");
 export class Store {
   private readonly sql: Sql;
   constructor(sql: Sql) { this.sql = sql; for (const q of TABLES) sql.run(q); this.tidy(); }
-  async register(name: string, pass: string): Promise<User> { if (this.sql.get("SELECT 1 FROM users WHERE name=?", name)) throw new Error("That name is taken."); const salt = randomBytes(16).toString("hex"), key = (await derive(pass, salt)).toString("hex"); try { this.sql.run("INSERT INTO users(name,salt,pass,created) VALUES(?,?,?,?)", name, salt, key, Date.now()); } catch { throw new Error("That name is taken."); } return this.byName(name)!; }
+  async register(name: string, pass: string): Promise<User> { if (this.sql.get("SELECT 1 FROM users WHERE name=?", name)) throw new Error("That name is taken."); const salt = randomBytes(16).toString("hex"), key = (await derive(pass, salt)).toString("hex"); try { /* Left alone, SQLite would give the number of the newest account to the next one as soon as it is deleted, and with it whatever is still on its way to that number: a race that is running, a report. */ this.sql.run("INSERT INTO users(id,name,salt,pass,created) VALUES(1+MAX(IFNULL((SELECT MAX(id) FROM users),0),IFNULL((SELECT id FROM highest WHERE what='user'),0)),?,?,?,?)", name, salt, key, Date.now()); } catch { throw new Error("That name is taken."); } return this.byName(name)!; }
   async login(name: string, pass: string): Promise<User> { const r = this.sql.get<{ salt: string; pass: string }>("SELECT salt,pass FROM users WHERE name=?", name); const key = await derive(pass, r?.salt ?? "nobody"); if (!r || !timingSafeEqual(key, Buffer.from(r.pass, "hex"))) throw new Error("Name and password don't match."); return this.byName(name)!; }
   /** Is this the password of the account? */
   async checks(id: number, pass: string): Promise<boolean> { const r = this.sql.get<{ salt: string; pass: string }>("SELECT salt,pass FROM users WHERE id=?", id), key = await derive(pass, r?.salt ?? "nobody"); return !!r && timingSafeEqual(key, Buffer.from(r.pass, "hex")); }
@@ -50,7 +52,8 @@ export class Store {
   /** Deletes an account for good. Results stay for the others who were in the race, without the name. */
   async forget(id: number, pass: string): Promise<void> {
     if (!(await this.checks(id, pass))) throw new Error("That is not the password of this account."); const me = `u${id}`;
-    for (const q of this.sql.all<{ id: string; result: string }>("SELECT id,result FROM races WHERE result LIKE ?", `%"id":"${me}"%`)) this.sql.run("UPDATE races SET result=? WHERE id=?", JSON.stringify((JSON.parse(q.result) as ResultRow[]).map((x) => (x.id === me ? { ...x, id: "gone", name: "Former driver" } : x))), q.id);
+    for (const q of this.sql.all<{ id: string; result: string }>("SELECT id,result FROM races WHERE result LIKE ?", `%"id":"${me}"%`)) this.sql.run("UPDATE races SET result=? WHERE id=?", JSON.stringify((JSON.parse(q.result) as ResultRow[]).map((x) => (x.id === me ? former(x) : x))), q.id);
+    this.sql.run("INSERT INTO highest VALUES('user',?) ON CONFLICT(what) DO UPDATE SET id=MAX(id,excluded.id)", id);
     this.sql.run("DELETE FROM reports WHERE by=? OR against=?", me, me); this.sql.run("DELETE FROM tokens WHERE user=?", id); for (const t of ["ratings", "licences", "exams", "saves", "contacts", "feedback"]) this.sql.run(`DELETE FROM ${t} WHERE user=?`, id); this.sql.run("DELETE FROM users WHERE id=?", id);
   }
   /** Sign-ins nobody used for half a year, and results, reports and feedback older than a year. */

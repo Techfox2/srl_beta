@@ -77,7 +77,7 @@ export class Room {
   }
   private finish(): void {
     this.over = true; const r = this.race; if (r.phase !== "done") r.end(); this.s.seats.forEach((q, i) => { if (this.left.has(q.id) && !r.st[i]!.finished) r.st[i]!.out = true; }); r.rank(); this.snapshot(); this.all({ type: "events", list: r.events.slice(this.evAt) }); this.evAt = r.events.length;
-    const rows: ResultRow[] = r.order.map((c, k) => { const s = r.st[c]!; return { car: c, id: r.entrants[c]!.id, name: r.entrants[c]!.name, pos: k + 1, total: s.finished ? r.total(c) : 0, best: s.best < Infinity ? s.best : 0, out: s.out, dq: s.dq, penalty: s.penalty, points: s.out ? 0 : pointsFor(k + 1), faults: this.warn[c]! + this.pen[c]! }; });
+    const rows: ResultRow[] = r.order.map((c, k) => { const s = r.st[c]!; return { car: c, id: r.entrants[c]!.id, name: r.entrants[c]!.name, pos: k + 1, total: s.finished ? r.total(c) : 0, ...(s.finished && s.lap <= r.cfg.laps ? { down: r.cfg.laps + 1 - s.lap } : {}), best: s.best < Infinity ? s.best : 0, out: s.out, dq: s.dq, penalty: s.penalty, points: s.out ? 0 : pointsFor(k + 1), faults: this.warn[c]! + this.pen[c]! }; });
     const drives: Outcome["drives"] = new Map(this.s.seats.map((q, i) => [q.id, { metres: Math.max(0, r.st[i]!.prog), warnings: this.warn[i]!, penalties: this.pen[i]!, dq: r.st[i]!.dq, ramming: this.ram.has(i), quit: (this.left.has(q.id) || this.asleep.has(i) || this.still[i]! >= 30) && !r.st[i]!.finished, out: r.st[i]!.out, seconds: r.elapsed }])); this.s.done({ id: this.id, rows, drives, blame: this.blame, ...(this.examiner ? { exam: this.examiner } : {}) });
   }
 }

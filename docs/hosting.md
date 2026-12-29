@@ -124,11 +124,11 @@ For your own server. On Cloudflare, `CARS`, `REGION` and `ORIGINS` are in `cloud
 | --- | --- | --- |
 | `PORT` | `8787` | Port for the page and the live connection |
 | `SRL_HOST` | every address | Address to listen on. `127.0.0.1` when a web server is in front. |
-| `SRL_TRUST_PROXY` | `0` | `1` only behind your own web server, so that limits see the real addresses of players |
+| `SRL_TRUST_PROXY` | `0` | `1` only behind your own web server, so that limits see the real addresses of players. Without it, a web server outside of your own network looks like one player with many connections |
 | `SRL_DB` | `data/srl.sqlite` | Accounts, ratings and results |
 | `SRL_DIST` | `dist` | The built game |
 | `SRL_CARS` | `168` | Most cars driving at once, over all races. `node server.mjs measure` suggests a number. |
-| `SRL_PEOPLE` | `400` | Most people connected at once |
+| `SRL_PEOPLE` | `400` | Most people connected at once. One address gets 40 places at the most, and never more than half. Players in your own network are not counted that way |
 | `SRL_PATIENCE` | `20` | Seconds before a public race starts with rivals in the empty seats |
 | `SRL_ORIGINS` | empty | Other pages that may connect, separated by commas |
 | `SRL_LABS` | empty | Who may read what players write under TFX Labs: names on racing licences, separated by commas. On Cloudflare it is the secret `LABS`, see [below](#who-reads-the-bug-reports). Create those licences first, or somebody else could take the name |

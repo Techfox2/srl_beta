@@ -284,6 +284,8 @@ Every touch between cars gets a share of blame from positions and speeds. Blame 
 
 **Back on track.** `stranded()` is the one place that says whether a car may be put back and why. The key, the button on a phone and the server all ask it. `callRescue()` is the request of a player, `rescue()` the act itself, which AI cars and a car on its roof use too. `ghostUntil` holds the whole story: `held()` keeps the car on its brakes until `BACK.air` seconds before it, and it travels in every snapshot, so a client needs nothing else. A second of standing alone would make it as quick to miss a hairpin and ask for help as to brake for it, so in a race `rescue()` also takes the car `BACK.run` metres further back for every m/s above `BACK.slow`. `meets()` keeps such a car solid for whatever is slower in front of it. Online the client only sends "rescue"; the server decides. A client is always a little ahead of the server, so `Room` keeps the wish for 0.6 seconds, or a press at the very moment of leaving the road would be lost.
 
+**The order at the end** (`rank()`): laps first, then the time with penalties. Laps (`Status.lap`) stop at the flag. The metres (`prog`) go on while a car rolls home, so nothing may be decided by them any more. A lapped car would win its lap back.
+
 `tests/rules.test.ts` cuts the second chicane at Monza at many speeds and angles, with four cars, and fails if one of them pays.
 
 ## Pit lane (`src/sim/pit.ts`)
@@ -321,7 +323,7 @@ His remarks travel as race events of the type `exam`, and `game/exam.ts` shows t
 
 ### Two homes for the server
 
-`server/hub.ts`, `room.ts`, `locker.ts`, `mailbox.ts` and `db.ts` know neither files nor sockets. All they take from Node is its crypto module, which Workers have too. For each player they get a wire (`send`, `close`, the address), and for the accounts a small `Sql` interface. Two thin shells bring those:
+`server/hub.ts`, `room.ts`, `locker.ts`, `mailbox.ts`, `address.ts` and `db.ts` know neither files nor sockets. All they take from Node is its crypto module, which Workers have too. For each player they get a wire (`send`, `close`, the address), and for the accounts a small `Sql` interface. Two thin shells bring those:
 
 - **Node:** `server/main.ts` serves files, health and WebSockets, `sqlite.ts` opens the accounts file, `start.ts` reads the settings. `npm run build:server` packs all of it into one file that needs nothing but Node.
 - **Cloudflare:** `cloudflare/src/index.ts`. The Worker answers with files and passes `/ws` and `/api` on to one Durable Object, which holds the hub and its SQLite. The object runs only while someone is connected.
@@ -332,7 +334,12 @@ Rules that keep both healthy:
 - `hello.pace` tells a client how many groups of inputs to put into one message. Node asks for 1, Cloudflare for 2, because every message there is billed and takes processor time.
 - `cars` and `people` are hard limits. When a race doesn't fit, it waits, and `status.full` lets the game say why. `server/measure.ts` finds a number for a machine: it races twelve cars in real rhythm and leaves a good third of one core free.
 - A page that dials again after a dropped line says so (`hello.back`). The hub then hangs up the old line, which may look alive for a while, and the car, the seat in the private lobby or the guest's name are there again. Whoever left a race on purpose is not put back into it.
-- Each connection may send only so many inputs, messages, chat lines and new tracks, because checking a foreign track means building it. The last few that passed are remembered, so changing the laps costs nothing. Sign-ins, new accounts and deletions are counted per address, so behind a proxy the server has to know the real one (`SRL_TRUST_PROXY`).
+- Each connection may send only so many inputs, messages and chat lines. New tracks, sign-ins, new accounts and deletions are counted per address, because whoever hangs up and dials again would start a new count. So behind a proxy the server has to know the real address (`SRL_TRUST_PROXY`). The last few tracks that passed are remembered, and changing the laps costs nothing.
+- An address is a house (`server/address.ts`): of an IPv6 address only the half counts that names the house, because everybody there has a whole block of them. One house gets 40 connections at once, as many as a lobby has seats, and never more than half of the server. Nobody is counted on the server's own machine and in its home network: there one address can be everybody, for example behind a proxy that doesn't say who comes.
+- A line that hasn't said hello after ten seconds is hung up. Anything else it says doesn't help.
+- Checking a foreign track means building it, and every race stands still for that long. So a track that would take seconds is refused before: when the straight way from node to node is longer than a lap may be (`trackProblems()`), when all nodes lie on one spot, or when so much road lies on one spot that looking for its neighbours takes more than `LOOKS` (`buildTrack()`). The longest and most tightly folded lap needs less than half of that, the Nordschleife a twentieth.
+- While a password is being checked, nobody can open or join a lobby, queue or begin a test. Afterwards they have another number, and a lobby would have a host who no longer exists.
+- Whatever takes a while can end in another world than it began in. Uploads ask who somebody is once more when they have arrived, and a request that goes wrong is one answer with the number 500 and not the end of the server.
 - A track is built once and shared (`src/sim/catalog.ts` keeps the last 64). Building one takes a moment in which every race stands still, so Node does it for the public races right after the start, while nobody drives (`hub.warm()`).
 - On the way out the server says goodbye (`farewell()`), and clients come back by themselves.
 
@@ -346,7 +353,7 @@ Rules that keep both healthy:
 - **Photographs** (`src/client/photos.ts`): up to twelve small pictures for each career, beside the save under a key of their own. `Session.photograph()` takes them after a race from the replay data: a long lens at the fence, three frames for the blur. They are not part of a packed save, and a post whose picture is gone shows its words.
 - **One career** (`src/client/slots.ts`): it is `save.driver`, `save.career` and `save.stats`. There used to be several, and `save.parked` still holds the others of such a save. `single()` in `store.ts` decides which one goes on whenever a save is read, and nothing in the menus shows the rest. They count for one thing only: which cars are open (`reached()`).
 - **When the browser has no room left**, the oldest photographs go first (`room.make`), then the save is written.
-- **On the server** (`server/db.ts`): accounts, sign-ins, licences, ratings, results, reports, and one packed save for each account.
+- **On the server** (`server/db.ts`): accounts, sign-ins, licences, ratings, results, reports, and one packed save for each account. The number of a deleted account goes to nobody else (`highest`), because a race that is still running, or a report, may yet ask for it.
 - **A save to take along** (`src/client/pack.ts`): the browser's part without the sign-in, compressed into text. What comes back may be written by anybody, so every field is checked against its own rule and dropped if it doesn't fit; tracks go through `cleanTrack()`. A new field in the save needs a rule there too. `tests/save.test.ts` fails if one is forgotten.
 - After "Erase everything" or loading a save, nothing more is written until the page is loaded anew. Otherwise the page would put the old state back on its way out.
 
