@@ -1,6 +1,6 @@
 /** The front of the game: title, main menu, a race of your own, time attack and split screen. */
 import { phone, small, touchy } from "../device.ts";
-import { fieldSkill, leagueField, STAGES } from "../../sim/career.ts";
+import { fieldSkill, leagueField, nerveOf, STAGES } from "../../sim/career.ts";
 import { getTrack } from "../../sim/catalog.ts";
 import { BUILT_IN } from "../../sim/tracks.data.ts";
 import { specOf } from "../../sim/cars.ts";
@@ -134,7 +134,7 @@ export function choose(kind: "race" | "attack" | "split" | "lobby", start = last
   });
 }
 /** Rivals for a one-off race: two league rivals and a mixed field, at the difficulty in settings. */
-export function rivals(n: number, people: { name: string; num: number }[], car: string): Entrant[] { const D = save.settings.difficulty, i = Math.max(0, STAGES.findIndex((s) => s.rounds.some((r) => r.car === car))), F = leagueField(Math.floor(Math.random() * 1e9), i, 1, 1, people[0]!, 0.5).slice(1); const shift = clamp(0.12 + D * 0.85, 0, 1) - fieldSkill(i, 0.5); const pool = F.sort(() => Math.random() - 0.5).slice(0, n).map((e) => ({ ...e, ai: { ...e.ai!, skill: clamp(e.ai!.skill + shift, 0.03, 1) } })); return [...pool, ...people.map((p, k) => ({ id: `p${k}`, name: p.name, num: p.num, look: 0 }))]; }
+export function rivals(n: number, people: { name: string; num: number }[], car: string): Entrant[] { const D = save.settings.difficulty, i = Math.max(0, STAGES.findIndex((s) => s.rounds.some((r) => r.car === car))), F = leagueField(Math.floor(Math.random() * 1e9), i, 1, 1, people[0]!, 0.5).slice(1); const shift = clamp(0.12 + D * 0.85, 0, 1) - fieldSkill(i, 0.5); const pool = F.sort(() => Math.random() - 0.5).slice(0, n).map((e) => ({ ...e, ai: { ...e.ai!, skill: clamp(e.ai!.skill + shift, 0.03, 1), nerve: clamp(e.ai!.nerve + nerveOf(D), 0.03, 1) } })); return [...pool, ...people.map((p, k) => ({ id: `p${k}`, name: p.name, num: p.num, look: 0 }))]; }
 async function race(): Promise<void> {
   const c = await choose("race"); if (!c) return; const t = specFor(c.track);
   for (;;) { const F = rivals(c.rivals, [{ name: nameOf() === "driver" ? "You" : nameOf(), num: save.driver.num }], c.car), me = F.length - 1; const o: RunOptions = { track: t, car: c.car, mode: "race", laps: c.laps, stops: c.stops, calm: !c.safety, entrants: F, players: [{ car: me, device: bestDevice() }], ...under(c.sky, t), restart: true, arrive: 3.8 }; const R = await run(o); let again = R.how === "restart"; if (R.how === "done") again = (await results(R, [me], { again: true })) === "again"; else for (const p of R.session.players) p.hud.show(false); engine.frame = null; R.session.dispose(); if (!again) return; }

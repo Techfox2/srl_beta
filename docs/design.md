@@ -149,6 +149,8 @@ Two careers can still meet: one was begun as a guest, and then somebody signs in
 
 Five levels, the same in the career, in races of your own, split screen, private lobbies and the professional season: Rookie, Club, Pro, Elite, Legend. One step is a little under three per cent of a lap, for everybody in the field.
 
+A level is also a temper. A Rookie waits until there is room. From Pro on they cover the inside before a bend, from Elite on they brake late to dive for a gap, and a Legend does both all the time. Whoever has somebody in sight goes after them, whoever is alone in front looks after the car, and everybody has good and bad spells. So the field stays together, cars in front lose time by fighting each other, and there is always somebody to catch.
+
 After a race that was none, the game asks. Win by far and it offers faster rivals; finish near the back, far behind, and it offers slower ones. The answer is one button, and the question can be switched off.
 
 **Driving aids** are separate from that. Each one does what its name says and costs a little speed, so there is always a reason to try without. With all of them off a car can spin, and good hands are quicker. Everybody keeps their own aids everywhere, in ranked races too. Only an event with fixed rules gives everyone the same.

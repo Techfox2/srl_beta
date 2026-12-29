@@ -103,6 +103,7 @@ export class Race {
   phase: "grid" | "lights" | "run" | "done" = "grid";
   time = 0; tick = 0; startAt = 0; order: number[] = []; fastest = Infinity; winnerAt = 0;
   /** A client's copy of a race the server runs: no lights, no verdicts, no ending of its own. */ remote = false;
+  /** How far each car has come, for the drivers of the computer. */ private far: number[] | null = null;
   private lights = 0; private marks: Float64Array[] = []; private nMarks: number; private lightTimes: number[]; private readonly raceEnergy: number; /** Seconds the ideal line needs from the start line to each sample. */ private readonly clock: Float64Array;
   /** Whoever brings a person's car home after the flag. The race is run, so nobody steers any more. */ private readonly pilot: (AiDriver | null)[] = [];
   /** The safety car's state, and the car itself where the race has one. */ readonly pace: Pace = newPace(); readonly safety: Vehicle | null; /** What each car may drive while it is out, m/s. */ readonly caps: number[]; private mess = 0; private readonly dice: () => number; /** Metres the leader has done when the race starts again. */ private gateAt = 0; /** Whose car will not last, how far it gets, and what breaks. Never a person's. */ readonly fate: { car: number; at: number; engine: boolean } | null;
@@ -269,7 +270,7 @@ export class Race {
       }
     }
     const running = this.phase === "run" || this.phase === "done";
-    const V = this.view; V.time = this.time; V.racing = running; V.lapsLeft = cfg.laps - (this.st[this.order[0]!]?.lap ?? 0); if (this.raceEnergy > 0 && this.tick % 4 === 0) { V.left = this.st.map((_, i) => this.left(i)); V.lap = this.st.map((q) => q.lap); }
+    const V = this.view; V.time = this.time; V.racing = running; if (this.tick % 4 === 0 && running && cfg.mode === "race" && n > 1 && !this.remote) { const p = (this.far ??= new Array<number>(n).fill(0)); for (let i = 0; i < n; i++) p[i] = this.st[i]!.prog; V.prog = p; } V.lapsLeft = cfg.laps - (this.st[this.order[0]!]?.lap ?? 0); if (this.raceEnergy > 0 && this.tick % 4 === 0) { V.left = this.st.map((_, i) => this.left(i)); V.lap = this.st.map((q) => q.lap); }
     if (this.tick % 8 === 0) wakes(this.cars);
     const think = this.tick % 4 === 0; if (this.safety && running) this.caution(); const slow = this.pace.phase !== GREEN;
     if (slow && think) for (let i = 0, first = this.leader(); i < n; i++) this.caps[i] = capFor(this.pace, i, first, t, this.line, this.cars, V.pit, this.gone);

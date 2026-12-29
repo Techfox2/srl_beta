@@ -1,6 +1,6 @@
 /** Everyone who is connected: who they are, which lobby they sit in, who is waiting for a race, and what a race did to their record. */
 import { randomBytes } from "node:crypto";
-import { leagueField, STAGES } from "../src/sim/career.ts";
+import { leagueField, nerveOf, STAGES } from "../src/sim/career.ts";
 import { CARS, cleanBodies, raceable } from "../src/sim/cars.ts";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
 import { afterRace, CLASSES, covers, fine, letterOf, MOST, newLicence, testOf, testsFor, classOf, verdictOf, type Licence, type Test } from "../src/sim/licence.ts";
@@ -153,7 +153,7 @@ export class Hub {
     const s = l.settings, on = l.members.filter((x) => !x.spectator).slice(0, MAX_CARS), full = Math.min(MAX_CARS, on.length + s.bots); if (full > this.free()) throw new Error(this.driving() ? FULL : `This server carries ${this.cars} cars at once. Take fewer league rivals.`); if (l.round >= s.rounds) { l.round = 0; l.points.clear(); }
     // Clean drivers start in front. In an event's later rounds the standings decide.
     if (l.kind !== "private") on.sort((a, b) => a.licence.pen - b.licence.pen || letterOf(b.licence) - letterOf(a.licence)); else if (l.round > 0) on.sort((a, b) => (l.points.get(b.id)?.points ?? 0) - (l.points.get(a.id)?.points ?? 0)); else on.sort(() => Math.random() - 0.5);
-    const stage = Math.max(0, STAGES.findIndex((q) => q.rounds.some((r) => r.car === s.car))), shift = clamp(0.1 + s.botSkill * 0.9, 0, 1) - STAGES[stage]!.skill, bots: Entrant[] = leagueField(Math.floor(Math.random() * 1e9), stage, 1, 1, { name: "x", num: 0 }, 0.5).slice(1, 1 + Math.min(s.bots, MAX_CARS - on.length)).map((e, i) => ({ ...e, id: `b${i}`, ai: { ...e.ai!, skill: clamp(e.ai!.skill + shift, 0.03, 1) } }));
+    const stage = Math.max(0, STAGES.findIndex((q) => q.rounds.some((r) => r.car === s.car))), shift = clamp(0.1 + s.botSkill * 0.9, 0, 1) - STAGES[stage]!.skill, bots: Entrant[] = leagueField(Math.floor(Math.random() * 1e9), stage, 1, 1, { name: "x", num: 0 }, 0.5).slice(1, 1 + Math.min(s.bots, MAX_CARS - on.length)).map((e, i) => ({ ...e, id: `b${i}`, ai: { ...e.ai!, skill: clamp(e.ai!.skill + shift, 0.03, 1), nerve: clamp(e.ai!.nerve + nerveOf(s.botSkill), 0.03, 1) } }));
     l.round++; const room = new Room({ kind: l.kind, track: s.track, car: s.car, laps: s.laps, wet: s.wet, time: s.time, damage: s.damage, contact: s.contact, stops: s.stops, safetyCar: s.safetyCar, seats: on.map((c) => this.seat(c)), bots, watchers: l.members.filter((x) => !on.includes(x)).map((c) => this.seat(c)), round: l.round, rounds: s.rounds, done: (o) => this.settle(l, room, o) }); l.room = room; for (const c of l.members) c.room = room; this.rooms.add(room); this.tell(l);
   }
   /** A licence test: one driver in a room of their own. The server drives along, so nobody has to be believed. */
