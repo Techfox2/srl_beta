@@ -10,7 +10,7 @@ interface CastMeta { joints: P3[]; eyes: P3; hair: number }
 export type Role = "dad" | "mum" | "doctor" | "gus" | "voice";
 /** Hair and eyes are colours, everything else is in the files. sheen: how smooth the cloth is. */
 const LOOKS: Record<Role, { tint: string; eyes: number; stubble: number; cloth: number; shoes: number; dye?: string }> = {
-  dad: { tint: "#4b3a2c", eyes: 4, stubble: 0.55, cloth: 0.92, shoes: 0.6 }, mum: { tint: "#6b4025", eyes: 2, stubble: 0.35, cloth: 0.92, shoes: 0.5 }, doctor: { tint: "#1d1613", eyes: 0, stubble: 0.35, cloth: 0.88, shoes: 0.4 }, gus: { tint: "#8d8a86", eyes: 1, stubble: 0.7, cloth: 0.9, shoes: 0.6 }, voice: { tint: "#77706a", eyes: 5, stubble: 0.3, cloth: 0.8, shoes: 0.35 },
+  dad: { tint: "#625647", eyes: 4, stubble: 0.55, cloth: 0.92, shoes: 0.6 }, mum: { tint: "#6b4025", eyes: 2, stubble: 0.35, cloth: 0.92, shoes: 0.5 }, doctor: { tint: "#1d1613", eyes: 0, stubble: 0.35, cloth: 0.88, shoes: 0.4 }, gus: { tint: "#8d8a86", eyes: 1, stubble: 0.7, cloth: 0.9, shoes: 0.6 }, voice: { tint: "#77706a", eyes: 5, stubble: 0.3, cloth: 0.8, shoes: 0.35 },
 };
 /** What a face can do, in the order of the files. */
 const DOES = ["blink", "smile", "open", "round", "brows", "worry"] as const; type Does = (typeof DOES)[number];
