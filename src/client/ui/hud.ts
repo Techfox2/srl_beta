@@ -4,6 +4,7 @@ import { clamp, clamp01, loopDiff, mod } from "../../sim/math.ts";
 import { boxU, fixTime, LANE_IN, PIT_LIMIT, pitU, ROAD, SERVICE, tyreName } from "../../sim/pit.ts";
 import type { RaceEvent } from "../../sim/race.ts";
 import { CALLED, HOME, LEADING } from "../../sim/pace.ts";
+import { sketch } from "../gfx/plan.ts";
 import { flow, VOLT } from "../../sim/special.ts";
 import { doing } from "../gfx/stop.ts";
 import { labelFor } from "../input.ts";
@@ -55,13 +56,13 @@ export class Hud {
   /** A lap from another day to drive against, until you drive a better one. `trace` says when it came past every ten metres. */
   against(time: number, trace: Float32Array): void { this.bestTime = time; this.bestTrace = trace; }
   /** Tab, F3 or a tap on the speed: what the tyres, the brakes and every part are doing. Under thumbs it goes away by itself, like the board. */ private heat = new Brakes(); private info: CarData | null = null; private shown = 0;
-  data(): void { this.shown = this.shown > 0 ? 0 : this.thumbs ? 9 : Infinity; const c = this.s.race.cars[this.car]!; if (this.shown) { if (!this.info) this.root.append((this.info = new CarData(c)).root); this.info.update(c, this.heat); } this.root.classList.toggle("with-data", this.shown > 0); this.lay(); }
+  data(): void { this.shown = this.shown > 0 ? 0 : this.thumbs ? 9 : Infinity; const c = this.s.race.cars[this.car]!; if (this.shown) { if (!this.info) this.root.append((this.info = new CarData(c, sketch(this.s.fleet.views[this.car]!, this.s.o.looks[this.car]!))).root); this.info.update(c, this.heat); } this.root.classList.toggle("with-data", this.shown > 0); this.lay(); }
   /** Between the speed and the lap times there has to be room for it. Where there is none, because the window is low or the display is set large, it lies flat at the top instead. */ private layAt = 0;
   private lay(): void { const c = this.root.classList; this.layAt = 0; c.remove("cd-flat"); if (this.shown > 0 && !this.thumbs) c.toggle("cd-flat", this.info!.root.getBoundingClientRect().top < this.cur.parentElement!.getBoundingClientRect().bottom + 4); }
   /** Shows everybody and the map, or puts them away again. */
   private board(): void { this.open = this.open > 0 ? 0 : 7; this.root.classList.toggle("h-all", this.open > 0); if (this.open) { this.fits = 0; if (this.s.race.cfg.mode === "race") this.towerUpdate(); this.paintMap(); } }
   private foe(k: number, car: number | undefined, gap: number, on: boolean): void { const f = this.foes[k]!, there = car !== undefined && !this.s.race.st[car]!.out; f.car = there ? car : -1; if (f.p.hidden === there) f.p.hidden = !there; if (!there) return; text(f.n, abbr(this.s.race.entrants[car]!.name)); const c = this.s.o.looks[car]?.b ?? "#fff"; if (f.p.dataset.c !== c) { f.p.dataset.c = c; f.p.style.setProperty("--c", c); } text(f.g, this.s.race.st[car]!.pit.at !== ROAD ? "PIT" : !on ? "" : gap > 90 ? "lap" : gap.toFixed(1)); }
-  dispose(): void { this.thumbs?.free(); this.root.remove(); }
+  dispose(): void { this.info?.dispose(); this.thumbs?.free(); this.root.remove(); }
   private buildTower(): void { const n = this.s.race.entrants.length; for (let i = 0; i < Math.min(n, 21); i++) { const p = el("span"), nn = el("b"), g = el("em"), li = el("li", {}, p, nn, g); this.rows.push({ li, p, n: nn, g, car: -1 }); this.tower.append(li); } }
   /** Which map it is. Asked again and again, because the setting can change in the pause. */
   private track(): void { const S = save.settings, on = follows(S.map, this.s.race.track, !!this.thumbs) && this.s.race.cfg.car !== "kart"; if (on !== this.follow) { this.follow = on; this.since = 9; } this.root.classList.toggle("h-follow", on); this.map.root.hidden = S.map === "off" && !this.thumbs; }

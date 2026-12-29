@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Brakes, brakeTone, partTone, tyreTone, wearColour } from "../src/client/ui/cardata.ts";
+import { REGION } from "../src/client/gfx/regions.ts";
+import { Brakes, brakeTone, painted, partTone, tyreTone, wearColour } from "../src/client/ui/cardata.ts";
 import { defaults, KEYS1, KEYS_L, KEYS_R, whole, type Save } from "../src/client/store.ts";
 import { CARS } from "../src/sim/cars.ts";
 import { getLine, getTrack } from "../src/sim/catalog.ts";
@@ -34,4 +35,10 @@ describe("the key for it", () => {
   const load = (keys: Record<string, string[]>) => whole({ settings: { ...defaults(), keys } } as unknown as Partial<Save>, { settings: defaults() } as Save).settings.keys;
   it("has a place on every keyboard that nothing else uses", () => { for (const k of [KEYS1, KEYS_L, KEYS_R]) { const all = Object.values(k).flat(); expect(new Set(all).size).toBe(all.length); expect(k.data.length).toBeGreaterThan(0); } const two = [KEYS_L, KEYS_R].flatMap((k) => [...k.data, ...k.pit, ...k.boost]); expect(new Set(two).size).toBe(two.length); });
   it("comes to a save from before, but never takes a key that is in use", () => { const { data, ...old } = structuredClone(KEYS1); expect(data).toEqual(["Tab", "F3"]); expect(load(old).data).toEqual(["Tab", "F3"]); expect(load({ ...old, look: ["Tab"] }).data).toEqual(["F3"]); expect(load({ ...old, look: ["Tab"] }).look).toEqual(["Tab"]); expect(load({ ...old, data: ["KeyT"] }).data).toEqual(["KeyT"]); });
+});
+describe("the picture of the car", () => {
+  /* Four dots in a row: nothing, the nose, the tail, nothing. */ const px = new Uint8Array([0, 0, 0, 0, 90, 90, 90, REGION.front, 90, 90, 90, REGION.rear, 0, 0, 0, 0]), look = (front: "ok" | "warm" | "hot" | null) => { const t = new Array<"ok" | "warm" | "hot" | null>(8).fill(null), out = new Uint8ClampedArray(16); t[REGION.front] = front; painted(4, 1, px, t, out); return out; };
+  it("leaves a part alone as long as nothing is wrong with it", () => { expect([...look("ok").slice(4, 12)]).toEqual([90, 90, 90, 255, 90, 90, 90, 255]); });
+  it("colours the part that is hurt and no other", () => { const w = look("warm"), h = look("hot"); expect(w[4]).toBeGreaterThan(w[6]! + 60); expect(w[5]).toBeGreaterThan(w[6]! + 60); expect(h[4]).toBeGreaterThan(h[5]! + 60); expect([...h.slice(8, 12)]).toEqual([90, 90, 90, 255]); });
+  it("draws a thin edge round the car", () => { const o = look(null); expect(o[3]).toBeGreaterThan(0); expect(o[15]).toBeGreaterThan(0); });
 });

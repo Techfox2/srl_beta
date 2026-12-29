@@ -19,7 +19,7 @@ export class CrushTexture {
 export interface CarUniforms { [k: string]: THREE.IUniform }
 export const BOX = new THREE.Vector3(1.05, 1.3, 2.75);
 
-const VERT_HEAD = /* glsl */ `
+export const VERT_HEAD = /* glsl */ `
 uniform sampler2D uCrush; uniform float uRow; uniform float uCrushed; uniform vec4 uHide; uniform float uDrop;
 varying vec3 vObj; varying vec3 vObjN; varying float vCrush;
 vec3 node(ivec3 c){ return texelFetch(uCrush, ivec2(c.x + ${LX}*c.y + ${LX * LY}*c.z, int(uRow)), 0).xyz; }
@@ -33,7 +33,7 @@ vec3 crush(vec3 p){
   vec3 q = p*9.; vec3 w = sin(q.yzx*1.7+sin(q.zxy*2.3)) * cos(q.zxy*1.3+q);
   return r + w*m*.10;
 }`;
-const VERT_BODY = /* glsl */ `
+export const VERT_BODY = /* glsl */ `
 vObj = position; vObjN = normal; vCrush = 0.;
 if(uCrushed>.5){ vec3 dq = crush(position); vCrush = length(dq); transformed += dq; }`;
 
@@ -98,7 +98,7 @@ export function sharedUniforms(row: number, crush: CrushTexture): CarUniforms {
     uMir: { value: null }, uMirOn: { value: 0 }, uMirAt: { value: [new THREE.Vector4(0, 0, 1, 1), new THREE.Vector4(0, 0, 1, 1)] }, uMirTo: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   };
 }
-const MAX_DECALS = 10;
+export const MAX_DECALS = 10;
 /** Vertex data every car mesh carries: aCol = colour and livery slot, aMat = roughness, metalness, glow and part, baked shade. */
 export const VERT_IN = /* glsl */ `attribute vec4 aCol; attribute vec4 aMat; varying vec4 vCol; varying vec4 vMat; varying float vShade;`;
 export const VERT_SET = /* glsl */ `vCol=vec4(aCol.rgb*aCol.rgb*(aCol.rgb*.305+.682)+aCol.rgb*.0125,floor(aCol.a*5.1+.5)); { float gp=floor(aMat.z+.5); float gl=floor(gp/16.); vMat=vec4(aMat.x/255.,aMat.y/255.,gl,gp-gl*16.); } vShade=aMat.w/252.;`;
@@ -110,6 +110,36 @@ clearcoatSpecularIndirect*=so; clearcoatSpecularDirect*=smoothstep(.05,.45,sh);
 #endif
 }`;
 const CRUMPLED = /* glsl */ `{ float k=clamp(vCrush*9.,0.,1.); if(k>0.){ vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); if(dot(fn,normal)<0.) fn=-fn; normal=normalize(mix(normal,fn,k*.85)); } }`;
+
+/** What is painted on a car: the names, the number and the pattern. Also for the picture of it in the car data, see plan.ts. */
+export const SKIN = /* glsl */ `// Distance to a decal's outline, in the atlas's own units: above .5 is ink. px = size of a pixel in cells.
+float ink(float id, vec2 uv, float px){ vec2 c=vec2(mod(id,8.),7.-floor(id/8.)); return textureLod(uDecal,(c+clamp(uv,.004,.996))/8.,max(0.,log2(px*${CELL_W}.)-1.)).r; }
+float edge(float d){ float w=fwidth(d)+1e-5; return smoothstep(-w,w,d); }
+// Which name goes on place k: the league's own, the team's boards, or whoever pays for it.
+float brand(float k){ if(k>11.5) return uAds.x<-.5?60.:uAds.x; if(uAds.x<-.5) return 48.+mod(uBrand+k,12.); return k<.5?uAds.x:k<1.5?uAds.y:k<2.5?uAds.z:k<3.5?uAds.y:k<4.5?uAds.x:k<5.5?uAds.z:k<6.5?uAds.y:uAds.z; }
+vec3 livery(vec3 p, vec3 n){
+  float x=abs(p.x); vec3 c=uA; float l=p.z*.42;
+  if(uPat<.5) return c;
+  if(uPat<1.5){ float d=p.y-.42-l*.55-.10*sin(p.z*1.1); c=mix(c,uB,edge(-d)); c=mix(c,uC,edge(.022-abs(d-.045))); }
+  else if(uPat<2.5){ float u=(p.y-.30)*1.5+l*.7; for(int i=0;i<3;i++){ float k=abs(u-.25-float(i)*.21); c=mix(c,i==0?uB:i==1?uC:mix(uB,uC,.5),edge(.065-k)*step(n.y,.55)); } if(n.y>=.55){ for(int i=0;i<3;i++) c=mix(c,i==0?uB:i==1?uC:mix(uB,uC,.5),edge(.05-abs(x-.1-float(i)*.15))); } }
+  else if(uPat<3.5){ float d=p.z-.25+(p.y-.6)*.9; c=mix(c,uB,edge(d)); c=mix(c,uC,edge(.035-abs(d+.09))); }
+  else if(uPat<4.5){ float d=abs(fract((p.z+ (abs(n.x)>.5?abs(p.y-.62)*1.3:x*.9))*.62+.1)-.5)-.36; c=mix(c,uB,edge(-abs(d+.02)+.09)*smoothstep(1.9,-.6,-p.z)); c=mix(c,uC,edge(.02-abs(d+.14))*smoothstep(1.9,-.6,-p.z)); }
+  else if(uPat<5.5){ vec2 q=abs(n.x)>.5?p.zy:p.zx; q=mat2(.707,-.707,.707,.707)*q*11.; float r=clamp((p.z+1.2)*.36,0.,1.); vec2 f=fract(q)-.5; c=mix(c,uB,edge(r*.74-length(f))); }
+  else if(uPat<6.5){ float d1=p.z*.9+p.y*1.7-1.15, d2=p.z*1.5-p.y*1.1-.2; c=mix(c,uB,edge(d1)); c=mix(c,uC,edge(d1)*edge(-d2)*edge(d2+.85)); }
+  else { c=mix(c,uB,edge(.24-abs(p.z-.95+p.y*.25))); c=mix(c,uC,edge(.045-abs(p.z-.60+p.y*.25))); c=mix(c,uB,edge(-p.z-1.75)); }
+  return c;
+}`;
+export const SKIN_IN = /* glsl */ `uniform sampler2D uDecal; uniform vec3 uA,uB,uC; uniform float uPat,uNum,uBrand; uniform vec3 uAds; uniform vec4 uDk[${MAX_DECALS}]; uniform float uDw[${MAX_DECALS}];`;
+/** Gives `col`, the paint at this place, and `sticker`, whether there is something stuck on it. */
+export const coat = (side: number): string => /* glsl */ `vec3 oN = normalize(vObjN); vec3 col = vCol.a>3.5?livery(vObj, oN):vCol.a>2.5?uC:vCol.a>1.5?uB:uA; float sticker=0.;
+{ vec3 pf=fwidth(vObj); float pix=length(pf)*.72; int face=abs(oN.x)>.52?0:oN.y>.55?1:oN.z<0.?3:4;
+  for(int i=0;i<${MAX_DECALS};i++){ vec4 k=uDk[i]; int f=int(k.x+.5); if(k.x<-.5||!(f==face||(f==2&&face==1)||(f==3&&vObj.y>.9&&oN.z<-.25))||(f==0&&vObj.x*sign(oN.x)<${side.toFixed(2)})) continue;
+    vec2 q = f==0?vec2((k.y-vObj.z)*(vObj.x>0.?1.:-1.),vObj.y-k.z) : f==1?vec2(vObj.x-k.y,k.z-vObj.z) : f==2?vec2(k.y-vObj.x,vObj.z-k.z) : f==3?vec2(k.y-vObj.x,vObj.y-k.z) : vec2(vObj.x-k.y,vObj.y-k.z);
+    if(f==2) q.x=(vObj.x-k.y)*-1.; vec2 uv=q/vec2(k.w,k.w*.5)+.5; if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) continue;
+    vec3 at=f==0?vec3(vObj.x>0.?.95:-.95,k.z,k.y):f==1||f==2?vec3(k.y,.9,k.z):vec3(k.y,k.z,vObj.z); float num=step(uDw[i],-.5), px=pix/k.w, d=ink(num>.5?uNum:brand(uDw[i]),uv,px), w=clamp(px*${CELL_W}./50.,.004,.35);
+    float lum=dot(f==3||abs(uAds.x-40.)<.5?col:livery(at,f==0?vec3(1.,0.,0.):vec3(0.,1.,0.)),vec3(.3,.6,.1)); bool light=lum>.24; vec3 mark=light?vec3(.008,.009,.014):vec3(.93,.92,.90);
+    if(num>.5){ float o=smoothstep(.22-w,.22+w,d); col=mix(col,light?vec3(.93,.92,.90):vec3(.008,.009,.014),o); sticker=max(sticker,o); }
+    float t=smoothstep(.5-w,.5+w,d); col=mix(col,mark,t); sticker=max(sticker,t); } }`;
 
 /** `side`: how far out from the middle a surface has to be to carry the marks of the flanks. */
 /** From the seat of a closed car the roof is left out: the eye of a game sits further back than a head does, and would look at the ceiling. The cockpit brings a brow of its own (tools/cars/inside.py). */
@@ -128,33 +158,9 @@ uniform sampler2D uDecal; ${lean ? "" : "uniform mat3 normalMatrix;"} uniform ve
 ${HOLO_HEAD}
 ${FIXING}
 ${ROOFLESS}
-// Distance to a decal's outline, in the atlas's own units: above .5 is ink. px = size of a pixel in cells.
-float ink(float id, vec2 uv, float px){ vec2 c=vec2(mod(id,8.),7.-floor(id/8.)); return textureLod(uDecal,(c+clamp(uv,.004,.996))/8.,max(0.,log2(px*${CELL_W}.)-1.)).r; }
-float edge(float d){ float w=fwidth(d)+1e-5; return smoothstep(-w,w,d); }
-// Which name goes on place k: the league's own, the team's boards, or whoever pays for it.
-float brand(float k){ if(k>11.5) return uAds.x<-.5?60.:uAds.x; if(uAds.x<-.5) return 48.+mod(uBrand+k,12.); return k<.5?uAds.x:k<1.5?uAds.y:k<2.5?uAds.z:k<3.5?uAds.y:k<4.5?uAds.x:k<5.5?uAds.z:k<6.5?uAds.y:uAds.z; }
-vec3 livery(vec3 p, vec3 n){
-  float x=abs(p.x); vec3 c=uA; float l=p.z*.42;
-  if(uPat<.5) return c;
-  if(uPat<1.5){ float d=p.y-.42-l*.55-.10*sin(p.z*1.1); c=mix(c,uB,edge(-d)); c=mix(c,uC,edge(.022-abs(d-.045))); }
-  else if(uPat<2.5){ float u=(p.y-.30)*1.5+l*.7; for(int i=0;i<3;i++){ float k=abs(u-.25-float(i)*.21); c=mix(c,i==0?uB:i==1?uC:mix(uB,uC,.5),edge(.065-k)*step(n.y,.55)); } if(n.y>=.55){ for(int i=0;i<3;i++) c=mix(c,i==0?uB:i==1?uC:mix(uB,uC,.5),edge(.05-abs(x-.1-float(i)*.15))); } }
-  else if(uPat<3.5){ float d=p.z-.25+(p.y-.6)*.9; c=mix(c,uB,edge(d)); c=mix(c,uC,edge(.035-abs(d+.09))); }
-  else if(uPat<4.5){ float d=abs(fract((p.z+ (abs(n.x)>.5?abs(p.y-.62)*1.3:x*.9))*.62+.1)-.5)-.36; c=mix(c,uB,edge(-abs(d+.02)+.09)*smoothstep(1.9,-.6,-p.z)); c=mix(c,uC,edge(.02-abs(d+.14))*smoothstep(1.9,-.6,-p.z)); }
-  else if(uPat<5.5){ vec2 q=abs(n.x)>.5?p.zy:p.zx; q=mat2(.707,-.707,.707,.707)*q*11.; float r=clamp((p.z+1.2)*.36,0.,1.); vec2 f=fract(q)-.5; c=mix(c,uB,edge(r*.74-length(f))); }
-  else if(uPat<6.5){ float d1=p.z*.9+p.y*1.7-1.15, d2=p.z*1.5-p.y*1.1-.2; c=mix(c,uB,edge(d1)); c=mix(c,uC,edge(d1)*edge(-d2)*edge(d2+.85)); }
-  else { c=mix(c,uB,edge(.24-abs(p.z-.95+p.y*.25))); c=mix(c,uC,edge(.045-abs(p.z-.60+p.y*.25))); c=mix(c,uB,edge(-p.z-1.75)); }
-  return c;
-}`)
+${SKIN}`)
       .replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
-vec3 oN = normalize(vObjN); vec3 col = vCol.a>3.5?livery(vObj, oN):vCol.a>2.5?uC:vCol.a>1.5?uB:uA; float sticker=0.;
-{ vec3 pf=fwidth(vObj); float pix=length(pf)*.72; int face=abs(oN.x)>.52?0:oN.y>.55?1:oN.z<0.?3:4;
-  for(int i=0;i<${MAX_DECALS};i++){ vec4 k=uDk[i]; int f=int(k.x+.5); if(k.x<-.5||!(f==face||(f==2&&face==1)||(f==3&&vObj.y>.9&&oN.z<-.25))||(f==0&&vObj.x*sign(oN.x)<${side.toFixed(2)})) continue;
-    vec2 q = f==0?vec2((k.y-vObj.z)*(vObj.x>0.?1.:-1.),vObj.y-k.z) : f==1?vec2(vObj.x-k.y,k.z-vObj.z) : f==2?vec2(k.y-vObj.x,vObj.z-k.z) : f==3?vec2(k.y-vObj.x,vObj.y-k.z) : vec2(vObj.x-k.y,vObj.y-k.z);
-    if(f==2) q.x=(vObj.x-k.y)*-1.; vec2 uv=q/vec2(k.w,k.w*.5)+.5; if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.) continue;
-    vec3 at=f==0?vec3(vObj.x>0.?.95:-.95,k.z,k.y):f==1||f==2?vec3(k.y,.9,k.z):vec3(k.y,k.z,vObj.z); float num=step(uDw[i],-.5), px=pix/k.w, d=ink(num>.5?uNum:brand(uDw[i]),uv,px), w=clamp(px*${CELL_W}./50.,.004,.35);
-    float lum=dot(f==3||abs(uAds.x-40.)<.5?col:livery(at,f==0?vec3(1.,0.,0.):vec3(0.,1.,0.)),vec3(.3,.6,.1)); bool light=lum>.24; vec3 mark=light?vec3(.008,.009,.014):vec3(.93,.92,.90);
-    if(num>.5){ float o=smoothstep(.22-w,.22+w,d); col=mix(col,light?vec3(.93,.92,.90):vec3(.008,.009,.014),o); sticker=max(sticker,o); }
-    float t=smoothstep(.5-w,.5+w,d); col=mix(col,mark,t); sticker=max(sticker,t); } }
+${coat(side)}
 float scr = clamp(vCrush*3.4-.32,0.,1.); float sn=vnoise(vObj*vec3(40.,70.,9.))*.6+vnoise(vObj*vec3(120.,160.,30.))*.4;
 col=mix(col, vec3(.10,.10,.11), smoothstep(.66-scr*.24,.72-scr*.2,sn)*min(1.,scr*1.6)*.85);
 float low=smoothstep(.55,.05,vObj.y); float dirt=uDirt*(.25+low)*(.55+.45*vnoise(vObj*vec3(9.,14.,4.))+.25*vnoise(vObj*60.)-.12); col=mix(col, vec3(.09,.08,.07), clamp(dirt,0.,.7));
