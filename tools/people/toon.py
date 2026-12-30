@@ -273,7 +273,7 @@ def dad(f):
 
 def mum(f):
     H = Head(wide=.97, jaw=.74, chin=.86, cheek=.98, nose=.92, tip=(0, -.033, .0520), ear=.92, lip=1., mouth=.033, curl=.0050, up=28, low=28, tilt=3, neck=.042, hollow=.85, fold=.70, bag=.70)
-    head(f, H, "#f0b896", lips=.62, lipc="#b8504c", blush=.34, hair="#5e2f1c", lash=.0016, brow=([(.019, .049), (.046, .057), (.080, .046)], [.0040, .0050, .0044, .0022], .0052))
+    head(f, H, "#f0b896", lips=.62, lipc="#b8504c", blush=.34, hair="#5e2f1c", lash=.0019, brow=([(.019, .049), (.046, .057), (.080, .046)], [.0040, .0050, .0044, .0022], .0052))
     # A bob: one solid body, neck and all, that falls from a parting on her right down to the jaw and turns in a little there. The fringe sweeps over to her left.
     PX = -.036; O = A(PX, .10, -.092); turn = lambda p: np.degrees(np.arctan2(p[:, 0] - O[0] * step(-.02, .12, p[:, 1]), p[:, 2] - O[2])); face = lambda p: step(-.075, -.030, p[:, 2])
     fall = lambda p: smax(loft(p, [(-.150, 0, -.098, .108, .090, 2.3), (-.120, 0, -.098, .125, .108, 2.3), (-.07, 0, -.096, .133, .120, 2.3), (.00, 0, -.090, .134, .132, 2.2), (.06, 0, -.086, .128, .134, 2.1), (.10, 0, -.084, .108, .114, 2.)]), p[:, 2] + .046 + .35 * np.maximum(-p[:, 1] - .07, 0) - .25 * np.maximum(p[:, 1], 0), .022)
@@ -298,7 +298,7 @@ def mum(f):
 
 def coat(f, g, W, colour, r, long, y0, wide, lap, hem, rough=.82, tris=2300, box=None):
     """A jacket over the trunk g: open in front above the button at y0, `wide` at the neck, with lapels. lap: outline of the left one, widths by height."""
-    S = sleeves(f, r, long=long); full = lambda p: smin(g(p) - .013, S(p), .026); w = lambda y: .002 + wide * np.clip((y - y0) / (f.J["neck"][1] - .02 - y0), 0, 1) ** .85 + .10 * np.maximum(y0 - y, 0); body = lambda p: smax(smax(full(p), np.where(p[:, 2] > -.02, w(p[:, 1]) - np.abs(p[:, 0]), -.05), .007), hem - p[:, 1], .008); lo, hi = box; f.solid("wear", body, lo, hi, .0062, tris, hexed(colour), rough, W)
+    S = sleeves(f, r, long=long); full = lambda p: smin(g(p) - .013, S(p), .026); w = lambda y: .002 + wide * np.clip((y - y0) / (f.J["neck"][1] - .02 - y0), 0, 1) ** .85 + .10 * np.maximum(y0 - y, 0); body = lambda p: smax(smax(full(p), np.where(p[:, 2] > f.J["neck"][2] - .022, w(p[:, 1]) - np.abs(p[:, 0]), -.05), .007), hem - p[:, 1], .008); lo, hi = box; f.solid("wear", body, lo, hi, .0062, tris, hexed(colour), rough, W)
     ys, xs = zip(*lap)
     def flap(p): x, y = np.abs(p[:, 0]), p[:, 1]; return smax(smax(smax(np.abs(full(p) - .0055) - .0045, (x - np.interp(y, ys, xs)) * .75, .004), w(y) - .001 - x, .004), np.maximum(np.maximum(y0 - y, y - ys[-1]), .02 - p[:, 2]), .004)
     f.solid("wear", flap, (-.13, y0 - .02, 0), (.13, ys[-1] + .02, hi[2]), .0038, 560, np.clip(hexed(colour) * 1.06 + .01, 0, 1), rough, W, err=.002)
@@ -324,17 +324,18 @@ def plate(f, at, n, half, r, colour, W, rough=.5, up=(0, 1, 0)): z = unit(n); x 
 
 def doctor(f):
     H = Head(wide=.96, jaw=.70, chin=.84, cheek=.97, nose=.94, nosew=1.10, tip=(0, -.035, .0495), ear=.92, lip=.85, mouth=.032, curl=.0035, up=25, low=25, tilt=5, neck=.042, hollow=.88, deep=.86, fold=.55, bag=.55)
-    head(f, H, "#edbf9b", lips=.50, lipc="#b45a50", blush=.24, hair="#2a211f", lash=.0015, brow=([(.019, .047), (.046, .053), (.082, .045)], [.0040, .0050, .0044, .0024], .0050))
-    # Combed back from the forehead into a bun high on the back of the head, held by a band.
-    K = spot(H, way(np.array([180.]), np.array([38.])), .034)[0]; ax = unit(K - TOP); X = unit(np.cross(A(1, 0, 0), ax)); Y = np.cross(ax, X); spin = lambda p: np.degrees(np.arctan2((p - TOP) @ Y, (p - TOP) @ X))
-    knot = lambda p: (lambda q: norm(q * [1, 1, 1]) - .046 - .0040 * np.sin(3 * np.arctan2(q @ Y, q @ X) + 120 * norm(q - ax * (q @ ax)[:, None]) + 2))(p - K - ax * .012)
+    head(f, H, "#edbf9b", lips=.62, lipc="#b04f49", blush=.26, hair="#2a211f", lash=.0019, brow=([(.019, .047), (.046, .053), (.082, .045)], [.0040, .0050, .0044, .0024], .0050))
+    # Combed back from the forehead into a bun, high enough that somebody who lies in front of her still sees it, held by a band.
+    K = spot(H, way(np.array([180.]), np.array([66.])), .034)[0]; ax = unit(K - TOP); X = unit(np.cross(A(1, 0, 0), ax)); Y = np.cross(ax, X); spin = lambda p: np.degrees(np.arctan2((p - TOP) @ Y, (p - TOP) @ X))
+    knot = lambda p: (lambda q: norm(q) - .051 - .0040 * np.sin(3 * np.arctan2(q @ Y, q @ X) + 120 * norm(q - ax * (q @ ax)[:, None]) + 2))(p - K - ax * .012)
     wisps = [strand(H, [(q * 58, 22), (q * 69, 6), (q * 73, -14), (q * 66, -36)], [.006, .008, .009, .013], [.008, .010, .008, .002], n=10) for q in (1, -1)]
     body = combed(H, lambda p, a, e: .0125 + .006 * step(20, 70, e), line((0, .100), (30, .097), (52, .080), (66, .040), (76, .012), (88, .022), (100, .020), (115, -.030), (135, -.070), (180, -.078)), [(lambda p, a, e: spin(p), 17, .0080, lambda p, a, e: step(.95, .75, (unit(p - TOP) @ ax)) * step(.03, .07, np.hypot(p[:, 0], p[:, 2] + .084)))])
     hair(f, H, lambda p: smin(smin(body(p), knot(p), .006), np.minimum(wisps[0](p), wisps[1](p)), .004), "#2e2422", tris=4600, rough=.42, light=.16, grey=("#8f8a86", lambda p: .55 * np.exp(-((np.abs(p[:, 0]) - .088) / .014) ** 2 - ((p[:, 2] + .035) / .035) ** 2) * step(-.02, .03, p[:, 1])))
     q = np.linspace(0, 2 * np.pi, 25)[:-1]; C = K - ax * .026; ringed = lambda p: (lambda v: np.hypot(np.hypot(v @ X, v @ Y) - .030, v @ ax) - .0075)(p - C); V, F, N = mesh(ringed, C - .06, C + .06, .0045, 360); f.onhead("wear", V, F, N, hexed("#35606e"), .7)
+    for q in (1, -1): c = A(q * .1155, -.047, -.070); V, F, N = mesh(lambda p, c=c: ball(p, c, .0062), c - .014, c + .014, .0028, 90); f.onhead("wear", V, F, N, hexed("#d9b25a"), .25)
     # A pale blue blouse, a white coat, a stethoscope, a badge, and a board with papers under the left arm.
     J = f.J; rows = [(.80, 0, .012, .152, .112, 2.3), (.90, 0, -.002, .134, .102, 2.3), (1.00, 0, .000, .136, .108, 2.3), (1.10, 0, .008, .146, .118, 2.3), (1.21, 0, .018, .128, .088, 2.3), (1.272, 0, .032, .084, .068, 2.2), (1.30, 0, .040, .058, .058, 2.)]; r = (.062, .056, .050); T = trunk(f, rows, (.045, .054)); W = drape(f, rows, r)
-    f.solid("wear", T, (-.24, .72, -.18), (.24, 1.42, .25), .0065, 600, hexed("#86b4d6"), .85, W); collar(f, T, W, "#9cc6e4", (0, 1.302, .040), (.054, .056), up=.010, drop=.018, point=.030, open_=.6, tris=520, thick=.0065)
+    f.solid("wear", T, (-.24, .72, -.18), (.24, 1.42, .25), .0065, 600, hexed("#86b4d6"), .85, W); collar(f, T, W, "#9cc6e4", (0, 1.302, .040), (.054, .056), up=.010, drop=.004, point=.044, open_=.6, tris=520, thick=.0065)
     white = "#eceff0"; full = coat(f, T, W, white, r, .90, 1.045, .062, [(1.045, .004), (1.13, .062), (1.185, .092), (1.192, .070), (1.215, .084), (1.27, .078), (1.30, .074)], .56, box=((-.34, .46, -.22), (.34, 1.42, .34)))
     skirt = lambda p: loft(p, [(.50, 0, .012, .188, .140, 2.4), (.70, 0, .012, .182, .138, 2.4), (.86, 0, .008, .165, .127, 2.4), (.93, 0, .000, .150, .117, 2.3), (.98, 0, .000, .132, .100, 2.3)]); f.solid("wear", lambda p: smax(skirt(p), np.where(p[:, 2] > 0, .004 + .09 * np.maximum(1.0 - p[:, 1], 0) - np.abs(p[:, 0]), -.05), .008), (-.24, .42, -.18), (.24, 1.02, .22), .0080, 700, hexed(white), .82, W)
     C = cord(f, full, [(.048, 1.115, .20), (.066, 1.20, .16), (.075, 1.285, .08), (.055, 1.325, -.01), (0, 1.335, -.045), (-.055, 1.325, -.01), (-.075, 1.285, .08), (-.068, 1.19, .17), (-.052, 1.10, .20), (-.050, 1.05, .20)], .0062, .0125, "#25292e", W); p0, n0 = on(full, *C[-1][:2]); f.solid("wear", lambda p, c=p0 + n0 * .012, R=frame(n0, A(1, 0, .01)): (lambda u: smax(np.hypot(u[:, 0], u[:, 2]) - .021, np.abs(u[:, 1]) - .007, .004))((p - c) @ R), p0 - .05, p0 + .05, .0034, 160, hexed("#c3c9ce"), .25, W, False)
@@ -378,7 +379,7 @@ def voice(f):
         for x, rad, w_, c, k in ((.010, .041, .014, "#2b2f36", .85), (.026, .036, .010, "#16181c", .35)): o = ear * [q, 1, 1] + [q * x, 0, 0]; V, F, N = mesh(lambda p, o=o, rad=rad, w_=w_: (lambda v: smax(np.hypot(v[:, 1], v[:, 2]) - rad, np.abs(v[:, 0]) - w_, .010))(p - o), o - .07, o + .07, .0050, 260); f.onhead("wear", V, F, N, hexed(c), k)
     P = curve([(.140, -.020, -.070), (.138, -.060, -.020), (.105, -.105, .040), (.060, -.112, .072)], 20); V, F = tube(P, np.tile(A(0, 1., 0), (20, 1)), np.full(20, .0036), np.full(20, .0036), 6); F = F if vol(V, F) > 0 else F[:, ::-1]; f.onhead("wear", V, F, normals(V, F), hexed("#1c1f24"), .4); V, F, N = mesh(lambda p: ell(p, P[-1], (.0150, .0115, .0115)), P[-1] - .03, P[-1] + .03, .0032, 200); f.onhead("wear", V, F, N, hexed("#24272d"), .95)
     J = f.J; rows = [(.47, 0, .000, .158, .120, 2.3), (.60, 0, -.010, .152, .118, 2.4), (.74, 0, -.012, .160, .122, 2.4), (.86, 0, -.002, .168, .114, 2.5), (.965, 0, .012, .150, .092, 2.4), (1.030, 0, .024, .098, .074, 2.2), (1.062, 0, .030, .066, .066, 2.)]; r = (.067, .058, .049); T = trunk(f, rows, (.052, .064)); W = drape(f, rows, r)
-    f.solid("wear", T, (-.27, .40, -.18), (.27, 1.20, .22), .0065, 600, hexed("#eef0f3"), .85, W); collar(f, T, W, "#f6f7f9", (0, 1.066, .034), (.061, .062), up=.012, drop=.018, point=.030, gap=10, open_=.55, tris=560)
+    f.solid("wear", T, (-.27, .40, -.18), (.27, 1.20, .22), .0065, 600, hexed("#eef0f3"), .85, W); collar(f, T, W, "#f6f7f9", (0, 1.066, .034), (.061, .062), up=.012, drop=.006, point=.042, gap=10, open_=.55, tris=560)
     full = coat(f, T, W, "#262b36", r, .93, .815, .058, [(.815, .004), (.88, .060), (.955, .098), (.962, .074), (.985, .090), (1.03, .082), (1.065, .076)], .47, box=((-.40, .38, -.22), (.40, 1.20, .43)))
     for q in "LR": a, b = J["fore" + q], J["hand" + q]; u = unit(b - a); e = b + u * .004; f.solid("wear", lambda p, a=a, e=e, u=u: smax(rod(p, a, e, .043, .043), np.abs((p - e) @ u + .02) - .022, .005), e - .09, e + .09, .0050, 300, hexed("#f6f7f9"), .85, "fore" + q)
     width = lambda y: np.interp(y, [.80, 1.030, 1.036, 1.066], [.033, .0165, .0215, .0255]); base = lambda x, y: on(T, x, y); V, F, C, k, y = [], [], [], 0, .80; m = np.array([-1, -.96, -.5, 0, .5, .96, 1]); offs = np.array([-.004, .0065, .0100, .0112, .0100, .0065, -.004])
