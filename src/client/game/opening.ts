@@ -13,6 +13,7 @@ import { Booth, crest, Inset, newFilm } from "../gfx/booth.ts";
 import { loadBodies } from "../gfx/carfile.ts";
 import { type Job, Crews } from "../gfx/crew.ts";
 import { loadInside } from "../gfx/inside.ts";
+import { introduce } from "../gfx/late.ts";
 import { aiLook, type Look, teamAds } from "../gfx/looks.ts";
 import { Parlour } from "../gfx/parlour.ts";
 import { preloadDrivers } from "../gfx/people.ts";
@@ -87,6 +88,7 @@ async function sunday(reel: Reel, pics: Shots, from: "sofa" | "car" | "tyre" | "
   const t = getTrack(WHERE), L = t.length, looks: Look[] = FIELD.map(([, num], i) => (i === VALE ? HIS : i === TILDA ? HERS : { ...aiLook(300 + i, num), ads: teamAds(num) })), entrants: Entrant[] = FIELD.map(([name, num], i) => ({ id: `prl${num}`, name, num, look: 0, ...(i === TILDA ? {} : { ai: { skill: 0.7, nerve: 0.35, steady: 0.9 } }) })); let room!: Parlour, voice!: Booth, gus!: Booth, guard: Guard | null = null;
   const s = await cover("A Sunday in October", async () => {
     await fetched(() => Promise.all([loadBodies("formula", looks), loadInside("formula"), loadPlace(WHERE), preloadDrivers()])); leaveRooms(); engine.frame = null; room = new Parlour(); voice = new Booth("voice"); gus = new Booth("gus"); await fetched(() => Promise.all([room.dad.ready, room.mum.ready, voice.actor.ready, gus.actor.ready]));
+    /* The living room and the two booths are shown to the graphics driver before the curtain opens, or each of them stops the picture when it is first seen. */ const end = seconds(6); await introduce(engine.renderer, room.scene, room.cam, () => room.frame(0.001), end); for (const b of [voice, gus]) await introduce(engine.renderer, b.scene, b.cam, () => b.draw(engine.post, 0.001, win.w, win.h, engine.scale), end);
     return openSession({ track: t, cfg: { car: "formula", laps: LAPS, seed: 21, mode: "race", damage: 0.35, wet: false, rolling: false, steward: false, real: true }, entrants, looks, players: [{ car: TILDA, device: bestDevice() }], arrive: 0, real: true, /* The button on a phone, and a pause that lies on another key. */ onPause: () => reel.pause(), onStep: () => guard?.step(),
       /* A race lets a wreck fade away. This one is what everybody looks at. And no crew waits for her. */ onFrame: (q) => { const x = q.race.st[TILDA]!; if (x.out) x.touchedT = q.race.time; q.me.slot.order = 0; } });
   });

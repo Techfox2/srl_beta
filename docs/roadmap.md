@@ -40,6 +40,14 @@ The owner played the career from the first scene on 30 December 2026 and said th
 - **A line under the wheels** when the car is seen from the side, where they touch the ground. It belongs to the shadow under the car in `gfx/fx.ts`, and the branch `srl_beta_Timo` changes that file, also to make the car sit firmer. Look again once it is merged.
 - **The main menu stutters** on the owner's computer.
 
+Found on the way, in files the branch `srl_beta_Timo` changes too. They wait until it is in `main`:
+
+- `session.ts`, `frame()`: a slot whose car has an AI in it (`race.ai[p.car]`) should read into `SPARE`. Otherwise an untouched controller overrules the AI. The film gets round it with `hold`.
+- `session.ts`, `prime()`: it should prepare the seat although the car is still coming down the beam. Then `openSeated()` in `play.ts` can go.
+- `session.ts`, `aboard()`: in split screen the second player's cockpit has no dashboard and no wheel, because `beat` is one counter for both and the shadow of the second one is never painted.
+- `school.ts`, `lessons()`: the yard and the cones are built after the curtain has opened. They belong into `furnish` of `openSession`.
+- `style.css`: the keyframes `adrift` and `adrift2` aren't used any more.
+
 ## Later
 
 - An iPhone app, and a Windows program with full force feedback. [docs/apps.md](apps.md) compares the ways to get there and says what comes first.
