@@ -29,6 +29,17 @@ These parts were built without the hardware to check them.
 - A browser for tracks other players share
 - German texts and voices
 
+## Ideas from playing the opening
+
+The owner played the career from the first scene on 30 December 2026 and said these things on the way. They are not built yet. The story and the look are for both owners to decide.
+
+- **People like cartoon figures everywhere.** The five people of the film got that look first. The twelve drivers' faces, Arno, Mika, the pit crew, the stands and Tilda's portrait in the paper are still the realistic ones.
+- **The third newspaper** could say more than who gets seat 21: who else is in, what TFX Labs wants, what the old league thinks of it.
+- **A narrator for the papers.** Today the commentator reads two or three sentences for each page. Somebody could read the whole article.
+- **The land round Spielberg looks edgy,** with too many hard corners. It needs a picture of the spot: the hills, the edge of the road, or the kerbs.
+- **A line under the wheels** when the car is seen from the side, where they touch the ground. It belongs to the shadow under the car in `gfx/fx.ts`, and the branch `srl_beta_Timo` changes that file, also to make the car sit firmer. Look again once it is merged.
+- **The main menu stutters** on the owner's computer.
+
 ## Later
 
 - An iPhone app, and a Windows program with full force feedback. [docs/apps.md](apps.md) compares the ways to get there and says what comes first.
