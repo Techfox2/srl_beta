@@ -1,0 +1,8 @@
+/*
+ * The curtain on the way onto a track: the last picture of the particles, moved by the browser alone, because the game itself is busy behind it. It comes a little closer and then goes round in a small circle, always at the same
+ * speed: after a minute it looks as it did after a second. There is one picture. Two of them, one over the other, drift apart, and then every stroke is there twice. How far it goes and how close it comes belong together:
+ * at any moment it has to reach over all four edges. The circle begins where the picture lay, and along the strokes.
+ */
+/* Below it lies the same picture in its old place, already tearing open. The two are not seen together for long. */ .cover.dots.out { transition-duration: 0.28s; }
+/* `.dots` is the name of a row of something else as well, and as a row the caption stood at the left edge. */ .cover.dots { display: grid; } .cover.dots canvas.still { inset: 0; width: 100%; height: 100%; will-change: transform, scale; scale: 1.15; animation: cover-near 7s cubic-bezier(0.3, 0.3, 0.5, 1) both, cover-round 22s linear infinite; } @keyframes cover-near { from { scale: 1.001; } to { scale: 1.15; } } @keyframes cover-round { from { transform: translate(1.315vmin, 2.697vmin) rotate(-116deg) translate(3vmin) rotate(116deg); } to { transform: translate(1.315vmin, 2.697vmin) rotate(244deg) translate(3vmin) rotate(-244deg); } }
+@media (prefers-reduced-motion: reduce) { .cover.dots canvas.still { animation: none; scale: 1; } }

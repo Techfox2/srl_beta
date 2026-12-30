@@ -5,6 +5,7 @@ import { KART } from "../../sim/cars.ts";
 import { at, sample, type Track } from "../../sim/track.ts";
 import { Fleet, newPose, type Pose } from "./fleet.ts";
 import { PARKED } from "./kartpark.ts";
+import { late } from "./late.ts";
 import type { Look } from "./looks.ts";
 import { Person } from "./people.ts";
 
@@ -18,7 +19,7 @@ export class Yard {
     this.track = track; const colours = ["#b8231a", "#e0b414", "#2f7a46", "#1f4f9e", "#c8541a"]; this.fleet = new Fleet("kart", PARKED.map((_, i) => rental([3, 12, 5, 9, 14][i]!, colours[i]!)), shadows, lod, true); this.root.add(this.fleet.root);
     PARKED.forEach(([s, d, turn], i) => { const p = newPose(), rest = (f: number) => 9.81 / (2 * Math.PI * f) ** 2; this.ground(s, d, p.p); p.p.y = track.py[0]! + 0.04 + KART.cg; p.q.setFromAxisAngle(UP, Math.atan2(-P.tx, -P.tz) - turn); p.comp = [rest(KART.freqF), rest(KART.freqF), rest(KART.freqR), rest(KART.freqR)]; p.steer = [0.5, -0.3, 0.1, -0.7, 0.4][i]!; this.poses.push(p); this.fleet.views[i]!.U.uReveal!.value = 2; });
     this.arno = new Person({ ...rental(1, "#33402f", "#c8541a"), helmet: "#c8541a" }, ""); this.mika = new Person(rental(4), ""); for (const p of [this.arno, this.mika]) { p.key.copy(sun).normalize(); p.U.uKeyI!.value = 0.5; p.talks = true; this.root.add(p.group); }
-    void this.arno.set({ face: 8, hair: 15, skin: "#d9a07c", tint: "#8d8a84", eyes: 5, build: 2 }); void this.mika.set({ face: 5, hair: 4, skin: "#b98660", tint: "#2b1a12", eyes: 2, build: 0 }); this.arno.mood = 0.25; this.mika.mood = 0.9;
+    void late(this.arno.set({ face: 8, hair: 15, skin: "#d9a07c", tint: "#8d8a84", eyes: 5, build: 2 })); void late(this.mika.set({ face: 5, hair: 4, skin: "#b98660", tint: "#2b1a12", eyes: 2, build: 0 })); this.arno.mood = 0.25; this.mika.mood = 0.9;
     this.stand(this.arno, 9, track.hw[0]! + 6.1); this.stand(this.mika, 11.2, track.hw[0]! + 6.3);
   }
   private ground(s: number, d: number, o: THREE.Vector3): THREE.Vector3 { at(this.track, s, d, P); return o.set(P.x, P.y, P.z); }

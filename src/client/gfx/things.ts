@@ -6,6 +6,7 @@ import { clamp, lerp, rng, smooth } from "../../sim/math.ts";
 import { photo, photos } from "../photos.ts";
 import { save } from "../store.ts";
 import { box, drawn, into, lathe, std, tube, type V3 } from "./bits.ts";
+import { late } from "./late.ts";
 import { PAL } from "./looks.ts";
 import { loadHelmet, lookUniforms, makeHelmet } from "./people.ts";
 import { playerLook } from "./showroom.ts";
@@ -52,14 +53,14 @@ void main(){ vec3 q=vP-vec3(0.,.085,0.); float f=0.; for(int i=0;i<7;i++) f+=blo
   },
   frame() {
     const g = new THREE.Group(), all = photos(), pick = save.career.mem.find((x) => x.startsWith("frame:"))?.slice(6), p = (pick && photo(pick)) || all[0], wood = std(0x8a5a34, 0.5), W = 0.27, H = W * 1.25; for (const [w, h, x, y] of [[W + 0.07, 0.024, 0, H / 2 + 0.023], [W + 0.07, 0.024, 0, -H / 2 - 0.023], [0.024, H + 0.07, W / 2 + 0.023, 0], [0.024, H + 0.07, -W / 2 - 0.023, 0]] as const) into(g, box(w, h, 0.026, 0.005), wood, x, y, 0.013); into(g, new THREE.PlaneGeometry(W + 0.03, H + 0.03), std(0xf1ede4, 0.9), 0, 0, 0.006);
-    { const m = std(0xffffff, 0.38), t = new THREE.TextureLoader().load(p?.src ?? strangers); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; into(g, new THREE.PlaneGeometry(W - 0.024, H - 0.03), m, 0, 0, 0.008); } g.position.set(0.215, 1.7, -2.198); return { root: g, from: [0.2, 1.6, -1.25], to: [0.215, 1.69, -2.198], fov: 32 };
+    { const m = std(0xffffff, 0.38); let t!: THREE.Texture; void late(new Promise<unknown>((r) => { t = new THREE.TextureLoader().load(p?.src ?? strangers, r, undefined, r); })); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; into(g, new THREE.PlaneGeometry(W - 0.024, H - 0.03), m, 0, 0, 0.008); } g.position.set(0.215, 1.7, -2.198); return { root: g, from: [0.2, 1.6, -1.25], to: [0.215, 1.69, -2.198], fov: 32 };
   },
   bus() {
     const g = new THREE.Group(), black = std(0x15161a, 0.42), steel = std(0x8f939c, 0.35, { metalness: 0.8 }); into(g, new THREE.TorusGeometry(0.2, 0.0135, 18, 72), black); for (let i = 0; i < 44; i++) { const a = (i / 44) * 6.283, q = into(g, new THREE.SphereGeometry(0.0062, 8, 6).scale(1.5, 1, 1), black, Math.cos(a) * 0.2, Math.sin(a) * 0.2, -0.0105); q.rotation.z = a; } for (const a of [-0.35, Math.PI + 0.35, -Math.PI / 2]) { const q = into(g, box(0.19, 0.022, 0.009, 0.004).translate(0.1, 0, 0), steel); q.rotation.z = a; q.position.z = 0.004; } into(g, new THREE.CylinderGeometry(0.056, 0.062, 0.03, 40).rotateX(Math.PI / 2), black, 0, 0, 0.01);
     into(g, new THREE.CircleGeometry(0.044, 40), std(0xffffff, 0.5, { map: drawn(256, 256, (c) => { c.fillStyle = "#7a1c22"; c.fillRect(0, 0, 256, 256); c.fillStyle = "#f3efe2"; c.beginPath(); c.arc(128, 128, 104, 0, 7); c.fill(); c.fillStyle = "#7a1c22"; c.font = '900 118px "Archivo Variable", sans-serif'; c.textAlign = "center"; c.fillText("14", 128, 150); c.font = '700 26px "Archivo Variable", sans-serif'; c.fillText("SEA FRONT", 128, 188); }) }), 0, 0, 0.026); g.position.set(1.772, 1.72, -1.5); g.rotation.set(0, -Math.PI / 2, 0); g.rotation.z = 0.12; return { root: g, from: [0.75, 1.5, -1.05], to: [1.77, 1.7, -1.5], fov: 32 };
   },
   helmet() {
-    const g = new THREE.Group(), m = std(0x23252d, 0.35, { metalness: 0.7 }); into(g, new THREE.CylinderGeometry(0.075, 0.078, 0.01, 40), m, 0, 0.005, 0); into(g, new THREE.CylinderGeometry(0.009, 0.009, 0.075, 16), m, 0, 0.045, 0); into(g, new THREE.SphereGeometry(0.05, 24, 14, 0, 7, 0, 1.4).scale(1, 0.5, 1), std(0x101116, 0.8), 0, 0.075, 0); const U = lookUniforms(playerLook(), ""); U.uLit!.value = 0.7; void loadHelmet().then((H) => { if (g.userData.gone) return; const h = makeHelmet(H, U, 1), b = new THREE.Box3().setFromObject(h), y = b.min.y; h.position.y = 0.05 - y; const t = new THREE.Group(); t.add(h); t.scale.setScalar(0.9); t.rotation.y = 0.45; g.add(t); });
+    const g = new THREE.Group(), m = std(0x23252d, 0.35, { metalness: 0.7 }); into(g, new THREE.CylinderGeometry(0.075, 0.078, 0.01, 40), m, 0, 0.005, 0); into(g, new THREE.CylinderGeometry(0.009, 0.009, 0.075, 16), m, 0, 0.045, 0); into(g, new THREE.SphereGeometry(0.05, 24, 14, 0, 7, 0, 1.4).scale(1, 0.5, 1), std(0x101116, 0.8), 0, 0.075, 0); const U = lookUniforms(playerLook(), ""); U.uLit!.value = 0.7; void late(loadHelmet().then((H) => { if (g.userData.gone) return; const h = makeHelmet(H, U, 1), b = new THREE.Box3().setFromObject(h), y = b.min.y; h.position.y = 0.05 - y; const t = new THREE.Group(); t.add(h); t.scale.setScalar(0.9); t.rotation.y = 0.45; g.add(t); }));
     g.position.set(1.53, 0.912, -1.985); return { root: g, from: [1.05, 1.2, -1.2], to: [1.52, 1.07, -1.99], fov: 32 };
   },
   fish() {
