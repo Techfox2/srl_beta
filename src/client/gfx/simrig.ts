@@ -7,6 +7,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp01, lerp, smooth } from "../../sim/math.ts";
 import { box, drawn, into, lathe, std, tube, type V3 } from "./bits.ts";
 import { wheelModel } from "./inside.ts";
+import { late } from "./late.ts";
 import { type Look, PAL } from "./looks.ts";
 import { loadHelmet, lookUniforms, makeHelmet } from "./people.ts";
 
@@ -88,7 +89,7 @@ export class SimRig {
       this.tip.position.set(0, 1.735, 0.27); this.tip.userData.loose = true; g.add(this.tip); into(this.tip, new THREE.SphereGeometry(0.03, 32, 24), metal, 0, -0.022, -0.02); return;
     }
     if (id === "helmet") {
-      const g = this.piece(id, [...HANG], [-0.3, 0.15, -0.66], [0.8, 0.95, 0]), U = lookUniforms(this.look, ""); (U.uVisor!.value as THREE.Vector3).set(0.02, 0.02, 0.025); const hang = new THREE.Group(); hang.position.set(...HANG); hang.rotation.x = 0.12; hang.userData.loose = true; g.add(hang); void loadHelmet().then((H) => { if (this.gone) return; const q = makeHelmet(H, U, 0); hang.add(q); });
+      const g = this.piece(id, [...HANG], [-0.3, 0.15, -0.66], [0.8, 0.95, 0]), U = lookUniforms(this.look, ""); (U.uVisor!.value as THREE.Vector3).set(0.02, 0.02, 0.025); const hang = new THREE.Group(); hang.position.set(...HANG); hang.rotation.x = 0.12; hang.userData.loose = true; g.add(hang); void late(loadHelmet().then((H) => { if (this.gone) return; const q = makeHelmet(H, U, 0); hang.add(q); }));
       // Where others have a visor this one has a dark band with a line of light in it: the projectors sit behind it.
       for (const [y, col, k] of [[0.012, PAL.cyan, 1.2], [0.004, PAL.yellow, 0.8], [-0.004, PAL.pink, 0.8]] as const) { const L: V3[] = []; for (let i = 0; i <= 30; i++) { const a = (i / 30 - 0.5) * 2.1; L.push([Math.sin(a) * 0.134, y, 0.006 - Math.cos(a) * 0.147]); } this.seam(tube(L, 0.0011, 60), hang, col, 1, k); }
       into(hang, new THREE.CylinderGeometry(0.03, 0.038, 0.024, 36), ink, 0, 0.148, 0.02); into(hang, tube([[0, 0.155, 0.02], [0, 0.2, 0.026], [0, 0.236, 0.026]], 0.012, 20), rubber); into(hang, tube([[0.02, 0.15, 0.03], [0.05, 0.2, 0.09], [0.035, 0.235, 0.15], [0.012, 0.25, 0.19]], 0.0045, 40), rubber); return;

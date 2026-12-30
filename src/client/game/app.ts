@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { audio, line, pick, type Line } from "../audio/audio.ts";
 import { engine } from "../engine.ts";
 import { Kitchen, type Meal } from "../gfx/kitchen.ts";
+import { arrived, forget, introduce } from "../gfx/late.ts";
 import { dull } from "../gfx/lean.ts";
 import { Room } from "../gfx/room.ts";
 import { Showroom } from "../gfx/showroom.ts";
@@ -12,9 +13,10 @@ import { persist, save } from "../store.ts";
 import { el } from "../ui/dom.ts";
 import { ask, button, layer, ui } from "../ui/kit.ts";
 import { speech, type Speech } from "../gfx/speech.ts";
+import "../ui/cover.css";
 
 /** Some other place, for a few minutes. */
-interface Set { readonly scene?: import("three").Scene; frame(dt: number): void; dispose(): void; mouse: { set(x: number, y: number): unknown } }
+interface Set { readonly scene?: import("three").Scene; readonly cam?: import("three").Camera; frame(dt: number): void; dispose(): void; mouse: { set(x: number, y: number): unknown } }
 let show: Showroom | null = null, room: Room | null = null, stove: Set | null = null;
 /** Development switches: a bot at the wheel, and time running faster. */
 export const dev = { bot: false, speed: 1, /** Where the karting begins. */ lesson: 0 };
@@ -22,14 +24,14 @@ export const seconds = (s: number): Promise<void> => new Promise((r) => setTimeo
 /** The same on the road: behind the pause menu no time passes. */
 export async function within(s: { paused: boolean; disposed: boolean }, sec: number): Promise<void> { while ((sec > 0 || s.paused) && !s.disposed) { await seconds(0.1); if (!s.paused) sec -= 0.1; } }
 export function tween(sec: number, f: (k: number) => void): Promise<void> { return new Promise((res) => { let t = 0; const step = (dt: number) => { t += dt * dev.speed; const k = Math.min(1, t / sec); f(k); if (k >= 1) { engine.each.delete(step); res(); } }; engine.each.add(step); }); }
-export function showroom(): Showroom { cold(); if (room) { room.dispose(); room = null; } mode.driving = false; sideways(false); if (!show) { engine.post.cut(); show = new Showroom(); } const s = show; engine.frame = (dt) => s.frame(dt); return s; }
+export function showroom(): Showroom { cold(); if (room) { room.dispose(); room = null; forget(); } mode.driving = false; sideways(false); if (!show) { engine.post.cut(); show = new Showroom(); } const s = show; engine.frame = (dt) => s.frame(dt); return s; }
 /** Down the hall, for two minutes. */
 export const kitchen = (m: Meal): Kitchen => stage(() => new Kitchen(m));
 export function stage<T extends Set>(make: () => T): T { leaveRooms(); engine.post.cut(); const k = make(); if (k.scene) dull(k.scene, 0.4); stove = k; addEventListener("pointermove", look); engine.frame = (dt) => k.frame(dt); return k; }
 const cold = (): void => { stove?.dispose(); stove = null; };
-export function bedroom(): Room { cold(); if (show) { show.dispose(); show = null; } mode.driving = false; sideways(false); if (!room) { engine.post.cut(); room = new Room(); addEventListener("pointermove", look); } const r = room; engine.frame = (dt) => r.frame(dt); return r; }
+export function bedroom(): Room { cold(); if (show) { show.dispose(); show = null; } mode.driving = false; sideways(false); if (!room) { engine.post.cut(); forget(); room = new Room(); addEventListener("pointermove", look); } const r = room; engine.frame = (dt) => r.frame(dt); return r; }
 const look = (e: PointerEvent): void => { (room ?? stove)?.mouse.set((e.clientX / win.w) * 2 - 1, (e.clientY / win.h) * 2 - 1); };
-export function leaveRooms(): void { show?.dispose(); show = null; room?.dispose(); room = null; cold(); removeEventListener("pointermove", look); }
+export function leaveRooms(): void { show?.dispose(); show = null; room?.dispose(); room = null; cold(); forget(); removeEventListener("pointermove", look); }
 
 /** Particles run together until nothing else can be seen. Whatever comes next begins behind them. */
 export async function dissolve(sec = 2.2): Promise<void> { audio.ui("beam"); const s = engine.post.state, w = engine.swarm, calm = save.settings.calm; if (!calm && !w.on) { w.form = 0.002; w.gone = 0; } await tween(calm ? Math.min(sec, 1.4) : sec, (k) => { if (calm) s.fade = k; else w.form = Math.max(w.form, k); }); }
@@ -37,12 +39,19 @@ export function clearLens(sec = 0.9): Promise<void> { const s = engine.post.stat
 /** Between two places somebody still has to draw the particles. Finds out whether anybody does, and if not, it is dark behind them. */
 function somewhere(): void { const n = engine.post.drawn; engine.frame?.(0.001, performance.now()); if (engine.post.drawn > n) return; const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(); engine.frame = (dt) => engine.post.render(s, c, engine.time, dt); }
 /** The picture of this moment, for the browser to move by itself while the game is busy. */
-function still(): HTMLCanvasElement { const E = engine.renderer.domElement, c = document.createElement("canvas"), k = Math.min(1, 1100 / Math.max(E.width, E.height)); c.width = Math.max(2, Math.round(E.width * k)); c.height = Math.max(2, Math.round(E.height * k)); engine.frame?.(0.001, performance.now()); c.getContext("2d")!.drawImage(E, 0, 0, c.width, c.height); return c; }
+function still(): HTMLCanvasElement { const E = engine.renderer.domElement, c = document.createElement("canvas"), k = Math.min(1, 1100 / Math.max(E.width, E.height)); c.width = Math.max(2, Math.round(E.width * k)); c.height = Math.max(2, Math.round(E.height * k)); engine.frame?.(0.001, performance.now()); c.getContext("2d")!.drawImage(E, 0, 0, c.width, c.height); c.className = "still"; return c; }
+/** The longest anybody waits for something that comes late, in seconds. A file that is missing or a slow line shuts nobody out. */
+const MOST = 9;
+/** Behind the curtain: everything that belongs to the place has to be there, and the graphics driver has to know all of it. Until then nothing is drawn, nobody would see it, and all of it is there sooner. */
+async function settled(): Promise<void> {
+  const place = room ?? stove, draw = engine.frame, end = new Promise<void>((r) => setTimeout(r, MOST * 1000)); if (place) engine.frame = null;
+  try { await Promise.race([arrived(), end]); if (place?.scene && place.cam && draw) await introduce(engine.renderer, place.scene, place.cam, () => draw(0.001, performance.now()), end); } catch (e) { console.warn("settled", e); } finally { if (place && !engine.frame) engine.frame = draw; }
+}
 /** Covers the screen while something heavy is built: with three moving stripes, or, on the way onto a track (`swarm`) and wherever the particles have already closed, with them. */
 export async function cover<T>(what: string, build: () => T | Promise<T>, swarm = false): Promise<T> {
-  const w = engine.swarm, dots = !save.settings.calm && (swarm || w.form >= 0.99); if (dots) somewhere(); if (dots && (w.form < 1 || w.gone)) await dissolve(1); const kids: HTMLElement[] = [el("div", { class: "cover-bars" }, el("i"), el("i"), el("i"))]; if (dots) { const a = still(), b = document.createElement("canvas"); b.width = a.width; b.height = a.height; b.getContext("2d")!.drawImage(a, 0, 0); kids.splice(0, 1, a, b); }
+  const w = engine.swarm, dots = !save.settings.calm && (swarm || w.form >= 0.99); if (dots) somewhere(); if (dots && (w.form < 1 || w.gone)) await dissolve(1); const kids: HTMLElement[] = [el("div", { class: "cover-bars" }, el("i"), el("i"), el("i"))]; if (dots) kids.splice(0, 1, still());
   const c = el("div", { class: `cover${dots ? " dots" : ""}`, role: "status" }, ...kids, el("p", {}, what)); ui().append(c); await new Promise((r) => setTimeout(r, 60)); c.classList.add("in"); await new Promise((r) => setTimeout(r, dots ? 260 : 430));
-  try { const v = await build(); /* The view out of the window belongs to the room. Nobody waits for it for long. */ if (room) await Promise.race([room.ready, new Promise((r) => setTimeout(r, 4000))]); engine.post.cut(); return v; } catch (e) { if (dots) void clearLens(0.6); throw e; } finally { await new Promise((r) => setTimeout(r, 80)); c.classList.add("out"); setTimeout(() => c.remove(), 600); /* On a track the arrival clears the view. Anywhere else, if nobody has begun to by now, it happens by itself. */ if (dots && !swarm) setTimeout(() => { if (w.form >= 0.99 && !w.gone) void clearLens(1.2); }, 300); }
+  try { const v = await build(); await settled(); engine.post.cut(); return v; } catch (e) { if (dots) void clearLens(0.6); throw e; } finally { await new Promise((r) => setTimeout(r, 80)); c.classList.add("out"); setTimeout(() => c.remove(), 600); /* On a track the arrival clears the view. Anywhere else, if nobody has begun to by now, it happens by itself. */ if (dots && !swarm) setTimeout(() => { if (w.form >= 0.99 && !w.gone) void clearLens(1.2); }, 300); }
 }
 /** What has to be downloaded before a place can be built. Where the line is gone, in a tunnel for example, it says so and tries again, instead of leaving somebody in front of an empty stage. */
 export async function fetched(get: () => Promise<unknown>): Promise<void> {
