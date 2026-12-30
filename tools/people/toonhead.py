@@ -61,7 +61,7 @@ class Head:
         a, b = s.flow(p, high); w = s.k["mouth"]; o = np.zeros_like(p)
         if what == "open": H = .041; j = s.drop(p); o[:, 1] = H * (.5 * b - j); o[:, 0] = -.16 * w * a; o[:, 2] = -.30 * H * j
         if what == "round": g = np.minimum(a * a + b * b, 1); o[:, 0] = -.40 * w * a; o[:, 1] = .0055 * b; o[:, 2] = .0100 * g
-        if what == "smile": o[:, 0] = .20 * w * a; o[:, 1] = .0125 * a * a + .0015 * b
+        if what == "smile": o[:, 0] = .20 * w * a; o[:, 1] = .0125 * a * a
         if what == "worry": o[:, 1] = -.0060 * a * a; o[:, 0] = -.08 * w * a
         return o
     def cheeks(s, p): return np.exp(-((np.abs(p[:, 0]) - .064) ** 2 + (p[:, 1] + .043) ** 2) / .024 ** 2) * step(-.05, 0, p[:, 2])
