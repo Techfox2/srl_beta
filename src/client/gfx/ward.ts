@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { rng, smooth } from "../../sim/math.ts";
+import { engine } from "../engine.ts";
 import { lean } from "../path.ts";
 import { Actor } from "./cast.ts";
 import { dull } from "./lean.ts";
@@ -16,6 +17,7 @@ export const LIES = {
 export class Ward extends Stage {
   readonly doctor = new Actor("doctor"); /** Beats a minute. */ rate = 62; /** Told at every beat. */ onBeat: (() => void) | null = null; /** How far the doctor has come to the bed, 0..1. */ here = 0;
   private beat = 0.4; private wave: CanvasRenderingContext2D; private screen: THREE.CanvasTexture; private x = 0; private drops: THREE.Mesh; private yaw = 0; private since = 9;
+  private sun = new THREE.DirectionalLight(0xffdcae);
   constructor() {
     super(LIES.up); const s = this.scene, r = rng(12); s.background = new THREE.Color(0xdfe7ea); this.exposure = 1.05; this.sway = 0.5;
     const std = (color: THREE.ColorRepresentation, roughness = 0.8, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...o }), into = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, cast = true, g: THREE.Object3D = s) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = cast; q.receiveShadow = true; g.add(q); return q; };
@@ -47,11 +49,12 @@ export class Ward extends Stage {
     { const g = new THREE.Group(); g.position.set(-0.75, 0, -2.05); g.rotation.y = 0.35; s.add(g); box(0.46, 0.05, 0.44, 0, 0.46, 0, std(0x35607a, 0.8), 0.02, g); box(0.46, 0.4, 0.04, 0, 0.78, -0.22, std(0x35607a, 0.8), 0.02, g); for (const x of [-0.2, 0.2]) for (const z of [-0.2, 0.2]) into(new THREE.CylinderGeometry(0.012, 0.012, 0.46, 12), chrome, x, 0.23, z, true, g); const h = new THREE.Group(); h.position.set(0, 0.62, 0.02); h.rotation.y = 0.5; g.add(h); into(new THREE.SphereGeometry(0.135, 40, 28, 0, Math.PI * 2, 0, 2.2).scale(0.92, 1, 1.12), new THREE.MeshPhysicalMaterial({ clearcoat: 1, roughness: 0.3, map: canvas(512, 256, (c) => { c.fillStyle = "#a3130d"; c.fillRect(0, 0, 512, 256); c.fillStyle = "#f3efe6"; c.fillRect(0, 60, 512, 16); c.font = "italic 900 70px 'Archivo Variable', sans-serif"; c.textAlign = "center"; for (const x of [128, 384]) c.fillText("21", x, 142); c.strokeStyle = "rgba(40,36,34,.85)"; for (let i = 0; i < 26; i++) { c.lineWidth = 0.8 + r() * 3; const x = 200 + r() * 160, y = 20 + r() * 130; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 40 + r() * 70, y + 14 + r() * 20); c.stroke(); } }) }), 0, 0, 0, true, h); into(new THREE.SphereGeometry(0.137, 40, 12, 0.35, Math.PI - 0.7, 1.28, 0.52).scale(0.92, 1, 1.12), std(0x0a0c10, 0.08, { metalness: 0.5 }), 0, 0, 0, true, h); }
 
     // Light: the lamp in the ceiling, and the day.
-    const top = new THREE.SpotLight(0xf4fbff, 15, 7, 1.15, 0.9, 1.6); top.position.set(0.3, 2.46, -0.5); top.target.position.set(0.05, 0, -0.3); top.castShadow = true; top.shadow.mapSize.set(1024, 1024); top.shadow.bias = -0.0006; top.shadow.normalBias = 0.012; top.shadow.radius = 5; const sun = new THREE.DirectionalLight(0xffdcae, 5.5); /* Low over the hills, a little from the left: under the blind it reaches the bed, and between the slats the wall behind it. */ sun.position.set(-5.2, 3.33, -0.75); sun.target.position.set(0, 1.25, -0.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.75, right: 2.75, top: 2.3, bottom: -2.3, near: 0.5, far: 11 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.01; /* What the sky sends in. It stands outside, so that it lights the reveal and the slats and leaves no spot on the wall. */ const soft = new THREE.PointLight(0xffecd4, 17, 14, 1.5); soft.position.set(-5, 1.9, -0.7); s.add(top, top.target, sun, sun.target, soft, new THREE.HemisphereLight(0xeef2f2, 0xb4b09c, 1.0));
+    const top = new THREE.SpotLight(0xf4fbff, 15, 7, 1.15, 0.9, 1.6); top.position.set(0.3, 2.46, -0.5); top.target.position.set(0.05, 0, -0.3); top.castShadow = true; top.shadow.mapSize.set(1024, 1024); top.shadow.bias = -0.0006; top.shadow.normalBias = 0.012; top.shadow.radius = 5; const sun = this.sun; /* Low over the hills. Between the slats and under the blind it reaches the bed and the floor behind it, and it stays below the doctor's face. */ sun.position.set(-5.2, 3.33, -0.75); sun.target.position.set(0, 1.25, -0.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -2.75, right: 2.75, top: 2.3, bottom: -2.3, near: 0.5, far: 11 }); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.01; /* What the sky sends in. It stands outside, so that it lights the reveal and the slats and leaves no spot on the wall. */ const soft = new THREE.PointLight(0xffecd4, 17, 14, 1.5); soft.position.set(-5, 1.9, -0.7); s.add(top, top.target, sun, sun.target, soft, new THREE.HemisphereLight(0xeef2f2, 0xb4b09c, 1.0));
     this.doctor.key.set(0.35, 0.8, 0.1).normalize(); s.add(this.doctor.group); this.ready(0.55); if (lean) dull(s, 0.4); void dark;
   }
   go(v: keyof typeof LIES, sec = 1.4): void { this.to(LIES[v], sec); }
   protected step(dt: number): void {
+    /* On the lowest quality nothing throws a shadow, not even the wall. There the sun is only a warm side to things. */ this.sun.intensity = engine.q.shadows ? 5.5 : 0.8;
     // The doctor is there or is not: somebody who has slept for nine days misses things.
     const k = smooth(0, 1, this.here), g = this.doctor.group; g.position.set(-1.55 + 0.91 * k, 0, -2.2 + 2.07 * k); g.visible = k > 0.5; this.yaw = Math.atan2(-(0 - g.position.x), -(0.93 - g.position.z)); g.rotation.y = this.yaw; this.doctor.lean = 0.9 * k; this.doctor.update(dt, this.cam.position);
     this.beat -= dt; this.since += dt; if (this.beat <= 0) { this.beat += 60 / this.rate; this.since = 0; this.onBeat?.(); }

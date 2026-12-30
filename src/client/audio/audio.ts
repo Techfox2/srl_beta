@@ -144,8 +144,26 @@ class Audio {
   /** All of it goes through here, so that faint(0) can end it when somebody skips the scene. */ private heart: GainNode | null = null;
   /** The machine beside a bed in a hospital. */
   pulse(v = 0.1): void { this.blip(988, 0.11, "sine", v, 986); this.blip(1976, 0.06, "sine", v * 0.2, 1974); }
-  /** A page of a newspaper is turned. */
-  leaf(): void { const c = this.ctx; if (!c || c.state !== "running") return; const t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.wn; s.loop = true; f.type = "bandpass"; f.Q.value = 0.7; f.frequency.setValueAtTime(1900, t); f.frequency.linearRampToValueAtTime(4200, t + 0.28); f.frequency.linearRampToValueAtTime(1500, t + 0.62); g.gain.setValueAtTime(0.0001, t); for (const [at, v] of [[0.05, 0.1], [0.12, 0.03], [0.24, 0.13], [0.33, 0.04], [0.45, 0.16], [0.52, 0.03], [0.7, 0.0001]] as const) g.gain.linearRampToValueAtTime(v, t + at); s.connect(f).connect(g).connect(this.bFx); s.start(t, Math.random()); s.stop(t + 0.75); }
+  /** A page of a large newspaper is turned. It takes as long as the page on the screen: fingers, the sweep, and the flap when it has come over. If the sound has only just been woken, it waits for that. */
+  leaf(): void {
+    const c = this.ctx; if (!c) return; const play = (): void => { const t = c.currentTime + 0.01, s = c.createBufferSource(), p = c.createStereoPanner(), far = c.createGain(); s.buffer = this.sheet(c); p.pan.setValueAtTime(0.3, t); p.pan.linearRampToValueAtTime(-0.35, t + 0.65); far.gain.value = 0.3; s.connect(p).connect(this.bFx); p.connect(far).connect(this.room); s.start(t); };
+    if (c.state === "running") play(); else { const at = performance.now(); void c.resume().then(() => { /* Later than this the page has long been turned. */ if (c.state === "running" && performance.now() - at < 400) play(); }).catch(() => undefined); }
+  }
+  /** The sound of one sheet, a different one each time. Paper is hundreds of tiny snaps, where a fold jumps from one side to the other, over the noise of the folds that rub. A sheet as large as this also pushes air, and claps when it comes down. */
+  private sheet(c: BaseAudioContext): AudioBuffer {
+    const R = Math.random, n = Math.round(0.96 * SR), b = c.createBuffer(1, n, SR), o = b.getChannelData(0), land = 0.585 + R() * 0.05, fast = 0.36 + R() * 0.05, pinch = 0.1 + R() * 0.05, bump = (t: number, at: number, w: number): number => Math.exp(-(((t - at) / w) ** 2)), after = (t: number, at: number, w: number): number => (t < at ? 0 : Math.exp(-(t - at) / w));
+    const grip = (t: number): number => Math.min(1, t / 0.012) * (after(t, 0, 0.055) + 0.8 * bump(t, pinch, 0.035)), sweep = (t: number): number => bump(t, fast, 0.13), clap = (t: number): number => after(t, land, 0.032) + 0.45 * after(t, land + 0.075, 0.028), rest = (t: number): number => after(t, land + 0.03, 0.1);
+    // The folds and the air: two bands cut out of one noise. The lower one rises and falls with the speed of the sheet.
+    let l1 = 0, b1 = 0, l2 = 0, b2 = 0, q1 = 0, q2 = 0, jag = 0.5, want = 0.5; for (let i = 0; i < n; i++) {
+      const t = i / SR, w = R() * 2 - 1, v = sweep(t), g = grip(t), k = clap(t); if (i % 230 === 0) want = R() ** 3 * 2.6; jag += (want - jag) * 0.03;
+      const f1 = 2 * Math.sin((Math.PI * (1500 + 900 * g + 700 * v)) / SR); l1 += f1 * b1; b1 += f1 * (w - l1 - 1.1 * b1); const f2 = 2 * Math.sin((Math.PI * (220 + 560 * v + 300 * k)) / SR); l2 += f2 * b2; b2 += f2 * (w - l2 - 0.9 * b2);
+      /* Newsprint is soft: hardly anything above 6000. */ q1 += 0.5 * (b1 - q1); q2 += 0.5 * (q1 - q2); o[i] = q2 * (0.12 + 0.88 * jag) * (0.8 * g + 0.62 * v + 1.1 * k + 0.4 * rest(t)) + b2 * (0.95 * v + 1.5 * k) + (t > land ? 0.4 * Math.sin(2 * Math.PI * (112 * (t - land) - 1.6 * Math.exp(-(t - land) / 0.03))) * after(t, land, 0.04) : 0);
+    }
+    // The snaps: thick and fast under the fingers and when it lands, fewer on the way.
+    for (let t = 0.004; t < 0.88; t += -Math.log(1 - R() * 0.999) / (60 + 420 * grip(t) + 240 * sweep(t) + 700 * clap(t) + 260 * rest(t))) { const f = 900 * 6 ** R(), d = (0.9 + R() * 2.4) / f, a = (0.1 + 1.15 * R() ** 4) * (1 - 0.45 * (f / 5400)) * (0.5 + 0.5 * Math.min(1, grip(t) + sweep(t) + clap(t))), at = Math.round(t * SR), m = Math.min(n - at, Math.round(d * 6 * SR)), ph = R() * 6.28; for (let i = 0; i < m; i++) o[at + i]! += a * Math.sin((2 * Math.PI * f * i) / SR + ph) * Math.exp(-i / SR / d); }
+    // Every sheet is as loud as the last one, whatever chance has put into it.
+    let e = 0; for (let i = 0; i < n; i++) e += o[i]! ** 2; const k = 0.17 / Math.sqrt(e / n); for (let i = 0; i < n; i++) o[i] = Math.tanh(o[i]! * k * 1.1) * Math.min(1, (n - i) / (0.1 * SR)); return b;
+  }
   /** In the helicopter: its rotor, from inside. */
   private blades: { stop(): void } | null = null;
   chopper(on: boolean): void { this.blades?.stop(); this.blades = null; const c = this.ctx; if (!on || !c || c.state !== "running") return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = rotorLoop(c); s.loop = true; f.type = "lowpass"; f.frequency.value = 900; g.gain.value = 0; g.gain.setTargetAtTime(0.5, c.currentTime, 0.4); s.connect(f).connect(g).connect(this.bFx); s.start(); this.blades = { stop: () => { g.gain.setTargetAtTime(0, c.currentTime, 0.2); s.stop(c.currentTime + 1.2); } }; }
