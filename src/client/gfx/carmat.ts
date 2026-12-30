@@ -94,7 +94,7 @@ const PASSING_HEAD = "uniform vec4 uLampA,uLampB; uniform vec3 uLampC;";
 export function sharedUniforms(row: number, crush: CrushTexture): CarUniforms {
   return {
     uCrush: { value: crush.tex }, uRow: { value: row }, uCrushed: { value: 0 }, /** Lost wings and mirrors, and the steering wheel. */ uHide: { value: new THREE.Vector4(0, 0, 0, 0) }, uDrop: { value: 0 }, uReveal: { value: 2 }, uFix: { value: new THREE.Vector4(0, 0, 0, 2) }, uFixR: { value: new THREE.Vector4(1, 1, 1, -1) }, /** How far away the new part still is. */ uFixAt: { value: new THREE.Vector3() }, uTime: { value: 0 }, uCarLit: { value: 1 },
-    uBrake: { value: 0 }, uHead: { value: 1 }, uDirt: { value: 0.12 }, uRain: { value: 0 }, /** The amber lamps of a safety car. */ uBeacon: { value: 0 }, uFlap: { value: 0 }, /** Fans in the tail: how far from the middle, how high, how fast. */ uFan: { value: new THREE.Vector3() }, uDash: { value: idleScreen() }, uSteer: { value: 0 }, uWheelAt: { value: new THREE.Vector4() }, /** The driver sits in it: the cockpit is another model then. */ uSeat: { value: 0 }, /** Half width, belt line, from where to where: paint in there is the inside of the car. */ uBox: { value: new THREE.Vector4() }, /** The lamps over the road, behind and ahead: place in the world and power. */ uLampA: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampB: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampC: { value: new THREE.Color(1, 1, 1) },
+    uBrake: { value: 0 }, uHead: { value: 1 }, uDirt: { value: 0.12 }, uRain: { value: 0 }, /** The amber lamps of a safety car. */ uBeacon: { value: 0 }, uFlap: { value: 0 }, /** Fans in the tail: how far from the middle, how high, how fast. */ uFan: { value: new THREE.Vector3() }, uDash: { value: idleScreen() }, uSteer: { value: 0 }, uWheelAt: { value: new THREE.Vector4() }, /** The driver sits in it: the cockpit is another model then. */ uSeat: { value: 0 }, /** Half width, belt line, from where to where: paint in there is the inside of the car. */ uBox: { value: new THREE.Vector4() }, /** How far forward the roof reaches just now: what lies ahead of it is left out. */ uLid: { value: 0 }, /** The left and the right mirror, for whoever sits in the car: where the middle of the glass goes, and how far it turns towards the driver, rad. And where it was, and how much larger it gets. */ uMirBy: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uMirMid: { value: [new THREE.Vector4(0, 0, 0, 1), new THREE.Vector4(0, 0, 0, 1)] }, /** The lamps over the road, behind and ahead: place in the world and power. */ uLampA: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampB: { value: new THREE.Vector4(0, 0, 0, 0) }, uLampC: { value: new THREE.Color(1, 1, 1) },
     uMir: { value: null }, uMirOn: { value: 0 }, uMirAt: { value: [new THREE.Vector4(0, 0, 1, 1), new THREE.Vector4(0, 0, 1, 1)] }, uMirTo: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   };
 }
@@ -142,8 +142,8 @@ export const coat = (side: number): string => /* glsl */ `vec3 oN = normalize(vO
     float t=smoothstep(.5-w,.5+w,d); col=mix(col,mark,t); sticker=max(sticker,t); } }`;
 
 /** `side`: how far out from the middle a surface has to be to carry the marks of the flanks. */
-/** From the seat of a closed car the roof is left out: the eye of a game sits further back than a head does, and would look at the ceiling. The cockpit brings a brow of its own (tools/cars/inside.py). */
-const ROOFLESS = /* glsl */ `uniform float uSeat; uniform vec4 uBox; bool roofed(){ return uSeat>.5&&uBox.x>.3&&vObj.y>uBox.y+.11&&abs(vObj.x)<uBox.x+.12&&vObj.z>uBox.z-.1&&vObj.z<uBox.w; }`;
+/** From the seat of a closed car the roof is left out: the eye of a game sits further back than a head does, and would look at the ceiling. The cockpit brings a brow of its own (tools/cars/inside.py). When the head turns it slides shut from behind (`uLid`), or one would look into the sky beside the door. */
+const ROOFLESS = /* glsl */ `uniform float uSeat; uniform vec4 uBox; uniform float uLid; bool overhead(){ return uSeat>.5&&uBox.x>.3&&vObj.y>uBox.y+.11&&abs(vObj.x)<uBox.x+.12&&vObj.z>uBox.z-.1&&vObj.z<uBox.w; } bool roofed(){ return overhead()&&vObj.z<uLid; }`;
 export function paintMaterial(U: CarUniforms, decals: Decal[], look: Look, side = 0): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({ /* Colour below, lacquer above. The colour itself hardly mirrors anything: when it did, a bright sky lay on every car like chalk. */ color: 0xffffff, metalness: 0, roughness: 0.55, specularIntensity: 0.35, clearcoat: 1, clearcoatRoughness: 0.045, envMapIntensity: 1.15 });
   const dk = Array.from({ length: MAX_DECALS }, (_, i) => { const d = decals[i]; return d ? new THREE.Vector4(d[0], d[1], d[2], d[3]) : new THREE.Vector4(-1, 0, 0, 1); }), dw = Array.from({ length: MAX_DECALS }, (_, i) => decals[i]?.[4] ?? -2);
@@ -168,7 +168,7 @@ float flake=0.; if(uFinish>1.5){ float fz=length(vViewPosition); flake=(1.-smoot
 diffuseColor.rgb = col;
 // From the seat you see the skin from behind, and the tub. Nobody paints those.
 if(roofed()) discard;
-bool within=uSeat>.5&&(!gl_FrontFacing||(abs(vObj.x)<uBox.x&&/* the footwell reaches further forward, under the bonnet */vObj.y<uBox.y*(vObj.z>uBox.z?1.:.58)&&vObj.z>uBox.z-.9&&vObj.z<uBox.w)); if(within) diffuseColor.rgb=vec3(.020,.021,.025)*(.8+.4*vnoise(vObj*vec3(60.,60.,60.)));`)
+bool within=uSeat>.5&&(!gl_FrontFacing||/* a duct in the roof */overhead()||(abs(vObj.x)<uBox.x&&/* the footwell reaches further forward, under the bonnet */vObj.y<uBox.y*(vObj.z>uBox.z?1.:.58)&&vObj.z>uBox.z-.9&&vObj.z<uBox.w)); if(within) diffuseColor.rgb=vec3(.020,.021,.025)*(.8+.4*vnoise(vObj*vec3(60.,60.,60.)));`)
       .replace("#include <roughnessmap_fragment>", /* glsl */ `float roughnessFactor = roughness; if(uFinish>.5&&uFinish<1.5) roughnessFactor=.62; else if(uFinish>1.5) roughnessFactor=.27; roughnessFactor=mix(roughnessFactor,.85,clamp(dirt*1.4+scr*.5,0.,1.)); if(within) roughnessFactor=.7;`)
       .replace("#include <metalnessmap_fragment>", /* glsl */ `float metalnessFactor = within?0.:(uFinish>1.5?.78:metalness)*(1.-sticker);`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${CRUMPLED}`)
@@ -184,7 +184,7 @@ material.clearcoatF0 = vec3(.07); /* Fresh lacquer, polished before every race: 
       .replace("#include <aomap_fragment>", SHADE)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>\n${holo(false)}`);
   };
-  m.customProgramCacheKey = () => `srl-paint-13-${side}`;
+  m.customProgramCacheKey = () => `srl-paint-14-${side}`;
   return m;
 }
 const NO_ADS: [number, number, number] = [-1, -1, -1];
@@ -198,11 +198,12 @@ export function trimMaterial(U: CarUniforms, instanced = false): THREE.MeshStand
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${VERT_IN} ${instanced ? "attribute vec4 aInst; attribute vec3 aTint; varying vec4 vInst; varying vec3 vTint;" : ""} uniform float uFlap,uSteer,uSeat${instanced ? "" : ",uTime"}; uniform vec4 uWheelAt,uFixR; uniform vec3 uFixAt,uFan;\n${VERT_HEAD}`)
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${VERT_IN} ${instanced ? "attribute vec4 aInst; attribute vec3 aTint; varying vec4 vInst; varying vec3 vTint;" : ""} uniform float uFlap,uSteer,uSeat${instanced ? "" : ",uTime"}; uniform vec4 uWheelAt,uFixR; uniform vec3 uFixAt,uFan; uniform vec4 uMirBy[2],uMirMid[2];\n${VERT_HEAD}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERT_SET}\n${instanced ? "vInst=aInst; vTint=aTint; vObj=position; vObjN=normal; vCrush=0.;" : VERT_BODY}
 ${instanced ? "if((vMat.w>.5&&vMat.w<1.5&&aInst.z>.55)||(vMat.w>1.5&&aInst.z<.35)) transformed*=0.;" : `
 int part=int(vMat.w+.5); if((part==1&&uHide.x>.5)||(part==2&&uHide.y>.5)||(part==3&&uHide.z>.5)||(part==4&&uHide.y>.5)||(part==5&&uHide.w>.5)||(uSeat>.5&&(part==5||part==6||/* the plain black windows of the simpler models, known by their polish */(vMat.x>.05&&vMat.x<.07&&vMat.y>.08&&vMat.y<.12)))) transformed=vec3(0.,-50.,0.);
 if(uFixR.w>.5&&(part==int(uFixR.w+.5)||(uFixR.w>1.5&&part==4))) transformed+=uFixAt;
+if(part==3&&uSeat>.5) { vec4 to=position.x<0.?uMirBy[0]:uMirBy[1], was=position.x<0.?uMirMid[0]:uMirMid[1]; if(to.y>.1){ vec3 q=(transformed-was.xyz)*was.w; float c=cos(to.w), s=sin(to.w); transformed=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s)+to.xyz; } }
 if(part==4) transformed.y+=uFlap>0.?uFlap*.06*step(0.,transformed.z):uFlap*.055*smoothstep(2.3,2.48,transformed.z);
 if(part==7){ float sd=sign(position.x), a=uTime*uFan.z*sd, c=cos(a), s=sin(a); vec2 q=transformed.xy-vec2(sd*uFan.x,uFan.y); transformed.xy+=vec2(q.x*c-q.y*s,q.x*s+q.y*c)-q; }
 if(part==5){ vec3 q=transformed-uWheelAt.xyz; float c=cos(uWheelAt.w),s=-sin(uWheelAt.w),a=cos(uSteer),b=sin(uSteer); q=vec3(q.x,q.y*c+q.z*s,q.z*c-q.y*s); q=vec3(q.x*a-q.y*b,q.x*b+q.y*a,q.z); transformed=vec3(q.x,q.y*c-q.z*s,q.y*s+q.z*c)+uWheelAt.xyz; }`}`);
@@ -218,7 +219,7 @@ if(kind==1) totalEmissiveRadiance+=vec3(1.,.012,.006)*(.5+uBrake*2.8)${instanced
 ${instanced ? "if(kind==5) totalEmissiveRadiance+=vec3(1.,.18,.02)*vInst.y*vInst.y*7.;" : ""}`)
       .replace("#include <opaque_fragment>", `${instanced ? "" : "if(int(vMat.z+.5)==7&&uMirOn>.5){ vec4 k=vObj.x<0.?uMirAt[0]:uMirAt[1], to=vObj.x<0.?uMirTo[0]:uMirTo[1]; vec2 q=clamp((vObj.xy-k.xy)/k.zw,0.,1.); vec2 e=min(q,1.-q); outgoingLight=texture2D(uMir,to.xy+vec2(1.-q.x,q.y)*to.zw).rgb*vec3(.83,.86,.88)*smoothstep(-.01,.05,min(e.x*1.8,e.y))+reflectedLight.directSpecular*.1; }"}\n#include <opaque_fragment>\n${holo(instanced)}`);
   };
-  m.customProgramCacheKey = () => `srl-trim-19-${instanced}`;
+  m.customProgramCacheKey = () => `srl-trim-20-${instanced}`;
   return m;
 }
 

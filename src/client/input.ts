@@ -102,6 +102,8 @@ export class Slot {
     return top > 0.5 ? 1 : 0;
   }
   /** Where the driver looks with the stick that does not steer: right and down are positive, nothing at rest. */ gaze: [number, number] = [0, 0];
+  /** What the driver asks for just now, whatever the car makes of it: at 260 km/h it hardly turns its wheels, however far somebody steers. */
+  get asks(): { steer: number; throttle: number; brake: number } { return { steer: this.want("steerR") - this.want("steerL"), throttle: this.want("throttle"), brake: this.want("brake") }; }
   /** Edge-triggered: true once per press. */
   pressed(a: Action): boolean { return this.now.has(a) && !this.prev.has(a); }
   held(a: Action): boolean { return this.now.has(a); }

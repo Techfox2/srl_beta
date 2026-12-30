@@ -13,13 +13,13 @@ export class Rear {
    * mirrors: where the one on the right is, the left one mirrors it. mid: the glass of the one in the middle and a place behind the cabin to look from. Either may be missing.
    * hide: things that are only there for the driver, and things too small to be seen in a mirror. across: width of the picture on the screen, in its own pixels.
    */
-  constructor(o: { mirrors: THREE.Vector3 | null; mid: { glass: THREE.Vector3; tail: THREE.Vector3 } | null; hide: THREE.Object3D[]; across: number; quality: keyof typeof MOST; split: boolean }) {
+  constructor(o: { mirrors: THREE.Vector3 | null; /** Where the driver sees them, left and right, if that is somewhere else. */ seen?: readonly THREE.Vector3[] | null; mid: { glass: THREE.Vector3; tail: THREE.Vector3 } | null; hide: THREE.Object3D[]; across: number; quality: keyof typeof MOST; split: boolean }) {
     this.hide = o.hide; this.every = o.quality === "low" ? 3 : o.quality === "medium" || o.split ? 2 : 1;
     // The middle one takes up to two fifths of the screen, and more dots than the screen has are wasted.
     const w = Math.max(384, Math.min(MOST[o.quality], Math.round((o.across * 0.42) / 8) * 8)); this.rt = new THREE.WebGLRenderTarget(w, w / 2, { type: THREE.HalfFloatType, samples: o.quality === "low" || o.quality === "medium" ? 0 : 2 });
     const add = (side: Side, h: number, asp: number, p: THREE.Vector3, yaw: number, pitch: number, glass: THREE.Vector3, wide: number): void => void this.views.push({ side, cam: new THREE.PerspectiveCamera((2 * Math.atan(Math.tan((h * Math.PI) / 360) / asp) * 180) / Math.PI, asp, 0.15, 900), p, turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, Math.PI + yaw, 0, "YXZ")), glass, wide, seen: false });
     if (o.mid) add("mid", 54, 4, o.mid.tail, 0, -0.035, o.mid.glass, 0.5);
-    if (o.mirrors) for (const s of [-1, 1] as const) { const p = new THREE.Vector3(o.mirrors.x * s, o.mirrors.y, o.mirrors.z); add(s < 0 ? "left" : "right", 38, 2, p, s * 0.15, -0.03, p, 0.2); }
+    if (o.mirrors) for (const s of [-1, 1] as const) { const p = new THREE.Vector3(o.mirrors.x * s, o.mirrors.y, o.mirrors.z); add(s < 0 ? "left" : "right", 38, 2, p, s * 0.15, -0.03, o.seen?.[s < 0 ? 0 : 1] ?? p, 0.2); }
   }
   get tex(): THREE.Texture { return this.rt.texture; }
   /** False until every mirror has had a picture. */ get ready(): boolean { return this.views.every((v) => v.seen); }

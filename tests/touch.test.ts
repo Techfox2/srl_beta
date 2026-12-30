@@ -61,3 +61,7 @@ describe("thumbs", () => {
   it("steers from where the thumb came down and never past full lock", () => { const f = { x: 200, x0: 200 }; expect(slide(f, 80)).toBe(0); f.x = 160; expect(slide(f, 80)).toBeLessThan(0); f.x = 280; expect(slide(f, 80)).toBe(1); f.x = 400; expect(slide(f, 80)).toBe(1); });
   it("turning back works at once after sliding too far", () => { const f = { x: 400, x0: 200 }; slide(f, 80); f.x = 360; const v = slide(f, 80); expect(v).toBeLessThan(0.5); expect(v).toBeGreaterThan(0); f.x = 320; expect(slide(f, 80)).toBeCloseTo(0, 6); });
 });
+it("at racing speed the car hardly turns its wheels, so a lesson has to ask the hands and not the car", () => {
+  const t = getTrack("spielberg"), r = new Race(t, { car: "formula", laps: 3, seed: 1, mode: "race", damage: 0, wet: false, rolling: false, steward: false } as never, [{ id: "a", name: "A", num: 1, look: 0 }] as never, getLine(t, "formula")); r.put(0, 4185, 0, 72);
+  for (const kind of ["thumb", "keys", "stick", "tilt"] as const) { const h = new Hands(); let rack = 0; for (let i = 0; i < 60; i++) rack = h.move(r.cars[0]!, kind, 1, 0, 0, 1, 1 / 60); expect(Math.abs(rack), kind).toBeLessThan(0.25); expect(h.steer, kind).toBeGreaterThan(0.9); }
+});

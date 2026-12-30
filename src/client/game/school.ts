@@ -27,7 +27,7 @@ import { persist, save } from "../store.ts";
 import { clear, el, ordinal, signed, text, time } from "../ui/dom.ts";
 import { ask, backButton, button, layer, type Layer } from "../ui/kit.ts";
 import { onPadLost } from "../ui/pad.ts";
-import { keyBox, panel } from "../ui/panel.ts";
+import { holds, keyBox, panel, way } from "../ui/panel.ts";
 import { feel, sketch } from "../ui/sketch.ts";
 import { clearLens, cover, dev, fetched, leaveRooms, nameOf, narrate, seconds, showroom, tween } from "./app.ts";
 import { Radio, run } from "./play.ts";
@@ -133,8 +133,8 @@ async function lessons(again: boolean): Promise<"done" | "skipped" | "race"> {
   /** Nothing moves until you have said what you hold on to. */
   function choose(list: boolean): Promise<"go" | "skip" | "race" | number> {
     return ask<"go" | "skip" | "race" | number>((fin) => {
-      const row = el("div", { class: "k-hold" }), note = el("p", { class: "dim" }); let timer = 0; const end = (v: "go" | "skip" | "race" | number) => { clearInterval(timer); removeEventListener("keydown", key); fin(v); }, go = async () => { if (!list) { end("go"); return; } const n = await pickLesson(); if (n !== null) end(n); };
-      const cardOf = (id: string, name: string, icon: string, f: () => void) => { const small = el("small"), b = el("button", { type: "button", class: "k-way", "data-id": id, onclick: f }, art(icon), el("b", {}, name), small); row.append(b); return { b, small }; };
+      const row = holds(), note = el("p", { class: "dim" }); let timer = 0; const end = (v: "go" | "skip" | "race" | number) => { clearInterval(timer); removeEventListener("keydown", key); fin(v); }, go = async () => { if (!list) { end("go"); return; } const n = await pickLesson(); if (n !== null) end(n); };
+      const cardOf = (id: string, name: string, icon: string, f: () => void) => { const c = way(id, name, icon, f); row.append(c.b); return c; };
       const finger = touchy ? cardOf("touch", "Fingers", "touch", () => { clear(row); for (const [v, n, i] of [["slide", "A sliding thumb", "slide"], ["tilt", "Turning the phone", "tilt"], ["arrows", "Two arrows", "arrows"]] as const) cardOf(v, n, i, () => void touchSteer(v, () => void go())); text(head, "How do you want to steer?"); text(note, "You can change this under Settings, Controls."); (row.firstElementChild as HTMLElement).focus(); }) : null;
       const keys = cardOf("keys", "Keyboard", "keys", () => void go()), pad = cardOf("pad", "Controller", "pad", () => { if (activePad()) void go(); else text(note, "Plug it in or pair it, then press any button on it."); }), rig = cardOf("wheel", "Wheel and pedals", "wheel", async () => { if (rigReady() || (await wheelGuide())) void go(); });
       const d = (["steerL", "steerR"] as const).map((a) => labelFor(a, "keys")); text(keys.small, `${labelFor("throttle", "keys")} ${d[0]} ${labelFor("brake", "keys")} ${d[1]}, or the arrow keys`); if (finger) text(finger.small, "On the screen");
@@ -170,12 +170,6 @@ class Strip {
     if (this.c) { const x = this.c.getContext("2d")!, hw = s.race.track.hw[c.loc.i]!, side = c.loc.d >= 0 ? 1 : -1; x.save(); x.scale(2, 2); feel(x, 180, 220, { steer: c.steer * c.spec.steerMax, front: p.front, rear: p.rear, slide: p.slide, speed: c.speed, off: c.surf.map((q) => q === 2 || q === 3), edge: this.id === "limits" ? side * (hw - Math.abs(c.loc.d)) : null }); x.restore(); }
   }
 }
-/** Line drawings for the things people hold. */
-function art(k: string): SVGSVGElement {
-  const D: Record<string, string> = { keys: "M6 26h52v26H6Z M12 32h6v6h-6Z M22 32h6v6h-6Z M32 32h6v6h-6Z M42 32h10v6H42Z M16 43h32", pad: "M20 20c6-3 18-3 24 0 9 1 14 16 14 24 0 6-7 7-11 2l-4-6H21l-4 6c-4 5-11 4-11-2 0-8 5-23 14-24Z M18 27v8 M14 31h8 M43 28h.1 M48 32h.1 M43 36h.1 M38 32h.1", wheel: "M32 8a24 24 0 1 0 .1 0Z M32 26a6 6 0 1 0 .1 0Z M8 32h18 M38 32h18 M32 38v18", touch: "M20 6h24v52H20Z M29 52h6 M27 34c0-6 5-6 5 0v8", slide: "M10 40h44 M16 34l-6 6 6 6 M48 34l6 6-6 6 M32 30a5 5 0 1 0 .1 0Z", tilt: "M14 22l34-8 6 26-34 8Z M8 52c6 4 12 5 18 4", arrows: "M8 20h20v24H8Z M36 20h20v24H36Z M21 26l-6 6 6 6 M43 26l6 6-6 6" };
-  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(s.namespaceURI, "path"); s.setAttribute("viewBox", "0 0 64 64"); s.setAttribute("aria-hidden", "true"); p.setAttribute("d", D[k]!); s.append(p); return s as SVGSVGElement;
-}
-
 // --- The last Sunday ------------------------------------------------------------------------------------
 /** Months later: six karts, four laps, and a question nobody wants to be asked. */
 export async function sunday(tale = true): Promise<"new" | "in" | ""> {

@@ -36,6 +36,7 @@ export class Rig {
   /** The gearbox gives you a push in the back. */
   gear(): void { this.shift = 1; }
   hit(dv: number): void { this.kick = Math.min(1.6, this.kick + dv * 0.07); }
+  /** The same as `yaw()`, for whoever wants to know afterwards. */ aside = 0;
   /** How far the view is turned to the right, rad. The stick points where the driver wants to look: to the side is to the side, and down is behind. */
   private yaw(dt: number): number {
     const e = 1 - Math.exp(-dt * 9); this.lx += (this.look.x - this.lx) * e; this.ly += (this.look.y - this.ly) * e; const m = Math.hypot(this.lx, this.ly), k = clamp01((m - 0.02) / 0.9); if (!k) { this.turned = this.lx = this.ly = 0; return 0; }
@@ -51,7 +52,7 @@ export class Rig {
       // From above the tail, so that a wing is no more than the lower edge of the picture.
       this.turned = this.lx = this.ly = 0; V.set(0, (S.id === "kart" ? 1.25 : S.openWheel ? 1.5 : 1.62) - S.cg + n(47) * amp, S.boxZ + S.hz - 0.3).applyQuaternion(r.q).add(r.p); c.position.copy(V); Q.setFromEuler(TURN.set(-0.1 + n(59) * amp * 0.4, Math.PI, n(43) * amp * 0.5)); c.quaternion.copy(r.q).multiply(Q); c.fov = tall(60, c.aspect); c.updateProjectionMatrix(); c.updateMatrixWorld(); this.fresh = true; return;
     }
-    const yaw = this.yaw(dt), climb = clamp(r.ahead ?? 0, -0.06, 0.2); this.climb = this.fresh ? climb : this.climb + (climb - this.climb) * Math.min(1, dt * 2.2);
+    const yaw = (this.aside = this.yaw(dt)), climb = clamp(r.ahead ?? 0, -0.06, 0.2); this.climb = this.fresh ? climb : this.climb + (climb - this.climb) * Math.min(1, dt * 2.2);
     if (this.mode === "chase" || this.mode === "close") {
       const close2 = this.mode === "close", dist = (close2 ? 4.6 : 6.2) * close + (S.hz - 2.3) * 1.2, h = (close2 ? 1.25 : 1.4) * (0.6 + 0.4 * close);
       // Follow where the car is going, not where it points: slides become visible.

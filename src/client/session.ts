@@ -1,4 +1,5 @@
 /** A session on screen: steps the race, draws it for one or two local players, and turns what happens into light, smoke and sound. */
+import { bodyOf } from "../sim/cars.ts";
 import { win } from "./device.ts";
 import * as THREE from "three";
 import { getLine } from "../sim/catalog.ts";
@@ -38,7 +39,7 @@ import { Hud } from "./ui/hud.ts";
 import { waitForTurn } from "./ui/turn.ts";
 import { audio } from "./audio/audio.ts";
 
-export interface LocalPlayer { car: number; gear: number; slot: Slot; rig: Rig; hud: Hud; hit: number; lastV: THREE.Vector3; prevVP: THREE.Matrix4; auto: AiDriver | null; /** What this player sees from the seat, and the mirrors that go with it. */ cockpit: Inside | null; rear: Rear | null; /** Light on the way to the box. */ guide: number; /** How far the springs are pressed in when nothing shakes them, m. */ slow: number }
+export interface LocalPlayer { car: number; gear: number; slot: Slot; rig: Rig; hud: Hud; hit: number; lastV: THREE.Vector3; prevVP: THREE.Matrix4; auto: AiDriver | null; /** What this player sees from the seat, and the mirrors that go with it. */ cockpit: Inside | null; rear: Rear | null; /** Light on the way to the box. */ guide: number; /** How far the springs are pressed in when nothing shakes them, m. */ slow: number; /** How far the roof over the seat is closed, 0..1. */ lid: number }
 export interface SessionOptions {
   track: Track; cfg: RaceConfig; entrants: Entrant[]; looks: Look[]; players: { car: number; device: Device }[]; time?: TimeOfDay;
   /** Lap time the hologram drives, for qualifying and time attack. */ target?: number; /** What the display calls a drive that is no race and has no end. */ call?: string;
@@ -52,6 +53,8 @@ export interface SessionOptions {
   /** Racing in reality: no beam, no holograms, race control instead of the Steward. */ real?: boolean; /** What hangs on the hut of the kart track. */ banner?: string;
 }
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), M = new THREE.Matrix4(), R = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+/** Where the side mirrors of a closed car are seen from the seat, left and right: m from the eye to the right, up and back, turned to the right, and how much larger. There the pillar stands beside them and not in front. The right one is far away and has to face the driver. */
+const MIRRORS: Record<string, readonly (readonly [x: number, y: number, z: number, turn: number, size: number])[]> = { gt: [[-0.525, -0.151, -0.54, 0.12, 1], [1.185, -0.1, -0.34, -1.15, 1.25]], "gt-c": [[-0.525, -0.128, -0.52, 0.12, 1], [1.185, -0.085, -0.33, -1.15, 1.25]], stock: [[-0.546, -0.145, -0.57, 0.12, 1], [1.2, -0.105, -0.4, -1, 1.2]], cup: [[-0.525, -0.151, -0.54, 0.12, 1], [1.18, -0.1, -0.34, -1.15, 1.25]] };
 /** The arrival, in seconds: how long it takes at its full length, and when the beam is called. */
 const LEN = 4.8, CALL = 1;
 /** What the springs do that is neither weight nor wind: the bumps of the road, m. */
@@ -78,7 +81,7 @@ export class Session {
     this.poses = Array.from({ length: n + ghost }, newPose); this.errP = this.poses.map(() => new THREE.Vector3()); this.errQ = this.poses.map(() => new THREE.Quaternion()); this.rec = new Recorder(n); this.rubber = new Rubber(n); if (this.race.safety) { this.pacecar = new PaceCar(t, !!o.real, q.shadows > 0, engine.lod, n); this.scene.add(this.pacecar.root); } this.lost = o.entrants.map(() => ({ wF: false, wR: false, s: [false, false, false, false] })); this.tv = new Tv(t);
     if (o.target) { const L = this.race.line, T = (this.ghostT = new Float64Array(t.n + 1)); for (let i = 0; i < t.n; i++) T[i + 1] = T[i]! + t.ds / Math.max(6, (L.v[i]! + L.v[(i + 1) % t.n]!) / 2); const k = o.target / T[t.n]!; for (let i = 0; i <= t.n; i++) T[i]! *= k; }
     engine.post.state.exposure = mood.exposure; this.arriveFor = o.arrive ?? 0; if (this.arriveFor > 0) this.arrive = 0; if (o.real) { this.arrive = Math.min(1, this.arrive); if (this.arriveFor > 0) this.watching = o.players[0]?.car ?? 0; }
-    o.players.forEach((p, i) => { this.human.add(p.car); const rig = new Rig(win.w / win.h); rig.mode = save.settings.camera; this.players.push({ car: p.car, slot: new Slot(p.device), rig, hud: new Hud(this, p.car, i, o.players.length), hit: 0, lastV: new THREE.Vector3(), prevVP: new THREE.Matrix4(), auto: null, cockpit: null, rear: null, guide: 0, slow: 0, gear: 1 }); }); this.tuned();
+    o.players.forEach((p, i) => { this.human.add(p.car); const rig = new Rig(win.w / win.h); rig.mode = save.settings.camera; this.players.push({ car: p.car, slot: new Slot(p.device), rig, hud: new Hud(this, p.car, i, o.players.length), hit: 0, lastV: new THREE.Vector3(), prevVP: new THREE.Matrix4(), auto: null, cockpit: null, rear: null, guide: 0, slow: 0, lid: 0, gear: 1 }); }); this.tuned();
     if (o.spectate) this.watching = 0; else if (insideOf(o.cfg.car)) for (const p of this.players) this.seat(p); else if (this.players.length) void loadInside(o.cfg.car).then(() => { if (!this.disposed) for (const p of this.players) this.seat(p); });
     if (o.cfg.mode !== "race" && this.arriveFor > 0) for (const p of this.players) { place(this.race.cars[p.car]!, t, t.length - Math.min(780, t.length * 0.42), sample(t, this.race.line.d, t.length - Math.min(780, t.length * 0.42)), /* What the beam delivers stands. A real car is already rolling. */ o.real ? Math.min(38, sample(t, this.race.line.v, t.length - Math.min(780, t.length * 0.42)) * 0.8) : 0); const st = this.race.st[p.car]!; st.lastS = this.race.cars[p.car]!.loc.s; st.prog = st.lastS - t.length; p.auto = newAi(7, 0.35, 0.3, 1); }
     if (save.settings.line !== "off" && this.players.length === 1) this.scene.add((this.line = new Guide(t, this.race.line)).mesh);
@@ -99,12 +102,14 @@ export class Session {
   private seat(p: LocalPlayer): void {
     const I = insideOf(this.o.cfg.car); if (!I || p.cockpit) return; const v = this.fleet.views[p.car]!, S = v.shape, /* Another body may put the driver somewhere else. The cockpit goes along. */ at = V.copy(S.seat).sub(this.fleet.shape.seat).clone(), q = engine.q, many = this.players.length > 1; p.cockpit = new Inside(I, S.spec, this.o.looks[p.car]!, this.fleet.shape.seat, [S.lods[1]!.paint, S.lods[1]!.trim], q.shadows ? (many ? 768 : save.settings.quality === "ultra" ? 2048 : 1024) : 0, at); p.cockpit.group.position.set(at.x, at.y - S.spec.cg, at.z); v.group.add(p.cockpit.group); { const [w, y, a, b] = I.meta.box; (v.U.uBox!.value as THREE.Vector4).set(w, y + at.y, a + at.z, b + at.z); }
     const m = S.mirrors, k = p.cockpit, g = k.mirrorAt; if (!m && !g) return;
-    p.rear = new Rear({ mirrors: m && new THREE.Vector3(m[1].x + m[1].z / 2, m[1].y + m[1].w / 2 - S.spec.cg, S.mirrorZ + 0.02), mid: g && { glass: g.clone().setY(g.y - S.spec.cg), tail: new THREE.Vector3(0, (S.spec.openWheel ? 1.35 : 1.42) - S.spec.cg, S.spec.boxZ + S.spec.hz - 0.25) }, hide: [k.group, ...this.world.small], across: win.w * engine.scale, quality: save.settings.quality, split: many });
+    /* On some bodies a pillar would stand in front of them. */ const seen = m && (MIRRORS[bodyOf(this.o.cfg.car, this.o.looks[p.car]!.body)] ?? MIRRORS[this.o.cfg.car])?.map(([x, y, z, turn, size], i) => { const g = m[i]!, to = new THREE.Vector3(x, y, z).add(k.seen); (v.U.uMirMid!.value as THREE.Vector4[])[i]!.set(g.x + g.z / 2, g.y + g.w / 2, S.mirrorZ, size); (v.U.uMirBy!.value as THREE.Vector4[])[i]!.set(to.x, to.y, to.z, turn); return to.setY(to.y - S.spec.cg); });
+    p.rear = new Rear({ mirrors: m && new THREE.Vector3(m[1].x + m[1].z / 2, m[1].y + m[1].w / 2 - S.spec.cg, S.mirrorZ + 0.02), seen, mid: g && { glass: g.clone().setY(g.y - S.spec.cg), tail: new THREE.Vector3(0, (S.spec.openWheel ? 1.35 : 1.42) - S.spec.cg, S.spec.boxZ + S.spec.hz - 0.25) }, hide: [k.group, ...this.world.small], across: win.w * engine.scale, quality: save.settings.quality, split: many });
     if (m) (v.U.uMirAt!.value as THREE.Vector4[]).forEach((a, i) => { a.copy(m[i]!); (v.U.uMirTo!.value as THREE.Vector4[])[i]!.copy(p.rear!.at[i ? "right" : "left"]); });
   }
   /** Everything the driver sees from the seat, brought up to date for this picture. */
   private aboard(p: LocalPlayer, dt: number, inside: boolean): void {
     const k = p.cockpit, v = this.fleet.views[p.car]!; if (p === this.me || inside) this.fleet.mirrors = inside; this.fleet.setInside(p.car, inside, inside && !!k); if (!k) return; k.group.visible = inside; p.hud.aboard(inside); if (!inside) return;
+    /* The roof closes as the head turns. */ { const b = v.U.uBox!.value as THREE.Vector4; p.lid = clamp01(p.lid + (Math.abs(p.rig.aside) > (p.lid > 0.5 ? 0.24 : 0.34) ? dt : -dt) * 5); v.U.uLid!.value = lerp(k.seen.z + 0.1, b.z - 0.2, smooth(0, 1, p.lid)); }
     const r = this.race, c = this.car(p.car), a = turned(c.spec, this.poses[p.car]!.steer) + this.shiver(c, p), m = this.world.mood, E = engine.post.state.exposure, day = clamp01(1 - m.lights) * this.world.day; k.update(this.time, a, { rev: clamp01((c.rpm / c.spec.redline - 0.45) / 0.53), day, exposure: E, stop: r.limited(p.car), ay: c.ay, ax: c.ax, rear: p.rear, lamps: this.overhead(p.car) }); k.dash.update(this.paused ? 0 : dt, r, p.car);
     // The light in the cabin changes slowly: every other picture is enough.
     if (this.beat++ % 2 === 0) k.sun(engine.renderer, V.copy(this.world.sun.position).sub(this.world.sun.target.position), this.poses[p.car]!.q); if (!p.rear) return; /* The car is in the picture too, and may not look into the mirror that is being drawn. */ v.U.uMir!.value = null; p.rear.draw(engine.renderer, this.scene, v.group, v.body, p.rig.cam, this.line?.mesh ?? null, engine.fps < 50); v.U.uMir!.value = p.rear.tex; v.U.uMirOn!.value = p.rear.ready ? 1 : 0;
