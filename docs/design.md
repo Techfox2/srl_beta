@@ -8,7 +8,7 @@ An experience more than an arcade game. The league lives inside a simulation, an
 
 ## A Sunday in October
 
-The career begins with a film, about five minutes long, and you drive the middle of it yourself. Everybody in it has a face, and their mouths move with what they say.
+The career begins with a film, about five minutes long, and you drive the middle of it yourself. Everybody in it has a face, and their mouths move with what they say. They are cartoon figures with big heads, clear eyes and hair like carved wood, all from one hand, and each of them can be told from the outline alone: Dad's parting, Mum's bob, the doctor's bun, Gus' shoulders, the commentator's headset. The drivers on the grid stay as they are.
 
 1. **The sofa.** A living room, a red box television with an aerial. Mum and Dad are watching the Pro Racing League with you. Dad has never seen anybody as good as **Tilda Marlow**, the red car, number 21. Mum says he says that every Sunday. Outside it is the same sunny afternoon as over the race.
 2. **Into the picture.** The camera goes up to the television until its picture is the whole world, with its lines and its hum. Then the lines are gone, and you are in the red car: second place, two laps to go. For some eight seconds she still drives herself, with the race display and the line on the road. There is nothing to press, and the display says so: "Watch. Tilda is driving. It's yours in a moment."

@@ -8,8 +8,9 @@ import numpy as np
 from scipy.spatial import cKDTree
 from bag import Bag
 from faces import FACES
-from heads import expression
+from heads import IMG, Image, expression
 from human import *
+from wear import normals
 
 FACE = [("open", (("mouth-open", 1.0),)), ("round", (("mouth-pursing", .55), ("mouth-protusion", .5)))]
 
@@ -31,9 +32,9 @@ def main(heads, out):
         rows.append([G(P)] + [metres(e - P) * s for e in E] + [G(proxy("teeth_teeth_base", P)), metres(proxy("teeth_teeth_base", E[0]) - proxy("teeth_teeth_base", P)) * s, G(proxy("tongue_tongue01", P)), metres(proxy("tongue_tongue01", E[0]) - proxy("tongue_tongue01", P)) * s])
     M = [np.mean([r[i] for r in rows], 0) for i in range(len(rows[0]))]; d, i = cKDTree(M[0]).query(at); print("points found again:", len(at), "furthest", round(d.max() * 1000, 3), "mm"); assert d.max() < 3e-4; b = Bag()
     for (n, _), D in zip(FACE, M[1:3]): D = D[i]; on = np.flatnonzero(np.linalg.norm(D, axis=1) > 5e-5); b.put(n + ".at", on); b.put(n, D[on], "h", 3, 1e-5)
-    # Teeth and tongue, as in cast.py: behind the lower lip when it goes down.
+    # Teeth and tongue: behind the lower lip when it goes down. In the source they stand still too much.
     R, D = M[0], M[1]; lip = (np.abs(R[:, 0]) < .008) & (REGION <= NECK) & (D[:, 1] < -.02); lip &= R[:, 1] > R[lip, 1].max() - .006; after = R[lip] + D[lip]; info = {}
-    from cast import normals
+    for n, k in (("teeth_teeth_base.png", 256), ("tongue_tongue01.jpg", 64)): IMG(n).convert("RGBA").convert("RGB").resize((k, k), Image.LANCZOS).save(f"{out}/cast-{n.split('_')[0]}.webp", quality=84)
     for name, f, V, d in (("teeth", "teeth_teeth_base", M[3], M[4]), ("tongue", "tongue_tongue01", M[5], M[6])):
         a = read(f"proxies/{f}.pack")[1]; X_, U_ = polys(a); uv = a["uvs"].reshape(-1, 2).astype(float); t = name == "teeth"; low = d[:, 1] < -.010 if t else np.ones(len(d), bool); front = low & (np.abs(V[:, 0]) < .008); d[low] = [0, after[:, 1].max() + (.0012 if t else -.0035) - V[front, 1].max(), max(.012, after[:, 2].min() + (.006 if t else .013) - V[front, 2].min())]; d[~low] = 0
         N = normals(V, X_); cr = np.stack([X_, U_], -1).reshape(-1, 2); w, iv = np.unique(cr, axis=0, return_inverse=True); v = w[:, 0]; info[name] = b.mesh(name, iv.reshape(-1, 3), ("p", V[v], "h", 3, 1e-4), ("nn", N[v], "h", 3, 4e-3), ("uv", uv[w[:, 1]], "h", 2, 2e-4), ("open", d[v], "h", 3, 2e-5))
