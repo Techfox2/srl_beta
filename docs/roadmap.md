@@ -29,11 +29,28 @@ These parts were built without the hardware to check them.
 - A browser for tracks other players share
 - German texts and voices
 
+## Next for beginners, and one look for everybody
+
+The owner played the opening again on 30 December 2026, after the update of that day, and wants these four things. They are written down and not built. The way into the game, the story and the look are for both owners to decide.
+
+- **The lesson with Gus is over too fast.** One push of the stick past a quarter counts as "steer", and "go" and "slow down" are ticked off in the same way, even while he is still speaking. Somebody new has not learned anything by then. It needs another way to say "I have got it".
+  - Where: the three cards in `race()` in `game/opening.ts` (steer 0.25, throttle 0.4, brake 0.35, each on for a single moment, or 14 seconds without anything).
+  - A suggestion: hold each one for about a second while the card fills up, steer to both sides, see the wheels or the pedals answer, and only go on with a button once all three are done. Whoever knows how to drive can still skip it.
+- **Overtaking Henrik Vale may be too hard for a beginner.** The owner managed it, with ten to fifteen hours in the game.
+  - Where: `lead()` in `game/opening.ts`. He is 1.15 seconds ahead at first, 0.4 after 70 seconds, and lets her past after 95, but his skill has a floor (-4.6). Somebody slow enough never gets to him, and after about three minutes Tilda drives to the end by herself.
+  - A suggestion: let him wait for whoever is far behind or has been put back on the road, and try it with the slow and clumsy keyboard that the licence tests use. It needs somebody who has never played.
+- **A straight way in.** Whoever starts the game with nothing saved goes into the opening at once, then through the karting, and only then the rest of the menu opens: multiplayer, time attack, races, the track builder.
+  - Where: `game/menu.ts` (the branch `srl_beta_Timo` changes it too), and `career()` in `game/story.ts`, which already knows `opening` and `school`.
+  - To decide: does it open after the karting or after the first night? What about somebody who skips the film and the lessons?
+  - These must not be locked out: old saves, an account from another device, a friend who comes with a code for a lobby, and Settings.
+- **The cartoon look for everybody in the game,** not only for the five people of the film. The owner likes them and wants them in the newspaper (Tilda's portrait) and where you choose your own driver first, then everywhere: Arno and Mika, the feed, the messages, the licence, the pit crew, the stands.
+  - Where: `gfx/people.ts` and `gfx/portrait.ts` show all of them except the film's, which come from `gfx/cast.ts` and `tools/people/toon.py`.
+  - A driver is put together from twelve faces, sixteen hair styles, eyes, skin and build, and these numbers are in every save. They have to go on meaning the same person as nearly as possible.
+
 ## Ideas from playing the opening
 
 The owner played the career from the first scene on 30 December 2026 and said these things on the way. They are not built yet. The story and the look are for both owners to decide.
 
-- **People like cartoon figures everywhere.** The five people of the film got that look first. The twelve drivers' faces, Arno, Mika, the pit crew, the stands and Tilda's portrait in the paper are still the realistic ones.
 - **The third newspaper** could say more than who gets seat 21: who else is in, what TFX Labs wants, what the old league thinks of it.
 - **A narrator for the papers.** Today the commentator reads two or three sentences for each page. Somebody could read the whole article.
 - **The land round Spielberg looks edgy,** with too many hard corners. It needs a picture of the spot: the hills, the edge of the road, or the kerbs.
