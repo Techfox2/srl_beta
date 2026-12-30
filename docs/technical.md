@@ -146,9 +146,13 @@ What other people see through the glass is a rough cabin. Whoever sits in it get
 
 `opening()` plays the scenes one after the other with a `Reel`: it waits, lets people speak, and knows whether somebody has skipped a scene or paused. Its time is real time, so a slow computer doesn't stretch it.
 
+- **Pausing and skipping.** `Reel.pause()` ends the line that is being spoken and counts `cuts` up; `say()` and `gusSays()` see that and begin the line again. `next()` counts `part` up, and whatever a skipped scene has left running (`over(n)`) stops with it. Speak with `reel.say()`, not with `narrate()`, or a pause swallows the line. A skipped crash still takes its picture and lets the wreck come to rest, because the papers and the helicopter need both.
+
 - **The living room** (`gfx/parlour.ts`) is a set like the kitchen. The race on its television is a real `Session`, drawn small by a second `Film` every other picture and copied to the screen (`catch()`). When the camera has arrived, the same session is drawn for the whole window, so nothing jumps.
   - `enter()` opens that picture over the last 40 percent of the way in (`in`, 0 to 1). The film goes on once it is 1.
 - **The race** is an ordinary race at Spielberg, put into place on lap 50 of 52. `lead()` sets the skill of Henrik Vale from the gap and the time, and keeps the others behind.
+  - Once she is past him (`ahead`), he is told to stay behind. The tyre waits for `FAST`, because the commentator speaks of almost three hundred, and for a `calm()` place without a braking board in front of the picture. `rescue()` puts a car back that is stuck or broken.
+  - The helicopter films from over the road, because the advertising boards stand at the barrier.
 - **The crash** (`game/burst.ts`) only pushes: one rear corner loses its tyre, digs in and lifts the car, and for a second it is turned round its own length, so that it goes over whatever it touches first. After that it is the physics everybody else has, and only near the ground something holds on to the wreck until it lies still. `tests/burst.test.ts` lets it happen in ten places and wants the car to turn over and come to rest.
 - **The hospital** is `gfx/ward.ts` with its script in `game/ward.ts`; eyelids and blurred sight are CSS. **The newspapers** are `game/edition.ts`, plain text on a page. **The people in the small windows** (Gus, the commentator) are `gfx/booth.ts`.
   - The blur lies on the canvas of the whole game (`#view`). Once the scene is over nothing may set it any more, and `opening()` ends the last picture and takes the filter off. Otherwise everything after the film stays blurred.
@@ -339,6 +343,7 @@ Rules that keep both healthy:
 - A line that hasn't said hello after ten seconds is hung up. Anything else it says doesn't help.
 - Checking a foreign track means building it, and every race stands still for that long. So a track that would take seconds is refused before: when the straight way from node to node is longer than a lap may be (`trackProblems()`), when all nodes lie on one spot, or when so much road lies on one spot that looking for its neighbours takes more than `LOOKS` (`buildTrack()`). The longest and most tightly folded lap needs less than half of that, the Nordschleife a twentieth.
 - While a password is being checked, nobody can open or join a lobby, queue or begin a test. Afterwards they have another number, and a lobby would have a host who no longer exists.
+- A host whose line breaks hands the lobby to the next member only for the time being (`claim`). When they are back, in the race or with the code, they are the host again (`reclaim()`). Whoever leaves on purpose has given it up.
 - Whatever takes a while can end in another world than it began in. Uploads ask who somebody is once more when they have arrived, and a request that goes wrong is one answer with the number 500 and not the end of the server.
 - A track is built once and shared (`src/sim/catalog.ts` keeps the last 64). Building one takes a moment in which every race stands still, so Node does it for the public races right after the start, while nobody drives (`hub.warm()`).
 - On the way out the server says goodbye (`farewell()`), and clients come back by themselves.

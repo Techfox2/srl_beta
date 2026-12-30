@@ -21,3 +21,8 @@ export class Burst {
     const q = c.q, fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)), along = Math.abs(fx * dx + fz * dz); if (!this.flown && t > 0.55 && (along < 0.35 || t > 1.15)) { this.flown = true; this.air = 0; c.v.y += 5.4 + Math.min(2.4, v * 0.03); const lie = -fx * dz + fz * dx; this.way = (Math.abs(lie) > 0.2 ? lie : s) > 0 ? 1 : -1; c.w.y *= 0.4; c.dmg.wingF = c.dmg.wingR = true; c.dmg.front = Math.max(c.dmg.front, 0.7); c.dmg.susp[s > 0 ? 1 : 0] = 1; }
   }
 }
+
+/** What the paper makes of a speed in km/h. */
+export const fast = (v: number): string => (v >= 300 ? "more than 300 km/h" : v >= 270 ? "almost 300 km/h" : `about ${Math.round(v / 10) * 10} km/h`);
+/** And of what happened: the way it was seen, whether she was in front already and whether the barrier was in the way. */
+export const crashed = (o: { led: boolean; wall: boolean }): string => `Tilda Marlow ${o.led ? "had just taken" : "was about to take"} the lead when a rear tyre came apart. Her car ${o.wall ? "left the road, turned over and hit the barrier" : "spun, turned over and came to rest a long way down the road"}.`;
