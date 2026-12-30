@@ -1,6 +1,22 @@
 /** How seat 21 leaves the road: a tyre with nothing left on it lets go at full speed. The road does the rest, and the physics of the race decide where it ends. */
+import { newPit, ROAD } from "../../sim/pit.ts";
 import type { Race } from "../../sim/race.ts";
 import { DT, noControls, type Vehicle } from "../../sim/vehicle.ts";
+
+/** Until that tyre goes she stays in the race, whatever happens to her. A race would write OUT behind her name, hold her brakes and let the car fade. Here all of that only means that she has to be put back on the road. */
+export class Guard {
+  /** She can't go on from here. */ lost = false; /** For how long it has looked bad, s. */ private bad = 0; private readonly r: Race; private readonly i: number;
+  constructor(r: Race, i: number) { this.r = r; this.i = i; }
+  /** After every step of the physics, so that no picture is ever drawn of a car that is out. */
+  step(): void {
+    const r = this.r, i = this.i, c = r.cars[i]!, st = r.st[i]!, E = r.events, k = c.loc.i, why = r.stranded(i);
+    if (st.out) { st.out = false; this.lost = true; for (let e = E.length - 1; e >= 0 && E[e]!.t === r.time; e--) { const x = E[e]!; if (x.type === "out" && x.car === i) E.splice(e, 1); } }
+    /* A spin can still be caught, and whoever runs wide gets a moment longer to come back by themselves. */ const ill = why === "wrong" || (why === "off" && c.speed < 10) || 1 - 2 * (c.q.x ** 2 + c.q.z ** 2) < 0.3; this.bad = ill ? this.bad + DT : why === "off" ? this.bad + DT * 0.35 : 0;
+    if (this.bad > 0.8 || why === "wreck" || why === "stuck" || c.wreck || c.dmg.wingF || c.dmg.wingR || /* The race has put her back by itself and makes her wait. */ r.held(i) > 0 || /* Nobody stops for tyres with two laps to go. */ st.pit.at !== ROAD || /* Over the barrier. */ c.loc.d > r.track.wallR[k]! + 1.5 || -c.loc.d > r.track.wallL[k]! + 1.5) this.lost = true;
+  }
+  /** A new car, and nothing that still holds it back. Where it stands is for somebody else to say. */
+  mend(): void { const st = this.r.st[this.i]!; this.r.repair(this.i); Object.assign(st.pit, newPit()); st.ghostUntil = 0; this.lost = false; this.bad = 0; }
+}
 
 export class Burst {
   t = 0; /** 1: she leaves the road to the right. */ readonly side: 1 | -1; private flown = false; /** Seconds since she took off, -1 before. */ air = -1; private readonly r: Race; private readonly i: number;
