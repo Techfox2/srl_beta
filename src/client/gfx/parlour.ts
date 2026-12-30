@@ -13,7 +13,7 @@ import { type Shot, Stage } from "./stage.ts";
 const PIC = { w: 0.6, h: 0.45 };
 /** Where the camera goes. You sit on the rug between the two of them, with your back against the sofa. From the door only the two of them can be seen. */
 export const SEEN = {
-  behind: { p: [0.55, 1.62, 2.80], l: [-0.10, 0.98, -1.2], fov: 40, wide: 2.2 }, sofa: { p: [0.02, 0.92, 0.42], l: [-0.02, 0.93, -1.7], fov: 42, wide: 1.2 }, dad: { p: [0.12, 0.94, 0.12], l: [-0.46, 1.10, 1.02], fov: 34 }, mum: { p: [-0.12, 0.94, 0.12], l: [0.48, 1.05, 1.02], fov: 34 }, close: { p: [0, 0.96, -0.55], l: [0, 0.93, -1.7], fov: 36 },
+  behind: { p: [0.55, 1.62, 2.80], l: [-0.10, 0.98, -1.2], fov: 40, wide: 2.2 }, sofa: { p: [0.02, 0.92, 0.42], l: [-0.02, 0.93, -1.7], fov: 42, wide: 1.2 }, dad: { p: [0.12, 0.96, 0.12], l: [-0.47, 1.12, 1.02], fov: 35 }, mum: { p: [-0.12, 0.96, 0.12], l: [0.49, 1.05, 1.02], fov: 34 }, close: { p: [0, 0.96, -0.55], l: [0, 0.93, -1.7], fov: 36 },
 } as const satisfies Record<string, Shot>;
 type View = keyof typeof SEEN;
 
@@ -111,9 +111,9 @@ void main(){
   protected step(dt: number): void {
     /* The picture opens once the glass fills most of the window. */ const e = this.dive; if (e) { e.k = Math.min(1, e.k + dt / e.sec); this.in = e.far * smooth(0.6, 1, e.k); }
     const u = this.tube.uniforms, on = u.uOn!.value as number; u.uTime!.value = this.t % 100; u.uIn!.value = this.in; u.uG!.value = (u.uG!.value as number) + ((this.words ? 1 - this.in : 0) - (u.uG!.value as number)) * Math.min(1, dt * 8); const w = u.uWin!.value as THREE.Vector2; /* The picture is drawn into a target of its own first. */ w.set(Math.max(2, Math.floor(win.w * engine.scale)), Math.max(2, Math.floor(win.h * engine.scale))); u.uK!.value = lerp(1.35, 1.02, this.in);
-    this.hue.lerp(this.want, 1 - Math.exp(-dt * 9)); const flick = 0.94 + 0.06 * Math.sin(this.t * 41) * Math.sin(this.t * 17); this.glow.color.copy(this.hue); this.glow.intensity = 15 * on * flick; this.wash.color.copy(this.hue); this.wash.intensity = 1.5 * on * flick;
+    this.hue.lerp(this.want, 1 - Math.exp(-dt * 9)); const flick = 0.94 + 0.06 * Math.sin(this.t * 41) * Math.sin(this.t * 17); this.glow.color.copy(this.hue); this.glow.intensity = 15 * on * flick; /* What comes back from the walls is warmer than the picture. Without it faces look ill. */ this.wash.color.copy(this.hue).lerp(WARM, 0.65); this.wash.intensity = 2.4 * on * flick;
     const C = this.cam.position, look = (k: string, other: Actor, o: THREE.Vector3): THREE.Vector3 => (k === "you" ? o.copy(C) : k === "tv" ? o.copy(this.at) : other.face(o)); this.dad.update(dt, look(this.eyes.dad, this.mum, A)); this.mum.update(dt, look(this.eyes.mum, this.dad, B));
   }
   override dispose(): void { this.dad.dispose(); this.mum.dispose(); this.film?.dispose(); this.sheet?.dispose(); if (this.lid) clearOut(this.lid); super.dispose(); }
 }
-const A = new THREE.Vector3(), B = new THREE.Vector3();
+const A = new THREE.Vector3(), B = new THREE.Vector3(), WARM = new THREE.Color(1, 0.62, 0.36);
