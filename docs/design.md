@@ -454,6 +454,10 @@ Every screen has a layout for both ways of holding the phone. Split screen is hi
 
 Everything can be done with a controller, from the title to the track builder, and the game says so when one is plugged in. The hints show the letters of the pad in your hand. The page for the controller has a live picture of every button and stick, its own assignment, dead zone, steering curve, trigger range and a test for the vibration. Up to four people can share one screen.
 
+**The road in your hands.** The patches on the road can be felt: a short thump where one begins and where it ends, on a controller and in a steering wheel. The Nordschleife and old streets are rough, a new race track is nearly smooth. It changes nothing about how the car drives.
+
+**A steering wheel pulls.** It wants back to the middle in a bend, gets light when the front tyres slide, and shakes over kerbs and grass. Under Settings, Controls stands whether yours does it, and one button for what comes next. A short test pulls gently to both sides, a little more each time, and asks which way it went. Until then the wheel stays weak, because a strong one can hurt a hand. From then on it pulls every time you play, without being asked. In a menu, or when somebody else drives, it is always still. It needs Chrome or Edge on a computer, and it doesn't know every maker's wheel: then it says so, and steering works all the same.
+
 **Looking around.** On the road the stick that doesn't steer turns the view, in all four cameras: to the side it shows what is beside you, pulled towards you it shows your car from the front, and halfway is halfway. Let go, and you look ahead again. From the seat it turns your head, no further than a neck goes.
 
 ## The look

@@ -6,7 +6,7 @@ These parts were built without the hardware to check them.
 
 - Frame rate on real graphics cards, and the automatic quality setting
 - Phones and tablets. Touch, layout and offline start were checked on pretend devices in a desktop browser. The lean graphics path needs about a third of the work there, but frame rate, heat, tilt steering, vibration and full screen need real ones.
-- Wheels, pedals and force feedback. Browsers only pass simple forces to a wheel, and some pass none.
+- Wheels, pedals and force feedback. All of it was built against pretend wheels. [What to try](#a-wheel-that-pulls-and-a-road-one-can-feel) is below.
 - Controllers. The whole game was played with pretend ones; real sticks, triggers and vibration are still to be felt.
 - How the engines, music and voices sound on speakers and headphones. The voices were chosen by measurement and by a speech recogniser, not by ear.
 - How the leaning, pulling views of the finished rig feel to a stomach after an hour. One switch turns them off.
@@ -31,30 +31,25 @@ These parts were built without the hardware to check them.
 
 ## A wheel that pulls, and a road one can feel
 
-The owner drove with a steering wheel and with a controller on 30 December 2026: there is no resistance on the wheel at all, and the roads feel too smooth on both, although one sees the patches on them, on the Nordschleife above all. Looked into, not built.
+The owner drove with a steering wheel and with a controller on 30 December 2026: no resistance on the wheel at all, and roads that feel too smooth on both. Since 31 December the game can move wheels, and the patches on the road can be felt. How it works is in [technical.md](technical.md#a-steering-wheel-that-pulls-srcclientwheel). **No real wheel has been near it yet.**
 
-**Why the wheel is dead today.** The game works out a force (`ffb` in `sim/vehicle.ts`, from the side force of the front tyres) and `ForceFeedback` in `client/input.ts` can send it, but
+**What somebody with a wheel should try,** hands loose, thumbs out, the strength low in the wheel's own software:
 
-- only after a press on "Connect force feedback" under Settings, Controls, which nothing in the game points to, and again after every reload, because it never asks the browser for the wheels that were allowed before (`navigator.hid.getDevices()`);
-- only to a Logitech, and only in the old language of the G25, G27, G29 and Driving Force GT. The G920 and other wheels speak another one and stay silent without a word;
-- and nobody has tried it with a real wheel.
+1. Settings, Controls, Wheel and pedals: does "Let the wheel pull" find it, and does the test go through? Which wheel, which browser?
+2. Did it have to turn the direction round? Then the sign is wrong for that wheel, and the makers should know which one it is.
+3. A long bend at a steady speed: does the pull stay even? A slow pulsing, two or three times a second, means that the wheel doesn't renew its force the way we think (`FUSE` in `hidpp.ts` and `pid.ts`).
+4. Let go on a straight, gently at first: does the rim come to rest in a second or two?
+5. The pause menu, another tab, closing the page: is it still at once?
+6. Reload the page and drive off: does it pull again by itself?
+7. Is it too strong, too weak, too nervous? The numbers are in `PULL` in `pull.ts`.
 
-**What is possible.** Browsers let a page speak to wheels: the [list of what WebHID blocks](https://raw.githubusercontent.com/WICG/webhid/main/blocklist.txt) has mice, keyboards and security keys on it and no wheels. It works in Chrome and Edge, not in Firefox or Safari.
+**What is still missing:**
 
-| Way | Wheels | Work | What it costs |
-| --- | --- | --- | --- |
-| **A. Put ours right** | The four old Logitechs | Small | Everybody else still feels nothing |
-| **B. More languages over WebHID** | The usual USB standard for wheels (Moza, Cammus, VRS, Asetek, PXN), then Logitech G920 and G923, Fanatec, Thrustmaster | Medium to large, one brand after the other | Each brand needs somebody who owns one. [webhid-wheels](https://github.com/librecorsa/webhid-wheels) does this already, without dependencies: tried on a Moza R9 V2 and a PXN V99, "should work" on the Logitechs, "may work" on Fanatec and most Thrustmasters. Its licence is MIT and asks for a credit that players can see. A new dependency needs a yes from both owners |
-| **C. The Windows program** | Nearly all, through the driver of the maker | Large | See [apps.md](apps.md) |
-| **D. A small helper beside the browser** | Like C | Medium | One more download, and Chrome asks before a page may speak to a program on the same computer |
-
-A suggestion: first a test page that says which wheel it is, pulls it gently left and right and asks "Did you feel that?". Then B, with the library or after its example, and C when the program comes. Whatever is built needs a force that begins low, and one that stops by itself when the page is closed, hidden or stuck: a strong wheel can hurt a hand.
-
-**Why the roads feel smooth.** The height of the road (`locate` in `sim/track.ts`) is a smooth curve from one point of the lap to the next. Only kerbs have ribs and only grass has waves. The patches are paint: the shader in `gfx/world.ts` darkens fields of 23 by 3.6 metres by chance. And `Slot.feel` shakes a controller for kerbs, grass, hits, sliding tyres and the limiter, never for the road.
-
-- **First step, only felt and heard:** one function says for a place on the road how rough it is and whether an edge of a patch lies there, and the shader, the controller, the wheel, the camera and the sound all ask the same one. A short knock at an edge, a light grain in between, more with speed. No lap time changes. Controllers only have two slow motors, so a few clear knocks do more than a constant hum.
-- **Each circuit its own:** the Nordschleife and the streets rough and patched, new race tracks nearly smooth.
-- **Second step, for real:** the same bumps in `sim/`, a few millimetres high, so that the springs work and the tyres lose load. That changes every lap time, the rivals and the online game (`npm run reflaps`, `PROTOCOL`), so both owners have to want it.
+- **Fanatec and Thrustmaster.** Each has a language of its own, and each needs somebody who owns one. [webhid-wheels](https://github.com/librecorsa/webhid-wheels) has some of them, but it would be a new dependency with a credit that players can see, so both owners have to want it.
+- **All other wheels, and all other browsers:** the Windows program, see [apps.md](apps.md).
+- **The old Logitechs** hold their last force if the page hangs. They know no force that ends by itself.
+- **The picture, the camera and the sound** don't ask `ground.ts` yet. The shader throws the same dice, but a graphics chip that rounds differently could show about one patch in ten somewhere else. A small texture filled by `patch()` would end that. `gfx/world.ts` and `session.ts` are changed by the branch `srl_beta_Timo` too, so it waits until that is in `main`.
+- **The bumps for real:** a few millimetres high in `sim/`, so that the springs work and the tyres lose load. That changes every lap time, the rivals and the online game (`npm run reflaps`, `PROTOCOL`), so both owners have to want it.
 
 ## Next for beginners, and one look for everybody
 

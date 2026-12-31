@@ -3,13 +3,17 @@
  * A slot is one local player. Menus are driven by the same devices through `onNav`.
  */
 import { app, shell } from "./shell.ts";
-import { clamp, clamp01 } from "../sim/math.ts";
+import { clamp01 } from "../sim/math.ts";
+import type { Track } from "../sim/track.ts";
 import type { Controls, Vehicle } from "../sim/vehicle.ts";
 import { awake, sideways, touchy } from "./device.ts";
 import { Hands, wheelRack } from "./hands.ts";
 import { atHome, buttonName, gaze, isWheel, padName, PB, stateOf, stick, trigger, type PadState } from "./pads.ts";
 import { tilt } from "./tilt.ts";
 import { KEYS_L, KEYS_R, save, type Action, type Keys, type Rig, type Source } from "./store.ts";
+import { ffb } from "./wheel/force.ts";
+import { Ground } from "./wheel/ground.ts";
+import { pull, Rim } from "./wheel/pull.ts";
 
 export type Device = "keys" | "keysL" | "keysR" | "wheel" | "touch" | `pad${number}`;
 export type Nav = "up" | "down" | "left" | "right" | "ok" | "back" | "menu" | "alt" | "prev" | "next";
@@ -29,7 +33,7 @@ const nav = (n: Nav, from: "keys" | "pad"): void => { for (const f of [...navs])
 export const captureKey = (f: ((code: string) => void) | null): void => { listening = f; };
 const typing = (): boolean => { const e = document.activeElement; return !!e && (e.tagName === "INPUT" && !["range", "checkbox", "color"].includes((e as HTMLInputElement).type) || e.tagName === "TEXTAREA"); };
 /** True while a race is running: keys then belong to the car, not to the page. */
-export const mode = { on: false, get driving(): boolean { return this.on; }, set driving(v: boolean) { if (v === this.on) return; this.on = v; document.body.classList.toggle("driving", v); void awake(v); if (v) sideways(true); } };
+export const mode = { on: false, get driving(): boolean { return this.on; }, set driving(v: boolean) { if (v === this.on) return; this.on = v; document.body.classList.toggle("driving", v); void awake(v); if (v) { sideways(true); /* The wheel that pulled last time does so again without being asked. */ void ffb.wake(save.settings.wheelRange); } } };
 
 /** Ctrl and Alt belong to the browser, unless the driver has put something on one of them. Then the race gets it, and whatever is pressed together with it. */
 const mine = (e: KeyboardEvent): boolean => mode.driving && !e.metaKey && Object.values(save.settings.keys).some((l) => l.some((k) => (e.ctrlKey && k.startsWith("Control")) || (e.altKey && k.startsWith("Alt"))));
@@ -115,16 +119,19 @@ export class Slot {
     else out.steer = H.move(v, this.device.startsWith("keys") || arrows ? "keys" : this.device === "touch" ? (S.touch === "tilt" && tilt.live ? "tilt" : "thumb") : "stick", this.device === "wheel" ? stick(dir, S.deadzone, S.curve) : dir, t, b, help, dt);
     out.throttle = H.thr; out.brake = H.brk; out.hand = this.want("hand"); out.boost = this.now.has("boost"); out.up = this.now.has("up"); out.down = this.now.has("down"); out.pit = this.order;
   }
-  /** Feel: the pad's two motors, or the wheel's force feedback. */
-  feel(v: Vehicle, dt: number, hit: number): void {
-    const S = save.settings;
-    if (this.device === "wheel") { ffb.push(clamp(v.ffb * S.ffb * 0.8 + (v.surf.some((x) => x === 1) ? Math.sin(performance.now() * 0.09) * 0.16 * S.ffb : 0) + (hit > 2 ? (Math.random() - 0.5) * S.ffb : 0), -1, 1)); return; }
-    if (this.device === "touch") { this.rumbleAt -= dt; if (this.rumbleAt > 0 || S.rumble <= 0) return; if (app) { this.hands_(v, hit); return; } if (!navigator.vibrate) return; const sp = clamp01(v.speed / 30), ms = hit > 2 ? Math.min(90, 14 + hit * 7) : sp > 0.2 && v.surf.some((x) => x === 1) ? 9 : sp > 0.2 && v.surf.some((x) => x === 2 || x === 3) ? 12 : 0; if (ms) { navigator.vibrate(Math.round(ms * S.rumble)); this.rumbleAt = 0.07 + ms / 1000; } return; }
+  private rim = new Rim(); private ground: Ground | null = null; /** The hardest edge of the road since the motors were last told something. */ private edge = 0;
+  /** Feel: the pad's two motors, or the wheel's force feedback. `road`: what the car stands on. `alone`: the car steers itself just now, so a wheel would only pull against whoever holds it. */
+  feel(v: Vehicle, dt: number, hit: number, road?: Track, alone = false): void {
+    const S = save.settings, touch = this.device === "touch", ride = this.device === "wheel" || this.device.startsWith("pad") ? road : undefined; if (ride && this.ground?.track !== ride) this.ground = new Ground(ride); const G = ride ? this.ground!.feel(v, dt) : null, grain = G?.grain ?? 0; this.edge = Math.max(this.edge, Math.abs(G?.knock ?? 0));
+    if (this.device === "wheel") { this.edge = 0; if (S.rigStick) return; this.rim.turn(((this.want("steerR") - this.want("steerL")) * S.wheelRange) / 2, dt); if (alone) return; /* Without a new wish the force goes off by itself. */ const p = pull(v, { strength: S.ffb, t: performance.now() / 1000, rim: this.rim, range: S.wheelRange, tried: ffb.tried, hit, grain, knock: G?.knock ?? 0 }); ffb.push(p.force, p.damp, p.wrong); return; }
+    if (touch) { this.rumbleAt -= dt; if (this.rumbleAt > 0 || S.rumble <= 0) return; if (app) { this.hands_(v, hit); return; } if (!navigator.vibrate) return; const sp = clamp01(v.speed / 30), ms = hit > 2 ? Math.min(90, 14 + hit * 7) : sp > 0.2 && v.surf.some((x) => x === 1) ? 9 : sp > 0.2 && v.surf.some((x) => x === 2 || x === 3) ? 12 : 0; if (ms) { navigator.vibrate(Math.round(ms * S.rumble)); this.rumbleAt = 0.07 + ms / 1000; } return; }
     this.rumbleAt -= dt; if (this.rumbleAt > 0 || S.rumble <= 0) return; const g = this.pad(), m = g?.vibrationActuator; if (!m) return; this.rumbleAt = 0.045;
+    // The edge of a patch is a short thump. Below a fifth the motors don't even begin to turn. The deep one does most of it, the fine one gives it an edge and hums a little on rough ground.
+    const thump = this.edge > 0.2 ? 0.2 + 0.6 * this.edge : 0, tick = (this.edge > 0.2 ? 0.45 * this.edge : 0) + (grain > 0.4 ? 0.12 : 0); this.edge = 0;
     const slip = Math.max(...v.slip), kerb = v.surf.some((x) => x === 1) ? (this.shaker ? 0.75 : 0.45) : this.shaker && v.shift > 0 && v.spec.gears.length > 1 ? 0.3 : 0, off = v.surf.some((x) => x === 2 || x === 3) ? 0.4 : 0, sp = clamp01(v.speed / 30);
     // Newer controllers can shake each trigger: the brakes when the tyres are about to lock, the gas when they spin.
-    if ((m as { effects?: readonly string[] }).effects?.includes("trigger-rumble")) { const lock = clamp01((Math.max(...v.spinK.map((k) => -k)) / v.spec.peakK - 0.8) * 1.2) * v.brake, spin = clamp01((Math.max(...v.spinK) / v.spec.peakK - 0.8) * 1.2) * v.throttle; if (lock + spin > 0.05 && v.speed > 4) { void m.playEffect("trigger-rumble" as GamepadHapticEffectType, { duration: 70, leftTrigger: lock * S.rumble * 0.7, rightTrigger: spin * S.rumble * 0.6, strongMagnitude: clamp01(hit * 0.09 + off * sp) * S.rumble, weakMagnitude: kerb * sp * S.rumble } as GamepadEffectParameters).catch(() => undefined); return; } }
-    const strong = clamp01(hit * 0.09 + off * sp), weak = clamp01(kerb * sp + clamp01((slip - 1) * 0.5) * 0.5 * sp + (v.rpm > v.spec.redline * 0.97 ? 0.12 : 0));
+    if ((m as { effects?: readonly string[] }).effects?.includes("trigger-rumble")) { const lock = clamp01((Math.max(...v.spinK.map((k) => -k)) / v.spec.peakK - 0.8) * 1.2) * v.brake, spin = clamp01((Math.max(...v.spinK) / v.spec.peakK - 0.8) * 1.2) * v.throttle; if (lock + spin > 0.05 && v.speed > 4) { void m.playEffect("trigger-rumble" as GamepadHapticEffectType, { duration: 70, leftTrigger: lock * S.rumble * 0.7, rightTrigger: spin * S.rumble * 0.6, strongMagnitude: clamp01(hit * 0.09 + off * sp + thump) * S.rumble, weakMagnitude: clamp01(kerb * sp + tick) * S.rumble } as GamepadEffectParameters).catch(() => undefined); return; } }
+    const strong = clamp01(hit * 0.09 + off * sp + thump), weak = clamp01(kerb * sp + tick + clamp01((slip - 1) * 0.5) * 0.5 * sp + (v.rpm > v.spec.redline * 0.97 ? 0.12 : 0));
     if (strong + weak > 0.02) m.playEffect?.("dual-rumble", { duration: 70, strongMagnitude: strong * S.rumble, weakMagnitude: weak * S.rumble })?.catch?.(() => undefined);
   }
   /** In the app a phone can do more than buzz: a deep shake off the road, a fine one on kerbs and when a tyre lets go, and a knock for every hit. */
@@ -152,22 +159,7 @@ export function pollMenus(now: number): void {
   }
 }
 
-// --- Force feedback for Logitech wheels over WebHID -------------------------------------------------
-// Commands follow the open documentation of the Linux lg4ff driver. Experimental: it needs a real wheel to tune.
-interface Hid { opened: boolean; productName: string; open(): Promise<void>; sendReport(id: number, data: Uint8Array): Promise<void> }
-class ForceFeedback {
-  private dev: Hid | null = null; private last = 999; private busy = false; status = "off";
-  get supported(): boolean { return "hid" in navigator; }
-  async connect(): Promise<string> {
-    const hid = (navigator as unknown as { hid?: { requestDevice(o: unknown): Promise<Hid[]> } }).hid; if (!hid) return (this.status = "This browser cannot send force feedback. Chrome and Edge can.");
-    try { const d = (await hid.requestDevice({ filters: [{ vendorId: 0x046d }] }))[0]; if (!d) return (this.status = "No wheel chosen."); if (!d.opened) await d.open(); this.dev = d; await this.send([0xf5, 0, 0, 0, 0, 0, 0]); const r = save.settings.wheelRange; await this.send([0xf8, 0x81, r & 255, r >> 8, 0, 0, 0]); return (this.status = `${d.productName} connected.`); }
-    catch (e) { this.dev = null; return (this.status = `The wheel refused: ${(e as Error).message}`); }
-  }
-  private async send(b: number[]): Promise<void> { await this.dev?.sendReport(0, new Uint8Array(b)); }
-  push(f: number): void { if (!this.dev || this.busy) return; const x = Math.round(clamp(128 - f * 127, 0, 255)); if (Math.abs(x - this.last) < 2) return; this.last = x; this.busy = true; this.send([0x11, 0x08, x, 0x80, 0, 0, 0]).catch(() => { this.dev = null; this.status = "Lost the wheel."; }).finally(() => { this.busy = false; }); }
-  rest(): void { this.push(0); }
-}
-export const ffb = new ForceFeedback();
+export { ffb };
 const NAMES: Record<string, string> = { Space: "Space", ShiftLeft: "Left Shift", ShiftRight: "Right Shift", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Escape: "Esc", Enter: "Enter", Period: ".", Comma: ",", Slash: "/", Backspace: "Backspace", ControlLeft: "Left Ctrl", ControlRight: "Right Ctrl", AltLeft: "Left Alt", AltRight: "Right Alt" };
 export const keyName = (c: string): string => NAMES[c] ?? c.replace(/^Key|^Digit/, "");
 const padLabel = (a: Action, d: Device): string => { if (a === "steerL" || a === "steerR") return save.settings.padStick === "right" ? "Right stick" : "Left stick"; const g = pads().find((p) => p.index === Number(d.slice(3))), i = padKeys(a)[0]; return i === undefined ? "–" : buttonName(g?.id ?? "", i); };

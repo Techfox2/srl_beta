@@ -7,7 +7,8 @@ import "./ui/phone.css";
 import { touchy } from "./device.ts";
 import { engine } from "./engine.ts";
 import { keepCopies } from "./offline.ts";
-import { room } from "./store.ts";
+import { room, save } from "./store.ts";
+import { ffb } from "./wheel/force.ts";
 import { loadBodies, loadCar, loadCars } from "./gfx/carfile.ts";
 import { loadInside } from "./gfx/inside.ts";
 import { loadPlace } from "./gfx/real.ts";
@@ -34,5 +35,5 @@ else if (import.meta.env.DEV && q.get("dev") === "league") await (await import("
 else {
   const { dev } = await import("./game/app.ts"), { title, mainMenu } = await import("./game/menu.ts");
   if (import.meta.env.DEV) { dev.bot = q.has("bot"); dev.speed = Number(q.get("speed") ?? 1); dev.lesson = Number(q.get("lesson") ?? 0); const g = window as unknown as Record<string, unknown>; g.save = (await import("./store.ts")).save; g.dev = dev; }
-  (await import("./ui/pad.ts")).watchPads(); keepCopies(); if (!q.has("menu")) await title(); await mainMenu();
+  (await import("./ui/pad.ts")).watchPads(); /* A wheel that was allowed before pulls again after every reload. */ void ffb.wake(save.settings.wheelRange); keepCopies(); if (!q.has("menu")) await title(); await mainMenu();
 }

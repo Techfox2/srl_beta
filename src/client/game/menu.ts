@@ -38,6 +38,7 @@ import { opening } from "./opening.ts";
 import { identity } from "./identity.ts";
 import { record } from "../laps.ts";
 import { attack } from "./attack.ts";
+import { offerForce } from "./wheelforce.ts";
 import { initiated, lockedBy, openOr, reached } from "../slots.ts";
 
 export const CLASSES: [string, string][] = [["stock", "Stock"], ["cup", "Cup"], ["gt", "GT"], ["formula-oval", "Formula oval"], ["formula", "Formula"], ["volt", "Volt"], ["proto", "Prototype"], ["zenith", "Zenith"]];
@@ -93,6 +94,7 @@ export async function mainMenu(): Promise<void> {
         list.style.setProperty("--n", String(list.children.length)); const at = ([...list.children] as HTMLElement[]).find((b) => b.firstElementChild?.textContent === was[p]) ?? (list.firstElementChild as HTMLElement); requestAnimationFrame(() => at.focus({ preventScroll: true }));
       };
       const l = layer("menu", el("div", { class: "menu-left" }, el("div", { class: "mini-logo" }, "SRL"), head, list), accountBox(() => done("you")), foxBox(() => done("labs"))); paint(sub === "career" && around().length < 2 ? "play" : sub);
+      /* Whoever set up a wheel long ago hears once that it could pull. */ requestAnimationFrame(() => requestAnimationFrame(() => { if (l.root.isConnected) void offerForce(); }));
       /* Once the menu can be seen, however long that took. */ requestAnimationFrame(() => requestAnimationFrame(() => { if (tellAids()) toast("Your Sim driver aids have new values. With the old ones the car would now spin. See Settings, Driving.", 9000); })); return l;
     });
     /* Somebody has played on in another window. From here it would be the old state that goes on. */ if (elsewhere()) { location.reload(); return; }

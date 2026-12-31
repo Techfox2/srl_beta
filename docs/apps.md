@@ -89,7 +89,7 @@ What an own window does bring, whatever it is written in:
 - No tabs, no extensions, nothing that slows down a page in the background.
 - Refresh rates above 60 and pictures without waiting for the screen, for those who want that.
 - Saves as files, full screen as a real window mode, one icon on the desktop.
-- **Real force feedback.** Browsers pass only simple forces to a wheel. A program can use what Windows offers for wheels.
+- **Real force feedback.** In Chrome and Edge the game can move many wheels, but not those of every maker, and Firefox and Safari can't do it at all. A program can use what Windows offers for wheels, which is nearly all of them.
 
 ### The options
 
@@ -112,7 +112,7 @@ The steps, in this order:
 
 1. Carry `desktop/` over and let it show this game. The game's files go inside, online play talks to the server's address.
 2. Fast graphics chip, refresh rate, full screen, saves as files with a way to bring the career over from the browser ("Pack a save" does that already).
-3. Force feedback for wheels through Windows. This is the part a browser can't do and the best reason for the .exe.
+3. Force feedback for wheels through Windows. A browser reaches only some of them, and this is the best reason for the .exe.
 4. Installer and portable .exe from GitHub. Unsigned at first, so Windows warns before the first start. A certificate removes the warning and costs money every year.
 5. Steam, if it should go there. [The overlay needs a special start option in Electron](https://github.com/JamesMoulang/electron-steam-notes) and by all reports works on Windows only.
 
