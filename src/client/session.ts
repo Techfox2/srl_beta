@@ -31,7 +31,7 @@ import type { Look } from "./gfx/looks.ts";
 import { Direction } from "./direction.ts";
 import { airOf, placeOf } from "./gfx/real.ts";
 import { buildWorld, type Lonely, type World } from "./gfx/world.ts";
-import { bestDevice, Slot, type Device } from "./input.ts";
+import { bestDevice, mode, Slot, type Device } from "./input.ts";
 import { Recorder, type Clip } from "./replay.ts";
 import { tilt } from "./tilt.ts";
 import { save } from "./store.ts";
@@ -265,6 +265,7 @@ export class Session {
       const hx = this.fleet.views[i]!.U.uReveal!.value as number, Lp = this.world.lamps; if (Lp) this.fleet.lamps(i, (a, b) => Lp.near(c.loc.s, a, b), Lp.colour, i === (this.me?.car ?? 0)); this.fleet.update(i, o, this.time); this.fx.shadow(i, M.compose(o.p, o.q, ONE), S.spec.hx, S.spec.hz, o.floor, hx > 1.4 && c.onGround > 2, S.spec.boxZ);
     });
     if (this.ghostT) this.fleet.update(n, this.poses[n]!, this.time); this.fleet.flush(); this.fleet.stepDebris(sim); this.pitLane(sim); this.pacecar?.update(r, lead, sim, this.time, this.world.mood.lights, this.fx, this.world.lamps);
+    /* A race that waits for the server keeps the forces of its last moment, and no hand should hold against those. */ const went = r.tick !== this.felt; this.felt = r.tick;
     const views = this.watching >= 0 ? 1 : this.players.length || 1, W = win.w, H = win.h; this.arrival();
     for (let i = 0; i < views; i++) {
       const p = this.players[i]; const target = this.watching >= 0 || !p ? this.watching : p.car, c = this.car(Math.max(0, target)); if (i === 0) { this.fx.floor = c.loc.h; }
@@ -273,7 +274,7 @@ export class Session {
       else if (this.watching >= 0 || !p) { this.watchCut += dt; if (this.tv.update(this.poses[Math.max(0, target)]!.p, c.loc.s, asp, dt)) engine.post.cut(); cam = this.tv.cam; V2.set(0, 0, 0); }
       else {
         const o = this.poses[p.car]!, B = this.fleet.views[p.car]!.shape, vel = V2.set(c.v.x, c.v.y, c.v.z), ride: Ride = { p: o.p, q: o.q, v: vel, ax: c.ax, ay: c.ay, speed: c.speed, bump: bumps(c, p, dt) + (c.onGround ? tarmac(c.loc.s) * clamp01(c.speed / (c.spec.id === "kart" ? 26 : 55)) : 0), rough: c.surf.some((x) => x === 1) ? 0.5 : c.surf.some((x) => x === 2 || x === 3) ? 1 : 0, ahead: ahead(this.race.track, c.loc.s, c.speed), floor: behind(this.race.track, c.loc.s, c.loc.d), road: { t: this.race.track, loc: c.loc } }; cam = p.rig.cam; cam.aspect = asp; { const g = c.gear; if (g !== p.gear) { p.gear = g; p.rig.gear(); } } p.rig.update(ride, p.cockpit?.seen ?? B.eye, B.hood, S.spec, Math.max(1e-4, dt), r.sp[p.car]!.active ? 1 : 0); const there = this.stand(p, cam); this.lean(p, cam, dt); if (!this.dark) this.aboard(p, dt, there && p.rig.mode === "cockpit" && !p.rig.back);
-        if (!this.paused && !r.st[p.car]!.finished) { p.slot.feel(c, dt, p.hit); p.hit *= Math.exp(-dt * 9); }
+        if (!this.paused && !r.st[p.car]!.finished) { p.slot.feel(c, dt, p.hit, r.track, !went || this.handsOff(p)); p.hit *= Math.exp(-dt * 9); }
       }
       if (i === 0) { this.seenBy = cam; engine.view(p && this.watching < 0 && !this.film && p.rig.mode === "cockpit" ? "seat" : "road"); engine.eye.copy(cam.position); if (!this.paused) this.wheels(sim); this.fx.step(sim, this.time, cam.position, V2, save.settings.calm ? 0.12 : 0.34 * this.world.mood.lights + 0.05); if (p) this.updateLine(p, dt); }
       if (i === 0) { this.audience(cam.position, sim); this.direct.update(this, sim); } this.world.update(cam.position, this.poses[Math.max(0, target)]!.p, this.time); this.scene.environmentIntensity = this.world.day; if (this.world.deep) { const w = this.world.deep, f = this.scene.fog as THREE.FogExp2, m = this.world.mood; f.color.set(m.fog).lerp(w.colour, w.k); f.density = lerp(m.fogD, w.density, w.k); }
@@ -306,6 +307,9 @@ export class Session {
   }
 
   private rested = 0; /** The car has driven off. From then on it may stand still, after a crash for example, with the phone turned any which way. */ private off = false;
+  private felt = -1;
+  /** Nobody's hands steer this car just now: a menu is open, or somebody else drives. A steering wheel has to be still then, whoever holds it. */
+  private handsOff(p: LocalPlayer): boolean { const r = this.race; return !mode.driving || !!this.hold || !!p.auto || !!r.ai[p.car] || (r.assists[p.car]!.pit && r.st[p.car]!.pit.at !== ROAD); }
   /** Steering by turning the phone. As long as there is nothing to steer, however you hold it is straight ahead. And the picture leans against the phone like the view out of a window, so that the horizon stays where it is while you turn the wheel round it. */
   private lean(p: LocalPlayer, cam: THREE.PerspectiveCamera, dt: number): void {
     if (p.slot.device !== "touch" || save.settings.touch !== "tilt" || !tilt.live) return; const c = this.car(p.car); this.rested = this.paused ? this.rested + dt : 0; const waits = this.arrive < 1 || this.race.phase !== "run" || !!p.auto; if (!waits && c.speed > 3) this.off = true;

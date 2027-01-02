@@ -53,7 +53,7 @@ Then open http://localhost:8787. That one command builds the game and starts the
 - **Online:** private lobbies with a code, public races, events with spectators and a results export.
 - **A map that looks ahead:** the next stretch of road, turned the way you drive, with the next corner announced in metres.
 - **Split screen** for two.
-- **Input:** keyboard, controllers, wheels with separate pedals and shifters. Settings has a guide that maps any wheel.
+- **Input:** keyboard, controllers, wheels with separate pedals and shifters. Settings has a guide that maps any wheel. Many wheels pull back in Chrome and Edge, and rough roads can be felt.
 - **A save you can take along** to another browser, device or address, as a file or as text.
 - **Phones and tablets:** steer with a thumb, by turning the phone or with arrows. Pedals with pressure, an interface of their own for both ways of holding them, graphics that need about a third of the work, home-screen install, starts without a connection.
 

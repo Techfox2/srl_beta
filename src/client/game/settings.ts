@@ -15,6 +15,7 @@ import { levelRow } from "./level.ts";
 import { cloud, signedIn } from "../cloud.ts";
 import { app } from "../shell.ts";
 import { skipToPro } from "./skip.ts";
+import { forcePanel, offerForce } from "./wheelforce.ts";
 import { bringBack, takeAlong } from "./takealong.ts";
 import { padPanel, testRumble } from "../ui/pad.ts";
 import { ask, backButton, button, layer, pick, slider, toast, toggle } from "../ui/kit.ts";
@@ -46,7 +47,7 @@ export function settings(first: (typeof TABS)[number] = "Driving"): Promise<void
           touch: () => thumbs(() => paint(t)),
           pad: () => [padPanel(), pick("Steer with", S.padStick, [["left", "Left stick"], ["right", "Right stick"]], set("padStick"), "The D-pad steers too. With the other stick you look around the car."), slider("Stick dead zone", S.deadzone, 0, 0.4, 0.01, pct, set("deadzone"), "Raise it if the car pulls to one side by itself."), slider("Stick curve", S.curve, 1, 3, 0.1, (v) => v.toFixed(1), set("curve"), "Higher is gentler around the centre."), slider("Vibration", S.rumble, 0, 1, 0.1, pct, set("rumble")), el("div", { class: "row-nav" }, button("Test vibration", testRumble), button("Reset buttons", () => { S.pad = {}; persist(); paint(t); }), button("My controller isn't listed or mixes up its buttons", async () => { await wheelGuide(true); paint(t); }), forget(true))],
           keys: () => [keys, el("div", { class: "row-nav" }, button("Reset keys", () => { S.keys = structuredClone(KEYS1); persist(); kp(); }))],
-          wheel: () => [found, el("div", { class: "row-nav" }, button("Set up a wheel or pedals", async () => { await wheelGuide(); paint(t); }), forget(false), button("Connect force feedback", async () => toast(await ffb.connect(), 5000), { note: "Logitech, Chrome or Edge, experimental" })), slider("Force feedback", S.ffb, 0, 1, 0.05, pct, set("ffb")), slider("Wheel turn, lock to lock", S.wheelRange, 180, 1080, 30, (v) => `${v}°`, set("wheelRange"), "The number in your wheel's own software. The car is at full lock after 270° to either side, or at the end of a wheel that turns less.")],
+          wheel: () => [found, el("div", { class: "row-nav" }, button("Set up a wheel or pedals", async () => { if (await wheelGuide()) await offerForce(); paint(t); }), forget(false)), ...forcePanel(() => paint(t)), slider("Force feedback", S.ffb, 0, 1, 0.05, pct, set("ffb")), slider("Wheel turn, lock to lock", S.wheelRange, 180, 1080, 30, (v) => `${v}°`, set("wheelRange", () => ffb.range(S.wheelRange)), "The number in your wheel's own software. If it is another one, the car steers wrongly and the wheel pulls nervously. The car is at full lock after 270° to either side, or at the end of a wheel that turns less.")],
         };
         body.append(el("h3", { class: "top" }, "Choose your controls"), cards, el("h3", {}, `${ways.find(([w]) => w === at)![1]} settings`), ...page[at](), el("p", { class: "set-tip" }, "You drive with whatever you touch last. A wheel that is set up comes first."));
       }
