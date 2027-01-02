@@ -9,6 +9,7 @@ import { el, text } from "./dom.ts";
 import { layer, type Layer } from "./kit.ts";
 /** Resolves on the first press. Browsers keep quiet until then, so this press is also the key that starts the engines. */
 export function pressStart(line: string): Promise<void> {
+  /* The first photograph of the driver takes a studio, and the menu would stop for it on its way in. Here nothing moves. The menu then takes its own with everything in place. */ portrait(el("canvas", { width: 144, height: 144 }));
   return anyPress(layer("title", el("button", { type: "button", class: "press" }, el("span", {}, touchy ? "Tap to start" : "Press start")), el("p", { class: "whisper" }, line)), () => { audio.unlock(); fill(); });
 }
 /** Waits for a key, a click or a button on a controller, and takes the layer away. `free` ends the wait from outside. */

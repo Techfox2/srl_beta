@@ -22,17 +22,26 @@ const files = import.meta.glob("./voice/*.mp3", { query: "?url", import: "defaul
 interface Bank { rpm: number[]; on: AudioBuffer[]; off: AudioBuffer[] }
 interface EngineVoice { id: string; src: AudioBufferSourceNode[]; g: GainNode[]; out: GainNode; lp: BiquadFilterNode; pan: PannerNode | null; bank: Bank; whine: OscillatorNode | null; wg: GainNode | null; car: number; rpm: number; dist: number }
 const V = new THREE.Vector3(), F = new THREE.Vector3(), U = new THREE.Vector3();
+/** Crashes: which one, and how heavy. */
+const CRASHES = [[1, 0.12], [2, 0.35], [3, 0.7], [4, 1]] as const;
+/** Sounds can be worked out before a browser lets anybody hear them, and that takes nothing but this. */
+const BENCH = { createBuffer: (numberOfChannels: number, length: number, sampleRate: number) => new AudioBuffer({ numberOfChannels, length, sampleRate }) } as unknown as BaseAudioContext;
 
 class Audio {
   ctx: AudioContext | null = null; music: Music | null = null; private master!: GainNode; private bEng!: GainNode; private bFx!: GainNode; private bVoice!: GainNode; private bMus!: GainNode; private bUi!: GainNode; private room!: ConvolverNode; /** What the walls give back. */ private echo!: GainNode;
   private banks = new Map<string, Bank>(); private me: EngineVoice[] = []; private others: EngineVoice[] = []; private loops: Record<string, { g: GainNode; f: BiquadFilterNode; s: AudioBufferSourceNode }> = {}; private hits: AudioBuffer[] = []; private scene = "off" as Parameters<Music["play"]>[0]; private car = "stock"; private voices = new Map<string, AudioBuffer>(); private talking: AudioBufferSourceNode | null = null; private air: AudioBufferSourceNode | null = null; private lastHit = 0; private lever = new Change(1); private race: Race | null = null; private players: number[] = []; private tension = 0; private excite = 0; private wn!: AudioBuffer; private crew: { up: AudioBuffer; down: AudioBuffer; off: AudioBuffer[]; on: AudioBuffer[] } | null = null; private work = new Map<number, number>();
 
+  /** What is heard right after the first press, worked out while the title waits for it: one sound at a time, where nothing moves. Otherwise all of it falls into the moment the engines catch. Whatever isn't done by then is made when it is needed. */
+  async ahead(cars: readonly string[]): Promise<void> {
+    const todo = [...cars.map((id) => () => void this.bank(id)), ...CRASHES.map(([n, heavy], i) => () => { this.hits[i] ??= crash(BENCH, n, heavy); })];
+    for (const make of todo) { await new Promise((r) => setTimeout(r, 60)); if (this.ctx) return; make(); }
+  }
   /** Call from a click or key press. */
   unlock(): void {
     if (this.ctx) { if (this.ctx.state !== "running") void this.ctx.resume().catch(() => undefined); return; } let c: AudioContext; try { c = new AudioContext({ latencyHint: "interactive" }); } catch { return; } this.ctx = c;
     this.master = c.createGain(); const comp = c.createDynamicsCompressor(); comp.threshold.value = -11; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.16; this.master.connect(comp).connect(c.destination); const bus = () => { const g = c.createGain(); g.connect(this.master); return g; }; this.bEng = bus(); this.bFx = bus(); this.bVoice = bus(); this.bMus = bus(); this.bUi = bus();
     this.room = c.createConvolver(); this.room.buffer = space(c, 1.1, 0.5); const rg = (this.echo = c.createGain()); rg.gain.value = 0.22; this.room.connect(rg).connect(this.master); this.music = new Music(c, this.bMus); this.music.play(this.scene, this.car, this.sky); this.volumes();
-    this.hits = [crash(c, 1, 0.12), crash(c, 2, 0.35), crash(c, 3, 0.7), crash(c, 4, 1)]; this.wn = noise(c, 2.3); const brown = noise(c, 2.9, 1);
+    this.hits = CRASHES.map(([n, heavy], i) => this.hits[i] ?? crash(c, n, heavy)); this.wn = noise(c, 2.3); const brown = noise(c, 2.9, 1);
     const loop = (k: string, b: AudioBuffer, type: BiquadFilterType, f: number, q: number, rate = 1) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; const bf = c.createBiquadFilter(); bf.type = type; bf.frequency.value = f; bf.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(bf).connect(g).connect(this.bFx); s.start(0, Math.random()); this.loops[k] = { g, f: bf, s }; };
     loop("wind", this.wn, "bandpass", 500, 0.5); loop("rush", brown, "lowpass", 300, 0.6); loop("squeal", this.wn, "bandpass", 950, 9); loop("scrub", this.wn, "bandpass", 420, 1.6); loop("kerb", brown, "lowpass", 180, 4); loop("dirt", brown, "bandpass", 420, 0.7, 1.4); loop("scrape", this.wn, "bandpass", 2300, 2.2, 0.8); loop("rain", this.wn, "highpass", 2400, 0.4, 0.9); loop("beam", this.wn, "bandpass", 1200, 7);
     document.addEventListener("visibilitychange", () => { if (document.hidden) void c.suspend().catch(() => undefined); else void c.resume().catch(() => undefined); });
@@ -49,7 +58,7 @@ class Audio {
   muffle(on: boolean): void { this.dull = on; this.music?.muffle(on); if (this.ctx) this.bEng.gain.setTargetAtTime(on ? Math.min(0.05, save.settings.engine * 0.62) : save.settings.engine * 0.62, this.ctx.currentTime, 0.1); }
 
   private bank(id: string): Bank {
-    const known = this.banks.get(id); if (known) return known; const c = this.ctx!; if (id === "volt") { const b = { rpm: [23000], on: [motorLoop(c)], off: [] }; this.banks.set(id, b); return b; }
+    const known = this.banks.get(id); if (known) return known; const c = this.ctx ?? BENCH; if (id === "volt") { const b = { rpm: [23000], on: [motorLoop(c)], off: [] }; this.banks.set(id, b); return b; }
     const e = ENGINES[id]!, rpm = [0, 0.16, 0.34, 0.54, 0.76, 1].map((k) => lerp(e.low, e.top, k)), b = { rpm, on: rpm.map((r) => engineLoop(c, e, r, true)), off: rpm.filter((_, i) => i % 2 === 1).map((r) => engineLoop(c, e, r, false)) }; this.banks.set(id, b); return b;
   }
   /** A car near you gets one loop with a place in space; your own gets every loop there is. `rich` gives a car both. */

@@ -38,7 +38,10 @@ The owner played the career from the first scene on 30 December 2026 and said th
 - **A narrator for the papers.** Today the commentator reads two or three sentences for each page. Somebody could read the whole article.
 - **The land round Spielberg looks edgy,** with too many hard corners. It needs a picture of the spot: the hills, the edge of the road, or the kerbs.
 - **A line under the wheels** when the car is seen from the side, where they touch the ground. It belongs to the shadow under the car in `gfx/fx.ts`, and the branch `srl_beta_Timo` changes that file, also to make the car sit firmer. Look again once it is merged.
-- **The main menu stutters** on the owner's computer.
+- **The main menu stuttered** on the owner's computer. What could be measured is gone: shaders, sounds and the photograph in the corner were made while the camera was already flying to the car, and the longest picture took more than a second. It was only measured in a software renderer, so it has to be looked at again on that computer. If it still isn't smooth there, these are next, all in files the branch `srl_beta_Timo` changes too:
+  - `steady.ts`, `step()`: a computer that is only just too slow (18 to 20 ms for a picture at 60 Hz) misses a few refreshes every second for good, because resolution is only given up when more than three pictures in ten are late.
+  - `engine.ts`, `resize()`: on a PC nothing limits the dots of the menu, which asks for more of them than a race. At 4K and 150 per cent that is about eight million.
+  - `fx.ts`: smoke and sparks are sent to the chip with every picture, also when there are none. In the menu they are hidden now, in a race they are not.
 
 Found on the way, in files the branch `srl_beta_Timo` changes too. They wait until it is in `main`:
 

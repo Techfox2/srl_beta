@@ -146,6 +146,10 @@ What other people see through the glass is a rough cabin. Whoever sits in it get
 
 `src/client/gfx/showroom.ts` is the title and the floor of the menus. `restart()` puts three cars into the dark, `fire()` turns the key, `act(i)` says what each engine does from then on, and `audio.perform()` plays it, with every loop an engine has, a place in space and the Doppler shift. The sign it ends on is also the logo: `tools/logo.py` draws `src/client/assets/logo.svg` from the same curve, lanes and letters, and the class `mini-logo` puts it on the page. In development: `/?dev=title&key=1.2` shows the picture 1.2 seconds after the key, `/?dev=title&t=3` three seconds after the start.
 
+**The menu doesn't stop.** While the title waits for the first press nothing in it moves, so the work for the next seconds is done there: the sounds of the three engines and of the crashes (`audio.ahead()`, one at a time), the driver beside the car (`people()`) and the studio for the photograph in the corner (`pressStart()`). Whoever presses at once still waits for the sounds that are missing. How the shaders are built beside the running picture is told under the drivers (`meet()`).
+
+On a PC the floor is the dearest surface of the menu, because every dot of it looks into the reflection. So it is drawn after everything solid (`renderOrder`) and looks three times instead of five (`three` in `gfx/mirror.ts`), and smoke, sparks and rubber are hidden once the start is over. A simpler car or a smaller picture in the floor would save more, but you can see both: small lights on paint and helmet go missing.
+
 ## The film before the career (`src/client/game/opening.ts`)
 
 `opening()` plays the scenes one after the other with a `Reel`: it waits, lets people speak, and knows whether somebody has skipped a scene or paused. Its time is real time, so a slow computer doesn't stretch it.
@@ -254,6 +258,7 @@ People are built once, in Python, and stored as small files in `src/client/asset
   - A new person is one function in `toon.py` with its joints in `JOINTS`: face, brows, hair, clothes, hands.
 - `tools/people/talk.py` gives the twelve drivers' faces a mouth as well, with teeth and tongue; `Person.talks` switches it on. `gfx/speech.ts` turns a line and its length into lips: the letters say which shapes come, and the sound (`audio.mouth()`) says how wide and when.
 - `gfx/portrait.ts` photographs the same model for the account box, the league app and the face picker.
+- **Nobody waits for them in the menu.** A person brings a dozen shaders, and the portrait studio has other lamps and needs a dozen of its own. Built at first sight they stopped the picture for a second and more. `meet()` in `gfx/late.ts` has the driver build the shaders of somebody new beside the running picture, a little with each picture, and comes back when they can be shown. `Person.first` is where it hooks in: a person puts on a new head or body in one go, once it is ready, and throws the old one away only then, so that shaders both of them need stay. The showroom does the same with the car after its first picture, and the car begins to come down the beam when it is known, a second and a half later at the most. Portraits are fetched from the graphics chip with `readRenderTargetPixelsAsync`; asking for them at once waited for everything the chip still had to do. `tests/meet.test.ts` holds on to that.
 - `tools/people/all.sh` rebuilds everything. `/dev.html?person=1` shows a driver on their own (options in `src/client/devperson.ts`).
 
 ## The feed (`src/client/game/feed.ts`)
